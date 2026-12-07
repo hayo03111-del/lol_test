@@ -231,7 +231,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
       this._chogathEOnHit(target); // E 활성화 중이면 이 평타에 가시 피해 추가
       if (wouldKill) this._chogathOnKill(target); // 패시브(육식)는 평타로 처치해도 발동
     }
-    if (this.championId === 'leesin') this._leesinOnBasicAttackHit(target);
+    if (this.championId === 'leesin') this._leesinOnBasicAttackHit(target, !!isCritical); // 174차: 치명타 적중 이펙트 구분
 };
 
 // ---------------- 가렌 ----------------

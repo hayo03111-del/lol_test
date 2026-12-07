@@ -14826,6 +14826,7 @@ class CharacterController {
     if (typeof this._mordeLolStopAll === 'function') this._mordeLolStopAll(); // 164차: 패시브 오라·W 보호막 이펙트
     if (typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차: 노틸러스 보호막·R 표식 이펙트, 손의 닻
     if (typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차: 애쉬 활 빛·매·수정화살·서리 안개
+    if (typeof this._leesinLolStopAll === 'function') this._leesinLolStopAll(); // 174차: 리 신 손 빛·표식·보호막·불꽃
     // 죽음의 세계 크기 변화(0.25초)가 진행 중이면 즉시 원래 크기로 맞춘다.
     if (this._morde?.rSize && typeof this._mordeTickSizeAnim === 'function') { this._morde.rSize.selfTo = 1; this._morde.rSize.targetTo = 1; this._morde.rSize.start = -1e9; this._mordeTickSizeAnim(); }
     // 버그 수정(위와 동일 - "챔피언 교체 후 이전 챔피언 투사체" 문제):
@@ -15944,6 +15945,7 @@ class CharacterController {
     this._varusUpdate(dt);
     this._asheUpdate(dt);
     if (typeof this._nautilusUpdate === 'function') this._nautilusUpdate(dt);
+    if (typeof this._leesinUpdate === 'function') this._leesinUpdate(dt); // 174차: 원작 형식 이펙트(상태에 딸린 것)
     if (typeof this._rammusUpdate === 'function') this._rammusUpdate(dt);
     if (typeof this._luxUpdate === 'function') this._luxUpdate(dt);
     if (typeof this._shenUpdate === 'function') this._shenUpdate(dt);
@@ -17032,7 +17034,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
       this._chogathEOnHit(target); // E 활성화 중이면 이 평타에 가시 피해 추가
       if (wouldKill) this._chogathOnKill(target); // 패시브(육식)는 평타로 처치해도 발동
     }
-    if (this.championId === 'leesin') this._leesinOnBasicAttackHit(target);
+    if (this.championId === 'leesin') this._leesinOnBasicAttackHit(target, !!isCritical); // 174차: 치명타 적중 이펙트 구분
 };
 
 // ---------------- 가렌 ----------------
@@ -20145,6 +20147,7 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'mordekaiser' && typeof this._mordeLolStopAll === 'function') this._mordeLolStopAll(); // 164차
     if (this.championId === 'nautilus' && typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차
     if (this.championId === 'ashe' && typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차
+    if (this.championId === 'leesin' && typeof this._leesinLolStopAll === 'function') this._leesinLolStopAll(); // 174차
     if (this.championId === 'yone' && this._yone && this._yone.eSpirit) {
       this._yoneCleanupSpiritVisuals();
       this._yone.eSpirit = null;
@@ -26941,6 +26944,11 @@ if (typeof window !== 'undefined') window.chogathLolFx = chogathLolFx; // 점검
 // 잡지 않고, 정지/이동에 따라 전용 클립(Spell2b_Idle/Run, Spell3_b_idle/moving)만
 // 얹는다(평타 중이면 평타 모션을 끊지 않는다).
 const LEESIN_LOCK_KEYS = ['leesinQ', 'leesinQ2', 'leesinW', 'leesinE', 'leesinR'];
+// 174차: 원작 형식 이펙트(leesin_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _leLolPlay = (c, name, at, opts) => typeof leeLolPlay === 'function' && leeLolPlay(c, name, at, opts);
+const _leLolOn = () => typeof leeLolVfxActive === 'function' && leeLolVfxActive();
+const _leLolStop = (c, key, hard) => { if (typeof leeLolStop === 'function') leeLolStop(c, key, hard); };
+const _leHitPos = (t) => (getWorldPosition(t) || (t.mesh || t.root).position).clone();
 const LEESIN_Q2_MAX_DASH_SEC = 2; // 35차: 따라가는 Q2의 안전 상한(이 안에 못 닿으면 그 자리에서 끝낸다 - 연출값)
 CharacterController.prototype._isLeeSinCastLock = function() {
     return this.championId === 'leesin' && LEESIN_LOCK_KEYS.includes(this.currentActionKey);
@@ -27065,7 +27073,8 @@ CharacterController.prototype._leesinOnSkillUsed = function() {
 };
 
 // Extracted from CharacterController: _leesinOnBasicAttackHit
-CharacterController.prototype._leesinOnBasicAttackHit = function(target) { 
+CharacterController.prototype._leesinOnBasicAttackHit = function(target, crit) { 
+    if (target) _leLolPlay(this, crit ? 'LeeSin_Base_BA_crit_01' : 'LeeSin_Base_BA_01', 'fixed', { position: _leHitPos(target) }); // 174차: 주먹이 닿는 곳 노란 섬광
     // 강철의 의지(W 재시전): 평타로 실제 입힌 피해(방어력 적용 후)의 일부만큼 흡혈.
     // 버그 수정: 예전엔 이 처리가 패시브(질풍격) 횟수가 남아 있을 때만 실행되는 위치에 있어,
     // 패시브가 없으면 W2 흡혈이 전혀 적용되지 않았다.
@@ -27152,6 +27161,7 @@ CharacterController.prototype._leesinCastQ = function(mouseWorldPoint, free) {
           const base = skillVal(q.damageByLevel, lvl) + q.bonusAdRatio * this._getBonusAD();
           const max = skillVal(q.maxDamageByLevel, lvl) + q.maxBonusAdRatio * this._getBonusAD();
           applyDamage(target, { rawDamage: base + (max - base) * lostPercent, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 });
+          _leLolPlay(this, 'Leesin_Base_Q2_Tar', 'fixed', { position: _leHitPos(target) }); // 174차: 주황·노란 폭발
           debugSkillHit('Lee Sin Q (공명의 일격)', target, { lostPercent: Math.round(lostPercent * 100) });
         },
       });
@@ -27188,6 +27198,7 @@ CharacterController.prototype._leesinCastQ = function(mouseWorldPoint, free) {
       onHit: (hitUnit) => {
         // 이미 발사된 음파는 리 신이 다른 행동을 해도 독립적으로 맞는다.
         if (this.championId !== 'leesin' || !hitUnit || hitUnit.hp <= 0 || hitUnit.destroyed || hitUnit.isDead) return;
+        _leLolPlay(this, 'LeeSin_Base_Q_tar', 'fixed', { position: _leHitPos(hitUnit) }); // 174차
         const dmg = skillVal(q.damageByLevel, lvl) + q.bonusAdRatio * this._getBonusAD();
         applyDamage(hitUnit, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 });
         if (hitUnit.hp > 0) {
@@ -27198,7 +27209,8 @@ CharacterController.prototype._leesinCastQ = function(mouseWorldPoint, free) {
         }
       },
     });
-    vfx.spawn('q', origin, dir, { projectile: true, range: rangeWorld, speed: speedWorld, follow: qProj });
+    // 174차: 청록 음파 구슬이 실제 투사체를 따라간다
+    if (!_leLolPlay(this, 'LeeSin_Base_Q_mis_01', 'proj', { proj: qProj, dir })) vfx.spawn('q', origin, dir, { projectile: true, range: rangeWorld, speed: speedWorld, follow: qProj });
     } });
   
 };
@@ -27239,7 +27251,7 @@ CharacterController.prototype._leesinCastW = function(free, mouseWorldPoint = nu
     if (!ally && !ward && !selfPick) { showSkillToast('W - 아군·와드·자신을 지정해야 합니다'); return; }
     if (!free && this.mp < w.energy1) { debugSkillMiss('Lee Sin W', '기력 부족'); return; }
     if (!free) { this.mp -= w.energy1; this.cooldowns.W = abilityHasteCooldown(this, w.cooldown); updateBars(this); }
-    vfx.spawn('w', this.root.position.clone());
+    if (!_leLolOn()) vfx.spawn('w', this.root.position.clone()); // 174차: 원작 형식이면 보호막 거품·돌진 고리가 대신한다
     this._leesinOnSkillUsed();
     this._leesin.wMarkReadyUntil = now + w.markDuration * 1000;
     // 방호 - 지정한 아군 챔피언(사거리 700 안)에게 돌진해 둘 다 보호막, 와드면 와드로 돌진해 자기 보호막,
@@ -27247,6 +27259,7 @@ CharacterController.prototype._leesinCastW = function(free, mouseWorldPoint = nu
     const lvl = Math.max(1, this.skillLevels.W || 1);
     const amount = skillVal(w.shieldByLevel, lvl) + (w.shieldApRatio || 0) * (this.stats.abilityPower || 0);
     const dashTarget = ally ? getWorldPosition(ally) : (ward ? ward.position : null);
+    this._leesin.wAlly = ally || null; // 174차: 아군 보호막 거품
     let wDashSec = 0;
     if (dashTarget) {
       const to = dashTarget.clone();
@@ -27259,7 +27272,8 @@ CharacterController.prototype._leesinCastW = function(free, mouseWorldPoint = nu
         wDashSec = Math.max(0.05, getHorizontalDistance(to, this.root.position) / this._leesinDashSpeedWorld());
         this._dashState = { from: this.root.position.clone(), to, duration: wDashSec, elapsed: 0, faceDir: dir.clone() };
       }
-      if (ally && typeof shieldAlly === 'function') shieldAlly(this, ally, amount, w.shieldDuration);
+      if (ally && typeof shieldAlly === 'function') shieldAlly(this, ally, amount, w.shieldDuration, { id: 'leesinW' }); // 174차: 이름표 - 보호막이 남은 동안 거품을 그린다
+      _leLolPlay(this, 'LeeSin_Base_W_Dash_ToAlly', 'fixed', { position: this.root.position.clone() }); // 174차: 출발 자리 바닥 고리
     }
     // 아군에게 돌진하면 돌진 시간(0.35초) 동안 행동을 잡고, 자기 시전은 시전 시간이
     // 없으므로 행동을 잡지 않는다(평타/이동 중이면 모션도 끼워 넣지 않음).
@@ -27349,7 +27363,10 @@ CharacterController.prototype._leesinCastE = function(free) {
       // 원작: 35~75% 둔화가 4초에 걸쳐 점점 약해진다(decayLinear - 노틸러스 E와 같은 방식).
       const e2R = e.cripple2Radius ? lolRangeToWorld(e.cripple2Radius) : Infinity;
       for (const unit of this._leesin.eMarkHits) {
-        if (unit.hp > 0 && getHorizontalDistance(getWorldPosition(unit), this.root.position) <= e2R + getCollisionRadius(unit)) applyStatus(unit, { id: 'leesinE_slow', type: 'SLOW', duration: e.slowDuration, value: skillVal(e.slowPercentByLevel, lvl) / 100, decayLinear: true, source: this });
+        if (unit.hp > 0 && getHorizontalDistance(getWorldPosition(unit), this.root.position) <= e2R + getCollisionRadius(unit)) {
+          applyStatus(unit, { id: 'leesinE_slow', type: 'SLOW', duration: e.slowDuration, value: skillVal(e.slowPercentByLevel, lvl) / 100, decayLinear: true, source: this });
+          this._leesinStatusFx('LeeSin_Base_E_Debuff_Cas', unit, 'leesinE_slow'); // 174차: 둔화 동안 발밑 불꽃
+        }
       }
       this._leesinPlayInstantRecastClip(['Spell3_b_idle.ASU_LeeSin.anm'], ['Spell3_b_moving.ASU_LeeSin.anm']);
       this._leesinOnSkillUsed();
@@ -27366,15 +27383,21 @@ CharacterController.prototype._leesinCastE = function(free) {
     // 버그 수정: 폭풍 판정도 시전 시간(0.25초)이 끝날 때 발생(예전엔 즉시).
     this._leesinPlayCast({ actionKey: 'leesinE', clips: ['Spell3'], lockSec: e.castTimeSec || 0.25, state: STATE.E_CAST, exitIdle: ['Spell3_ToIdle'], onRelease: () => {
       const now = performance.now();
+    // 174차: 원작 형식 - 왼손 앞 폭발 + 땅에 퍼지는 금빛 충격(원작 애니메이션 이벤트 Spell3의 두 이펙트를 판정 순간에)
+    if (_leLolPlay(this, 'LeeSin_Base_E_cas', 'fixed', { position: this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)).addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion), BASE_UNIT * 0.35) })) {
+      _leLolPlay(this, 'LeeSin_Base_E_AOE_Explosion', 'fixed', { position: this.root.position.clone() });
+    } else {
     vfx.spawn('e', this.root.position.clone());
     // 26차: 판정 반경(e.range)만큼 퍼지는 지면 충격파로 E 범위를 보여 준다.
     if (typeof vfx.groundShockwave === 'function') vfx.groundShockwave(this.root.position, lolRangeToWorld(e.range), 0xffc04d, 0.45);
+    }
     const hits = findEnemiesInRadius(this.root.position, e.range);
     if (hits.length) {
       const lvl = Math.max(1, this.skillLevels.E || 1);
       for (const h of hits) {
         const dmg = skillVal(e.damageByLevel, lvl) + e.adRatio * this.stats.attackDamage;
         applyDamage(h.unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
+        _leLolPlay(this, 'LeeSin_Base_E_AOE_Tar', 'fixed', { position: _leHitPos(h.unit) }); // 174차
       }
       this._leesin.eMarkHits = hits.map((h) => h.unit);
       this._leesin.eMarkExpiresAt = now + e.markDuration * 1000;
@@ -27411,7 +27434,12 @@ CharacterController.prototype._leesinCastR = function(free) {
 // collisionBonusHpRatioByLevel 데이터만 있고 충돌 판정이 아예 없었다.
 CharacterController.prototype._leesinRKick = function(target, dmg, lvl) {
     const r = this._champData().R;
-    vfx.spawn('r', this.root.position.clone());
+    // 174차: 원작 형식 - 불꽃 발차기, 대상 폭발, 날아가는 동안 불덩이
+    const kickDir = new THREE.Vector3().subVectors(target.mesh.position, this.root.position).setY(0);
+    if (_leLolPlay(this, 'LeeSin_Base_R_kick_cas', 'fixed', { position: this.root.position.clone(), dir: kickDir })) {
+      _leLolPlay(this, 'LeeSin_Base_R_unit_impact', 'fixed', { position: _leHitPos(target) });
+      _leLolPlay(this, 'LeeSin_Base_R_self_mis', 'unit', { unit: target, key: 'rFly', stopAfter: r.knockbackSec || 0.8 });
+    } else vfx.spawn('r', this.root.position.clone());
     applyDamage(target, { isUltimate: true, rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 });
     applyStatus(target, { id: 'leesinR_air', type: 'KNOCKUP', duration: r.airborneDuration, value: 1 });
     const from = target.mesh.position.clone();
@@ -27438,6 +27466,7 @@ CharacterController.prototype._leesinRKick = function(target, dmg, lvl) {
         if (u.hp <= 0) return;
         applyDamage(u, { isUltimate: true, rawDamage: collideDmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 });
         applyStatus(u, { id: 'leesinR_collide_air', type: 'KNOCKUP', duration: r.collisionAirborneSec || 1, value: 1 });
+        _leLolPlay(this, 'LeeSin_Base_R_impact', 'fixed', { position: _leHitPos(u) }); // 174차
         debugSkillHit('Lee Sin R (충돌)', u, { dmg: Math.round(collideDmg) });
       }, (along / Math.max(1e-6, pullDist)) * (r.knockbackSec || 0.8) * 1000);
       // _actionTimers에 넣지 않는다 - 리 신이 곧바로 다른 행동을 시작해도(그때
@@ -27467,6 +27496,181 @@ function leesinOmnivampOnDamage(source, target, dealt, result) {
   source.hp = Math.min(source.maxHp, source.hp + dealt * st.value * eff * (typeof getHealReceivedMultiplier === 'function' ? getHealReceivedMultiplier(source) : 1));
   if (typeof updateBars === 'function') updateBars(source);
 }
+
+
+/* ---------------------------------------------------------------
+   174차: 원작 형식 이펙트 - 상태에 딸린 이펙트(켜고 끄기)
+   --------------------------------------------------------------- */
+// 대상의 상태(statusId)가 남은 동안 이펙트를 켠다 - 풀리거나(정화 포함) 대상이 죽으면 끈다. 대상마다 하나.
+CharacterController.prototype._leesinStatusFx = function(name, unit, statusId) {
+  const m = this._leesinFx || (this._leesinFx = new Map());
+  const k = name + '|' + (unit.uid || entityIdSafe(unit));
+  if (m.has(k)) return;
+  const key = 'st' + (this._leesinFxSeq = (this._leesinFxSeq || 0) + 1);
+  if (_leLolPlay(this, name, 'unit', { unit, key })) m.set(k, { key, unit, test: () => unit.hp > 0 && !!getStatus(unit, statusId) });
+};
+// 조건(test)이 참인 동안 켜 두는 이펙트 - 이름표 k가 같으면 한 번만
+CharacterController.prototype._leesinWhileFx = function(k, name, at, opts, test) {
+  const m = this._leesinFx || (this._leesinFx = new Map());
+  if (m.has(k)) return;
+  const key = 'wh' + (this._leesinFxSeq = (this._leesinFxSeq || 0) + 1);
+  if (_leLolPlay(this, name, at, Object.assign({}, opts, { key }))) m.set(k, { key, unit: opts.unit || this, test });
+};
+function entityIdSafe(u) { if (!u._leeFxId) u._leeFxId = 'u' + (entityIdSafe.n = (entityIdSafe.n || 0) + 1); return u._leeFxId; }
+CharacterController.prototype._leesinLolStopAll = function() {
+  _leLolStop(this, 'rFly', true);
+  if (this._leesinFx) { for (const f of this._leesinFx.values()) _leLolStop(this, f.key, true); this._leesinFx.clear(); }
+};
+CharacterController.prototype._leesinUpdate = function() {
+  if (this.championId !== 'leesin' || !this._leesin || !_leLolOn()) return;
+  const L = this._leesin, now = performance.now(), alive = this.hp > 0;
+  // 패시브(질풍격): 강화 평타가 남은 동안 두 손이 청록으로 빛난다(원작 P_buf_L은 손 전체 빛까지 - 붙은 메시)
+  const passiveOn = () => this.hp > 0 && L.passiveHitsLeft > 0 && !!getStatus(this, 'leesinPassive_as');
+  if (alive && passiveOn()) {
+    this._leesinWhileFx('pL', 'LeeSin_Base_P_buf_L', 'bone', { bone: 'L_Hand', attachModel: true }, passiveOn);
+    this._leesinWhileFx('pR', 'LeeSin_Base_P_buf_R', 'bone', { bone: 'R_Hand' }, passiveOn);
+  }
+  // Q 표식: 대상 발밑 고리·머리 위 문양과 노란 눈 - 표식이 사라지거나 공명의 일격을 쓰면 끈다
+  const qt = L.qMarkTarget;
+  if (qt && qt.hp > 0 && now < L.qMarkExpiresAt) {
+    const qOn = () => L.qMarkTarget === qt && qt.hp > 0 && performance.now() < L.qMarkExpiresAt;
+    this._leesinWhileFx('qMark|' + entityIdSafe(qt), 'LeeSin_Base_Q_tar_indicator', 'unit', { unit: qt }, qOn);
+    this._leesinWhileFx('qEye|' + entityIdSafe(qt), 'LeeSin_Base_Q_SonicWave_tar_Watched_01', 'unit', { unit: qt }, qOn);
+  }
+  // E 폭풍에 맞아 드러난 적: 머리 위 노란 눈(무력화를 쓰거나 표식 시간이 끝나면 끈다)
+  if (L.eMarkHits && L.eMarkHits.length && now < L.eMarkExpiresAt) {
+    for (const u of L.eMarkHits) {
+      if (!u || !(u.hp > 0)) continue;
+      this._leesinWhileFx('eEye|' + entityIdSafe(u), 'LeeSin_Base_E_Debuff_onEnemy', 'unit', { unit: u }, () => u.hp > 0 && L.eMarkHits.includes(u) && performance.now() < L.eMarkExpiresAt);
+    }
+  }
+  // W: 보호막이 남은 동안 거품(리 신·아군), 강철의 의지 동안 발밑 주황 고리
+  if (alive && getShieldById(this, 'leesinW') > 0) this._leesinWhileFx('wSelf', 'LeeSin_Base_W_Shield', 'unit', {}, () => this.hp > 0 && getShieldById(this, 'leesinW') > 0);
+  if (L.wAlly && L.wAlly.hp > 0 && getShieldById(L.wAlly, 'leesinW') > 0) {
+    const a = L.wAlly;
+    this._leesinWhileFx('wAlly|' + entityIdSafe(a), 'LeeSin_Base_W_Shield', 'unit', { unit: a }, () => a.hp > 0 && getShieldById(a, 'leesinW') > 0);
+  }
+  if (alive && getStatus(this, 'leesinW_vamp')) this._leesinWhileFx('wIron', 'LeeSin_Base_W_ironWill_armor', 'unit', {}, () => this.hp > 0 && !!getStatus(this, 'leesinW_vamp'));
+  // 돌진 꼬리: 공명의 일격(청록)·방호(청록) 돌진 동안
+  const dashKey = this._dashState && (this.currentActionKey === 'leesinQ2' ? 'q' : this.currentActionKey === 'leesinW' ? 'w' : null);
+  if (dashKey) this._leesinWhileFx('dash' + dashKey, dashKey === 'q' ? 'LeeSin_Base_Q_Dash_Trail' : 'LeeSin_Base_W_Dash_ToAlly_Trail', 'unit', {}, () => !!this._dashState && this.hp > 0);
+  // 조건이 끝난 이펙트를 끈다
+  if (this._leesinFx) for (const [k, f] of this._leesinFx) {
+    if (f.test()) continue;
+    _leLolStop(this, f.key); this._leesinFx.delete(k);
+  }
+};
+
+/* ===== src/champions/leesin_lol_vfx.js ===== */
+/* leesin_lol_vfx.js — 174차: 리 신 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(애쉬·노틸러스와 같은 구조)
+ * 데이터: assets/lolvfx/data/leesin_skin0.json (tools/leesin_vfx_authored.py)
+ *   - 원작 정의는 패시브 손 빛(P_buf_L) 하나만 공개돼, 나머지는 원작 이름표·텍스처·애니메이션 이벤트에 공식 스킬 영상을 보고 손으로 쓴 에미터를 붙였다.
+ *   - 평타 적중(치명타), 패시브 손 빛, Q 음파·적중·표식·돌진·공명의 일격, W 보호막·돌진·강철의 의지, E 폭풍·드러난 적·무력화, R 발차기·날아가는 대상·충돌.
+ * 온라인: leeLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다.
+ * 데이터를 못 읽으면 예전 단순 이펙트가 그대로 나온다.
+ */
+const LEE_LOL_VFX_URL = 'assets/lolvfx/data/leesin_skin0.json';
+const leeLolVfx = { state: 'idle', promise: null, events: {} };
+function leeLolVfxActive() { return leeLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function leeLolVfxLoad() {
+  if (leeLolVfx.promise) return leeLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  leeLolVfx.state = 'loading';
+  leeLolVfx.promise = fetch(LEE_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    leeLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    leeLolVfx.state = 'ready';
+    console.log('[LeeSin VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { leeLolVfx.state = 'failed'; console.warn('[LeeSin VFX] 이펙트 정의를 못 읽어 단순 이펙트를 쓴다:', err && err.message); return false; });
+  return leeLolVfx.promise;
+}
+function leeLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._leeLolBones || (c._leeLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _leeLolZ = new THREE.Vector3(0, 0, 1);
+function _leeLolDirQuat(dir, fallback) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  return d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_leeLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+}
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 리 신을 따라감) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑) | 'proj'(투사체를 따라감)
+//   | 'fixed'(opts.position·opts.dir)
+//   | 'path'(opts.position에서 opts.dir로 opts.length까지: 속도 opts.speed(월드/초), 또는 opts.steps(초마다 바뀌는 속도 - R)
+function leeLolFx(c, name, at = 'unit', opts = {}) {
+  if (!leeLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._leeEnd) { sys._leeEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : leeLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false; // 수풀·전장의 안개로 리 신이 안 보이면 손 빛도 그리지 않는다
+      if (opts.attachModel) attachModel = c.model || null; // 원작 P_buf_L의 손 전체 빛(붙은 메시)
+    } else if (at === 'proj') { // 투사체가 끝나면 이펙트도 멈춘다
+      const pr = opts.proj, q = _leeLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      let seen = false;
+      attach = () => {
+        const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
+        if (p) {
+          if (seen && !opts.dir) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_leeLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 화살은 날아가는 쪽을 본다
+          prev.copy(p); last.copy(p); seen = true;
+        } else if (seen) end();
+        return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
+      };
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _leeLolDirQuat(opts.dir, c.root.quaternion), d = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), steps = opts.steps || null;
+      const v = opts.speed || lolRangeToWorld(1500);
+      const dist = (t) => { // 지난 거리(월드): steps면 1초마다 다음 속도
+        if (!steps || !steps.length) return v * t;
+        let s = 0, k = 0;
+        while (t > 0) { const dt = Math.min(1, t); s += steps[Math.min(steps.length - 1, k)] * dt; t -= dt; k++; }
+        return s;
+      };
+      attach = () => { const s = dist((performance.now() - t0) / 1000); if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _leeLolDirQuat(opts.dir, c.root.quaternion);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(false), opts.stopAfter * 1000);
+    if (s && opts.key) { const m = c._leeLolKeyed || (c._leeLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[LeeSin VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const leeLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!leeLolVfxActive()) { leeLolVfxLoad().then((ok) => { if (ok) leeLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return leeLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._leeLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 이펙트는 건너뛴다)
+function leeLolPlay(c, name, at, opts) {
+  leeLolVfxLoad();
+  if (!leeLolVfxActive()) return false;
+  return !!leeLolFxNet.play(c, name, at, opts || {});
+}
+function leeLolStop(c, key, hard) { if (leeLolVfxActive() && c && c._leeLolKeyed && c._leeLolKeyed[key]) leeLolFxNet.stop(c, key, !!hard); }
+// 원작 애니메이션 이벤트(Spell3의 E_cas·E_AOE_Explosion, Spell4의 R_kick_cas)는 스킬 코드(leesin.js)가 판정 순간에 직접 낸다.
+if (typeof window !== 'undefined') { window.leeLolVfxActive = leeLolVfxActive; window.leeLolVfxLoad = leeLolVfxLoad; window.leeLolFx = leeLolFx; } // 점검 도구용
 
 /* ===== src/champions/mordekaiser.js ===== */
 // 164차: 원작 형식 이펙트(mordekaiser_lol_vfx.js) - 읽혔으면 true, 못 읽었으면 예전 단순 이펙트를 그린다
@@ -50441,8 +50645,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();
