@@ -49,7 +49,7 @@ for (const [n, e] of [['freeze', 'Ground'], ['R_tar', 'Ground']]) assert(/common
 // 스킬 코드
 assert(/_asLolProjectile\(this, fp, 'Ashe_Base_Q_mis'\)/.test(src) && /_asLolProjectile\(this, wp, 'Ashe_Base_W_mis', adir\)/.test(src), 'Q 다발·W 화살은 실제 투사체를 따라간다');
 assert(/'Ashe_Base_E_mis', 'path'[\s\S]{0,200}key: 'eMis'/.test(src) && /'Ashe_Base_E_tar_linger', 'fixed', \{[^}]*stopAfter: e\.visionDurationSec/.test(src), 'E 매는 같은 속도로 날고, 시야 동안 빛기둥이 남는다');
-assert(/'Ashe_Base_R_mis', 'path'[\s\S]{0,200}steps: t\.speedSteps/.test(src) && /_asLolStop\(this, 'rMis'\)/.test(src), 'R은 같은 계단식 속도로 날고 맞으면 끈다');
+assert(/'Ashe_Base_R_mis', 'path'[\s\S]{0,200}steps: t\.speedSteps/.test(src) && /_asLolStop\(this, 'rMis', true\)/.test(src), 'R은 같은 계단식 속도로 날고 맞으면 끈다');
 assert(/if \(!travel\.lol && travel\.vfxAccum >= 0\.05\)/.test(src), 'R: 원작 형식 이펙트면 예전 점 이펙트를 내지 않는다');
 assert(/_asheFreezeFx/.test(src) && /getStatus\(t, 'asheFrostShot'\) \|\| getStatus\(t, 'asheFrostShotCrit'\)/.test(src), '서리 안개는 둔화에 딸려 있다(풀리면 끈다)');
 assert(/'Ashe_Base_Q_ready', 'bone'/.test(src) && /_asLolStop\(this, 'qReady'\)/.test(src), 'Q 4중첩일 때만 활이 빛난다');
@@ -67,4 +67,8 @@ const man = read('src/build_manifest.json');
 assert(man.indexOf('src/champions/ashe_lol_vfx.js') > man.indexOf('src/champions/ashe.js'), '빌드 목록에 ashe_lol_vfx.js(ashe.js 뒤)');
 const net = read('src/net/net_session.js');
 assert(/\['asheLolFxNet', 'play'\], \['asheLolFxNet', 'stop'\]/.test(net) && /asheLolFxNet: typeof asheLolFxNet/.test(net), '온라인 복제(asheLolFxNet.play/stop)');
+// 173차 검토
+const rb = emOf('R_mis', 'Body');
+assert(rb.EmitterPosition && rb.EmitterPosition.constantValue[2] + rb.birthScale0.constantValue[1] <= 60, 'R 수정화살 화살촉 끝이 판정 위치 근처(맞을 때 대상에 파고들지 않게)');
+assert(/_asLolStop\(this, 'rMis', true\)/.test(src), 'R이 맞는 순간 화살을 바로 지운다');
 console.log(`\n${pass} passed`);

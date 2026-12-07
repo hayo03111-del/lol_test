@@ -85,7 +85,7 @@ def trail(name, texture, rgb, size, cutoff, life=0.22, a=0.9, rate=60):
               color=COL([(0, rgb + [a]), (1, rgb + [0])]))
 
 
-def arrow(name, hw, length, rgb=WHITE, a=1.0, pos=None):
+def arrow(name, hw, length, rgb=WHITE, a=1.0, pos=None):  # pos: 판 가운데(진행 방향 +Z)
     """화살 한 대(원작 AA_ArrowText의 왼쪽 반 - 긴 얼음 화살). 진행 방향으로 눕힌 판."""
     k = dict(prim='quad', life=5, size=[hw, length, hw], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.03,
              frames=(2, 1, 1, 0), start=0, color=hold(rgb, a))
@@ -206,9 +206,10 @@ def build():
     # ---------- R 마법의 수정화살 ----------
     # 화살(공식 R1 영상): 큰 얼음 수정 화살 - 날카로운 화살촉, 수정 몸통, 푸른 빛과 긴 서리 꼬리
     add('Ashe_Base_R_mis', [
-        em('Glow', 'Ashe_Base_BA_Glow', life=5, size=[150] * 3, bind=1, linger=0.05, color=hold(BLUE, 0.7)),
-        arrow('Body', 46, 200, ICE_W),
-        em('Head', 'Ashe_R_Shape', prim='quad', life=5, size=[44, 60, 44], nonuniform=True, rot=[90, 0, 0], local=True, pos=[0, 0, 150], bind=1, linger=0.05,
+        # 판정 위치 = 화살촉 끝(예전엔 몸통 가운데라 맞을 때 화살이 대상에 200만큼 파고들어 보였다)
+        em('Glow', 'Ashe_Base_BA_Glow', life=5, size=[150] * 3, pos=[0, 0, -120], bind=1, linger=0.05, color=hold(BLUE, 0.7)),
+        arrow('Body', 46, 200, ICE_W, pos=[0, 0, -170]),
+        em('Head', 'Ashe_R_Shape', prim='quad', life=5, size=[44, 60, 44], nonuniform=True, rot=[90, 0, 0], local=True, pos=[0, 0, -15], bind=1, linger=0.05,
            frames=(2, 1, 1, 0), start=0, color=hold(WHITE, 0.9)),
         trail('Frost', 'Common_Mist_Trail', ICE, 70, 700, life=0.5, a=0.8),
         trail('Ice', 'Ashe_R_Ice_Trail', BLUE, 34, 500, life=0.35, a=0.8),

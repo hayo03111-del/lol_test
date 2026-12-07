@@ -32526,7 +32526,7 @@ CharacterController.prototype._asheResolveRHit = function(primary, travel) {
 
   applyDamage(primary, { isUltimate: true, rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
   applyStatus(primary, { id: 'asheR_stun', type: 'STUN', duration: stunSec, value: 0, source: this });
-  _asLolStop(this, 'rMis');
+  _asLolStop(this, 'rMis', true); // 맞는 순간 화살을 바로 지운다(부드럽게 끄면 잠깐 허공에 남아 보였다)
   if (!_asLolPlay(this, 'Ashe_Base_R_tar', 'fixed', { position: _asHitPos(primary) })) vfx.spawn('hit', getWorldPosition(primary)?.clone() || primary.mesh.position.clone(), undefined, { color: 0x9fd7ff }); // 172차
   debugSkillHit('Ashe R (마법의 수정화살 - 주 대상)', primary, { stunSec: stunSec.toFixed(2), lolDistance: lolDistance.toFixed(0) });
 
