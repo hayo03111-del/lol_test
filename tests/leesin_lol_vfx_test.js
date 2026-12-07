@@ -43,7 +43,7 @@ assert(/flametrail_big_erosion/i.test(emOf('LeeSin_Base_R_self_mis', 'Trail').te
 assert(/'LeeSin_Base_Q_mis_01', 'proj', \{ proj: qProj/.test(src), 'Q 음파는 실제 투사체를 따라간다');
 assert(/L\.qMarkTarget === qt[\s\S]{0,200}_leesinWhileFx\('qMark\|'/.test(src), 'Q 표식은 표식이 남은 동안만(공명의 일격을 쓰면 끈다)');
 assert(/L\.eMarkHits\.includes\(u\)/.test(src) && /_leesinStatusFx\('LeeSin_Base_E_Debuff_Cas', unit, 'leesinE_slow'\)/.test(src), 'E 눈은 표식 동안, 발밑 불꽃은 둔화 동안');
-assert(/getShieldById\(this, 'leesinW'\) > 0/.test(src) && /shieldAlly\(this, ally, amount, w\.shieldDuration, \{ id: 'leesinW' \}\)/.test(src), 'W 거품은 보호막이 남은 동안(리 신·아군)');
+assert(/getShieldById\(this, 'leesinW'\) > 0/.test(src) && /shieldAlly\(this, ally, amount, w\.shieldDuration, \{ id: 'leesinW_ally_' \+ entityIdSafe\(this\) \}\)/.test(src) && !/getShieldById\(a, 'leesinW'\)/.test(src), 'W 거품은 보호막이 남은 동안(리 신·아군)');
 assert(/getStatus\(this, 'leesinW_vamp'\)/.test(src) && /L\.passiveHitsLeft > 0 && !!getStatus\(this, 'leesinPassive_as'\)/.test(src), '강철의 의지 고리·패시브 손 빛은 상태에 딸려 있다');
 assert(/'LeeSin_Base_R_self_mis', 'unit', \{ unit: target, key: 'rFly', stopAfter: r\.knockbackSec/.test(src), 'R 불덩이는 날아가는 시간 동안 대상을 따라간다');
 assert(/this\._leesinOnBasicAttackHit\(target, !!isCritical\)/.test(read('src/core/controller_combat.js')), '평타 적중(치명타 구분)');
@@ -57,4 +57,5 @@ const man = read('src/build_manifest.json');
 assert(man.indexOf('src/champions/leesin_lol_vfx.js') > man.indexOf('src/champions/leesin.js'), '빌드 목록에 leesin_lol_vfx.js(leesin.js 뒤)');
 const net = read('src/net/net_session.js');
 assert(/\['leeLolFxNet', 'play'\], \['leeLolFxNet', 'stop'\]/.test(net) && /leeLolFxNet: typeof leeLolFxNet/.test(net), '온라인 복제(leeLolFxNet.play/stop)');
+assert(/if \(!_leLolOn\(\)\) \{ if \(typeof leeLolVfxLoad === 'function'\) leeLolVfxLoad\(\); return; \}/.test(src), '리 신이 나오면 이펙트 정의를 미리 읽는다');
 console.log(`\n${pass} passed`);
