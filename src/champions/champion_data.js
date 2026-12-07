@@ -1043,6 +1043,50 @@ const CHAMPION_DATA = {
       stunFirstSec: 1, stunOtherSec: 0.5, damageType: 'MAGICAL',
     },
   },
+  blitzcrank: {
+    displayName: '블리츠크랭크',
+    // 175차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/blitzcrank/blitzcrank.bin - 기본 능력치·스킬 DataValues·
+    // 재사용 대기시간·사거리·투사체 속도·폭·시전 시간)와 Data Dragon ko_KR(마나·설명). 위키는 이 작업 환경에서 열리지 않아 대조하지 못했다.
+    // 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다. "mLineWidth"는 반폭이라 폭은 두 배로 적었다.
+    // 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 600, hpGrowth: 109, hpRegen: 7.5, hpRegenGrowth: 0.75,
+      ad: 62, adGrowth: 3.5, attackSpeed: 0.625, attackSpeedRatio: 0.625, attackSpeedGrowthPercent: 1.13, // 공격력 성장 3.5는 게임 데이터(Data Dragon은 0으로 적혀 있다)
+      armor: 37, armorGrowth: 4.7, mr: 32, mrGrowth: 2.05,
+      range: 125, moveSpeed: 325, mana: 267, manaGrowth: 40, manaRegen: 8.5, manaRegenGrowth: 0.8,
+      windupPercent: 0.27, // 게임 데이터 mAttackDelayCastOffsetPercent -0.03 → 0.3 - 0.03
+    },
+    passive: {
+      name: '마나 보호막',
+      desc: '체력이 30% 아래로 떨어지면 현재 마나의 35%만큼 10초 동안 보호막을 얻는다(재사용 대기시간 90초).',
+      hpThreshold: 0.30, manaPercent: 0.35, shieldDurationSec: 10, cooldownSec: 90, // 게임 데이터 ManaBarrierIcon: HealthThreshold·ManaPercent·ShieldDuration·Cooldown
+    },
+    Q: {
+      name: '로켓 손', cooldown: [20, 19, 18, 17, 16], mana: 100,
+      range: 1079, missileSpeed: 1800, width: 140, castTimeSec: 0.25, // 항상 사거리 끝까지 간다(게임 데이터 mProjectTargetToCastRange), 오른손 뼈(R_hand)에서 출발
+      damageByLevel: [110, 160, 210, 260, 310], apRatio: 1.2, damageType: 'MAGICAL',
+      pullSpeed: 1800, // [추정] 끌어오는 속도 - 게임 데이터·설명에 없어 손이 날아가는 속도와 같게 두었다
+      returnSpeed: 1800, // [추정] 빗나간 손이 돌아오는 속도
+    },
+    W: {
+      name: '폭주', cooldown: 15, mana: 75, durationSec: 5,
+      moveSpeedPercentByLevel: [60, 65, 70, 75, 80], moveSpeedMinPercent: 10, moveSpeedDecaySec: 2.5, // 2.5초에 걸쳐 10%까지 줄고 남은 시간은 10%
+      attackSpeedPercentByLevel: [30, 40, 50, 60, 70],
+      endSlowPercent: 30, endSlowSec: 1.5,
+      // 게임 데이터에 PercentHealthDamage 0.01도 있지만 설명(Data Dragon)에 없는 효과라 넣지 않았다.
+    },
+    E: {
+      name: '강철 주먹', cooldown: [7, 6.5, 6, 5.5, 5], mana: 25,
+      totalAdRatio: 2.0, apRatio: 0.25, knockupSec: 1, damageType: 'PHYSICAL', // 평타 피해 = 총 공격력 200% + 주문력 25%(게임 데이터 TotalDamage)
+      durationSec: 5, // [추정] 강화가 유지되는 시간 - 게임 데이터·설명에 없다
+    },
+    R: {
+      name: '정전기장', cooldown: [60, 40, 20], mana: 100, castTimeSec: 0.25, radius: 600,
+      damageByLevel: [275, 400, 525], apRatio: 1.0, silenceSec: 0.5, damageType: 'MAGICAL', // 맞은 적의 보호막을 없앤다
+      passiveDamageByLevel: [50, 100, 150], passiveApRatioByLevel: [0.3, 0.4, 0.5], passiveMaxManaRatio: 0.02, passiveDelaySec: 1,
+      // 기본 지속 효과의 마나 계수: 게임 데이터 계산식(PassiveDamage)은 0.02인데 DataValue PassiveManaRatio는 0.05다 - 설명에 쓰이는 계산식 0.02를 따랐다.
+    },
+  },
   leesin: {
     displayName: '리 신',
     stats: {

@@ -52,6 +52,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._aatroxCastQ(m, f), W: (c, m, f) => c._aatroxCastW(m, f),
     E: (c, m, f) => c._aatroxCastE(m, f), R: (c, m, f) => c._aatroxCastR(m, f),
   },
+  blitzcrank: { // 175차
+    Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
+    E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
+  },
   ornn: { // 126차
     Q: (c, m, f) => c._ornnCastQ(m, f), W: (c, m, f) => c._ornnCastW(m, f),
     E: (c, m, f) => c._ornnCastE(m, f), R: (c, m, f) => c._ornnCastR(m, f),
@@ -423,6 +427,11 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     if (this.championId === 'ornn' && slot === 'R' && typeof ornnRRecastable === 'function' && ornnRRecastable(this)) {
       // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다(예전엔 E가 취소됐다).
       if ((this.currentActionKey && /^ornn[QWE]$/.test(this.currentActionKey)) || this._dashState) { this.pendingCast = { slot, mouseWorldPoint, at: performance.now() }; return; }
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
+    // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
+    if (this.championId === 'blitzcrank' && (slot === 'W' || slot === 'E')) {
       this._dispatchCast(slot, mouseWorldPoint, false);
       return;
     }

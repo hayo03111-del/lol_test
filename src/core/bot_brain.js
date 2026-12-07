@@ -151,7 +151,7 @@ function botPlanSkill(bot, slot, target, opts = {}) {
 //  암살자: 빈사 적에 더 끌리고(체력 가중치↑) 조금 더 멀리서도 들어간다.
 //  원거리·마법사: 일찍 물러난다(+5%p). 원거리 거리 유지(_kiteStep)는 평타 사거리로 따로 정해진다.
 const BOT_ROLE = {
-  nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank',
+  nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank', blitzcrank: 'tank', // 175차
   yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin',
   ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage',
 };

@@ -308,6 +308,16 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i], dashClip: 'Spell3_Dash', hitClip: 'Spell3_Hit' },
     R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i], chargeClip: 'Spell4_Charge', hitClip: 'Spell4_Hit' },
   },
+  // 175차: 블리츠크랭크.glb(18클립, 사용자 제공). 게임 데이터: Q Spell1(로켓 손), W Spell2, E 강화 평타 Spell3(PowerFistAttack), R Spell4.
+  blitzcrank: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run'],
+    attackAnimationNames: ['Attack1', 'Attack2'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i], empoweredAttackClips: ['Spell3'] },
+    R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
+  },
   rammus: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],
