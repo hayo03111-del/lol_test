@@ -254,9 +254,12 @@ def build():
     ind = [
         gquad('Blue', 'Nautilus_Base_W_Blue_Green_Light_01', 85, life=-1, bind=1, linger=0.15, color=hold(BLUE, 1.0)),
         gquad('Reticle', 'Nautilus_Base_R_Radar_Indicator_Test_12', 125, life=-1, bind=1, linger=0.15, scale=[(0, [1.5] * 3), (0.06, [1] * 3), (1, [1] * 3)],
-              color=hold(GREEN, 0.85)),
+              color=hold([0.7, 0.95, 0.8], 0.7)),  # 171차: 공식 R1 영상의 고리는 옅은 회록색
         gquad('Scan', 'Nautilus_Base_R_Radar_Scan_01', 120, life=-1, bind=1, linger=0.15, spin=[0, 0, 200], color=hold(GREEN, 0.35)),
-        em('Mark', 'Nautilus_Base_R_Radar_Flash_02', life=-1, size=[24] * 3, pos=[0, 260, 0], bind=1, linger=0.15, color=hold(GREEN, 1.0)),
+        # 171차: 머리 위 조준경을 또렷하게(공식 R1 영상 - 청록 십자 조준경이 잘 보인다)
+        em('Mark', 'Nautilus_Base_R_Radar_Indicator_Test_13', life=-1, size=[38] * 3, pos=[0, 260, 0], bind=1, linger=0.15, rot=[0, 0, 45],
+           color=hold([0.45, 1.0, 0.8], 1.0)),
+        em('MarkGlow', 'Nautilus_Base_R_Radar_Flash_02', life=-1, size=[30] * 3, pos=[0, 260, 0], bind=1, linger=0.15, color=hold(GREEN, 0.6)),
     ]
     for n in ('R_target_indicator', 'R_target_indicator_enemy', 'R_target_indicator_Start', 'R_target_indicator_Start_enemy'):
         add('Nautilus_Base_' + n, ind)
@@ -281,8 +284,8 @@ def build():
         gquad('Crater', 'Nautilus_Base_E_Ground_Hole2', 150, blend=1, life=1.8, scale=[(0, [0.5] * 3), (0.1, [1] * 3), (1, [1.05] * 3)],
               color=COL([(0, [1, 1, 1, 0]), (0.05, [1, 1, 1, 0.95]), (0.7, [1, 1, 1, 0.75]), (1, [1, 1, 1, 0])])),
         gquad('Ring', 'Nautilus_Base_R_GreenRing', 150, life=0.8, scale=[(0, [0.5] * 3), (1, [1.2] * 3)], color=fade(GREEN, 0.8, 0.05, 0.4)),
-        em('Ball', 'Nautilus_Base_R_Impact_Flash', life=0.55, size=[210] * 3, pos=[0, 60, 0], scale=[(0, [0.5] * 3), (0.2, [1] * 3), (1, [1.1] * 3)], color=flash(GREEN, 1.0)),
-        em('Core', 'Nautilus_Base_W_Sharp_Flash_12', life=0.3, size=[160] * 3, pos=[0, 60, 0], color=flash(WHITE)),
+        em('Ball', 'Nautilus_Base_R_Impact_Flash', life=0.55, size=[210] * 3, pos=[0, 60, 0], scale=[(0, [0.5] * 3), (0.2, [1] * 3), (1, [1.1] * 3)], color=flash(TEAL_W, 1.0)),  # 171차: 공식은 밝은 청록·흰 빛 덩어리
+        em('Core', 'Nautilus_Base_W_Sharp_Flash_12', life=0.35, size=[200] * 3, pos=[0, 60, 0], color=flash(WHITE)),
         geyser('Spike', 260, 40, life=1.1, rgb=WHITE, a=0.85),
         em('Smoke', 'Nautilus_Base_R_BurstSmoke', rate=6, life=1.0, size=[70] * 3, sphere=60, pos=[0, 40, 0], vel=[90, 60, 0], drag=[2, 2, 2],
            scale=[(0, [0.6] * 3), (1, [1.6] * 3)], blend=1, color=fade(DUST, 0.55, 0.1, 0.4)),
@@ -314,6 +317,11 @@ def main(skin_path, anim_path, out_path):
     # Q_mis의 초록 바닥 빛(GroundLight·Temp_GroundGlow·OverlayGlow·ground1)은 이 엔진에서 바닥에 눕지 않고 세로 판으로 서서 그려진다.
     #   공식 Q1 영상에서도 닻이 날아가는 동안 초록 빛은 보이지 않아 뺀다(원작은 바닥 장식 층 - navmesh 가림).
     drop['Nautilus_Base_Q_mis'] |= {'GroundLight', 'Temp_GroundGlow', 'Temp_GroundGlow1', 'OverlayGlow', 'ground1'}
+    # 171차 검토(공식 Q1 영상과 비교): 날아가는 닻 둘레의 청록 물보라 덩어리(Flecks·Flecks1 - 알파 섞기 판 15장이 겹친다)는 공식 영상에 없다.
+    #   대상에 박힌 닻줄의 흙먼지(dust_01 - 땅높이에서 생기는 지름 70~126 판 약 20장)는 땅에 아래쪽이 잘려 회색 네모로 보였다.
+    #   흙먼지는 손으로 쓴 Q_Impact·Q_DustTrail_01(작은 흙덩이·옅은 먼지)이 맡는다.
+    drop['Nautilus_Base_Q_mis'] |= {'Flecks', 'Flecks1'}
+    drop['Nautilus_Base_Q_mis_tar'] |= {'dust_01'}
     for v in data['vfx'].values():
         if not isinstance(v, dict) or v.get('__type') != 'VfxSystemDefinitionData':
             continue

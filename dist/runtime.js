@@ -30935,6 +30935,24 @@ CharacterController.prototype._asheUpdate = function(dt) {
 const _nautLolPlay = (c, name, at, opts) => typeof nautLolPlay === 'function' && nautLolPlay(c, name, at, opts);
 const _nautLolOn = () => typeof nautLolVfxActive === 'function' && nautLolVfxActive();
 const _nautLolStop = (c, key, hard) => { if (typeof nautLolStop === 'function') nautLolStop(c, key, hard); };
+// 171차: 상태 이상에 딸린 이펙트(패시브 속박 조준경·E 둔화 물방울) - 정화 등으로 상태가 일찍 풀리거나 대상이 죽으면 바로 끈다
+//   (예전엔 원래 지속 시간이 끝날 때까지 남았다). 대상마다 따로 켜고 끄도록 이름표를 하나씩 붙인다.
+CharacterController.prototype._nautilusStatusFx = function(name, unit, statusId, sec) {
+  const key = 'st' + (this._nautStatusSeq = (this._nautStatusSeq || 0) + 1);
+  if (!_nautLolPlay(this, name, 'unit', { unit, key, stopAfter: sec })) return;
+  (this._nautStatusFx || (this._nautStatusFx = [])).push({ key, unit, statusId, until: performance.now() + sec * 1000 });
+};
+CharacterController.prototype._nautilusTickStatusFx = function() {
+  const list = this._nautStatusFx;
+  if (!list || !list.length) return;
+  const now = performance.now();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const f = list[i];
+    if (now >= f.until) { list.splice(i, 1); if (this._nautLolKeyed) delete this._nautLolKeyed[f.key]; continue; } // stopAfter가 끈다
+    if (f.unit.hp > 0 && getStatus(f.unit, f.statusId)) continue;
+    _nautLolStop(this, f.key); list.splice(i, 1);
+  }
+};
 // 끌 때까지 남는 이펙트를 모두 끈다(챔피언 교체·사망) - 손의 닻도 다시 보인다
 CharacterController.prototype._nautilusLolStopAll = function() {
   for (const k of ['wShield', 'wEye', 'qMis', 'qTar', 'qDust', 'qDustT', 'rInd', 'rHead']) _nautLolStop(this, k, true);
@@ -30979,7 +30997,7 @@ CharacterController.prototype._nautilusOnBasicAttackHit = function(target) {
     const rootSec = valueByBreakpoints(p.rootByLevel, lvl);
     applyStatus(target, { id: 'nautilusPassive_root', type: 'ROOT', duration: rootSec, value: 1, source: this });
     // 170차: 내려찍기 적중 + 속박 중 발밑 조준경 고리(공식 P1 영상)
-    if (_nautLolPlay(this, 'Nautilus_Base_P_imp_01', 'unit', { unit: target })) _nautLolPlay(this, 'Nautilus_Base_P_root_02', 'unit', { unit: target, stopAfter: rootSec });
+    if (_nautLolPlay(this, 'Nautilus_Base_P_imp_01', 'unit', { unit: target })) this._nautilusStatusFx('Nautilus_Base_P_root_02', target, 'nautilusPassive_root', rootSec);
     debugSkillHit('Nautilus 패시브(강력한 일격)', target);
   } else _nautLolPlay(this, 'Nautilus_Base_BA_tar_02', 'unit', { unit: target }); // 170차: 평타 적중
   if (this._nautilusWActive()) this._nautilusApplyWOnHit(target);
@@ -31282,8 +31300,9 @@ CharacterController.prototype._nautilusExplodeE = function(seq) {
     const mult = n === 0 ? 1 : (e.subsequentDamagePercent / 100);
     seq.hitCounts.set(unit, n + 1);
     applyDamage(unit, { rawDamage: base * mult, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
-    if (n === 0) { _nautLolPlay(this, 'Nautilus_Base_E_impact_unit_tar', 'unit', { unit }); _nautLolPlay(this, 'Nautilus_Base_E_tar_02', 'unit', { unit, stopAfter: e.slowDecaySec }); } // 170차
+    if (n === 0) { _nautLolPlay(this, 'Nautilus_Base_E_impact_unit_tar', 'unit', { unit }); } // 170차
     applyStatus(unit, { id: 'nautilusE_slow', type: 'SLOW', duration: e.slowDecaySec, value: skillVal(e.slowPercentByLevel, seq.lvl) / 100, decayLinear: true, source: this });
+    if (n === 0) this._nautilusStatusFx('Nautilus_Base_E_tar_02', unit, 'nautilusE_slow', e.slowDecaySec); // 171차: 둔화가 일찍 풀리면 물방울도 끈다(상태를 건 뒤에 켠다)
   }
   if (!hits.length) debugSkillMiss('Nautilus E(역류)', '범위 내 대상 없음');
 };
@@ -31421,6 +31440,7 @@ CharacterController.prototype._nautilusUpdate = function(dt) {
   }
   this._nautilusTickRTravel(dt);
   if (typeof nautLolVfxTick === 'function') nautLolVfxTick(this); // 170차: 애니메이션 이벤트(휘두름 궤적 등)
+  this._nautilusTickStatusFx(); // 171차
 };
 
 CharacterController.prototype._nautilusReset = function() {
@@ -31563,6 +31583,7 @@ function nautLolFx(c, name, at = 'unit', opts = {}) {
       const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : nautLolBone(c, opts.bone);
       attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
       attachModel = c.model || null;
+      visible = () => c.root.visible !== false; // 171차: 수풀·전장의 안개로 노틸러스가 안 보이면 눈빛·휘두름 궤적도 그리지 않는다
     } else if (at === 'path') {
       const start = (opts.position || c.root.position).clone(), q = _nautLolDirQuat(opts.dir, c.root.quaternion), d = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
       const v = opts.speed || lolRangeToWorld(2000), len = opts.length || lolRangeToWorld(1100), t0 = performance.now(), p = new THREE.Vector3();
@@ -31655,7 +31676,7 @@ const nautilusLolFxNet = {
     if (!nautLolVfxActive()) { nautLolVfxLoad().then((ok) => { if (ok) nautLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
     return nautLolFx(c, name, at, opts) ? true : null;
   },
-  stop(c, key, hard = false) { const m = c && c._nautLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); m[key] = null; },
+  stop(c, key, hard = false) { const m = c && c._nautLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
   anchor(c, hide) { if (c) nautLolHideHeldAnchor(c, !!hide); return true; },
 };
 // 원작 형식 이펙트를 냈으면 true(단순 이펙트는 건너뛴다)
