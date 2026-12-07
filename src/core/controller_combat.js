@@ -184,6 +184,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
     if (this.championId === 'aatrox') this._aatroxOnBasicAttackHit(target, overrideId); // 107차: 사신 태세
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
+    if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
     // 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상"과 동일).
     if (this.championId === 'ahri' && this._ahri) { this._ahri.lastAttackTarget = target; this._ahri.lastAttackAt = performance.now(); }
@@ -723,7 +724,8 @@ CharacterController.prototype._consumeAttackOverride = function(override, handHi
     // 채로 W가 허비된다 - 가렌 Q와 동일하게 소모를 HIT 확정 시점
     // (_consumeAttackOverrideOnConfirmedHit, 아래)으로 미룬다.
     const deferToConfirmedHit = (this.championId === 'garen' && overrideId === 'Q')
-      || (this.championId === 'darius' && overrideId === 'W');
+      || (this.championId === 'darius' && overrideId === 'W')
+      || (this.championId === 'blitzcrank' && overrideId === 'blitzE'); // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
     if (override.oneShot && !deferToConfirmedHit) {
       override.usesRemaining -= 1;
       if (override.usesRemaining <= 0) {
@@ -764,6 +766,7 @@ CharacterController.prototype._onStructureBasicAttackHit = function(target, over
     if (this.championId === 'sett' && typeof this._settOnBasicAttackHit === 'function') this._settOnBasicAttackHit(target, attackHand, applyFn);
     if (this.championId === 'masteryi' && hasStatus(this, 'MASTERYI_E') && typeof this._masteryiApplyWujuTrueDamage === 'function') this._masteryiApplyWujuTrueDamage(target, applyFn);
     if (this.championId === 'ezreal') this._ezrealDetonateMark(target, 'attack'); // 91차: 구조물의 W 표식도 평타로 터진다
+    if (this.championId === 'blitzcrank') this._blitzOnStructureHit(target, applyFn); // 175차: 강철 주먹은 구조물에도 추가 피해
     if (!overrideId) return;
     const cd = this._champData(); if (!cd) return;
     let bonus = 0;

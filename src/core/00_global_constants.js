@@ -125,6 +125,7 @@ const CHAMPION_UNIT_SIZE_LOL = {
   rammus:      { pathing: 35, selection: 120, skinScale: 1.5, verified: true },
   shen:        { gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
   gwen:        { gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
+  blitzcrank:  { gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
   ornn:        { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
   aatrox:      { gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
   lux:         { pathing: 35, selection: 100, skinScale: 1.5, verified: true }, // 47차: LeagueSandbox Lux.json SkinScale 1.5(기본 1.0이라 작아 보였다)

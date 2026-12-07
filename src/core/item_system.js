@@ -238,6 +238,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   renekton: ['W'], sett: ['E', 'R'], varus: ['R'], yasuo: ['Q'], yone: ['Q', 'R'], rammus: ['Q', 'E', 'R'], lux: ['Q'], shen: ['E'],
   aatrox: ['Q', 'W'], // 107차: Q 강타 지점 공중에 뜸, W 끌어오기
   ornn: ['E', 'R'], // 126차: E 충격파 공중에 뜸, R 박치기한 정령 공중에 뜸
+  blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
 function abilityHasteCooldown(ctrl, baseCd, slot) {
   // itemDynamicAbilityHaste - 끝없는 갈망(기아)처럼 추가 공격력에 비례해

@@ -115,6 +115,10 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
+  blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' },
+  },
   ornn: { // 126차 - Q 균열 750×130, W 불꽃 500×175, E 돌진 650(폭 350), R 정령 2500 직선(재시전: 박치기 450)
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'line', range: (c, d) => d.length, width: (c, d) => d.width },

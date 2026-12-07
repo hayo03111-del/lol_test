@@ -340,7 +340,7 @@ CharacterController.prototype._leesinCastW = function(free, mouseWorldPoint = nu
         wDashSec = Math.max(0.05, getHorizontalDistance(to, this.root.position) / this._leesinDashSpeedWorld());
         this._dashState = { from: this.root.position.clone(), to, duration: wDashSec, elapsed: 0, faceDir: dir.clone() };
       }
-      if (ally && typeof shieldAlly === 'function') shieldAlly(this, ally, amount, w.shieldDuration, { id: 'leesinW_ally_' + entityIdSafe(this) }); // 175차: 시전자마다 다른 이름표(아군 리 신의 자기 보호막을 덮지 않게)
+      if (ally && typeof shieldAlly === 'function') shieldAlly(this, ally, amount, w.shieldDuration, { id: 'leesinW_ally_' + entityIdSafe(this) }); // 176차: 시전자마다 다른 이름표(아군 리 신의 자기 보호막을 덮지 않게)
       _leLolPlay(this, 'LeeSin_Base_W_Dash_ToAlly', 'fixed', { position: this.root.position.clone() }); // 174차: 출발 자리 바닥 고리
     }
     // 아군에게 돌진하면 돌진 시간(0.35초) 동안 행동을 잡고, 자기 시전은 시전 시간이
@@ -591,7 +591,7 @@ CharacterController.prototype._leesinLolStopAll = function() {
 };
 CharacterController.prototype._leesinUpdate = function() {
   if (this.championId !== 'leesin' || !this._leesin) return;
-  if (!_leLolOn()) { if (typeof leeLolVfxLoad === 'function') leeLolVfxLoad(); return; } // 175차: 리 신이 나오면 미리 읽어 첫 스킬부터 원작 형식으로
+  if (!_leLolOn()) { if (typeof leeLolVfxLoad === 'function') leeLolVfxLoad(); return; } // 176차: 리 신이 나오면 미리 읽어 첫 스킬부터 원작 형식으로
   const L = this._leesin, now = performance.now(), alive = this.hp > 0;
   // 패시브(질풍격): 강화 평타가 남은 동안 두 손이 청록으로 빛난다(원작 P_buf_L은 손 전체 빛까지 - 붙은 메시)
   const passiveOn = () => this.hp > 0 && L.passiveHitsLeft > 0 && !!getStatus(this, 'leesinPassive_as');

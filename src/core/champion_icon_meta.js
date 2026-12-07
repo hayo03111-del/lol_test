@@ -269,5 +269,16 @@ const CHAMPION_ICON_META = {
    "R": "대장장이 신의 부름"
   },
   "iconVariants": []
+ },
+ "blitzcrank": {
+  "passiveName": "마나 보호막",
+  "passiveDesc": "체력이 낮아지면 블리츠크랭크가 마나에 비례하여 보호막을 얻습니다.",
+  "spellNames": {
+   "Q": "로켓 손",
+   "W": "폭주",
+   "E": "강철 주먹",
+   "R": "정전기장"
+  },
+  "iconVariants": []
  }
 };

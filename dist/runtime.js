@@ -279,6 +279,7 @@ const CHAMPION_UNIT_SIZE_LOL = {
   rammus:      { pathing: 35, selection: 120, skinScale: 1.5, verified: true },
   shen:        { gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
   gwen:        { gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
+  blitzcrank:  { gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
   ornn:        { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
   aatrox:      { gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
   lux:         { pathing: 35, selection: 100, skinScale: 1.5, verified: true }, // 47차: LeagueSandbox Lux.json SkinScale 1.5(기본 1.0이라 작아 보였다)
@@ -2974,6 +2975,50 @@ const CHAMPION_DATA = {
       recastDashRange: 450, recastDashSpeed: 1500, // [추정] 박치기 돌진 속도는 게임 데이터에 없다(거리 450은 OrnnRCharge 표시 사거리)
       wave2Speed: 1650, wave2Width: 400, wave2Travel: 3500, // [추정] 방향이 바뀐 정령이 가는 거리(OrnnRWave2 사거리 1랭크 값)
       stunFirstSec: 1, stunOtherSec: 0.5, damageType: 'MAGICAL',
+    },
+  },
+  blitzcrank: {
+    displayName: '블리츠크랭크',
+    // 175차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/blitzcrank/blitzcrank.bin - 기본 능력치·스킬 DataValues·
+    // 재사용 대기시간·사거리·투사체 속도·폭·시전 시간)와 Data Dragon ko_KR(마나·설명). 위키는 이 작업 환경에서 열리지 않아 대조하지 못했다.
+    // 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다. "mLineWidth"는 반폭이라 폭은 두 배로 적었다.
+    // 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 600, hpGrowth: 109, hpRegen: 7.5, hpRegenGrowth: 0.75,
+      ad: 62, adGrowth: 3.5, attackSpeed: 0.625, attackSpeedRatio: 0.625, attackSpeedGrowthPercent: 1.13, // 공격력 성장 3.5는 게임 데이터(Data Dragon은 0으로 적혀 있다)
+      armor: 37, armorGrowth: 4.7, mr: 32, mrGrowth: 2.05,
+      range: 125, moveSpeed: 325, mana: 267, manaGrowth: 40, manaRegen: 8.5, manaRegenGrowth: 0.8,
+      windupPercent: 0.27, // 게임 데이터 mAttackDelayCastOffsetPercent -0.03 → 0.3 - 0.03
+    },
+    passive: {
+      name: '마나 보호막',
+      desc: '체력이 30% 아래로 떨어지면 현재 마나의 35%만큼 10초 동안 보호막을 얻는다(재사용 대기시간 90초).',
+      hpThreshold: 0.30, manaPercent: 0.35, shieldDurationSec: 10, cooldownSec: 90, // 게임 데이터 ManaBarrierIcon: HealthThreshold·ManaPercent·ShieldDuration·Cooldown
+    },
+    Q: {
+      name: '로켓 손', cooldown: [20, 19, 18, 17, 16], mana: 100,
+      range: 1079, missileSpeed: 1800, width: 140, castTimeSec: 0.25, // 항상 사거리 끝까지 간다(게임 데이터 mProjectTargetToCastRange), 오른손 뼈(R_hand)에서 출발
+      damageByLevel: [110, 160, 210, 260, 310], apRatio: 1.2, damageType: 'MAGICAL',
+      pullSpeed: 1800, // [추정] 끌어오는 속도 - 게임 데이터·설명에 없어 손이 날아가는 속도와 같게 두었다
+      returnSpeed: 1800, // [추정] 빗나간 손이 돌아오는 속도
+    },
+    W: {
+      name: '폭주', cooldown: 15, mana: 75, durationSec: 5,
+      moveSpeedPercentByLevel: [60, 65, 70, 75, 80], moveSpeedMinPercent: 10, moveSpeedDecaySec: 2.5, // 2.5초에 걸쳐 10%까지 줄고 남은 시간은 10%
+      attackSpeedPercentByLevel: [30, 40, 50, 60, 70],
+      endSlowPercent: 30, endSlowSec: 1.5,
+      // 게임 데이터에 PercentHealthDamage 0.01도 있지만 설명(Data Dragon)에 없는 효과라 넣지 않았다.
+    },
+    E: {
+      name: '강철 주먹', cooldown: [7, 6.5, 6, 5.5, 5], mana: 25,
+      totalAdRatio: 2.0, apRatio: 0.25, knockupSec: 1, damageType: 'PHYSICAL', // 평타 피해 = 총 공격력 200% + 주문력 25%(게임 데이터 TotalDamage)
+      durationSec: 5, // [추정] 강화가 유지되는 시간 - 게임 데이터·설명에 없다
+    },
+    R: {
+      name: '정전기장', cooldown: [60, 40, 20], mana: 100, castTimeSec: 0.25, radius: 600,
+      damageByLevel: [275, 400, 525], apRatio: 1.0, silenceSec: 0.5, damageType: 'MAGICAL', // 맞은 적의 보호막을 없앤다
+      passiveDamageByLevel: [50, 100, 150], passiveApRatioByLevel: [0.3, 0.4, 0.5], passiveMaxManaRatio: 0.02, passiveDelaySec: 1,
+      // 기본 지속 효과의 마나 계수: 게임 데이터 계산식(PassiveDamage)은 0.02인데 DataValue PassiveManaRatio는 0.05다 - 설명에 쓰이는 계산식 0.02를 따랐다.
     },
   },
   leesin: {
@@ -5867,6 +5912,16 @@ const championAbilityDatabase = {
     W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i], dashClip: 'Spell3_Dash', hitClip: 'Spell3_Hit' },
     R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i], chargeClip: 'Spell4_Charge', hitClip: 'Spell4_Hit' },
+  },
+  // 175차: 블리츠크랭크.glb(18클립, 사용자 제공). 게임 데이터: Q Spell1(로켓 손), W Spell2, E 강화 평타 Spell3(PowerFistAttack), R Spell4.
+  blitzcrank: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run'],
+    attackAnimationNames: ['Attack1', 'Attack2'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i], empoweredAttackClips: ['Spell3'] },
+    R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
   },
   rammus: {
     idleAnimationNames: ['Idle1'],
@@ -13006,6 +13061,10 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
+  blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' },
+  },
   ornn: { // 126차 - Q 균열 750×130, W 불꽃 500×175, E 돌진 650(폭 350), R 정령 2500 직선(재시전: 박치기 450)
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'line', range: (c, d) => d.length, width: (c, d) => d.width },
@@ -13811,6 +13870,7 @@ const ATTACK_SEQUENCE_OVERRIDES = {
   gwen: ['attack1', 'attack2', 'attack3'], // 107차: 실제 GLB 평타 3개(+Crit)
   aatrox: ['attack1', 'attack2', 'attack3'], // 107차: 실제 GLB 평타 3개(+Crit)
   ornn: ['attack1', 'attack2', 'attack3'], // 126차: 실제 GLB 평타 3개(+Crit)
+  blitzcrank: ['attack1', 'attack2'], // 175차: 게임 데이터 평타 2개(각 50%)+Crit
 };
 // 시퀀스 배열에서의 위치를 챔피언 고유의 "손/방향" 의미로 변환한다.
 // 새 챔피언이 추가되면 이 매핑만 확장하면 된다 - 애니메이션 선택 로직
@@ -13886,6 +13946,7 @@ const SKILL_HITBOX_SHAPE = {
   lux: { Q: { type: 'line', widthField: 'width' }, W: { type: 'line', widthField: 'width' }, R: { type: 'line', widthField: 'width' } },
   gwen: { R: { type: 'line', widthField: 'width' } }, // 107차
   aatrox: { W: { type: 'line', widthField: 'width' } }, // 107차
+  blitzcrank: { Q: { type: 'line', widthField: 'width' } }, // 175차
   ornn: { Q: { type: 'line', widthField: 'width' }, W: { type: 'line', widthField: 'width' }, E: { type: 'line', widthField: 'dashWidth' } }, // 126차
 };
 // 45차: 링 길이를 범용 필드(range/range1/radius…)로 못 맞추는 스킬. 숫자(LoL) = 그 길이, null = 표시 안 함(사거리가 없는 스킬).
@@ -14733,6 +14794,7 @@ class CharacterController {
     if (typeof this._gwenReset === 'function') this._gwenReset(); else this._gwen = null; // 107차 그웬(gwen.js) - 안개 메시 정리
     if (typeof this._aatroxReset === 'function') this._aatroxReset(); else this._aatrox = null; // 107차 아트록스(aatrox.js) - 사슬 메시·크기 정리
     if (typeof this._ornnReset === 'function') this._ornnReset(); else this._ornn = null; // 126차 오른(ornn.js) - 기둥·정령 메시 정리
+    if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
       passiveReadyAt: new Map(),
       qPending: null, qTravel: null, qPull: null,
@@ -14799,6 +14861,7 @@ class CharacterController {
       for (const m of [this._nilahWeaponRig.glow.meshA, this._nilahWeaponRig.glow.meshB]) { if (!m) continue; if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
       this._nilahWeaponRig.glow = null;
     }
+    if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
     // 챔피언 교체/재선택 중 이전 레넥톤의 지속 R 오라가 남지 않도록 정리한다.
     if (this._renekton?.rAuraVfx && typeof vfx !== 'undefined') {
@@ -15952,6 +16015,7 @@ class CharacterController {
     if (typeof this._gwenUpdate === 'function') this._gwenUpdate(dt);
     if (typeof this._aatroxUpdate === 'function') this._aatroxUpdate(dt);
     if (typeof this._ornnUpdate === 'function') this._ornnUpdate(dt); // 126차
+    if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }
 }
@@ -16987,6 +17051,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
     if (this.championId === 'aatrox') this._aatroxOnBasicAttackHit(target, overrideId); // 107차: 사신 태세
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
+    if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
     // 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상"과 동일).
     if (this.championId === 'ahri' && this._ahri) { this._ahri.lastAttackTarget = target; this._ahri.lastAttackAt = performance.now(); }
@@ -17526,7 +17591,8 @@ CharacterController.prototype._consumeAttackOverride = function(override, handHi
     // 채로 W가 허비된다 - 가렌 Q와 동일하게 소모를 HIT 확정 시점
     // (_consumeAttackOverrideOnConfirmedHit, 아래)으로 미룬다.
     const deferToConfirmedHit = (this.championId === 'garen' && overrideId === 'Q')
-      || (this.championId === 'darius' && overrideId === 'W');
+      || (this.championId === 'darius' && overrideId === 'W')
+      || (this.championId === 'blitzcrank' && overrideId === 'blitzE'); // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
     if (override.oneShot && !deferToConfirmedHit) {
       override.usesRemaining -= 1;
       if (override.usesRemaining <= 0) {
@@ -17567,6 +17633,7 @@ CharacterController.prototype._onStructureBasicAttackHit = function(target, over
     if (this.championId === 'sett' && typeof this._settOnBasicAttackHit === 'function') this._settOnBasicAttackHit(target, attackHand, applyFn);
     if (this.championId === 'masteryi' && hasStatus(this, 'MASTERYI_E') && typeof this._masteryiApplyWujuTrueDamage === 'function') this._masteryiApplyWujuTrueDamage(target, applyFn);
     if (this.championId === 'ezreal') this._ezrealDetonateMark(target, 'attack'); // 91차: 구조물의 W 표식도 평타로 터진다
+    if (this.championId === 'blitzcrank') this._blitzOnStructureHit(target, applyFn); // 175차: 강철 주먹은 구조물에도 추가 피해
     if (!overrideId) return;
     const cd = this._champData(); if (!cd) return;
     let bonus = 0;
@@ -18013,6 +18080,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._aatroxCastQ(m, f), W: (c, m, f) => c._aatroxCastW(m, f),
     E: (c, m, f) => c._aatroxCastE(m, f), R: (c, m, f) => c._aatroxCastR(m, f),
   },
+  blitzcrank: { // 175차
+    Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
+    E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
+  },
   ornn: { // 126차
     Q: (c, m, f) => c._ornnCastQ(m, f), W: (c, m, f) => c._ornnCastW(m, f),
     E: (c, m, f) => c._ornnCastE(m, f), R: (c, m, f) => c._ornnCastR(m, f),
@@ -18384,6 +18455,11 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     if (this.championId === 'ornn' && slot === 'R' && typeof ornnRRecastable === 'function' && ornnRRecastable(this)) {
       // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다(예전엔 E가 취소됐다).
       if ((this.currentActionKey && /^ornn[QWE]$/.test(this.currentActionKey)) || this._dashState) { this.pendingCast = { slot, mouseWorldPoint, at: performance.now() }; return; }
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
+    // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
+    if (this.championId === 'blitzcrank' && (slot === 'W' || slot === 'E')) {
       this._dispatchCast(slot, mouseWorldPoint, false);
       return;
     }
@@ -20201,6 +20277,7 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'gwen' && typeof this._gwenOnDeath === 'function') this._gwenOnDeath(); // 107차: 안개·재시전 창 정리
     if (this.championId === 'aatrox' && typeof this._aatroxOnDeath === 'function') this._aatroxOnDeath(); // 107차: Q 창·사슬·R 정리
     if (this.championId === 'ornn' && typeof this._ornnOnDeath === 'function') this._ornnOnDeath(); // 126차: W·Q 균열·R 재시전 창 정리
+    if (this.championId === 'blitzcrank' && typeof this._blitzOnDeath === 'function') this._blitzOnDeath(); // 175차: 손·사슬·강화 평타·감전 표식 정리
     // 세트 R 도중 사망: 위 _clearActionTimers()가 시퀀스를 끊으면 잡힌 대상의 제압(isGrabbedBySett)이
     // 풀리지 않고 영구히 남았다 - 정상 종료 함수로 대상을 먼저 풀어준다.
     if (this._sett?.rSeq) { this.pendingMove = null; this.pendingCast = null; this.currentTarget = null; this._settEndR(this._sett.rSeq, true); }
@@ -27272,7 +27349,7 @@ CharacterController.prototype._leesinCastW = function(free, mouseWorldPoint = nu
         wDashSec = Math.max(0.05, getHorizontalDistance(to, this.root.position) / this._leesinDashSpeedWorld());
         this._dashState = { from: this.root.position.clone(), to, duration: wDashSec, elapsed: 0, faceDir: dir.clone() };
       }
-      if (ally && typeof shieldAlly === 'function') shieldAlly(this, ally, amount, w.shieldDuration, { id: 'leesinW_ally_' + entityIdSafe(this) }); // 175차: 시전자마다 다른 이름표(아군 리 신의 자기 보호막을 덮지 않게)
+      if (ally && typeof shieldAlly === 'function') shieldAlly(this, ally, amount, w.shieldDuration, { id: 'leesinW_ally_' + entityIdSafe(this) }); // 176차: 시전자마다 다른 이름표(아군 리 신의 자기 보호막을 덮지 않게)
       _leLolPlay(this, 'LeeSin_Base_W_Dash_ToAlly', 'fixed', { position: this.root.position.clone() }); // 174차: 출발 자리 바닥 고리
     }
     // 아군에게 돌진하면 돌진 시간(0.35초) 동안 행동을 잡고, 자기 시전은 시전 시간이
@@ -27523,7 +27600,7 @@ CharacterController.prototype._leesinLolStopAll = function() {
 };
 CharacterController.prototype._leesinUpdate = function() {
   if (this.championId !== 'leesin' || !this._leesin) return;
-  if (!_leLolOn()) { if (typeof leeLolVfxLoad === 'function') leeLolVfxLoad(); return; } // 175차: 리 신이 나오면 미리 읽어 첫 스킬부터 원작 형식으로
+  if (!_leLolOn()) { if (typeof leeLolVfxLoad === 'function') leeLolVfxLoad(); return; } // 176차: 리 신이 나오면 미리 읽어 첫 스킬부터 원작 형식으로
   const L = this._leesin, now = performance.now(), alive = this.hp > 0;
   // 패시브(질풍격): 강화 평타가 남은 동안 두 손이 청록으로 빛난다(원작 P_buf_L은 손 전체 빛까지 - 붙은 메시)
   const passiveOn = () => this.hp > 0 && L.passiveHitsLeft > 0 && !!getStatus(this, 'leesinPassive_as');
@@ -35600,6 +35677,374 @@ function ornnLolPlay(c, name, at, opts) {
 function ornnLolStop(c, key, hard) { if (ornnLolVfxActive() && c && c._ornnLolKeyed && c._ornnLolKeyed[key]) ornnLolFxNet.stop(c, key, !!hard); }
 if (typeof window !== 'undefined') { window.ornnLolVfxActive = ornnLolVfxActive; window.ornnLolVfxLoad = ornnLolVfxLoad; window.ornnLolFx = ornnLolFx; } // 점검 도구용
 
+/* ===== src/champions/blitzcrank.js ===== */
+/* ============================================================
+   블리츠크랭크(Blitzcrank) 전투 로직 - 175차
+   ------------------------------------------------------------
+   수치는 전부 champion_data.js의 blitzcrank 항목(출처·추정 표시도 그쪽 주석). 이번 차수는 전투 로직만 넣었고,
+   이펙트는 단순한 도형(손·사슬·고리)이다 - 원작 형식 이펙트는 다음 차수.
+
+   - 패시브(마나 보호막): 체력이 30% 아래로 떨어지면 현재 마나 35%만큼 10초 보호막. 재사용 대기시간 90초.
+   - Q(로켓 손): 0.25초 시전 뒤 오른손이 1079 직선으로 날아간다(모델의 오른손은 숨기고 손 모양과 사슬을 그린다).
+     처음 맞은 적(미니언 포함)에게 마법 피해를 주고 블리츠크랭크 앞까지 끌어온다(끌려오는 동안 공용 강제 이동 = 공중에 뜸).
+     빗나가면 손이 돌아온다. 손이 나가 있는 동안에는 다시 쓸 수 없다.
+   - W(폭주): 즉시. 이동 속도 60~80%(2.5초에 걸쳐 10%까지 줄고 남은 시간 10%), 공격 속도 30~70%가 5초. 끝나면 1.5초 30% 둔화.
+   - E(강철 주먹): 즉시. 평타 초기화 + 다음 평타가 총 공격력 200% + 주문력 25% 물리 피해, 1초 공중에 뜸.
+   - R(정전기장): 기본 지속 효과 - R이 재사용 대기 중이 아니면 평타 대상에 표식, 1초 뒤 감전 마법 피해.
+     사용 시(0.25초 시전) - 반경 600 적에게 마법 피해 + 0.5초 침묵 + 보호막 파괴.
+   ============================================================ */
+
+CharacterController.prototype._blitzIsAlive = function() {
+  return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
+};
+CharacterController.prototype._blitzAimDir = function(mouseWorldPoint) {
+  const dir = mouseWorldPoint
+    ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0)
+    : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
+  if (dir.lengthSq() < 1e-8) dir.set(0, 0, 1).applyQuaternion(this.root.quaternion);
+  return dir.setY(0).normalize();
+};
+CharacterController.prototype._blitzCastGate = function() {
+  return this._blitzIsAlive() && !isSilenced(this) && !isCrowdControlled(this);
+};
+CharacterController.prototype._blitzMagic = function(u, raw, isUltimate = false) {
+  if (!u || u.hp <= 0 || u.isStructure) return 0;
+  return applyDamage(u, { isUltimate, rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this }) || 0;
+};
+CharacterController.prototype._blitzDisposeMesh = function(m) {
+  if (!m) return;
+  if (m.parent) m.parent.remove(m);
+  m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+};
+
+/* ---------------- 패시브 - 마나 보호막 ---------------- */
+CharacterController.prototype._blitzPassiveTick = function() {
+  const s = this._blitz, p = this._champData().passive, now = performance.now();
+  if (!this._blitzIsAlive() || now < s.passiveReadyAt) return;
+  if (!(this.maxHp > 0) || this.hp >= this.maxHp * p.hpThreshold) return;
+  const amount = p.manaPercent * Math.max(0, this.mp || 0) * getShieldReceivedMultiplier(this);
+  s.passiveReadyAt = now + p.cooldownSec * 1000; // 마나가 0이어도 발동한 것으로 친다(원작: 발동 조건은 체력뿐)
+  if (amount > 0) { addShield(this, 'blitzP', amount, p.shieldDurationSec); updateBars(this); }
+  if (typeof vfx !== 'undefined' && vfx) vfx.spawn('hit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xffd24a });
+  debugSkillHit('Blitzcrank 패시브(마나 보호막)', this, { shield: amount.toFixed(1) });
+};
+
+/* ---------------- 시전 공통 ---------------- */
+// 시전 시간 동안 잠그고(clip 재생) fire()를 부른 뒤, 남은 모션은 이동으로 끊을 수 있는 후딜(럭스와 같은 처리).
+CharacterController.prototype._blitzBeginCast = function(slot, dir, castTimeSec, fire) {
+  const key = 'blitz' + slot;
+  if (dir) this.faceDirectionInstant(dir);
+  this._clearActionTimers();
+  this.targetPos = null; this.isChasing = false;
+  this.currentActionKey = key; this.currentPhase = 'STARTUP'; this.phaseCancelable = false;
+  this.setState(STATE[slot + '_CAST']);
+  const clipName = 'Spell' + { Q: 1, W: 2, E: 3, R: 4 }[slot];
+  const clip = this.findAnimation(clipName);
+  this.playFirstAvailable([clipName], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: true });
+  const fireTimer = this._champTimeout(() => {
+    if (this.currentActionKey !== key || !this._blitzIsAlive()) return;
+    this.currentPhase = 'ACTIVE';
+    fire();
+    if (this.currentActionKey !== key) return;
+    this.currentPhase = 'RECOVERY'; this.phaseCancelable = true;
+    if (this.pendingMove || this.pendingCast) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, castTimeSec * 1000);
+  this._actionTimers.push(fireTimer);
+  const doneTimer = this._champTimeout(() => {
+    if (this.currentActionKey === key) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, Math.max(castTimeSec + 0.05, clip ? clip.duration : castTimeSec + 0.3) * 1000);
+  this._actionTimers.push(doneTimer);
+};
+
+/* ---------------- Q - 로켓 손 ---------------- */
+// 모델의 오른손 - 주먹 메시는 뼈대 맨 위에 따로 붙은 R_hand_grab 뼈에 입혀져 있다(원작이 Q 때 이 뼈만 떼어 날리는 구조).
+// 손이 나가 있는 동안 그 뼈 크기를 0에 가깝게 줄여 숨긴다(mixer가 매 프레임 덮어쓰므로 _blitzUpdate에서 다시 건다).
+// 사슬은 팔 끝 손목(R_hand - 팔뚝의 자식)에서 나온다.
+CharacterController.prototype._blitzHandBone = function() {
+  const s = this._blitz;
+  if (s.handBone === undefined) {
+    const m = this.model;
+    s.handBone = (m && (m.getObjectByName('R_hand_grab') || m.getObjectByName('R_hand'))) || null;
+    s.handBoneScale = s.handBone ? s.handBone.scale.clone() : null;
+    s.wristBone = (m && m.getObjectByName('R_hand')) || s.handBone;
+  }
+  return s.handBone;
+};
+CharacterController.prototype._blitzHandWorldPos = function() {
+  this._blitzHandBone();
+  const b = this._blitz.wristBone;
+  if (b) { b.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixPosition(b.matrixWorld); }
+  return this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0));
+};
+// 손 모양(주먹 + 손목 고리)과 사슬 - 단순 도형. 사슬은 길이 1짜리 원기둥을 늘려 쓴다.
+CharacterController.prototype._blitzMakeFist = function() {
+  const g = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd9a63a, metalness: 0.7, roughness: 0.35 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x5b5a57, metalness: 0.6, roughness: 0.5 });
+  // 둥근 주먹(손등 판·손가락 마디 넷·엄지) + 손목 고리 + 뒤로 뿜는 불꽃. 크기는 모델 주먹과 비슷하게(지름 약 60).
+  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), gold);
+  fist.scale.set(1, 0.85, 1.05);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.25, 0.75), dark);
+  plate.position.set(0, 0.38, -0.05);
+  g.add(fist, plate);
+  for (let i = 0; i < 4; i++) {
+    const k = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), gold);
+    k.position.set(-0.3 + i * 0.2, 0.1, 0.48);
+    g.add(k);
+  }
+  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.4, 8), gold);
+  thumb.rotation.z = Math.PI / 2; thumb.position.set(0.48, -0.12, 0.25);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.35, 12), dark);
+  cuff.rotation.x = Math.PI / 2; cuff.position.z = -0.55;
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+  flame.rotation.x = -Math.PI / 2; flame.position.z = -1.15; flame.name = 'flame';
+  g.add(thumb, cuff, flame);
+  g.scale.setScalar(lolRangeToWorld(62));
+  const chainGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); chainGeo.rotateX(Math.PI / 2); chainGeo.translate(0, 0, 0.5);
+  const chain = new THREE.Mesh(chainGeo, new THREE.MeshStandardMaterial({ color: 0x8a8d91, metalness: 0.8, roughness: 0.4 }));
+  if (typeof scene !== 'undefined') { scene.add(g); scene.add(chain); }
+  if (typeof netMirror === 'function') { netMirror(g); netMirror(chain); } // 100차 방식: 온라인 대전 참가자 화면에도
+  return { fist: g, chain };
+};
+CharacterController.prototype._blitzDisposeHook = function() {
+  const h = this._blitz && this._blitz.hook;
+  if (!h) return;
+  this._blitzDisposeMesh(h.mesh && h.mesh.fist); this._blitzDisposeMesh(h.mesh && h.mesh.chain);
+  this._blitz.hook = null;
+  const b = this._blitz.handBone;
+  if (b && this._blitz.handBoneScale) b.scale.copy(this._blitz.handBoneScale);
+};
+CharacterController.prototype._blitzCastQ = function(mouseWorldPoint, free = false) {
+  if (!this._blitzCastGate()) return;
+  if (this._blitz.hook) return; // 손이 아직 나가 있다
+  const q = this._champData().Q;
+  const dir = this._blitzAimDir(mouseWorldPoint);
+  if (!this._payCost('Q', free)) return;
+  const lvl = Math.max(1, this.skillLevels.Q || 1);
+  this._blitzBeginCast('Q', dir, q.castTimeSec, () => {
+    const origin = this.root.position.clone();
+    const start = this._blitzHandWorldPos();
+    this._blitz.hook = {
+      phase: 'out', dir: dir.clone(), origin, traveled: 0,
+      maxDist: lolRangeToWorld(q.range), halfWidth: lolRangeToWorld(q.width) * 0.5, speed: lolRangeToWorld(q.missileSpeed),
+      pos: new THREE.Vector3(start.x, start.y, start.z), height: Math.max(BASE_UNIT * 0.4, start.y - origin.y),
+      lvl, ap: this.stats.abilityPower || 0, unit: null, pullUntil: 0,
+      mesh: this._blitzMakeFist(),
+    };
+    this._blitzSyncHookMesh();
+  });
+};
+CharacterController.prototype._blitzTickHook = function(dt) {
+  const h = this._blitz.hook;
+  if (!h) return;
+  const q = this._champData().Q;
+  if (h.phase === 'out') {
+    const prev = h.traveled;
+    h.traveled = Math.min(h.maxDist, h.traveled + h.speed * dt);
+    // 이번 프레임에 손이 지나간 구간에 닿은 적 중 가장 앞의 대상(노틸러스 Q·공용 직선 판정과 같은 기준)
+    let best = null;
+    for (const u of getAllEnemyUnits()) {
+      if (!u || u.hp <= 0 || u.isStructure || u.isWard || u.isUntargetable || u.isDead) continue;
+      if (typeof canRealmInteract === 'function' && !canRealmInteract(this, u)) continue;
+      const up = getWorldPosition(u); if (!up) continue;
+      const r = getCollisionRadius(u);
+      const rx = up.x - h.origin.x, rz = up.z - h.origin.z;
+      const along = rx * h.dir.x + rz * h.dir.z;
+      if (along < -r || along < prev - r || along > h.traveled + r) continue;
+      const lateral = Math.abs(rx * h.dir.z - rz * h.dir.x);
+      if (lateral > h.halfWidth + r) continue;
+      const contact = Math.max(0, along - r);
+      if (!best || contact < best.contact) best = { u, contact };
+    }
+    h.pos.set(h.origin.x + h.dir.x * h.traveled, h.origin.y + h.height, h.origin.z + h.dir.z * h.traveled);
+    if (best) { h.pos.set(h.origin.x + h.dir.x * best.contact, h.origin.y + h.height, h.origin.z + h.dir.z * best.contact); this._blitzHookHit(best.u); }
+    else if (h.traveled >= h.maxDist - 1e-6) { h.phase = 'return'; debugSkillMiss('Blitzcrank Q(로켓 손)', '맞은 대상 없음'); }
+  } else if (h.phase === 'pull') {
+    const u = h.unit;
+    const up = u && getWorldPosition(u);
+    if (!u || u.hp <= 0 || !up || (!u._pullState && performance.now() >= h.pullUntil)) h.phase = 'return';
+    else h.pos.set(up.x, (up.y || 0) + h.height, up.z);
+  }
+  else if (h.phase === 'return') { // 끝에 닿은 프레임에는 그 자리에 둔다(다음 프레임부터 돌아온다)
+    const to = this._blitzHandWorldPos();
+    const d = to.clone().sub(h.pos); const len = d.length();
+    const step = lolRangeToWorld(q.returnSpeed) * dt;
+    if (len <= step + 1e-4) { this._blitzDisposeHook(); return; }
+    h.pos.addScaledVector(d.divideScalar(len), step);
+  }
+  this._blitzSyncHookMesh();
+};
+CharacterController.prototype._blitzHookHit = function(u) {
+  const h = this._blitz.hook, q = this._champData().Q;
+  const raw = skillVal(q.damageByLevel, h.lvl) + q.apRatio * h.ap;
+  this._blitzMagic(u, raw);
+  debugSkillHit('Blitzcrank Q(로켓 손)', u, { dmg: raw.toFixed(1) });
+  if (!(u.hp > 0) || !u.mesh) { h.phase = 'return'; return; }
+  // 블리츠크랭크 바로 앞(두 몸이 맞닿는 거리)까지 끌어온다 - 공용 강제 이동(tickPullEffects)이 끌려가는 동안 공중에 뜸을 건다.
+  const from = u.mesh.position.clone();
+  const me = this.root.position;
+  const dir = new THREE.Vector3(from.x - me.x, 0, from.z - me.z);
+  const dist = dir.length();
+  if (dist > 1e-6) dir.divideScalar(dist); else dir.copy(h.dir);
+  const stopAt = getCollisionRadius(this) + getCollisionRadius(u);
+  const pullDist = Math.max(0, dist - stopAt);
+  const duration = Math.max(0.05, pullDist / lolRangeToWorld(q.pullSpeed));
+  const to = new THREE.Vector3(me.x + dir.x * stopAt, from.y, me.z + dir.z * stopAt);
+  if (pullDist > 1e-4) u._pullState = { from, to, duration, elapsed: 0 };
+  h.phase = 'pull'; h.unit = u; h.pullUntil = performance.now() + duration * 1000 + 50;
+  if (typeof vfx !== 'undefined' && vfx) vfx.spawn('hit', h.pos.clone(), undefined, { color: 0xffc65a });
+};
+CharacterController.prototype._blitzSyncHookMesh = function() {
+  const h = this._blitz.hook;
+  if (!h || !h.mesh) return;
+  const { fist, chain } = h.mesh;
+  fist.position.copy(h.pos);
+  const from = this._blitzHandWorldPos();
+  const look = h.phase === 'out' ? h.pos.clone().add(h.dir) : h.pos.clone().add(h.pos.clone().sub(from).setY(0));
+  fist.lookAt(look.x, h.pos.y, look.z);
+  const flame = fist.getObjectByName('flame');
+  if (flame) flame.visible = h.phase === 'out';
+  const len = Math.max(1e-3, from.distanceTo(h.pos));
+  const thick = lolRangeToWorld(5);
+  chain.position.copy(from); chain.scale.set(thick, thick, len); chain.lookAt(h.pos);
+};
+
+/* ---------------- W - 폭주 ---------------- */
+CharacterController.prototype._blitzCastW = function(mouseWorldPoint, free = false) {
+  if (!this._blitzCastGate()) return;
+  if (!this._payCost('W', free)) return;
+  const w = this._champData().W;
+  const lvl = Math.max(1, this.skillLevels.W || 1);
+  const peak = skillVal(w.moveSpeedPercentByLevel, lvl) / 100, min = w.moveSpeedMinPercent / 100;
+  // 2.5초에 걸쳐 peak → 10%로 줄어드는 몫(선형 감쇠)과 5초 내내 남는 10% 몫으로 나눠 건다.
+  applyStatus(this, { id: 'blitzW_ms_min', type: 'MS_BUFF', duration: w.durationSec, value: min });
+  applyStatus(this, { id: 'blitzW_ms_decay', type: 'MS_BUFF', duration: w.moveSpeedDecaySec, value: Math.max(0, peak - min), decayLinear: true });
+  applyStatus(this, { id: 'blitzW_as', type: 'AS_BUFF', duration: w.durationSec, value: skillVal(w.attackSpeedPercentByLevel, lvl) / 100 });
+  this._blitz.wEndAt = performance.now() + w.durationSec * 1000;
+  if (typeof this.recomputeStats === 'function') this.recomputeStats();
+  if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
+  if (typeof vfx !== 'undefined' && vfx) vfx.spawn('hit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0)), undefined, { color: 0x9fe8ff });
+  debugSkillHit('Blitzcrank W(폭주)', this, { ms: peak, as: skillVal(w.attackSpeedPercentByLevel, lvl) });
+};
+
+/* ---------------- E - 강철 주먹 ---------------- */
+CharacterController.prototype._blitzCastE = function(mouseWorldPoint, free = false) {
+  if (!this._blitzCastGate()) return;
+  if (!this._payCost('E', free)) return;
+  const e = this._champData().E;
+  this._blitz.eUntil = performance.now() + e.durationSec * 1000;
+  this._blitz.eLvl = Math.max(1, this.skillLevels.E || 1);
+  if (typeof this.resetAttackTimer === 'function') this.resetAttackTimer(); // 평타 초기화
+  const db = this._championAbilityDbEntry();
+  const clips = (db && db.E && db.E.empoweredAttackClips || []).filter((c) => this.findAnimation && this.findAnimation(c));
+  if (clips.length) this.registerAttackOverride({ id: 'blitzE', clips, priority: 10, oneShot: true, uses: 1, durationSec: e.durationSec, beatsCrit: true });
+  if (typeof vfx !== 'undefined' && vfx) vfx.spawn('hit', this._blitzHandWorldPos(), undefined, { color: 0xffd36b });
+  debugSkillHit('Blitzcrank E(강철 주먹) 준비', this);
+};
+CharacterController.prototype._blitzEArmed = function() {
+  return !!(this._blitz && this._blitz.eUntil > performance.now());
+};
+CharacterController.prototype._blitzConsumeE = function() {
+  this._blitz.eUntil = 0;
+  this.clearAttackOverride('blitzE');
+};
+// 강화 평타 적중: 평타가 이미 총 공격력 100%를 줬으니 나머지(100% + 주문력 25%)를 더하고 1초 띄운다.
+CharacterController.prototype._blitzEOnHit = function(target) {
+  const e = this._champData().E;
+  const bonus = (e.totalAdRatio - 1) * (this.stats.attackDamage || 0) + e.apRatio * (this.stats.abilityPower || 0);
+  this._blitzConsumeE();
+  if (bonus > 0) applyDamage(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this });
+  if (target.hp > 0 && !target.isStructure) applyStatus(target, { id: 'blitzE_knockup', type: 'KNOCKUP', duration: e.knockupSec, value: 1, source: this });
+  if (typeof vfx !== 'undefined' && vfx) vfx.spawn('hit', getWorldPosition(target).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0)), undefined, { color: 0xffd36b });
+  debugSkillHit('Blitzcrank E(강철 주먹)', target, { bonus: bonus.toFixed(1) });
+};
+
+/* ---------------- R - 정전기장 ---------------- */
+CharacterController.prototype._blitzRPassiveOn = function() {
+  return (this.skillLevels.R || 0) >= 1 && !((this.cooldowns && this.cooldowns.R) > 0);
+};
+// controller_combat.js _onBasicAttackHit()에서: E 강화 평타 처리 + R 기본 지속 효과(감전 표식)
+CharacterController.prototype._blitzOnBasicAttackHit = function(target, overrideId) {
+  if (!target || !this._blitz) return;
+  if (overrideId === 'blitzE' || this._blitzEArmed()) this._blitzEOnHit(target);
+  if (target.hp > 0 && !target.isStructure && !target.isWard && this._blitzRPassiveOn() && !this._blitz.zaps.has(target)) {
+    this._blitz.zaps.set(target, { at: performance.now() + this._champData().R.passiveDelaySec * 1000, lvl: this.skillLevels.R });
+  }
+};
+// 구조물을 친 강화 평타 - 추가 물리 피해만(공중에 뜸·감전 없음).
+CharacterController.prototype._blitzOnStructureHit = function(target, applyFn) {
+  if (!this._blitzEArmed()) return;
+  const e = this._champData().E;
+  const bonus = (e.totalAdRatio - 1) * (this.stats.attackDamage || 0) + e.apRatio * (this.stats.abilityPower || 0);
+  this._blitzConsumeE();
+  if (bonus > 0 && applyFn) applyFn(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, source: this });
+};
+CharacterController.prototype._blitzTickZaps = function() {
+  const now = performance.now(), r = this._champData().R;
+  for (const [u, z] of this._blitz.zaps) {
+    if (now < z.at) continue;
+    this._blitz.zaps.delete(u);
+    if (!u || u.hp <= 0) continue;
+    if (typeof canRealmInteract === 'function' && !canRealmInteract(this, u)) continue;
+    const raw = skillVal(r.passiveDamageByLevel, z.lvl) + skillVal(r.passiveApRatioByLevel, z.lvl) * (this.stats.abilityPower || 0) + r.passiveMaxManaRatio * (this.maxMp || 0);
+    this._blitzMagic(u, raw);
+    if (typeof vfx !== 'undefined' && vfx) vfx.spawn('hit', getWorldPosition(u).clone().add(new THREE.Vector3(0, BASE_UNIT * 1.1, 0)), undefined, { color: 0x8fd8ff });
+    debugSkillHit('Blitzcrank R 기본 지속 효과(감전)', u, { dmg: raw.toFixed(1) });
+  }
+};
+CharacterController.prototype._blitzCastR = function(mouseWorldPoint, free = false) {
+  if (!this._blitzCastGate()) return;
+  if (!this._payCost('R', free)) return;
+  const r = this._champData().R;
+  const lvl = Math.max(1, this.skillLevels.R || 1);
+  this._blitzBeginCast('R', null, r.castTimeSec, () => {
+    const center = this.root.position.clone();
+    const raw = skillVal(r.damageByLevel, lvl) + r.apRatio * (this.stats.abilityPower || 0);
+    let hits = 0;
+    for (const { unit } of findEnemiesInRadius(center, r.radius)) {
+      if (!unit || unit.hp <= 0 || unit.isStructure || unit.isWard) continue;
+      if (typeof canRealmInteract === 'function' && !canRealmInteract(this, unit)) continue;
+      if (typeof clearShields === 'function') { clearShields(unit); updateBars(unit); } // 보호막 파괴(피해보다 먼저)
+      this._blitzMagic(unit, raw, true);
+      if (unit.hp > 0) applyStatus(unit, { id: 'blitzR_silence', type: 'SILENCE', duration: r.silenceSec, value: 1, source: this });
+      hits++;
+    }
+    if (typeof vfx !== 'undefined' && vfx && vfx.groundShockwave) vfx.groundShockwave(center, lolRangeToWorld(r.radius), 0x8fd8ff, 0.45);
+    debugSkillHit('Blitzcrank R(정전기장)', this, { hits });
+  });
+};
+
+/* ---------------- 매 프레임 / 정리 ---------------- */
+CharacterController.prototype._blitzUpdate = function(dt) {
+  if (this.championId !== 'blitzcrank' || !this._blitz) return;
+  const s = this._blitz, now = performance.now();
+  this._blitzPassiveTick();
+  this._blitzTickHook(dt);
+  // 손이 나가 있는 동안 모델의 오른손을 숨긴다(mixer가 이번 프레임 뼈 크기를 덮어쓴 뒤)
+  if (s.hook && this._blitzHandBone()) s.handBone.scale.setScalar(1e-3);
+  if (s.eUntil && s.eUntil <= now) this._blitzConsumeE();
+  if (s.wEndAt && now >= s.wEndAt) {
+    s.wEndAt = 0;
+    if (this._blitzIsAlive()) {
+      const w = this._champData().W;
+      applyStatus(this, { id: 'blitzW_slow', type: 'SLOW', duration: w.endSlowSec, value: w.endSlowPercent / 100 });
+    }
+  }
+  if (s.zaps.size) this._blitzTickZaps();
+};
+CharacterController.prototype._blitzReset = function() {
+  if (this._blitz) this._blitzDisposeHook();
+  this._blitz = { passiveReadyAt: 0, hook: null, wEndAt: 0, eUntil: 0, eLvl: 1, zaps: new Map() }; // 손 뼈는 다음에 쓸 때 지금 모델에서 다시 찾는다
+  if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('blitzE');
+};
+// 죽으면: 손·사슬을 거두고 강화 평타·감전 표식·폭주 끝 둔화를 지운다(패시브 재사용 대기시간은 남는다).
+CharacterController.prototype._blitzOnDeath = function() {
+  if (!this._blitz) return;
+  const ready = this._blitz.passiveReadyAt;
+  this._blitzReset();
+  this._blitz.passiveReadyAt = ready;
+};
+
 /* ===== src/champions/vex_lol_vfx.js ===== */
 /* vex_lol_vfx.js — 154차: 벡스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(오른 이펙트 파일과 같은 구조)
  * 데이터: assets/lolvfx/data/vex_skin0.json (tools/vex_vfx_authored.py)
@@ -39946,6 +40391,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   renekton: ['W'], sett: ['E', 'R'], varus: ['R'], yasuo: ['Q'], yone: ['Q', 'R'], rammus: ['Q', 'E', 'R'], lux: ['Q'], shen: ['E'],
   aatrox: ['Q', 'W'], // 107차: Q 강타 지점 공중에 뜸, W 끌어오기
   ornn: ['E', 'R'], // 126차: E 충격파 공중에 뜸, R 박치기한 정령 공중에 뜸
+  blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
 function abilityHasteCooldown(ctrl, baseCd, slot) {
   // itemDynamicAbilityHaste - 끝없는 갈망(기아)처럼 추가 공격력에 비례해
@@ -45309,6 +45755,17 @@ const CHAMPION_ICON_META = {
    "R": "대장장이 신의 부름"
   },
   "iconVariants": []
+ },
+ "blitzcrank": {
+  "passiveName": "마나 보호막",
+  "passiveDesc": "체력이 낮아지면 블리츠크랭크가 마나에 비례하여 보호막을 얻습니다.",
+  "spellNames": {
+   "Q": "로켓 손",
+   "W": "폭주",
+   "E": "강철 주먹",
+   "R": "정전기장"
+  },
+  "iconVariants": []
  }
 };
 
@@ -48249,6 +48706,7 @@ const CHAMPION_MODEL_LIBRARY = [
   ['shen', '쉔'], // 105차
   ['gwen', '그웬'], ['aatrox', '아트록스'], // 107차
   ['ornn', '오른'], // 126차
+  ['blitzcrank', '블리츠크랭크'], // 175차
 ];
 const CHAMPION_MODEL_DIR = 'assets/champions/';
 function loadChampionFromLibrary(id) {
@@ -49731,7 +50189,7 @@ function botPlanSkill(bot, slot, target, opts = {}) {
 //  암살자: 빈사 적에 더 끌리고(체력 가중치↑) 조금 더 멀리서도 들어간다.
 //  원거리·마법사: 일찍 물러난다(+5%p). 원거리 거리 유지(_kiteStep)는 평타 사거리로 따로 정해진다.
 const BOT_ROLE = {
-  nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank',
+  nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank', blitzcrank: 'tank', // 175차
   yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin',
   ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage',
 };
@@ -50951,7 +51409,7 @@ function _netHiddenFromGuest(u) { return _netHiddenFrom(u, 'RED'); }
 // 100차: 챔피언 내부 상태(재시전 창·충전·중첩·표식·아이템 재사용 대기 등) - 참가자 화면의 조준·스킬 칸·표식이 방장과 같게.
 // 110차: subStates(스킬 하위 상태 - 끝나는 시각)도 보낸다. 참가자 예측이 대기·걷기 동작을 고를 때 쓰는데(_idleClips·_moveClips), 예전엔 오지 않아
 // 아트록스 R 변신 중에도 참가자 화면의 내 챔피언이 평소 대기·달리기 동작을 했다(요네 Q·가렌 Q 등 하위 상태 이동 동작도 같다).
-const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
+const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
 function _netChampState(st, c) {
   const out = {}; let any = false;
   if (!st.csSent) st.csSent = new Map();
