@@ -78,6 +78,7 @@
     "src/champions/ahri_lol_vfx.js",
     "src/champions/varus.js",
     "src/champions/ashe.js",
+    "src/champions/ashe_lol_vfx.js",
     "src/champions/nautilus.js",
     "src/champions/nautilus_lol_vfx.js",
     "src/champions/rammus.js",

@@ -37,6 +37,46 @@
    공용 - 살아있는지 확인(바루스 BUG 25와 동일한 이유 - UI 비활성화만
    믿지 않고 각 캐스트 함수 자체가 직접 검증한다)
    --------------------------------------------------------------- */
+// 172차: 원작 형식 이펙트(ashe_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _asLolPlay = (c, name, at, opts) => typeof asheLolPlay === 'function' && asheLolPlay(c, name, at, opts);
+const _asLolOn = () => typeof asheLolVfxActive === 'function' && asheLolVfxActive();
+const _asLolStop = (c, key, hard) => { if (typeof asheLolStop === 'function') asheLolStop(c, key, hard); };
+const _asHitPos = (t) => (getWorldPosition(t) || (t.mesh || t.root).position).clone();
+// 투사체를 원작 형식 화살로 그린다: 기본 화살을 숨기고 기본 적중 섬광을 끈다(스킬이 자기 적중 이펙트를 낸다)
+function _asLolProjectile(c, proj, name, dir) {
+  if (!proj || !_asLolPlay(c, name, 'proj', { proj, dir })) return false;
+  if (proj.mesh && proj.mesh.parent) proj.mesh.parent.remove(proj.mesh);
+  proj.quietHit = true;
+  return true;
+}
+// 끌 때까지 남는 이펙트를 모두 끈다(챔피언 교체·사망)
+CharacterController.prototype._asheLolStopAll = function() {
+  for (const k of ['qBow', 'qReady', 'eMis', 'rMis']) _asLolStop(this, k, true);
+  this._asheQReadyOn = false;
+  if (this._asheFreeze) { for (const key of this._asheFreeze.values()) _asLolStop(this, key, true); this._asheFreeze.clear(); }
+};
+// 서리 화살 둔화 중 서리 안개 - 대상마다 하나, 둔화(일반·치명타)가 모두 풀리거나 대상이 죽으면 끈다
+CharacterController.prototype._asheFreezeFx = function(target) {
+  const m = this._asheFreeze || (this._asheFreeze = new Map());
+  if (m.has(target)) return;
+  const key = 'frz' + (this._asheFreezeSeq = (this._asheFreezeSeq || 0) + 1);
+  if (_asLolPlay(this, 'Ashe_Base_freeze', 'unit', { unit: target, key })) m.set(target, key);
+};
+CharacterController.prototype._asheTickFreezeFx = function() {
+  const m = this._asheFreeze;
+  if (!m || !m.size) return;
+  for (const [t, key] of m) {
+    if (t.hp > 0 && (getStatus(t, 'asheFrostShot') || getStatus(t, 'asheFrostShotCrit'))) continue;
+    _asLolStop(this, key); m.delete(t);
+  }
+};
+// 평타 화살·적중(controller_combat.js가 원거리 평타 탄을 만든 뒤 부른다)
+CharacterController.prototype._asheBasicAttackFx = function(proj, crit) {
+  if (!proj || !_asLolProjectile(this, proj, 'Ashe_Base_BA_mis')) return;
+  const onHit = proj.onHit, self = this;
+  proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _asLolPlay(self, crit ? 'Ashe_Base_BA_Crit_tar' : 'Ashe_Base_BA_tar', 'fixed', { position: _asHitPos(t) }); return r; };
+};
+
 CharacterController.prototype._asheIsAlive = function() {
   return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
 };
@@ -59,7 +99,8 @@ CharacterController.prototype._asheApplyFrostShot = function(target, isCritical)
     const decaySec = p.critDecaySec || 1.0;
     applyStatus(target, { id: 'asheFrostShotCrit', type: 'SLOW', duration: decaySec * mult / (mult - 1), value: Math.min(0.99, slowPercent * mult / 100), decayLinear: true, source: this });
   }
-  vfx.spawn('hit', getWorldPosition(target)?.clone() || target.mesh.position.clone(), undefined, { color: 0xbfe8ff });
+  if (_asLolOn()) this._asheFreezeFx(target); // 172차: 둔화 동안 서리 안개
+  else vfx.spawn('hit', getWorldPosition(target)?.clone() || target.mesh.position.clone(), undefined, { color: 0xbfe8ff });
 };
 
 // 기본 공격 명중 공통 훅(_onBasicAttackHit) - 서리 화살 둔화 적용 +
@@ -114,7 +155,9 @@ CharacterController.prototype._asheCastQ = function(free = false) {
   applyStatus(this, { id: 'asheRangersFocus', type: 'AS_BUFF', duration: durationSec, value: asPercent / 100 });
   this._ashe.qActiveUntil = performance.now() + durationSec * 1000;
   this._ashe.flurryPending = true; // 시전 후 첫 다발은 화살 1발 추가(6발). 이후 지속시간 동안의 평타는 5발 다발.
-  vfx.spawn('hit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 1.2, 0)), undefined, { color: 0xbfe8ff });
+  // 172차: 발동 - 몸 둘레 얼음 조각·빛, 지속 시간 동안 활이 파랗게 빛난다
+  if (_asLolPlay(this, 'Ashe_Base_Q_buf', 'unit')) _asLolPlay(this, 'Ashe_Base_Q_Buf_bow', 'bone', { bone: 'BUFFBONE_GLB_WEAPON_1', key: 'qBow', stopAfter: durationSec });
+  else vfx.spawn('hit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 1.2, 0)), undefined, { color: 0xbfe8ff });
   debugSkillHit('Ashe Q (궁사의 집중 발동)', this, { attackSpeedPercent: asPercent, durationSec });
 };
 
@@ -132,7 +175,7 @@ CharacterController.prototype._asheFireFlurry = function(originalTarget, originP
   for (let i = 0; i < arrows; i++) {
     const dmg = perArrow;
     const firstArrow = i === 0;
-    projectiles.spawn({
+    const fp = projectiles.spawn({
       from: originPos, target: t, speed: q.flurryMissileSpeed ? lolRangeToWorld(q.flurryMissileSpeed) : this.stats.projectileSpeed * 2,
       color: 0xbfe8ff, realmId: this.realmId,
       onHit: (u) => {
@@ -150,6 +193,8 @@ CharacterController.prototype._asheFireFlurry = function(originalTarget, originP
         debugSkillHit('Ashe Q (다발 공격)', u, { arrow: i + 1, of: arrows, dmg: dmg.toFixed(1) });
       },
     });
+    // 172차: 다발 화살 - 굵고 밝은 파란 빛줄기, 적중 빛
+    if (_asLolProjectile(this, fp, 'Ashe_Base_Q_mis')) { const onHit = fp.onHit, self = this; fp.onHit = function(u) { const r = onHit.apply(this, arguments); if (u) _asLolPlay(self, 'Ashe_Base_Q_tar', 'fixed', { position: _asHitPos(u) }); return r; }; }
   }
 };
 
@@ -187,7 +232,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
   const coneDeg = skillVal(w.coneAngleDegByLevel, p.lvl) || 46;
   const arrows = skillVal(w.arrowsByLevel, p.lvl) || 9;
   // 28차: 화살 표시가 없어 범위가 보이지 않았다 - 판정 부채꼴(사거리·레벨별 각도)을 바닥에 잠깐 그린다(색·수명은 연출값).
-  if (typeof vfx.groundShapeFlash === 'function') vfx.groundShapeFlash(origin, p.dir, { kind: 'cone', range: lolRangeToWorld(w.range || 1200), angleDeg: coneDeg }, 0xbfe8ff, 0.45);
+  if (!_asLolOn() && typeof vfx.groundShapeFlash === 'function') vfx.groundShapeFlash(origin, p.dir, { kind: 'cone', range: lolRangeToWorld(w.range || 1200), angleDeg: coneDeg }, 0xbfe8ff, 0.45);
   // 94차(원작): 화살 하나하나가 실제로 날아가는 투사체(애쉬 앞 75에서 출발, 속도 2000)이고, 처음 닿은 적 하나에만 맞는다(한 적은
   // 화살 하나만). 예전엔 시전 순간의 적 위치로 맞을 대상을 미리 정해 거리만큼 늦게 피해만 줘서, 쏜 뒤에 움직여도 피할 수 없었다.
   const raw = skillVal(w.damageByLevel, p.lvl) + (w.bonusAdRatio || 0) * this._getBonusAD();
@@ -198,7 +243,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
     const ang = THREE.MathUtils.degToRad(-coneDeg / 2 + (arrows > 1 ? (coneDeg * i) / (arrows - 1) : coneDeg / 2));
     const adir = p.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).setY(0).normalize();
     const from = origin.clone().addScaledVector(adir, lolRangeToWorld(startLol)); from.y = origin.y + BASE_UNIT * 0.6;
-    projectiles.spawn({
+    const wp = projectiles.spawn({
       from, speed: lolRangeToWorld(speedLol), damage: 0, color: 0xbfe8ff, realmId: this.realmId,
       line: {
         dir: adir, maxDist: lolRangeToWorld(Math.max(0, (w.range || 1200) - startLol)), halfWidth: lolRangeToWorld(20), // 화살 폭(미공개 - 20 근사)
@@ -207,6 +252,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
       },
       onHit: (u) => { if (taken.has(u)) return; taken.add(u); anyHit = true; flying--; this._asheApplyWHit(u, raw, p.lvl); },
     });
+    _asLolProjectile(this, wp, 'Ashe_Base_W_mis', adir); // 172차: 얼음 화살과 긴 빛 꼬리(공식 W1 - 판정 부채꼴 대신 화살이 보인다)
   }
 };
 
@@ -214,10 +260,10 @@ CharacterController.prototype._asheApplyWHit = function(unit, raw, lvl) {
   {
     if (!unit || unit.hp <= 0) return;
     if (unit.isStructure) return; // 59차: 원작 - 일제 사격(스킬)은 구조물에 피해를 주지 않는다
-    if (unit.isMinion) { applyDamageToMinion(unit, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 }, true); this._asheApplyFrostShot(unit, false); return; }
+    if (unit.isMinion) { applyDamageToMinion(unit, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 }, true); this._asheApplyFrostShot(unit, false); _asLolPlay(this, 'Ashe_Base_W_tar', 'fixed', { position: _asHitPos(unit) }); return; }
     applyDamage(unit, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, source: this });
     this._asheApplyFrostShot(unit, false);
-    vfx.spawn('hit', getWorldPosition(unit)?.clone() || unit.mesh.position.clone(), undefined, { color: 0xbfe8ff });
+    if (!_asLolPlay(this, 'Ashe_Base_W_tar', 'fixed', { position: _asHitPos(unit) })) vfx.spawn('hit', getWorldPosition(unit)?.clone() || unit.mesh.position.clone(), undefined, { color: 0xbfe8ff });
     debugSkillHit('Ashe W (일제 사격)', unit);
   }
 };
@@ -259,6 +305,8 @@ CharacterController.prototype._asheCastE = function(mouseWorldPoint, free = fals
     remainingArriveSec: flightSec, remainingRecoverySec: castTime + 0.15,
     arriveDone: false, recoveryDone: false,
   };
+  // 172차: 매(흰 빛 정령 새)가 같은 속도로 목적지까지 난다
+  _asLolPlay(this, 'Ashe_Base_E_mis', 'path', { position: this.root.position.clone(), dir: dir.clone(), speed: e.missileSpeed ? lolRangeToWorld(e.missileSpeed) : dist / 1.0, length: dist, key: 'eMis' });
   debugSkillHit('Ashe E (매 날리기 - 정찰)', this, { dist: worldDistanceToLol(dist).toFixed(0) });
 };
 
@@ -269,7 +317,10 @@ CharacterController.prototype._asheResolveEArrival = function(p) {
   if (typeof visionSystem !== 'undefined' && visionSystem) {
     visionSystem.grantVision(p.targetPoint, e.visionRadius || 900, e.visionDurationSec || 5.0, this.team, { revealsBrush: true });
   }
-  vfx.spawn('hit', p.targetPoint.clone(), undefined, { color: 0xd8f3ff });
+  // 172차: 도착 - 큰 흰빛이 터지고, 시야를 밝히는 동안 옅은 빛기둥이 남는다
+  _asLolStop(this, 'eMis');
+  if (_asLolPlay(this, 'Ashe_Base_E_tar_explode', 'fixed', { position: p.targetPoint.clone() })) _asLolPlay(this, 'Ashe_Base_E_tar_linger', 'fixed', { position: p.targetPoint.clone(), stopAfter: e.visionDurationSec || 5.0 });
+  else vfx.spawn('hit', p.targetPoint.clone(), undefined, { color: 0xd8f3ff });
   debugSkillHit('Ashe E (매 날리기 - 도착/시야 확보)', this);
 };
 
@@ -322,7 +373,10 @@ CharacterController.prototype._asheResolveRFire = function(p) {
     speedSteps: (r.missileSpeedBySecond || []).map((v) => lolRangeToWorld(v)), flightSec: 0,
     traveled: 0, vfxAccum: 0,
   };
-  vfx.spawn('hit', origin.clone(), undefined, { color: 0x9fd7ff });
+  // 172차: 수정화살 - 같은 계단식 속도로 같은 길을 난다(맞으면 끈다)
+  const t = this._ashe.rTravel;
+  t.lol = _asLolPlay(this, 'Ashe_Base_R_mis', 'path', { position: origin.clone(), dir: p.dir.clone(), speed: t.speed, steps: t.speedSteps.length ? t.speedSteps : null, length: t.maxDist, key: 'rMis' });
+  if (!t.lol) vfx.spawn('hit', origin.clone(), undefined, { color: 0x9fd7ff });
 };
 
 // 매 프레임 R 광선 진행. 첫 적 챔피언에 닿으면 즉시 명중 처리하고 스스로를
@@ -340,7 +394,7 @@ CharacterController.prototype._asheTickRTravel = function(dt) {
   travel.traveled += step;
 
   travel.vfxAccum = (travel.vfxAccum || 0) + dt;
-  if (travel.vfxAccum >= 0.05) {
+  if (!travel.lol && travel.vfxAccum >= 0.05) {
     travel.vfxAccum = 0;
     vfx.spawn('hit', travel.pos.clone(), undefined, { color: 0x9fd7ff });
   }
@@ -370,7 +424,8 @@ CharacterController.prototype._asheResolveRHit = function(primary, travel) {
 
   applyDamage(primary, { isUltimate: true, rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
   applyStatus(primary, { id: 'asheR_stun', type: 'STUN', duration: stunSec, value: 0, source: this });
-  vfx.spawn('hit', getWorldPosition(primary)?.clone() || primary.mesh.position.clone(), undefined, { color: 0x9fd7ff });
+  _asLolStop(this, 'rMis');
+  if (!_asLolPlay(this, 'Ashe_Base_R_tar', 'fixed', { position: _asHitPos(primary) })) vfx.spawn('hit', getWorldPosition(primary)?.clone() || primary.mesh.position.clone(), undefined, { color: 0x9fd7ff }); // 172차
   debugSkillHit('Ashe R (마법의 수정화살 - 주 대상)', primary, { stunSec: stunSec.toFixed(2), lolDistance: lolDistance.toFixed(0) });
 
   if (typeof visionSystem !== 'undefined' && visionSystem) {
@@ -384,7 +439,7 @@ CharacterController.prototype._asheResolveRHit = function(primary, travel) {
     if (!isInCircle(u, travel.pos, splashRadius)) continue;
     applyDamage(u, { isUltimate: true, rawDamage: raw * splashMult, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
     this._asheApplyFrostShot(u, false); // PC 위키: 주변 적에게도 서리 화살
-    vfx.spawn('hit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x9fd7ff });
+    if (!_asLolPlay(this, 'Ashe_Base_W_tar', 'fixed', { position: _asHitPos(u) })) vfx.spawn('hit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x9fd7ff });
     debugSkillHit('Ashe R (마법의 수정화살 - 주변 피해)', u);
   }
 };
@@ -481,4 +536,13 @@ CharacterController.prototype._asheUpdate = function(dt) {
   }
 
   this._asheTickRTravel(dt);
+  // 172차: 원작 형식 이펙트 - 집중 4중첩이면 활 빛, 둔화 서리 안개 정리, 애니메이션 이벤트
+  if (_asLolOn()) {
+    const ready = (this._ashe.focusStacks || 0) >= (this._champData().Q.maxStacks || 4) && this.hp > 0;
+    if (ready && !this._asheQReadyOn) { this._asheQReadyOn = true; _asLolPlay(this, 'Ashe_Base_Q_ready', 'bone', { bone: 'BUFFBONE_GLB_WEAPON_1', key: 'qReady' }); }
+    else if (!ready && this._asheQReadyOn) { this._asheQReadyOn = false; _asLolStop(this, 'qReady'); }
+    if (!this._ashe.qActiveUntil) _asLolStop(this, 'qBow'); // 사망 등으로 일찍 끝나면
+  }
+  this._asheTickFreezeFx();
+  if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
 };

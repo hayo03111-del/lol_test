@@ -14825,6 +14825,7 @@ class CharacterController {
     if (this._morde?.isInDeathRealm) this._mordeEndDeathRealm('champion-switch');
     if (typeof this._mordeLolStopAll === 'function') this._mordeLolStopAll(); // 164차: 패시브 오라·W 보호막 이펙트
     if (typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차: 노틸러스 보호막·R 표식 이펙트, 손의 닻
+    if (typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차: 애쉬 활 빛·매·수정화살·서리 안개
     // 죽음의 세계 크기 변화(0.25초)가 진행 중이면 즉시 원래 크기로 맞춘다.
     if (this._morde?.rSize && typeof this._mordeTickSizeAnim === 'function') { this._morde.rSize.selfTo = 1; this._morde.rSize.targetTo = 1; this._morde.rSize.start = -1e9; this._mordeTickSizeAnim(); }
     // 버그 수정(위와 동일 - "챔피언 교체 후 이전 챔피언 투사체" 문제):
@@ -17815,7 +17816,7 @@ CharacterController.prototype._beginAttackSwing = function() {
         if (this.championId === 'ashe' && this._ashe && performance.now() < (this._ashe.qActiveUntil || 0)) {
           const isFirst = !!this._ashe.flurryPending;
           this._ashe.flurryPending = false;
-          vfx.spawn('basicAttack', originPos, dirToTarget);
+          if (!(typeof asheLolVfxActive === 'function' && asheLolVfxActive())) vfx.spawn('basicAttack', originPos, dirToTarget); // 172차: 원작 형식 이펙트면 Q 다발 화살이 대신한다
           this._asheFireFlurry(target, originPos, dirToTarget, willCrit, isFirst);
           return;
         }
@@ -17876,6 +17877,7 @@ CharacterController.prototype._beginAttackSwing = function() {
           if (this.championId === 'ezreal' && typeof this._ezrealBasicAttackFx === 'function') this._ezrealBasicAttackFx(baProj, !!willCrit); // 162차
           if (this.championId === 'ahri' && typeof this._ahriBasicAttackFx === 'function') this._ahriBasicAttackFx(baProj); // 163차
           if (this.championId === 'lux' && typeof this._luxBasicAttackFx === 'function') this._luxBasicAttackFx(baProj, !!willCrit); // 169차
+          if (this.championId === 'ashe' && typeof this._asheBasicAttackFx === 'function') this._asheBasicAttackFx(baProj, !!willCrit); // 172차
         } else if (target.hp > 0) {
           this._applyMeleeBasicAttackHit(target, attackResult, overrideId, attackHand, willCrit);
         }
@@ -20142,6 +20144,7 @@ CharacterController.prototype._die = function() {
     }
     if (this.championId === 'mordekaiser' && typeof this._mordeLolStopAll === 'function') this._mordeLolStopAll(); // 164차
     if (this.championId === 'nautilus' && typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차
+    if (this.championId === 'ashe' && typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차
     if (this.championId === 'yone' && this._yone && this._yone.eSpirit) {
       this._yoneCleanupSpiritVisuals();
       this._yone.eSpirit = null;
@@ -30466,6 +30469,46 @@ CharacterController.prototype._varusUpdate = function(dt) {
    공용 - 살아있는지 확인(바루스 BUG 25와 동일한 이유 - UI 비활성화만
    믿지 않고 각 캐스트 함수 자체가 직접 검증한다)
    --------------------------------------------------------------- */
+// 172차: 원작 형식 이펙트(ashe_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _asLolPlay = (c, name, at, opts) => typeof asheLolPlay === 'function' && asheLolPlay(c, name, at, opts);
+const _asLolOn = () => typeof asheLolVfxActive === 'function' && asheLolVfxActive();
+const _asLolStop = (c, key, hard) => { if (typeof asheLolStop === 'function') asheLolStop(c, key, hard); };
+const _asHitPos = (t) => (getWorldPosition(t) || (t.mesh || t.root).position).clone();
+// 투사체를 원작 형식 화살로 그린다: 기본 화살을 숨기고 기본 적중 섬광을 끈다(스킬이 자기 적중 이펙트를 낸다)
+function _asLolProjectile(c, proj, name, dir) {
+  if (!proj || !_asLolPlay(c, name, 'proj', { proj, dir })) return false;
+  if (proj.mesh && proj.mesh.parent) proj.mesh.parent.remove(proj.mesh);
+  proj.quietHit = true;
+  return true;
+}
+// 끌 때까지 남는 이펙트를 모두 끈다(챔피언 교체·사망)
+CharacterController.prototype._asheLolStopAll = function() {
+  for (const k of ['qBow', 'qReady', 'eMis', 'rMis']) _asLolStop(this, k, true);
+  this._asheQReadyOn = false;
+  if (this._asheFreeze) { for (const key of this._asheFreeze.values()) _asLolStop(this, key, true); this._asheFreeze.clear(); }
+};
+// 서리 화살 둔화 중 서리 안개 - 대상마다 하나, 둔화(일반·치명타)가 모두 풀리거나 대상이 죽으면 끈다
+CharacterController.prototype._asheFreezeFx = function(target) {
+  const m = this._asheFreeze || (this._asheFreeze = new Map());
+  if (m.has(target)) return;
+  const key = 'frz' + (this._asheFreezeSeq = (this._asheFreezeSeq || 0) + 1);
+  if (_asLolPlay(this, 'Ashe_Base_freeze', 'unit', { unit: target, key })) m.set(target, key);
+};
+CharacterController.prototype._asheTickFreezeFx = function() {
+  const m = this._asheFreeze;
+  if (!m || !m.size) return;
+  for (const [t, key] of m) {
+    if (t.hp > 0 && (getStatus(t, 'asheFrostShot') || getStatus(t, 'asheFrostShotCrit'))) continue;
+    _asLolStop(this, key); m.delete(t);
+  }
+};
+// 평타 화살·적중(controller_combat.js가 원거리 평타 탄을 만든 뒤 부른다)
+CharacterController.prototype._asheBasicAttackFx = function(proj, crit) {
+  if (!proj || !_asLolProjectile(this, proj, 'Ashe_Base_BA_mis')) return;
+  const onHit = proj.onHit, self = this;
+  proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _asLolPlay(self, crit ? 'Ashe_Base_BA_Crit_tar' : 'Ashe_Base_BA_tar', 'fixed', { position: _asHitPos(t) }); return r; };
+};
+
 CharacterController.prototype._asheIsAlive = function() {
   return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
 };
@@ -30488,7 +30531,8 @@ CharacterController.prototype._asheApplyFrostShot = function(target, isCritical)
     const decaySec = p.critDecaySec || 1.0;
     applyStatus(target, { id: 'asheFrostShotCrit', type: 'SLOW', duration: decaySec * mult / (mult - 1), value: Math.min(0.99, slowPercent * mult / 100), decayLinear: true, source: this });
   }
-  vfx.spawn('hit', getWorldPosition(target)?.clone() || target.mesh.position.clone(), undefined, { color: 0xbfe8ff });
+  if (_asLolOn()) this._asheFreezeFx(target); // 172차: 둔화 동안 서리 안개
+  else vfx.spawn('hit', getWorldPosition(target)?.clone() || target.mesh.position.clone(), undefined, { color: 0xbfe8ff });
 };
 
 // 기본 공격 명중 공통 훅(_onBasicAttackHit) - 서리 화살 둔화 적용 +
@@ -30543,7 +30587,9 @@ CharacterController.prototype._asheCastQ = function(free = false) {
   applyStatus(this, { id: 'asheRangersFocus', type: 'AS_BUFF', duration: durationSec, value: asPercent / 100 });
   this._ashe.qActiveUntil = performance.now() + durationSec * 1000;
   this._ashe.flurryPending = true; // 시전 후 첫 다발은 화살 1발 추가(6발). 이후 지속시간 동안의 평타는 5발 다발.
-  vfx.spawn('hit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 1.2, 0)), undefined, { color: 0xbfe8ff });
+  // 172차: 발동 - 몸 둘레 얼음 조각·빛, 지속 시간 동안 활이 파랗게 빛난다
+  if (_asLolPlay(this, 'Ashe_Base_Q_buf', 'unit')) _asLolPlay(this, 'Ashe_Base_Q_Buf_bow', 'bone', { bone: 'BUFFBONE_GLB_WEAPON_1', key: 'qBow', stopAfter: durationSec });
+  else vfx.spawn('hit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 1.2, 0)), undefined, { color: 0xbfe8ff });
   debugSkillHit('Ashe Q (궁사의 집중 발동)', this, { attackSpeedPercent: asPercent, durationSec });
 };
 
@@ -30561,7 +30607,7 @@ CharacterController.prototype._asheFireFlurry = function(originalTarget, originP
   for (let i = 0; i < arrows; i++) {
     const dmg = perArrow;
     const firstArrow = i === 0;
-    projectiles.spawn({
+    const fp = projectiles.spawn({
       from: originPos, target: t, speed: q.flurryMissileSpeed ? lolRangeToWorld(q.flurryMissileSpeed) : this.stats.projectileSpeed * 2,
       color: 0xbfe8ff, realmId: this.realmId,
       onHit: (u) => {
@@ -30579,6 +30625,8 @@ CharacterController.prototype._asheFireFlurry = function(originalTarget, originP
         debugSkillHit('Ashe Q (다발 공격)', u, { arrow: i + 1, of: arrows, dmg: dmg.toFixed(1) });
       },
     });
+    // 172차: 다발 화살 - 굵고 밝은 파란 빛줄기, 적중 빛
+    if (_asLolProjectile(this, fp, 'Ashe_Base_Q_mis')) { const onHit = fp.onHit, self = this; fp.onHit = function(u) { const r = onHit.apply(this, arguments); if (u) _asLolPlay(self, 'Ashe_Base_Q_tar', 'fixed', { position: _asHitPos(u) }); return r; }; }
   }
 };
 
@@ -30616,7 +30664,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
   const coneDeg = skillVal(w.coneAngleDegByLevel, p.lvl) || 46;
   const arrows = skillVal(w.arrowsByLevel, p.lvl) || 9;
   // 28차: 화살 표시가 없어 범위가 보이지 않았다 - 판정 부채꼴(사거리·레벨별 각도)을 바닥에 잠깐 그린다(색·수명은 연출값).
-  if (typeof vfx.groundShapeFlash === 'function') vfx.groundShapeFlash(origin, p.dir, { kind: 'cone', range: lolRangeToWorld(w.range || 1200), angleDeg: coneDeg }, 0xbfe8ff, 0.45);
+  if (!_asLolOn() && typeof vfx.groundShapeFlash === 'function') vfx.groundShapeFlash(origin, p.dir, { kind: 'cone', range: lolRangeToWorld(w.range || 1200), angleDeg: coneDeg }, 0xbfe8ff, 0.45);
   // 94차(원작): 화살 하나하나가 실제로 날아가는 투사체(애쉬 앞 75에서 출발, 속도 2000)이고, 처음 닿은 적 하나에만 맞는다(한 적은
   // 화살 하나만). 예전엔 시전 순간의 적 위치로 맞을 대상을 미리 정해 거리만큼 늦게 피해만 줘서, 쏜 뒤에 움직여도 피할 수 없었다.
   const raw = skillVal(w.damageByLevel, p.lvl) + (w.bonusAdRatio || 0) * this._getBonusAD();
@@ -30627,7 +30675,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
     const ang = THREE.MathUtils.degToRad(-coneDeg / 2 + (arrows > 1 ? (coneDeg * i) / (arrows - 1) : coneDeg / 2));
     const adir = p.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).setY(0).normalize();
     const from = origin.clone().addScaledVector(adir, lolRangeToWorld(startLol)); from.y = origin.y + BASE_UNIT * 0.6;
-    projectiles.spawn({
+    const wp = projectiles.spawn({
       from, speed: lolRangeToWorld(speedLol), damage: 0, color: 0xbfe8ff, realmId: this.realmId,
       line: {
         dir: adir, maxDist: lolRangeToWorld(Math.max(0, (w.range || 1200) - startLol)), halfWidth: lolRangeToWorld(20), // 화살 폭(미공개 - 20 근사)
@@ -30636,6 +30684,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
       },
       onHit: (u) => { if (taken.has(u)) return; taken.add(u); anyHit = true; flying--; this._asheApplyWHit(u, raw, p.lvl); },
     });
+    _asLolProjectile(this, wp, 'Ashe_Base_W_mis', adir); // 172차: 얼음 화살과 긴 빛 꼬리(공식 W1 - 판정 부채꼴 대신 화살이 보인다)
   }
 };
 
@@ -30643,10 +30692,10 @@ CharacterController.prototype._asheApplyWHit = function(unit, raw, lvl) {
   {
     if (!unit || unit.hp <= 0) return;
     if (unit.isStructure) return; // 59차: 원작 - 일제 사격(스킬)은 구조물에 피해를 주지 않는다
-    if (unit.isMinion) { applyDamageToMinion(unit, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 }, true); this._asheApplyFrostShot(unit, false); return; }
+    if (unit.isMinion) { applyDamageToMinion(unit, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 }, true); this._asheApplyFrostShot(unit, false); _asLolPlay(this, 'Ashe_Base_W_tar', 'fixed', { position: _asHitPos(unit) }); return; }
     applyDamage(unit, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, source: this });
     this._asheApplyFrostShot(unit, false);
-    vfx.spawn('hit', getWorldPosition(unit)?.clone() || unit.mesh.position.clone(), undefined, { color: 0xbfe8ff });
+    if (!_asLolPlay(this, 'Ashe_Base_W_tar', 'fixed', { position: _asHitPos(unit) })) vfx.spawn('hit', getWorldPosition(unit)?.clone() || unit.mesh.position.clone(), undefined, { color: 0xbfe8ff });
     debugSkillHit('Ashe W (일제 사격)', unit);
   }
 };
@@ -30688,6 +30737,8 @@ CharacterController.prototype._asheCastE = function(mouseWorldPoint, free = fals
     remainingArriveSec: flightSec, remainingRecoverySec: castTime + 0.15,
     arriveDone: false, recoveryDone: false,
   };
+  // 172차: 매(흰 빛 정령 새)가 같은 속도로 목적지까지 난다
+  _asLolPlay(this, 'Ashe_Base_E_mis', 'path', { position: this.root.position.clone(), dir: dir.clone(), speed: e.missileSpeed ? lolRangeToWorld(e.missileSpeed) : dist / 1.0, length: dist, key: 'eMis' });
   debugSkillHit('Ashe E (매 날리기 - 정찰)', this, { dist: worldDistanceToLol(dist).toFixed(0) });
 };
 
@@ -30698,7 +30749,10 @@ CharacterController.prototype._asheResolveEArrival = function(p) {
   if (typeof visionSystem !== 'undefined' && visionSystem) {
     visionSystem.grantVision(p.targetPoint, e.visionRadius || 900, e.visionDurationSec || 5.0, this.team, { revealsBrush: true });
   }
-  vfx.spawn('hit', p.targetPoint.clone(), undefined, { color: 0xd8f3ff });
+  // 172차: 도착 - 큰 흰빛이 터지고, 시야를 밝히는 동안 옅은 빛기둥이 남는다
+  _asLolStop(this, 'eMis');
+  if (_asLolPlay(this, 'Ashe_Base_E_tar_explode', 'fixed', { position: p.targetPoint.clone() })) _asLolPlay(this, 'Ashe_Base_E_tar_linger', 'fixed', { position: p.targetPoint.clone(), stopAfter: e.visionDurationSec || 5.0 });
+  else vfx.spawn('hit', p.targetPoint.clone(), undefined, { color: 0xd8f3ff });
   debugSkillHit('Ashe E (매 날리기 - 도착/시야 확보)', this);
 };
 
@@ -30751,7 +30805,10 @@ CharacterController.prototype._asheResolveRFire = function(p) {
     speedSteps: (r.missileSpeedBySecond || []).map((v) => lolRangeToWorld(v)), flightSec: 0,
     traveled: 0, vfxAccum: 0,
   };
-  vfx.spawn('hit', origin.clone(), undefined, { color: 0x9fd7ff });
+  // 172차: 수정화살 - 같은 계단식 속도로 같은 길을 난다(맞으면 끈다)
+  const t = this._ashe.rTravel;
+  t.lol = _asLolPlay(this, 'Ashe_Base_R_mis', 'path', { position: origin.clone(), dir: p.dir.clone(), speed: t.speed, steps: t.speedSteps.length ? t.speedSteps : null, length: t.maxDist, key: 'rMis' });
+  if (!t.lol) vfx.spawn('hit', origin.clone(), undefined, { color: 0x9fd7ff });
 };
 
 // 매 프레임 R 광선 진행. 첫 적 챔피언에 닿으면 즉시 명중 처리하고 스스로를
@@ -30769,7 +30826,7 @@ CharacterController.prototype._asheTickRTravel = function(dt) {
   travel.traveled += step;
 
   travel.vfxAccum = (travel.vfxAccum || 0) + dt;
-  if (travel.vfxAccum >= 0.05) {
+  if (!travel.lol && travel.vfxAccum >= 0.05) {
     travel.vfxAccum = 0;
     vfx.spawn('hit', travel.pos.clone(), undefined, { color: 0x9fd7ff });
   }
@@ -30799,7 +30856,8 @@ CharacterController.prototype._asheResolveRHit = function(primary, travel) {
 
   applyDamage(primary, { isUltimate: true, rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
   applyStatus(primary, { id: 'asheR_stun', type: 'STUN', duration: stunSec, value: 0, source: this });
-  vfx.spawn('hit', getWorldPosition(primary)?.clone() || primary.mesh.position.clone(), undefined, { color: 0x9fd7ff });
+  _asLolStop(this, 'rMis');
+  if (!_asLolPlay(this, 'Ashe_Base_R_tar', 'fixed', { position: _asHitPos(primary) })) vfx.spawn('hit', getWorldPosition(primary)?.clone() || primary.mesh.position.clone(), undefined, { color: 0x9fd7ff }); // 172차
   debugSkillHit('Ashe R (마법의 수정화살 - 주 대상)', primary, { stunSec: stunSec.toFixed(2), lolDistance: lolDistance.toFixed(0) });
 
   if (typeof visionSystem !== 'undefined' && visionSystem) {
@@ -30813,7 +30871,7 @@ CharacterController.prototype._asheResolveRHit = function(primary, travel) {
     if (!isInCircle(u, travel.pos, splashRadius)) continue;
     applyDamage(u, { isUltimate: true, rawDamage: raw * splashMult, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
     this._asheApplyFrostShot(u, false); // PC 위키: 주변 적에게도 서리 화살
-    vfx.spawn('hit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x9fd7ff });
+    if (!_asLolPlay(this, 'Ashe_Base_W_tar', 'fixed', { position: _asHitPos(u) })) vfx.spawn('hit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x9fd7ff });
     debugSkillHit('Ashe R (마법의 수정화살 - 주변 피해)', u);
   }
 };
@@ -30910,7 +30968,143 @@ CharacterController.prototype._asheUpdate = function(dt) {
   }
 
   this._asheTickRTravel(dt);
+  // 172차: 원작 형식 이펙트 - 집중 4중첩이면 활 빛, 둔화 서리 안개 정리, 애니메이션 이벤트
+  if (_asLolOn()) {
+    const ready = (this._ashe.focusStacks || 0) >= (this._champData().Q.maxStacks || 4) && this.hp > 0;
+    if (ready && !this._asheQReadyOn) { this._asheQReadyOn = true; _asLolPlay(this, 'Ashe_Base_Q_ready', 'bone', { bone: 'BUFFBONE_GLB_WEAPON_1', key: 'qReady' }); }
+    else if (!ready && this._asheQReadyOn) { this._asheQReadyOn = false; _asLolStop(this, 'qReady'); }
+    if (!this._ashe.qActiveUntil) _asLolStop(this, 'qBow'); // 사망 등으로 일찍 끝나면
+  }
+  this._asheTickFreezeFx();
+  if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
 };
+
+/* ===== src/champions/ashe_lol_vfx.js ===== */
+/* ashe_lol_vfx.js — 172차: 애쉬 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(아리·노틸러스와 같은 구조)
+ * 데이터: assets/lolvfx/data/ashe_skin0.json (tools/ashe_vfx_authored.py)
+ *   - 애쉬도 원작 정의가 공개되지 않아, 원작 이름표·텍스처·애니메이션 이벤트에 공식 스킬 영상을 보고 손으로 쓴 에미터를 붙였다.
+ *   - 평타 화살·적중(치명타), 서리 화살 둔화, Q 준비·발동·활 빛·다발 화살·적중, W 화살·적중, E 매·도착·시야, R 수정화살·적중.
+ * 온라인: asheLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다. 움직임은 값으로만 정한다(path).
+ * 데이터를 못 읽으면 예전 단순 이펙트가 그대로 나온다.
+ */
+const ASHE_LOL_VFX_URL = 'assets/lolvfx/data/ashe_skin0.json';
+const asheLolVfx = { state: 'idle', promise: null, events: {} };
+function asheLolVfxActive() { return asheLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function asheLolVfxLoad() {
+  if (asheLolVfx.promise) return asheLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  asheLolVfx.state = 'loading';
+  asheLolVfx.promise = fetch(ASHE_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    asheLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    asheLolVfx.state = 'ready';
+    console.log('[Ashe VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { asheLolVfx.state = 'failed'; console.warn('[Ashe VFX] 이펙트 정의를 못 읽어 단순 이펙트를 쓴다:', err && err.message); return false; });
+  return asheLolVfx.promise;
+}
+function asheLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._asheLolBones || (c._asheLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _asheLolZ = new THREE.Vector3(0, 0, 1);
+function _asheLolDirQuat(dir, fallback) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  return d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_asheLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+}
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 애쉬를 따라감) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑) | 'proj'(투사체를 따라감)
+//   | 'fixed'(opts.position·opts.dir)
+//   | 'path'(opts.position에서 opts.dir로 opts.length까지: 속도 opts.speed(월드/초), 또는 opts.steps(초마다 바뀌는 속도 - R)
+function asheLolFx(c, name, at = 'unit', opts = {}) {
+  if (!asheLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._asheEnd) { sys._asheEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : asheLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false; // 수풀·전장의 안개로 애쉬가 안 보이면 활 빛도 그리지 않는다
+    } else if (at === 'proj') { // 투사체가 끝나면 이펙트도 멈춘다
+      const pr = opts.proj, q = _asheLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      let seen = false;
+      attach = () => {
+        const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
+        if (p) {
+          if (seen && !opts.dir) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_asheLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 화살은 날아가는 쪽을 본다
+          prev.copy(p); last.copy(p); seen = true;
+        } else if (seen) end();
+        return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
+      };
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _asheLolDirQuat(opts.dir, c.root.quaternion), d = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), steps = opts.steps || null;
+      const v = opts.speed || lolRangeToWorld(1500);
+      const dist = (t) => { // 지난 거리(월드): steps면 1초마다 다음 속도
+        if (!steps || !steps.length) return v * t;
+        let s = 0, k = 0;
+        while (t > 0) { const dt = Math.min(1, t); s += steps[Math.min(steps.length - 1, k)] * dt; t -= dt; k++; }
+        return s;
+      };
+      attach = () => { const s = dist((performance.now() - t0) / 1000); if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _asheLolDirQuat(opts.dir, c.root.quaternion);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(false), opts.stopAfter * 1000);
+    if (s && opts.key) { const m = c._asheLolKeyed || (c._asheLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Ashe VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const asheLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!asheLolVfxActive()) { asheLolVfxLoad().then((ok) => { if (ok) asheLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return asheLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._asheLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 이펙트는 건너뛴다)
+function asheLolPlay(c, name, at, opts) {
+  asheLolVfxLoad();
+  if (!asheLolVfxActive()) return false;
+  return !!asheLolFxNet.play(c, name, at, opts || {});
+}
+function asheLolStop(c, key, hard) { if (asheLolVfxActive() && c && c._asheLolKeyed && c._asheLolKeyed[key]) asheLolFxNet.stop(c, key, !!hard); }
+// 애니메이션 이벤트(원작 애니메이션 bin): Spell1(다발 공격) - 활 높이 빛. 각 화면이 자기 애니메이션으로 내므로 보내지 않는다.
+function asheLolVfxTick(c) {
+  if (!c || c.championId !== 'ashe') return;
+  asheLolVfxLoad();
+  if (!asheLolVfxActive()) return;
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  const restarted = clip === c._asheLolClip && act === c._asheLolAct && t + 1e-4 < (c._asheLolT || 0);
+  const changed = clip !== c._asheLolClip || act !== c._asheLolAct;
+  c._asheLolClip = clip; c._asheLolAct = act; c._asheLolT = t;
+  if (!changed && !restarted) return;
+  const list = asheLolVfx.events[clip.toLowerCase().replace(/\.anm$/, '')];
+  if (!list) return;
+  const token = (c._asheLolClipToken = (c._asheLolClipToken || 0) + 1);
+  for (const [name, frame, bone] of list) {
+    if (/emote_|recall|taunt|death|dance|joke|laugh/i.test(name)) continue; // 스킬·평타만
+    c._champTimeout(() => { if (c._asheLolClipToken === token) asheLolFx(c, name, 'bone', { bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
+  }
+}
+if (typeof window !== 'undefined') { window.asheLolVfxActive = asheLolVfxActive; window.asheLolVfxLoad = asheLolVfxLoad; window.asheLolFx = asheLolFx; } // 점검 도구용
 
 /* ===== src/champions/nautilus.js ===== */
 /* ============================================================
@@ -50247,8 +50441,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();
