@@ -39,15 +39,33 @@ const called = new Set([...code.matchAll(/'(Sett_Base_[A-Za-z0-9_]+)'/g)].map((m
 for (const m of code.matchAll(/`Sett_Base_([A-Za-z0-9_]*)\$\{[^}]+\}([A-Za-z0-9_]*)`/g)) for (const x of ['Max', 'Min', 'Edge', 'Center']) if (byName.has(`Sett_Base_${m[1]}${x}${m[2]}`)) called.add(`Sett_Base_${m[1]}${x}${m[2]}`);
 const missing = [...called].filter((n) => !byName.has(n));
 assert(called.size >= 15 && missing.length === 0, `코드가 부르는 이펙트 ${called.size}개가 모두 데이터에 있다${missing.length ? ' - 없음: ' + missing.join(',') : ''}`);
-for (const k of ['Q_Hit', 'Q_Buf_Avatar', 'Q_Buf_Feet', 'Q_Buf_Haste', 'Q_Buf_Hands', 'W_Max_Buf', 'W_Max_Buf_Avatar', 'W_Shared_Warning_Player', 'E_cas', 'E_tar_child_hit', 'R_Cas_Body', 'R_Cas_Avatar', 'R_Mis_Trail', 'R_AoE']) assert(called.has('Sett_Base_' + k), `코드가 ${k}를 부른다`);
+for (const k of ['Q_Hit', 'Q_Buf_Avatar', 'Q_Buf_Feet', 'Q_Buf_Haste', 'Q_Buf_Hands', 'W_Max_Buf', 'W_Max_Buf_Avatar', 'W_Max_Buf_Shoulders', 'W_Shared_Warning_Player', 'E_cas', 'E_tar_child_hit', 'R_Cas_Body', 'R_Cas_Avatar', 'R_Mis_Trail', 'R_AoE']) assert(called.has('Sett_Base_' + k), `코드가 ${k}를 부른다`);
 // 애니메이션 이벤트
 assert(d.animEvents && d.animEvents.Spell1_A && d.animEvents.Attack1_Hit, '원작 애니메이션 이벤트(평타·Q 휘두름)');
 const rt = read('src/champions/sett_lol_vfx.js');
 assert(/\/spell1\/\.test\(ck\) && !\(\(c\._sett && c\._sett\.qUsesRemaining\) > 0\)\) return;/.test(rt), 'Q 휘두름 이벤트는 강화 평타가 남았을 때만(이 게임은 보통 오른손 평타에도 Spell1 클립을 쓴다)');
 assert(/emote_\|recall\|taunt\|joke\|dance\|death/.test(rt), '감정 표현·귀환·사망 이벤트는 내지 않는다');
-assert(/s\.stop\(!!opts\.stopHard\)/.test(rt) && /key: 'wChargeAvatar', stopAfter: wWind \+ 0\.1, stopHard: true/.test(read('src/champions/sett.js')), 'W 금빛 몸은 주먹을 내지르면 바로 꺼진다');
-assert(/_stLolStop\(this, k, k === 'rAvatar'\)/.test(read('src/champions/sett.js')), 'R 금빛 몸은 착지하면 바로 꺼진다');
+assert(/s\.stop\(!!opts\.stopHard\)/.test(rt), '끌 때 남은 입자까지 지우는 선택(stopHard)');
 const cast = read('src/core/controller_casting.js');
+// 178차 W: 강한 판 기준·동작·이펙트(원작 애니메이션 bin: Spell2는 투지 바 0.8 이상이면 Spell2_Strong)
+const cdSrc = read('src/champions/champion_data.js'), stSrc = read('src/champions/sett.js');
+assert(/strongGritPercent: 80/.test(cdSrc) && /\(w\.strongGritPercent \|\| 80\) \/ 100/.test(stSrc) && !/\* 0\.5;/.test(stSrc), 'W 강한 판은 투지 80% 이상(예전 임의 기준 50% 아님)');
+const ae = d.animEvents;
+assert(!Object.values(ae).flat().some((e) => String(e[0]).startsWith('{')), '해시 이름 애니메이션 이벤트는 정의 이름으로 풀었다');
+assert(ae.Spell2_BASE.some((e) => e[0] === 'Sett_Base_W_Min_Swipe') && ae.Spell2_Strong.some((e) => e[0] === 'Sett_Base_W_Max_Swipe') && ae.Spell2_Strong.some((e) => e[0] === 'Sett_Base_W_Max_Warning_Avatar'), 'W 손 빛·강한 판 금빛 몸은 동작 클립 이벤트가 낸다');
+assert(/ev\.sett_spell2 = ev\.spell2_base/.test(rt) && /\/_Avatar\$\/\.test\(name\) \? 'model'/.test(rt), '이 게임의 기본 W 클립(Sett_spell2.anm)에 원작 이벤트를 잇고, *_Avatar는 몸에 덧칠');
+assert(!/'Sett_Base_W_M(ax|in)_Swipe'/.test(stSrc) && !/W_Max_Buf/.test(stSrc), 'sett.js는 W 손 빛·금빛 몸을 직접 내지 않는다(이중 재생 방지)');
+assert(/settStrongClips = [\s\S]{0,120}\['Spell2_Strong'/.test(cast) && /dataOverride: settStrongClips \? \{ \.\.\.data, clips: settStrongClips \}/.test(cast), '강한 판은 Spell2_Strong 동작');
+assert(/_settWhile\(c, 'wGlow', 'Sett_Base_W_Max_Buf_Avatar', 'model', \{\}, \(\) => c\.hp > 0 && settGritStrong\(c\), true\)/.test(rt) && /'Sett_Base_W_Max_Buf', 'unit'/.test(rt), '투지 80% 이상인 동안 몸 금빛(쓰면 바로 끔), 도달 순간 번쩍임');
+assert(!ems('Sett_Base_W_Shared_Warning_Player').includes('ground_stack_base6'), 'W 표시의 네모 연기 낱장을 뺐다');
+// 칼바람 나락 전용 값
+assert(/aram: \{ gritMaxHpPercent: 35, gritSpendPercent: 20 \}/.test(cdSrc), '칼바람 나락: 투지 상한 35%, 투지 비례 20%(원작 ARAM 덮어쓰기)');
+const fnSrc = cdSrc.match(/function settWStats\(w\) \{[^\n]+\}/)[0];
+const W0 = { gritMaxHpPercent: 50, gritSpendPercent: 25, aram: { gritMaxHpPercent: 35, gritSpendPercent: 20 } };
+const onAram = new Function('isAramRulesActive', fnSrc + '; return settWStats;')(() => true)(W0), offAram = new Function('isAramRulesActive', fnSrc + '; return settWStats;')(() => false)(W0);
+assert(onAram.gritMaxHpPercent === 35 && onAram.gritSpendPercent === 20 && offAram.gritMaxHpPercent === 50 && offAram.gritSpendPercent === 25, 'settWStats: 칼바람에서만 덮어쓴다');
+assert((stSrc.match(/settWStats\(/g) || []).length >= 5 && /settWStats\(cd\.W\)\.gritMaxHpPercent/.test(read('src/core/controller_post_class_helpers.js')), '투지 계산·피해·투지 바가 모두 같은 값을 쓴다');
+assert(/_stLolStop\(this, k, k === 'rAvatar'\)/.test(read('src/champions/sett.js')), 'R 금빛 몸은 착지하면 바로 꺼진다');
 assert(/'Sett_Base_E_cas', 'fixed', \{ position: ePos, dir: eSide \}\)[\s\S]{0,200}'Sett_Base_E_cas', 'fixed', \{ position: ePos\.clone\(\), dir: eSide\.clone\(\)\.negate\(\) \}/.test(cast), 'E는 양옆(오른쪽·왼쪽)으로 낸다');
 assert(!/Sett_Base_W_\$\{mx\}_AoE_Mis/.test(cast), 'W 주먹 기운(_Mis)은 W_*_AoE가 자식으로 내므로 따로 내지 않는다');
 assert(/this\._settOnBasicAttackHit\(target, attackHand, null, !!isCritical\)/.test(read('src/core/controller_combat.js')), '평타 적중(치명타 구분)');

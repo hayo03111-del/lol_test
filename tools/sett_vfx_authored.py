@@ -21,6 +21,7 @@ DROP = {
     # E 흙먼지도 같은 이유(네모 모서리)로 뺀다 - 금빛 줄기·별 섬광은 남는다.
     'Sett_Base_E_cas_child': {'hitbox_LT', 'hitbox_LB', 'hitbox_LB1'},
     'Sett_Base_E_tar_child_dust': {'dust4', 'dust6', 'hitbox_RT4', 'hitbox_RT7'},
+    'Sett_Base_W_Shared_Warning_Player': {'ground_stack_base6'},  # 178차: W 표시의 연기 낱장도 같은 이유(세트 위 네모 기둥)
     # E 양옆 줄기 중 180° 돌린 쪽 - 이 엔진은 자식 이펙트에 입자 회전(birthRotation0)을 넘기지 않아 반대쪽 줄기와 겹친다.
     # 대신 controller_casting.js가 E_cas를 반대 방향으로 한 번 더 낸다.
     'Sett_Base_E_cas': {'GroundLines', 'GroundLines2'},
@@ -44,6 +45,15 @@ def main(skin_path, anim_path, out_path):
             continue
         names = DROP.get(v.get('particleName') or '', set())
         v['complexEmitterDefinitionData'] = [e for e in v.get('complexEmitterDefinitionData', []) if e.get('emitterName') not in names and not _attached_mult(e)]
+    # 애니메이션 이벤트의 이름이 해시({4522be8b} 등)인 것은 리소스 표의 경로로 풀어 정의 이름으로 바꾼다(엔진은 해시 이름을 못 찾는다).
+    rmap = {}
+    for v in data['vfx'].values():
+        if isinstance(v, dict) and v.get('__type') == 'ResourceResolver':
+            rmap.update(v.get('resourceMap') or {})
+    for lst in (data.get('animEvents') or {}).values():
+        for ev in lst:
+            if isinstance(ev[0], str) and ev[0].startswith('{') and isinstance(rmap.get(ev[0]), str):
+                ev[0] = rmap[ev[0]].split('/')[-1]
     with open(out_path, 'w', encoding='utf8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
     n = sum(1 for v in data['vfx'].values() if isinstance(v, dict) and v.get('__type') == 'VfxSystemDefinitionData')

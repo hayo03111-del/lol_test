@@ -380,6 +380,8 @@ const CHAMPION_DATA = {
     W: {
       name: '강펀치', cooldown: [18, 16.5, 15, 13.5, 12], mana: 0,
       gritMaxHpPercent: 50, gritDecayDelay: 4, gritDecayPercentPerSec: 30, shieldDuration: 3,
+      aram: { gritMaxHpPercent: 35, gritSpendPercent: 20 }, // 178차: 칼바람 나락 전용 값(원작 SettW DataValuesModeOverride.ARAM: StoredHealth 0.35, DamageConversionBase 0.20)
+      strongGritPercent: 80, // 178차: 투지 바 80% 이상이면 강한 동작(Spell2_Strong)·강한 이펙트 - 원작 애니메이션 bin(Spell2 ConditionFloat ParBarPercent 0.8)
       shieldDecayDelaySec: 0.75, // PC 위키: 보호막 3초, 0.75초 뒤부터 감소
       // PC 위키 Template:Data Sett/Haymaker: 80~160 + 소모한 투지의 (25% + 추가 공격력 100당 25%).
       // 버그 수정: 예전엔 추가 공격력 25%를 고정 피해로 더했다(투지 비율에 붙는 계수였음).
@@ -1753,6 +1755,8 @@ const ARAM_BALANCE = {
 };
 // 칼바람 규칙(밸런스 보정·원거리 감소·남에게 주는 치유 50%)은 칼바람 맵이 깔렸을 때만 적용한다.
 function isAramRulesActive() { return typeof howlingAbyssStructuresSpawned !== 'undefined' && !!howlingAbyssStructuresSpawned; }
+// 178차: 세트 W 수치 - 칼바람 나락이면 원작 ARAM 전용 값(투지 상한·투지 비례 피해)을 덮어쓴다
+function settWStats(w) { return w && w.aram && isAramRulesActive() ? Object.assign({}, w, w.aram) : w; }
 function getAramBalance(unit) {
   if (!isAramRulesActive()) return null;
   const id = unit && typeof unit.championId === 'string' ? unit.championId : null;

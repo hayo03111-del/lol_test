@@ -1482,7 +1482,10 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
         vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, hold: true, opacity: 0.32, yOffset: 0.005 }, 0xfff0c8, wWind);
       }
     }
+    // 178차: 세트 W 강한 판(투지 80% 이상, _settWApplyShield가 정함)은 원작처럼 Spell2_Strong 동작
+    const settStrongClips = this.championId === 'sett' && this._sett && this._sett.wMax && data && data.clips ? ['Spell2_Strong', ...data.clips.filter((x) => x !== 'Spell2_Strong')] : null;
     this.runAction('w', STATE.W_CAST, {
+      dataOverride: settStrongClips ? { ...data, clips: settStrongClips } : undefined,
       onFire: () => {
         // 94차(원작 W-점멸): 주먹은 발사 순간 세트가 있는 자리에서 나간다(방향은 조준한 그대로). 예전엔 시전 시작 위치를 고정해
         // 0.75초 준비 중에 점멸해도 판정이 원래 자리에서 나갔다.

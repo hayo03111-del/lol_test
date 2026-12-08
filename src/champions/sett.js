@@ -2,10 +2,10 @@
 const _stLolOn = () => typeof settLolVfxActive === 'function' && settLolVfxActive();
 const _stLolPlay = (c, name, at, opts) => _stLolOn() && !!settLolFxNet.play(c, name, at, opts || {});
 const _stLolStop = (c, key, hard) => { if (typeof settLolStop === 'function') settLolStop(c, key, hard); };
-// W가 강한 판(Max)인지: 소모한 투지가 상한의 절반 이상(177차 연출 기준 - 원작 문턱값은 공개 자료에서 찾지 못했다)
+// W가 강한 판(Max)인지: 소모한 투지가 상한의 80% 이상(178차: 원작 애니메이션 bin - Spell2는 투지 바 0.8 이상이면 Spell2_Strong)
 CharacterController.prototype._settWIsMax = function(spent) {
-  const w = this._champData() && this._champData().W; if (!w) return false;
-  return spent > 0 && spent >= this.maxHp * (w.gritMaxHpPercent / 100) * 0.5;
+  const w = this._champData() && settWStats(this._champData().W); if (!w) return false;
+  return spent > 0 && spent >= this.maxHp * (w.gritMaxHpPercent / 100) * ((w.strongGritPercent || 80) / 100) - 1e-6;
 };
 
 // Extracted from CharacterController: _settLeftHandRangeBonusWorld
@@ -104,7 +104,7 @@ CharacterController.prototype._settGritSum = function() {
 CharacterController.prototype._settOnTakeDamageForGrit = function(actualHpLoss) { 
     const cd = this._champData();
     if (!cd || this.championId !== 'sett' || actualHpLoss <= 0) return;
-    const w = cd.W;
+    const w = settWStats(cd.W);
     if (!this._sett.gritEntries) this._sett.gritEntries = [];
     const maxGrit = this.maxHp * (w.gritMaxHpPercent / 100);
     const before = this._settGritSum();
@@ -122,7 +122,7 @@ CharacterController.prototype._settOnTakeDamageForGrit = function(actualHpLoss) 
 // Extracted from CharacterController: _settGritTick
 CharacterController.prototype._settGritTick = function(dt) { 
     if (this.championId !== 'sett' || !this._sett.gritEntries || !this._sett.gritEntries.length) return;
-    const cd = this._champData(); const w = cd.W;
+    const cd = this._champData(); const w = settWStats(cd.W);
     const now = performance.now();
     const delayMs = w.gritDecayDelay * 1000;
     // 버그 수정(공식 수치 확인함 - League Wiki: "Each instance of stored
@@ -162,7 +162,7 @@ CharacterController.prototype._settShieldDecayTick = function(dt) {
 //      wPendingSpent만 읽어서 피해만 계산한다.
 CharacterController.prototype._settWApplyShield = function() {
     const cd = this._champData(); if (!cd) return;
-    const w = cd.W;
+    const w = settWStats(cd.W);
     // 문서 8절: "저장된 투지를 먼저 확보 -> 소모 -> 그 값으로 피해 계산"
     // 순서를 그대로 지킨다(0으로 만든 뒤 그 0으로 피해를 계산하는 버그 방지).
     const spent = this._settGritSum();
@@ -188,22 +188,16 @@ CharacterController.prototype._settWApplyShield = function() {
     // PC 위키: 보호막은 3초 지속, 0.75초 뒤부터 남은 2.25초에 걸쳐 0까지 감소한다(보호막 인스턴스가 처리).
     addShield(this, 'settW', shieldAmt, w.shieldDuration, { decay: true, decayDelaySec: decayDelayW });
     updateBars(this);
-    // 177차: 충전 이펙트(0.75초) - 강한 판(투지 절반 이상)은 몸 전체가 금빛, 오른손에 번개
+    // 178차: 강한 판(투지 80% 이상)은 Spell2_Strong 동작으로 낸다(controller_casting.js). 손 빛(W_*_Swipe)·금빛 몸(W_Max_Warning_Avatar)은
+    //   원작처럼 동작 클립의 애니메이션 이벤트가 낸다(sett_lol_vfx.js). 투지가 높은 동안의 금빛 몸은 settLolVfxUpdate가 맡는다.
     this._sett.wMax = this._settWIsMax(spent);
-    const wWind = (typeof SKILL_TIMING_DATABASE !== 'undefined' && SKILL_TIMING_DATABASE.sett && SKILL_TIMING_DATABASE.sett.W && SKILL_TIMING_DATABASE.sett.W.eventTime) || 0.75;
-    if (this._sett.wMax) {
-      _stLolPlay(this, 'Sett_Base_W_Max_Buf', 'unit', { key: 'wCharge', stopAfter: wWind });
-      _stLolPlay(this, 'Sett_Base_W_Max_Buf_Avatar', 'model', { key: 'wChargeAvatar', stopAfter: wWind + 0.1, stopHard: true });
-      _stLolPlay(this, 'Sett_Base_W_Max_Buf_Shoulders', 'unit', { key: 'wShoulders', stopAfter: wWind });
-    }
-    _stLolPlay(this, this._sett.wMax ? 'Sett_Base_W_Max_Swipe' : 'Sett_Base_W_Min_Swipe', 'bone', { bone: 'R_Buffbone_Glb_Hand_Loc' });
 
 };
 
 // Extracted from CharacterController: _settWOnCast
 CharacterController.prototype._settWOnCast = function(origin, forward) {
     const cd = this._champData(); if (!cd) return;
-    const w = cd.W;
+    const w = settWStats(cd.W);
     const lvl = Math.max(1, this.skillLevels.W || 1);
     // 보호막 적용 시점(_settWApplyShield, 시전 즉시)에 이미 확보해 둔 값을
     // 그대로 쓴다 - 여기서 다시 _settGritSum()을 부르면 이미 0으로 비워진

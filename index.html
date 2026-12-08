@@ -3984,6 +3984,8 @@ const CHAMPION_DATA = {
     W: {
       name: '강펀치', cooldown: [18, 16.5, 15, 13.5, 12], mana: 0,
       gritMaxHpPercent: 50, gritDecayDelay: 4, gritDecayPercentPerSec: 30, shieldDuration: 3,
+      aram: { gritMaxHpPercent: 35, gritSpendPercent: 20 }, // 178차: 칼바람 나락 전용 값(원작 SettW DataValuesModeOverride.ARAM: StoredHealth 0.35, DamageConversionBase 0.20)
+      strongGritPercent: 80, // 178차: 투지 바 80% 이상이면 강한 동작(Spell2_Strong)·강한 이펙트 - 원작 애니메이션 bin(Spell2 ConditionFloat ParBarPercent 0.8)
       shieldDecayDelaySec: 0.75, // PC 위키: 보호막 3초, 0.75초 뒤부터 감소
       // PC 위키 Template:Data Sett/Haymaker: 80~160 + 소모한 투지의 (25% + 추가 공격력 100당 25%).
       // 버그 수정: 예전엔 추가 공격력 25%를 고정 피해로 더했다(투지 비율에 붙는 계수였음).
@@ -5357,6 +5359,8 @@ const ARAM_BALANCE = {
 };
 // 칼바람 규칙(밸런스 보정·원거리 감소·남에게 주는 치유 50%)은 칼바람 맵이 깔렸을 때만 적용한다.
 function isAramRulesActive() { return typeof howlingAbyssStructuresSpawned !== 'undefined' && !!howlingAbyssStructuresSpawned; }
+// 178차: 세트 W 수치 - 칼바람 나락이면 원작 ARAM 전용 값(투지 상한·투지 비례 피해)을 덮어쓴다
+function settWStats(w) { return w && w.aram && isAramRulesActive() ? Object.assign({}, w, w.aram) : w; }
 function getAramBalance(unit) {
   if (!isAramRulesActive()) return null;
   const id = unit && typeof unit.championId === 'string' ? unit.championId : null;
@@ -21209,7 +21213,10 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
         vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, hold: true, opacity: 0.32, yOffset: 0.005 }, 0xfff0c8, wWind);
       }
     }
+    // 178차: 세트 W 강한 판(투지 80% 이상, _settWApplyShield가 정함)은 원작처럼 Spell2_Strong 동작
+    const settStrongClips = this.championId === 'sett' && this._sett && this._sett.wMax && data && data.clips ? ['Spell2_Strong', ...data.clips.filter((x) => x !== 'Spell2_Strong')] : null;
     this.runAction('w', STATE.W_CAST, {
+      dataOverride: settStrongClips ? { ...data, clips: settStrongClips } : undefined,
       onFire: () => {
         // 94차(원작 W-점멸): 주먹은 발사 순간 세트가 있는 자리에서 나간다(방향은 조준한 그대로). 예전엔 시전 시작 위치를 고정해
         // 0.75초 준비 중에 점멸해도 판정이 원래 자리에서 나갔다.
@@ -23147,10 +23154,10 @@ CharacterController.prototype._gfx_rCast = function(fx) {
 const _stLolOn = () => typeof settLolVfxActive === 'function' && settLolVfxActive();
 const _stLolPlay = (c, name, at, opts) => _stLolOn() && !!settLolFxNet.play(c, name, at, opts || {});
 const _stLolStop = (c, key, hard) => { if (typeof settLolStop === 'function') settLolStop(c, key, hard); };
-// W가 강한 판(Max)인지: 소모한 투지가 상한의 절반 이상(177차 연출 기준 - 원작 문턱값은 공개 자료에서 찾지 못했다)
+// W가 강한 판(Max)인지: 소모한 투지가 상한의 80% 이상(178차: 원작 애니메이션 bin - Spell2는 투지 바 0.8 이상이면 Spell2_Strong)
 CharacterController.prototype._settWIsMax = function(spent) {
-  const w = this._champData() && this._champData().W; if (!w) return false;
-  return spent > 0 && spent >= this.maxHp * (w.gritMaxHpPercent / 100) * 0.5;
+  const w = this._champData() && settWStats(this._champData().W); if (!w) return false;
+  return spent > 0 && spent >= this.maxHp * (w.gritMaxHpPercent / 100) * ((w.strongGritPercent || 80) / 100) - 1e-6;
 };
 
 // Extracted from CharacterController: _settLeftHandRangeBonusWorld
@@ -23249,7 +23256,7 @@ CharacterController.prototype._settGritSum = function() {
 CharacterController.prototype._settOnTakeDamageForGrit = function(actualHpLoss) { 
     const cd = this._champData();
     if (!cd || this.championId !== 'sett' || actualHpLoss <= 0) return;
-    const w = cd.W;
+    const w = settWStats(cd.W);
     if (!this._sett.gritEntries) this._sett.gritEntries = [];
     const maxGrit = this.maxHp * (w.gritMaxHpPercent / 100);
     const before = this._settGritSum();
@@ -23267,7 +23274,7 @@ CharacterController.prototype._settOnTakeDamageForGrit = function(actualHpLoss) 
 // Extracted from CharacterController: _settGritTick
 CharacterController.prototype._settGritTick = function(dt) { 
     if (this.championId !== 'sett' || !this._sett.gritEntries || !this._sett.gritEntries.length) return;
-    const cd = this._champData(); const w = cd.W;
+    const cd = this._champData(); const w = settWStats(cd.W);
     const now = performance.now();
     const delayMs = w.gritDecayDelay * 1000;
     // 버그 수정(공식 수치 확인함 - League Wiki: "Each instance of stored
@@ -23307,7 +23314,7 @@ CharacterController.prototype._settShieldDecayTick = function(dt) {
 //      wPendingSpent만 읽어서 피해만 계산한다.
 CharacterController.prototype._settWApplyShield = function() {
     const cd = this._champData(); if (!cd) return;
-    const w = cd.W;
+    const w = settWStats(cd.W);
     // 문서 8절: "저장된 투지를 먼저 확보 -> 소모 -> 그 값으로 피해 계산"
     // 순서를 그대로 지킨다(0으로 만든 뒤 그 0으로 피해를 계산하는 버그 방지).
     const spent = this._settGritSum();
@@ -23333,22 +23340,16 @@ CharacterController.prototype._settWApplyShield = function() {
     // PC 위키: 보호막은 3초 지속, 0.75초 뒤부터 남은 2.25초에 걸쳐 0까지 감소한다(보호막 인스턴스가 처리).
     addShield(this, 'settW', shieldAmt, w.shieldDuration, { decay: true, decayDelaySec: decayDelayW });
     updateBars(this);
-    // 177차: 충전 이펙트(0.75초) - 강한 판(투지 절반 이상)은 몸 전체가 금빛, 오른손에 번개
+    // 178차: 강한 판(투지 80% 이상)은 Spell2_Strong 동작으로 낸다(controller_casting.js). 손 빛(W_*_Swipe)·금빛 몸(W_Max_Warning_Avatar)은
+    //   원작처럼 동작 클립의 애니메이션 이벤트가 낸다(sett_lol_vfx.js). 투지가 높은 동안의 금빛 몸은 settLolVfxUpdate가 맡는다.
     this._sett.wMax = this._settWIsMax(spent);
-    const wWind = (typeof SKILL_TIMING_DATABASE !== 'undefined' && SKILL_TIMING_DATABASE.sett && SKILL_TIMING_DATABASE.sett.W && SKILL_TIMING_DATABASE.sett.W.eventTime) || 0.75;
-    if (this._sett.wMax) {
-      _stLolPlay(this, 'Sett_Base_W_Max_Buf', 'unit', { key: 'wCharge', stopAfter: wWind });
-      _stLolPlay(this, 'Sett_Base_W_Max_Buf_Avatar', 'model', { key: 'wChargeAvatar', stopAfter: wWind + 0.1, stopHard: true });
-      _stLolPlay(this, 'Sett_Base_W_Max_Buf_Shoulders', 'unit', { key: 'wShoulders', stopAfter: wWind });
-    }
-    _stLolPlay(this, this._sett.wMax ? 'Sett_Base_W_Max_Swipe' : 'Sett_Base_W_Min_Swipe', 'bone', { bone: 'R_Buffbone_Glb_Hand_Loc' });
 
 };
 
 // Extracted from CharacterController: _settWOnCast
 CharacterController.prototype._settWOnCast = function(origin, forward) {
     const cd = this._champData(); if (!cd) return;
-    const w = cd.W;
+    const w = settWStats(cd.W);
     const lvl = Math.max(1, this.skillLevels.W || 1);
     // 보호막 적용 시점(_settWApplyShield, 시전 즉시)에 이미 확보해 둔 값을
     // 그대로 쓴다 - 여기서 다시 _settGritSum()을 부르면 이미 0으로 비워진
@@ -23879,6 +23880,7 @@ function settLolVfxLoad() {
     lolVfx.register(JSON.stringify(d.vfx));
     const ev = {};
     for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    if (ev.spell2_base && !ev.sett_spell2) ev.sett_spell2 = ev.spell2_base; // 이 게임의 W 기본 동작 클립 이름은 Sett_spell2.anm(원작 Spell2_BASE)
     settLolVfx.events = ev;
     if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
     settLolVfx.state = 'ready';
@@ -23983,16 +23985,23 @@ function settLolVfxTick(c) {
   const token = (c._settLolClipToken = (c._settLolClipToken || 0) + 1);
   for (const [name, frame, bone] of list) {
     if (/emote_|recall|taunt|joke|dance|death/i.test(name)) continue; // 스킬·평타만
-    const atUnit = /healthbar/i.test(bone || '');
-    c._champTimeout(() => { if (c._settLolClipToken === token) settLolFx(c, name, atUnit ? 'unit' : 'bone', atUnit ? {} : { bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
+    const atUnit = /healthbar/i.test(bone || ''), at = /_Avatar$/.test(name) ? 'model' : atUnit ? 'unit' : 'bone'; // *_Avatar는 몸에 덧칠(붙은 메시)
+    c._champTimeout(() => { if (c._settLolClipToken === token) settLolFx(c, name, at, at === 'bone' ? { bone } : {}); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
   }
 }
 // 조건(test)이 참인 동안 켜 두는 이펙트(이름표 k마다 하나) - 거짓이 되면 끈다
-function _settWhile(c, k, name, at, opts, test) {
+function _settWhile(c, k, name, at, opts, test, hard = false) {
   const m = c._settFx || (c._settFx = new Map());
   if (m.has(k) || !test()) return;
   const key = 'sw' + (c._settFxSeq = (c._settFxSeq || 0) + 1);
-  if (settLolFxNet.play(c, name, at, Object.assign({}, opts, { key }))) m.set(k, { key, test });
+  if (settLolFxNet.play(c, name, at, Object.assign({}, opts, { key }))) m.set(k, { key, test, hard });
+}
+// W 강한 판 기준: 투지가 상한의 80% 이상(원작 애니메이션 bin의 Spell2 = ParBarPercent 0.8 이상이면 Spell2_Strong)
+function settGritStrong(c) {
+  const w = c && typeof c._champData === 'function' && c._champData() && settWStats(c._champData().W), S = c && c._sett;
+  if (!w || !S) return false;
+  const cap = c.maxHp * (w.gritMaxHpPercent / 100);
+  return cap > 0 && (S.grit || 0) >= cap * ((w.strongGritPercent || 80) / 100) - 1e-6;
 }
 // 매 프레임(character_controller.js): 데이터 미리 읽기, 애니메이션 이벤트, 상태에 딸린 이펙트
 function settLolVfxUpdate(c) {
@@ -24003,7 +24012,12 @@ function settLolVfxUpdate(c) {
   const S = c._sett || {};
   // Q: 이동 속도 버프 동안 발밑 속도선, 강화 평타가 남은 동안 두 손 금빛
   _settWhile(c, 'qHaste', 'Sett_Base_Q_Buf_Haste', 'unit', {}, () => c.hp > 0 && !!getStatus(c, 'settQ_ms'));
-  if (c._settFx) for (const [k, f] of c._settFx) if (!f.test()) { settLolFxNet.stop(c, f.key, false); c._settFx.delete(k); }
+  // W: 투지가 80% 이상이 되면 금빛 번쩍임·어깨 가시, 그 동안 몸 금빛(원작 영상: W를 쓰기 전부터 금빛). W로 투지를 쓰면 바로 끈다.
+  const strong = c.hp > 0 && settGritStrong(c);
+  if (strong && !c._settGritStrong) { settLolFxNet.play(c, 'Sett_Base_W_Max_Buf', 'unit', {}); settLolFxNet.play(c, 'Sett_Base_W_Max_Buf_Shoulders', 'unit', {}); }
+  c._settGritStrong = strong;
+  _settWhile(c, 'wGlow', 'Sett_Base_W_Max_Buf_Avatar', 'model', {}, () => c.hp > 0 && settGritStrong(c), true);
+  if (c._settFx) for (const [k, f] of c._settFx) if (!f.test()) { settLolFxNet.stop(c, f.key, !!f.hard); c._settFx.delete(k); }
   if (S.qUsesRemaining > 0 && c.hp > 0 && performance.now() - (c._settQHandAt || 0) > 900) { // Q_Buf_Hands는 1초짜리 - 남은 동안 다시 낸다(각 화면이 자기 손에)
     c._settQHandAt = performance.now();
     settLolFx(c, 'Sett_Base_Q_Buf_Hands', 'bone', { bone: 'L_Buffbone_Glb_Hand_Loc' });
@@ -24013,10 +24027,11 @@ function settLolVfxUpdate(c) {
 function settLolStopAll(c) {
   if (!c) return;
   if (c._settFx) { for (const f of c._settFx.values()) settLolStop(c, f.key, true); c._settFx.clear(); }
-  for (const k of ['wCharge', 'wChargeAvatar', 'wWarn', 'wShoulders', 'rBody', 'rAvatar', 'rTrail']) settLolStop(c, k, true);
+  for (const k of ['wWarn', 'rBody', 'rAvatar', 'rTrail']) settLolStop(c, k, true);
+  c._settGritStrong = false;
 }
 // 적중·W·E·R 이펙트는 스킬 코드(sett.js·controller_casting.js)가 판정 순간에 직접 낸다.
-if (typeof window !== 'undefined') { window.settLolVfxActive = settLolVfxActive; window.settLolVfxLoad = settLolVfxLoad; window.settLolFx = settLolFx; window.settLolVfxUpdate = settLolVfxUpdate; } // 점검 도구용
+if (typeof window !== 'undefined') { window.settLolVfxActive = settLolVfxActive; window.settLolVfxLoad = settLolVfxLoad; window.settLolFx = settLolFx; window.settLolVfxUpdate = settLolVfxUpdate; window.settGritStrong = settGritStrong; } // 점검 도구용
 
 /* ===== src/champions/renekton.js ===== */
 // Extracted from CharacterController: _renektonData
@@ -38141,7 +38156,7 @@ function _champOverheadBarState(ch) {
     resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = 'rage';
   } else if (ch.championId === 'sett') {
     const cd = ch._champData ? ch._champData() : null;
-    const maxFlow = cd ? ch.maxHp * (cd.W.gritMaxHpPercent / 100) : 0;
+    const maxFlow = cd ? ch.maxHp * (settWStats(cd.W).gritMaxHpPercent / 100) : 0;
     const flow = (ch._sett && ch._sett.grit) || 0;
     resourcePct = maxFlow ? Math.max(0, Math.min(100, flow / maxFlow * 100)) : 0;
     resourceMode = maxFlow > 0 ? 'flow' : 'hidden';
@@ -38209,7 +38224,7 @@ function updateBars(ch) {
   } else if (ch.championId === 'sett') {
     if (_hudLast.mpFlow !== true) { mpFill.classList.add('flow'); _hudLast.mpFlow = true; }
     const cd = ch._champData ? ch._champData() : null;
-    const maxFlow = cd ? ch.maxHp * (cd.W.gritMaxHpPercent / 100) : 0;
+    const maxFlow = cd ? ch.maxHp * (settWStats(cd.W).gritMaxHpPercent / 100) : 0;
     const flow = (ch._sett && ch._sett.grit) || 0;
     const mpWidth = maxFlow ? `${(flow / maxFlow) * 100}%` : '0%';
     if (_hudLast.mpWidth !== mpWidth) { mpFill.style.width = mpWidth; _hudLast.mpWidth = mpWidth; }

@@ -16,6 +16,7 @@ function settLolVfxLoad() {
     lolVfx.register(JSON.stringify(d.vfx));
     const ev = {};
     for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    if (ev.spell2_base && !ev.sett_spell2) ev.sett_spell2 = ev.spell2_base; // 이 게임의 W 기본 동작 클립 이름은 Sett_spell2.anm(원작 Spell2_BASE)
     settLolVfx.events = ev;
     if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
     settLolVfx.state = 'ready';
@@ -120,16 +121,23 @@ function settLolVfxTick(c) {
   const token = (c._settLolClipToken = (c._settLolClipToken || 0) + 1);
   for (const [name, frame, bone] of list) {
     if (/emote_|recall|taunt|joke|dance|death/i.test(name)) continue; // 스킬·평타만
-    const atUnit = /healthbar/i.test(bone || '');
-    c._champTimeout(() => { if (c._settLolClipToken === token) settLolFx(c, name, atUnit ? 'unit' : 'bone', atUnit ? {} : { bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
+    const atUnit = /healthbar/i.test(bone || ''), at = /_Avatar$/.test(name) ? 'model' : atUnit ? 'unit' : 'bone'; // *_Avatar는 몸에 덧칠(붙은 메시)
+    c._champTimeout(() => { if (c._settLolClipToken === token) settLolFx(c, name, at, at === 'bone' ? { bone } : {}); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
   }
 }
 // 조건(test)이 참인 동안 켜 두는 이펙트(이름표 k마다 하나) - 거짓이 되면 끈다
-function _settWhile(c, k, name, at, opts, test) {
+function _settWhile(c, k, name, at, opts, test, hard = false) {
   const m = c._settFx || (c._settFx = new Map());
   if (m.has(k) || !test()) return;
   const key = 'sw' + (c._settFxSeq = (c._settFxSeq || 0) + 1);
-  if (settLolFxNet.play(c, name, at, Object.assign({}, opts, { key }))) m.set(k, { key, test });
+  if (settLolFxNet.play(c, name, at, Object.assign({}, opts, { key }))) m.set(k, { key, test, hard });
+}
+// W 강한 판 기준: 투지가 상한의 80% 이상(원작 애니메이션 bin의 Spell2 = ParBarPercent 0.8 이상이면 Spell2_Strong)
+function settGritStrong(c) {
+  const w = c && typeof c._champData === 'function' && c._champData() && settWStats(c._champData().W), S = c && c._sett;
+  if (!w || !S) return false;
+  const cap = c.maxHp * (w.gritMaxHpPercent / 100);
+  return cap > 0 && (S.grit || 0) >= cap * ((w.strongGritPercent || 80) / 100) - 1e-6;
 }
 // 매 프레임(character_controller.js): 데이터 미리 읽기, 애니메이션 이벤트, 상태에 딸린 이펙트
 function settLolVfxUpdate(c) {
@@ -140,7 +148,12 @@ function settLolVfxUpdate(c) {
   const S = c._sett || {};
   // Q: 이동 속도 버프 동안 발밑 속도선, 강화 평타가 남은 동안 두 손 금빛
   _settWhile(c, 'qHaste', 'Sett_Base_Q_Buf_Haste', 'unit', {}, () => c.hp > 0 && !!getStatus(c, 'settQ_ms'));
-  if (c._settFx) for (const [k, f] of c._settFx) if (!f.test()) { settLolFxNet.stop(c, f.key, false); c._settFx.delete(k); }
+  // W: 투지가 80% 이상이 되면 금빛 번쩍임·어깨 가시, 그 동안 몸 금빛(원작 영상: W를 쓰기 전부터 금빛). W로 투지를 쓰면 바로 끈다.
+  const strong = c.hp > 0 && settGritStrong(c);
+  if (strong && !c._settGritStrong) { settLolFxNet.play(c, 'Sett_Base_W_Max_Buf', 'unit', {}); settLolFxNet.play(c, 'Sett_Base_W_Max_Buf_Shoulders', 'unit', {}); }
+  c._settGritStrong = strong;
+  _settWhile(c, 'wGlow', 'Sett_Base_W_Max_Buf_Avatar', 'model', {}, () => c.hp > 0 && settGritStrong(c), true);
+  if (c._settFx) for (const [k, f] of c._settFx) if (!f.test()) { settLolFxNet.stop(c, f.key, !!f.hard); c._settFx.delete(k); }
   if (S.qUsesRemaining > 0 && c.hp > 0 && performance.now() - (c._settQHandAt || 0) > 900) { // Q_Buf_Hands는 1초짜리 - 남은 동안 다시 낸다(각 화면이 자기 손에)
     c._settQHandAt = performance.now();
     settLolFx(c, 'Sett_Base_Q_Buf_Hands', 'bone', { bone: 'L_Buffbone_Glb_Hand_Loc' });
@@ -150,7 +163,8 @@ function settLolVfxUpdate(c) {
 function settLolStopAll(c) {
   if (!c) return;
   if (c._settFx) { for (const f of c._settFx.values()) settLolStop(c, f.key, true); c._settFx.clear(); }
-  for (const k of ['wCharge', 'wChargeAvatar', 'wWarn', 'wShoulders', 'rBody', 'rAvatar', 'rTrail']) settLolStop(c, k, true);
+  for (const k of ['wWarn', 'rBody', 'rAvatar', 'rTrail']) settLolStop(c, k, true);
+  c._settGritStrong = false;
 }
 // 적중·W·E·R 이펙트는 스킬 코드(sett.js·controller_casting.js)가 판정 순간에 직접 낸다.
-if (typeof window !== 'undefined') { window.settLolVfxActive = settLolVfxActive; window.settLolVfxLoad = settLolVfxLoad; window.settLolFx = settLolFx; window.settLolVfxUpdate = settLolVfxUpdate; } // 점검 도구용
+if (typeof window !== 'undefined') { window.settLolVfxActive = settLolVfxActive; window.settLolVfxLoad = settLolVfxLoad; window.settLolFx = settLolFx; window.settLolVfxUpdate = settLolVfxUpdate; window.settGritStrong = settGritStrong; } // 점검 도구용
