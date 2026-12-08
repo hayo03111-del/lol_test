@@ -554,3 +554,16 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   sett_base_r_cas_shockwave: () => lolMeshRing(60, 100, 48), // R 바닥 충격파: 배율 4 × 0.24~1.2 → 반경 96~480
   sett_base_r_cylinder: () => lolMeshFrustum(5, 5, 20, 24), // R 돌진 바람 원통: 배율 15 → 반경 75
 });
+// 178차: 블리츠크랭크 패시브 보호막 - 원작 메시 이름(이름표 P_Shield_01)은 공개되지 않아 구 둘로 근사한다.
+//   공식 영상: 몸을 감싸는 금빛 격자 구(반지름 약 150). 격자 텍스처(Z_ShieldGrid)는 세로줄이라 한 구는 u = 둘레(세로줄 → 경선),
+//   다른 구는 u = 위아래(세로줄 → 위선)로 입혀 격자를 만든다. 텍스처를 둘레에 3번 되풀이(줄 간격을 영상과 맞춤).
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  blitzcrank_base_p_shield: () => _lolMeshGrid(12, 32, (a, b) => {
+    const th = a * Math.PI * 2, ph = b * Math.PI, R = 150;
+    return { p: [Math.sin(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R], uv: [a * 3, b] };
+  }),
+  blitzcrank_base_p_shield_lat: () => _lolMeshGrid(12, 32, (a, b) => {
+    const th = a * Math.PI * 2, ph = b * Math.PI, R = 148;
+    return { p: [Math.sin(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R], uv: [b * 1.5, a] };
+  }),
+});

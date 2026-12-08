@@ -1067,26 +1067,31 @@ const CHAMPION_DATA = {
       name: '로켓 손', cooldown: [20, 19, 18, 17, 16], mana: 100,
       range: 1079, missileSpeed: 1800, width: 140, castTimeSec: 0.25, // 항상 사거리 끝까지 간다(게임 데이터 mProjectTargetToCastRange), 오른손 뼈(R_hand)에서 출발
       damageByLevel: [110, 160, 210, 260, 310], apRatio: 1.2, damageType: 'MAGICAL',
-      pullSpeed: 1800, // [추정] 끌어오는 속도 - 게임 데이터·설명에 없어 손이 날아가는 속도와 같게 두었다
-      returnSpeed: 1800, // [추정] 빗나간 손이 돌아오는 속도
+      // 178차: 끌어오는 속도는 게임 데이터·설명에 없다. 공식 Q1 영상을 프레임 단위로 재 보니 손이 나가는 데 약 0.33초, 끌려오는 데 약 0.3초로
+      //   같은 거리를 거의 같은 속도로 오간다 - 나가는 속도(1800)와 같게 둔다([추정], 영상 측정).
+      pullSpeed: 1800,
+      returnSpeed: 1800, // [추정] 빗나간 손이 돌아오는 속도(영상에 빗나가는 장면이 없다)
+      stunSec: 0.65, // [추정] 178차: 공식 Q1 영상에서 기절 표시가 맞은 순간부터 약 0.65초 보인다(끌려오는 시간 포함). 게임 데이터·설명에 값이 없다
+      selfLockAfterHitSec: 0.25, // 178차: 위키(검색 결과 요약) - 손이 날아가는 동안과 맞힌 뒤 0.25초는 움직이거나 공격할 수 없다
     },
     W: {
       name: '폭주', cooldown: 15, mana: 75, durationSec: 5,
       moveSpeedPercentByLevel: [60, 65, 70, 75, 80], moveSpeedMinPercent: 10, moveSpeedDecaySec: 2.5, // 2.5초에 걸쳐 10%까지 줄고 남은 시간은 10%
       attackSpeedPercentByLevel: [30, 40, 50, 60, 70],
       endSlowPercent: 30, endSlowSec: 1.5,
-      // 게임 데이터에 PercentHealthDamage 0.01도 있지만 설명(Data Dragon)에 없는 효과라 넣지 않았다.
+      // 게임 데이터에 PercentHealthDamage 0.01도 있지만 설명(Data Dragon)·계산식(mSpellCalculations)에 쓰이지 않아 넣지 않았다(178차 다시 확인).
     },
     E: {
       name: '강철 주먹', cooldown: [7, 6.5, 6, 5.5, 5], mana: 25,
       totalAdRatio: 2.0, apRatio: 0.25, knockupSec: 1, damageType: 'PHYSICAL', // 평타 피해 = 총 공격력 200% + 주문력 25%(게임 데이터 TotalDamage)
-      durationSec: 5, // [추정] 강화가 유지되는 시간 - 게임 데이터·설명에 없다
+      durationSec: 5, // [추정] 강화가 유지되는 시간 - 게임 데이터·설명에 없다. 예전 설명 글(검색 결과)에 "5초 안의 다음 공격"이라고 적혀 있어 그대로 둔다
     },
     R: {
       name: '정전기장', cooldown: [60, 40, 20], mana: 100, castTimeSec: 0.25, radius: 600,
       damageByLevel: [275, 400, 525], apRatio: 1.0, silenceSec: 0.5, damageType: 'MAGICAL', // 맞은 적의 보호막을 없앤다
       passiveDamageByLevel: [50, 100, 150], passiveApRatioByLevel: [0.3, 0.4, 0.5], passiveMaxManaRatio: 0.02, passiveDelaySec: 1,
-      // 기본 지속 효과의 마나 계수: 게임 데이터 계산식(PassiveDamage)은 0.02인데 DataValue PassiveManaRatio는 0.05다 - 설명에 쓰이는 계산식 0.02를 따랐다.
+      // 기본 지속 효과의 마나 계수: 게임 데이터 계산식(PassiveDamage)은 최대 마나 × 0.02를 직접 적고(AbilityResourceByCoefficient), DataValue
+      //   PassiveManaRatio 0.05는 어느 계산식도 읽지 않는다(178차 확인) - 실제로 쓰이는 0.02를 따른다.
     },
   },
   leesin: {
