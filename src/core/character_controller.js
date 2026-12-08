@@ -1493,6 +1493,7 @@ class CharacterController {
     this._settPassiveTick(dt);
     this._settPassiveTimeoutTick();
     this._settGritTick(dt);
+    this._settQExpire(); // 179차: Q 강화 평타 4초
     this._settShieldDecayTick(dt);
     this._settUpdateR(dt);
     this._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감

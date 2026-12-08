@@ -1007,7 +1007,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
       }
       // 가렌 Q 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
       // 예전엔 세트와 같은 임시 상한 6.0초를 그대로 썼다.
-      const qWindow = (this.championId === 'garen' && this._champData().Q.enhancedWindow) || 6.0;
+      const qWindow = ((this.championId === 'garen' || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 179차: 세트도 원작 4초
       this._activateAttackOverrideFromDb('Q', qWindow);
       if (this.championId === 'sett') {
         // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한

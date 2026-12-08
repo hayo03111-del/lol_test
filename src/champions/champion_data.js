@@ -367,6 +367,7 @@ const CHAMPION_DATA = {
       // 112차: 위키 표의 5·6번째 값(1.025·1.05)은 19·20레벨 칸이다(18레벨까지만 오르는 협곡에선 쓰이지 않음). 예전엔 17·18레벨로 추정했다.
       // V25.17 패치 기록(초당 0.15/0.5/1/2, 1/6/11/16레벨)과도 같다.
       regenByLevelBreakpoints: { breakpoints: [1, 6, 11, 16], values: [0.15, 0.5, 1, 2] },
+      aramRegenMissingHpStep: 10, // 179차: 칼바람 나락은 잃은 체력 10%당(원작 SettPassive DataValuesModeOverride.ARAM MissingHealthUnit 0.02)
     },
     Q: {
       name: '주먹다짐', cooldown: [9, 8, 7, 6, 5], mana: 0,
@@ -375,6 +376,7 @@ const CHAMPION_DATA = {
       // 버그 수정: 예전엔 "공격력 100당 %"를 공격력 × 0.01~0.03 고정 피해로 계산했고, 기본 체력 비율도
       // 1~3%로 들어가 있었다(V14.5부터 전 레벨 1%).
       perHitFlatByLevel: [10, 20, 30, 40, 50], perHitMaxHpPercent: 1, perHitMaxHpPercentPer100AdByLevel: [1, 1.5, 2, 2.5, 3],
+      enhancedWindow: 4, monsterCapPerHit: 400, // 179차: 원작 sett.bin SettQ Duration 4, MonsterCap 400(타격당)
       damageType: 'PHYSICAL',
     },
     W: {

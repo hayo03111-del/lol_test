@@ -2171,6 +2171,13 @@ function getWorldPosition(entity) {
 }
 // Collision Radius ≠ Mesh Scale. collisionRadius가 명시적으로 없으면
 // 기존에 쓰이던 radius 필드(더미의 bodyRadius 등)로 안전하게 폴백한다.
+// 179차: 유닛의 추가 체력(기본 체력 밖의 최대 체력). 챔피언은 bonusHealth 칸이 없어 예전 코드(세트·리 신 R)는 늘 0으로 계산했다.
+//   챔피언은 최대 체력 계산(character_controller.js recomputeStats)에 더하는 세 값을 합치고, 허수아비처럼 bonusHealth가 있으면 그 값을 쓴다.
+function getUnitBonusHealth(u) {
+  if (!u) return 0;
+  if (typeof u.bonusHealth === 'number') return Math.max(0, u.bonusHealth);
+  return Math.max(0, (u.bonusMaxHp || 0) + (u.itemBonusMaxHp || 0) + (u.runeMaxHp || 0));
+}
 function getCollisionRadius(entity) {
   if (!entity) return 0;
   if (entity.collisionRadius != null) return entity.collisionRadius;
@@ -3971,6 +3978,7 @@ const CHAMPION_DATA = {
       // 112차: 위키 표의 5·6번째 값(1.025·1.05)은 19·20레벨 칸이다(18레벨까지만 오르는 협곡에선 쓰이지 않음). 예전엔 17·18레벨로 추정했다.
       // V25.17 패치 기록(초당 0.15/0.5/1/2, 1/6/11/16레벨)과도 같다.
       regenByLevelBreakpoints: { breakpoints: [1, 6, 11, 16], values: [0.15, 0.5, 1, 2] },
+      aramRegenMissingHpStep: 10, // 179차: 칼바람 나락은 잃은 체력 10%당(원작 SettPassive DataValuesModeOverride.ARAM MissingHealthUnit 0.02)
     },
     Q: {
       name: '주먹다짐', cooldown: [9, 8, 7, 6, 5], mana: 0,
@@ -3979,6 +3987,7 @@ const CHAMPION_DATA = {
       // 버그 수정: 예전엔 "공격력 100당 %"를 공격력 × 0.01~0.03 고정 피해로 계산했고, 기본 체력 비율도
       // 1~3%로 들어가 있었다(V14.5부터 전 레벨 1%).
       perHitFlatByLevel: [10, 20, 30, 40, 50], perHitMaxHpPercent: 1, perHitMaxHpPercentPer100AdByLevel: [1, 1.5, 2, 2.5, 3],
+      enhancedWindow: 4, monsterCapPerHit: 400, // 179차: 원작 sett.bin SettQ Duration 4, MonsterCap 400(타격당)
       damageType: 'PHYSICAL',
     },
     W: {
@@ -17680,6 +17689,7 @@ class CharacterController {
     this._settPassiveTick(dt);
     this._settPassiveTimeoutTick();
     this._settGritTick(dt);
+    this._settQExpire(); // 179차: Q 강화 평타 4초
     this._settShieldDecayTick(dt);
     this._settUpdateR(dt);
     this._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
@@ -20738,7 +20748,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
       }
       // 가렌 Q 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
       // 예전엔 세트와 같은 임시 상한 6.0초를 그대로 썼다.
-      const qWindow = (this.championId === 'garen' && this._champData().Q.enhancedWindow) || 6.0;
+      const qWindow = ((this.championId === 'garen' || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 179차: 세트도 원작 4초
       this._activateAttackOverrideFromDb('Q', qWindow);
       if (this.championId === 'sett') {
         // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한
@@ -23162,7 +23172,7 @@ CharacterController.prototype._settWIsMax = function(spent) {
 
 // Extracted from CharacterController: _settLeftHandRangeBonusWorld
 CharacterController.prototype._settLeftHandRangeBonusWorld = function() { 
-    if (this.championId !== 'sett' || !this._sett.qUsesRemaining) return 0;
+    if (this.championId !== 'sett' || !this._sett.qUsesRemaining || this._settQExpire()) return 0;
     const cd = this._champData(); if (!cd) return 0;
     // 80차: PC 위키 - 강화된 다음 기본 공격 2회 모두 사거리 +50(예전엔 왼손 1회만).
     return lolRangeToWorld(cd.Q.leftHandRangeBonus || 0);
@@ -23210,7 +23220,8 @@ CharacterController.prototype._settPassiveTick = function(dt) {
     if (!cd || this.championId !== 'sett' || this.hp <= 0 || this.hp >= this.maxHp) return;
     const perTick = valueByBreakpoints(cd.passive.regenByLevelBreakpoints, this.champLevel);
     const missingPercent = ((this.maxHp - this.hp) / this.maxHp) * 100;
-    const extraRegen = perTick * (missingPercent / 5);
+    const step = (isAramRulesActive() && cd.passive.aramRegenMissingHpStep) || 5; // 179차: 칼바람은 잃은 체력 10%당(원작 ARAM MissingHealthUnit 0.02)
+    const extraRegen = perTick * (missingPercent / step);
     // 공용 회복 배율(정령의형상 증폭 + 그리버스 감소).
     this.hp = Math.min(this.maxHp, this.hp + extraRegen * dt * getHealReceivedMultiplier(this));
   
@@ -23222,6 +23233,7 @@ CharacterController.prototype._settQOnCast = function() {
     const q = cd.Q;
     applyStatus(this, { id: 'settQ_ms', type: 'MS_BUFF', duration: q.moveSpeedDuration, value: q.moveSpeedBonusPercent / 100 });
     this._sett.qUsesRemaining = 2;
+    this._sett.qExpiresAt = performance.now() + (q.enhancedWindow || 4) * 1000; // 179차: 원작 강화 평타는 4초 안에 써야 한다
     this._sett.qHandStep = 0; // 94차: Q 두 방은 왼손부터
     _stLolPlay(this, 'Sett_Base_Q_Buf_Avatar', 'model', {}); // 177차: 시전 순간 몸에 금빛이 번진다
     _stLolPlay(this, 'Sett_Base_Q_Buf_Feet', 'unit', {});
@@ -23229,15 +23241,23 @@ CharacterController.prototype._settQOnCast = function() {
   
 };
 
+// 179차: Q 강화 평타 유효 시간(4초)이 지나면 남은 강화 횟수를 없앤다 - 예전엔 동작만 6초 뒤 풀리고 추가 피해는 끝없이 남았다
+CharacterController.prototype._settQExpire = function() {
+    if (this._sett && this._sett.qUsesRemaining > 0 && this._sett.qExpiresAt && performance.now() > this._sett.qExpiresAt) { this._sett.qUsesRemaining = 0; return true; }
+    return false;
+};
+
 // Extracted from CharacterController: _settQOnHit
 CharacterController.prototype._settQOnHit = function(target) { 
     if (!this._sett.qUsesRemaining || this._sett.qUsesRemaining <= 0) return;
+    if (this._settQExpire()) return;
     const cd = this._champData(); if (!cd) return;
     const q = cd.Q;
     const lvl = Math.max(1, this.skillLevels.Q || 1);
     // 대상 최대 체력의 (1% + 공격력 100당 1~3%) - 공격력은 총 공격력 기준(PC 위키 "per 100 AD").
     const hpPercent = q.perHitMaxHpPercent + (this.stats.attackDamage / 100) * skillVal(q.perHitMaxHpPercentPer100AdByLevel, lvl);
-    const dmg = skillVal(q.perHitFlatByLevel, lvl) + (target.maxHp || 0) * (hpPercent / 100);
+    let dmg = skillVal(q.perHitFlatByLevel, lvl) + (target.maxHp || 0) * (hpPercent / 100);
+    if (target.isMonster && q.monsterCapPerHit) dmg = Math.min(dmg, q.monsterCapPerHit); // 179차: 원작 - 몬스터에겐 타격당 최대 400
     applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this, armorPenPercent: this.armorPenPercent || 0 }); // 91차: 평타 추가 피해로 분류
     this._sett.qUsesRemaining -= 1;
     console.log(`[SETT Q] Q EMPOWERED HIT (uses left: ${this._sett.qUsesRemaining})`);
@@ -23806,7 +23826,7 @@ CharacterController.prototype._settRImpact = function(seq) {
     // 필드를 그대로 사용한다(더미는 챔피언이 아니라 성장/추가 체력
     // 개념이 없는 고정 스탯 대상이라 기본값 0 - 실제 챔피언 대상이라면
     // 그 챔피언 자신의 bonusHealth를 갖고 있어야 한다).
-    const grabbedBonusHp = Math.max(0, seq.target.bonusHealth || 0);
+    const grabbedBonusHp = getUnitBonusHealth(seq.target); // 179차: 챔피언의 추가 체력(예전 bonusHealth 칸은 챔피언에 없어 늘 0이었다)
     const maxDmg = skillVal(r.maxDamageByLevel, lvl) + r.bonusAdRatio * this._getBonusAD() + grabbedBonusHp * (skillVal(r.bonusHpPercentByLevel, lvl) / 100);
     for (const h of hits) {
       // 버그 수정(요청 10/20/21, 공식 수치 확인함): 예전엔 "1 - 거리/반경"을
@@ -29448,7 +29468,7 @@ CharacterController.prototype._leesinRKick = function(target, dmg, lvl) {
     target._pullState = { from, to, duration: r.knockbackSec || 0.8, elapsed: 0 };
     // 경로 충돌: 넉백 선분(from→to)에서 (차인 대상 반경 + 상대 반경) 안에 들어오는 적.
     const kickedRadius = typeof getCollisionRadius === 'function' ? getCollisionRadius(target) : 0;
-    const bonusHp = Math.max(0, target.bonusHealth || 0);
+    const bonusHp = getUnitBonusHealth(target); // 179차: 챔피언의 추가 체력(예전 bonusHealth 칸은 챔피언에 없어 늘 0이었다)
     const collideDmg = dmg + bonusHp * (skillVal(r.collisionBonusHpRatioByLevel, lvl) / 100);
     const units = typeof getTargetableEnemyUnits === 'function' ? getTargetableEnemyUnits() : [];
     for (const u of units) {
