@@ -140,6 +140,7 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'nautilus' && typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차
     if (this.championId === 'ashe' && typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차
     if (this.championId === 'leesin' && typeof this._leesinLolStopAll === 'function') this._leesinLolStopAll(); // 174차
+    if (this.championId === 'sett' && typeof settLolStopAll === 'function') settLolStopAll(this); // 177차
     if (this.championId === 'yone' && this._yone && this._yone.eSpirit) {
       this._yoneCleanupSpiritVisuals();
       this._yone.eSpirit = null;

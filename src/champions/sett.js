@@ -1,3 +1,13 @@
+// 177차: 원작 형식 이펙트(sett_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _stLolOn = () => typeof settLolVfxActive === 'function' && settLolVfxActive();
+const _stLolPlay = (c, name, at, opts) => _stLolOn() && !!settLolFxNet.play(c, name, at, opts || {});
+const _stLolStop = (c, key, hard) => { if (typeof settLolStop === 'function') settLolStop(c, key, hard); };
+// W가 강한 판(Max)인지: 소모한 투지가 상한의 절반 이상(177차 연출 기준 - 원작 문턱값은 공개 자료에서 찾지 못했다)
+CharacterController.prototype._settWIsMax = function(spent) {
+  const w = this._champData() && this._champData().W; if (!w) return false;
+  return spent > 0 && spent >= this.maxHp * (w.gritMaxHpPercent / 100) * 0.5;
+};
+
 // Extracted from CharacterController: _settLeftHandRangeBonusWorld
 CharacterController.prototype._settLeftHandRangeBonusWorld = function() { 
     if (this.championId !== 'sett' || !this._sett.qUsesRemaining) return 0;
@@ -8,8 +18,10 @@ CharacterController.prototype._settLeftHandRangeBonusWorld = function() {
 };
 
 // Extracted from CharacterController: _settOnBasicAttackHit
-CharacterController.prototype._settOnBasicAttackHit = function(target, attackHand, applyFn = null) { 
+CharacterController.prototype._settOnBasicAttackHit = function(target, attackHand, applyFn = null, crit = false) { 
     const cd = this._champData(); if (!cd) return;
+    // 177차: 적중 이펙트 - Q 강화 평타는 Q_Hit, 치명타는 BA_Hit_Crit, 그 밖엔 왼손 BA_Hit_01·오른손 BA_Hit_02
+    if (target) _stLolPlay(this, this._sett.qUsesRemaining > 0 ? 'Sett_Base_Q_Hit' : crit ? 'Sett_Base_BA_Hit_Crit' : attackHand === 'RIGHT' ? 'Sett_Base_BA_Hit_02' : 'Sett_Base_BA_Hit_01', 'unit', { unit: target });
     const p = cd.passive;
     this._sett.lastPunchAt = performance.now();
     this._sett.punchSide = attackHand ? attackHand.toLowerCase() : this._sett.punchSide; // 디버그 표시(예: [SETT Q] Next Attack)용 미러링일 뿐, 판정에는 쓰지 않음
@@ -59,6 +71,8 @@ CharacterController.prototype._settQOnCast = function() {
     applyStatus(this, { id: 'settQ_ms', type: 'MS_BUFF', duration: q.moveSpeedDuration, value: q.moveSpeedBonusPercent / 100 });
     this._sett.qUsesRemaining = 2;
     this._sett.qHandStep = 0; // 94차: Q 두 방은 왼손부터
+    _stLolPlay(this, 'Sett_Base_Q_Buf_Avatar', 'model', {}); // 177차: 시전 순간 몸에 금빛이 번진다
+    _stLolPlay(this, 'Sett_Base_Q_Buf_Feet', 'unit', {});
     this.comboIndex = 0;
   
 };
@@ -174,6 +188,15 @@ CharacterController.prototype._settWApplyShield = function() {
     // PC 위키: 보호막은 3초 지속, 0.75초 뒤부터 남은 2.25초에 걸쳐 0까지 감소한다(보호막 인스턴스가 처리).
     addShield(this, 'settW', shieldAmt, w.shieldDuration, { decay: true, decayDelaySec: decayDelayW });
     updateBars(this);
+    // 177차: 충전 이펙트(0.75초) - 강한 판(투지 절반 이상)은 몸 전체가 금빛, 오른손에 번개
+    this._sett.wMax = this._settWIsMax(spent);
+    const wWind = (typeof SKILL_TIMING_DATABASE !== 'undefined' && SKILL_TIMING_DATABASE.sett && SKILL_TIMING_DATABASE.sett.W && SKILL_TIMING_DATABASE.sett.W.eventTime) || 0.75;
+    if (this._sett.wMax) {
+      _stLolPlay(this, 'Sett_Base_W_Max_Buf', 'unit', { key: 'wCharge', stopAfter: wWind });
+      _stLolPlay(this, 'Sett_Base_W_Max_Buf_Avatar', 'model', { key: 'wChargeAvatar', stopAfter: wWind + 0.1, stopHard: true });
+      _stLolPlay(this, 'Sett_Base_W_Max_Buf_Shoulders', 'unit', { key: 'wShoulders', stopAfter: wWind });
+    }
+    _stLolPlay(this, this._sett.wMax ? 'Sett_Base_W_Max_Swipe' : 'Sett_Base_W_Min_Swipe', 'bone', { bone: 'R_Buffbone_Glb_Hand_Loc' });
 
 };
 
@@ -199,6 +222,7 @@ CharacterController.prototype._settWOnCast = function(origin, forward) {
         // 중앙 적중: 투지 비례 고정 피해(True Damage) - Armor/MR 무시.
         const dmg = skillVal(w.damageBaseByLevel, lvl) + spent * (gritRatio / 100);
         applyDamage(unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.TRUE, isCritical: false, critMultiplier: 1 });
+        _stLolPlay(this, this._sett.wMax ? 'Sett_Base_W_Max_Tar_Center' : 'Sett_Base_W_Min_Tar_Center', 'unit', { unit }); // 177차
         console.log(`[SETT W] CENTER HIT -> TRUE DAMAGE ${dmg.toFixed(1)} (flow ${spent.toFixed(0)})`);
         centerHit++;
       } else {
@@ -206,6 +230,7 @@ CharacterController.prototype._settWOnCast = function(origin, forward) {
         // 같은 대상에게 동시에 들어가지 않는다(둘 중 하나만, 요청 15).
         const dmg = skillVal(w.damageBaseByLevel, lvl) + spent * (gritRatio / 100);
         applyDamage(unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 });
+        _stLolPlay(this, this._sett.wMax ? 'Sett_Base_W_Max_Tar_Edge' : 'Sett_Base_W_Min_Tar_Edge', 'unit', { unit }); // 177차
         console.log(`[SETT W] SIDE HIT -> PHYSICAL DAMAGE ${dmg.toFixed(1)} (flow ${spent.toFixed(0)})`);
         sideHits++;
       }
@@ -260,6 +285,10 @@ CharacterController.prototype._settEOnCast = function(facing) {
         dmg += e.monsterBonusDamageMin + (e.monsterBonusDamageMax - e.monsterBonusDamageMin) * t;
       }
       applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1 });
+      // 177차: 끌려온 대상의 충돌 섬광·먼지(세트 쪽을 본다)
+      const toSett = new THREE.Vector3().subVectors(this.root.position, target.mesh.position).setY(0);
+      _stLolPlay(this, 'Sett_Base_E_tar_child_hit', 'unit', { unit: target, dir: toSett });
+      _stLolPlay(this, 'Sett_Base_E_tar_child_dust', 'unit', { unit: target, dir: toSett });
       // 실제 끌어오기: 대상의 실제 좌표를 세트 쪽으로 옮긴다(요청 8 - 상태
       // 플래그만 켜고 위치는 그대로 두면 인정 안 함). 기존 Mordekaiser E/
       // 다리우스 E와 동일한 _pullState 트윈을 재사용한다(요청 9 "기존
@@ -308,6 +337,7 @@ CharacterController.prototype._settEOnCast = function(facing) {
         applyStatus(target, { id: 'settE_stun', type: 'STUN', duration: e.stunDuration, value: 1 });
       }
     };
+    if (bothSides) _stLolPlay(this, 'Sett_Base_E_tar_child_middle', 'unit', {}); // 177차: 양쪽이 부딪히는 가운데 섬광
     for (const rec of leftTargets) resolveOne(rec);
     for (const rec of rightTargets) resolveOne(rec);
     console.log(`[SETT E] left=${leftTargets.length}명 right=${rightTargets.length}명 bothSides=${bothSides} -> SLOW 전원 적용, STUN=${bothSides ? '전원' : '없음'}`);
@@ -478,7 +508,12 @@ CharacterController.prototype._settCastR = function(free) {
       console.log('[SETT R] R 애니메이션 클립을 찾지 못해 근사 타이밍(dt 기반)으로 진행합니다.');
       console.log('[SETT R] DASH START');
     }
-    vfx.spawn('r', this.root.position.clone());
+    // 177차: 붙잡으러 뛰어드는 몸의 금빛·번개·바람 원통, 끝날 때까지 몸 빛과 뒤따르는 궤적
+    if (_stLolPlay(this, 'Sett_Base_R_Cas_Body', 'unit', { key: 'rBody', dir })) {
+      _stLolPlay(this, 'Sett_Base_R_Cas_Avatar', 'model', { key: 'rAvatar' });
+      _stLolPlay(this, 'Sett_Base_R_Mis_Trail', 'unit', { key: 'rTrail' });
+      _stLolPlay(this, 'Sett_Base_R_Mis', 'unit', { unit: target, key: 'rMis' });
+    } else vfx.spawn('r', this.root.position.clone());
   
 };
 
@@ -646,7 +681,7 @@ CharacterController.prototype._settRImpact = function(seq) {
       console.log(`[SETT R] IMPACT -> ${unitLabel(h.unit)}: dist=${h.distance.toFixed(2)} falloff=${(falloff * 100).toFixed(0)}% dmg=${dmg.toFixed(1)}`);
     }
     // 27차: 착지 표시를 공중 스프라이트 대신 실제 판정 반경(impactRadius 600) 지면 충격파로(색/수명은 연출값).
-    vfx.groundShockwave(seq.landingPos, impactRadiusWorld, 0xffb070, 0.5);
+    if (!_stLolPlay(this, 'Sett_Base_R_AoE', 'fixed', { position: seq.landingPos.clone().setY(0), dir: seq.throwDir, stopAfter: 1.5 })) vfx.groundShockwave(seq.landingPos, impactRadiusWorld, 0xffb070, 0.5); // 177차: 원작 착지 폭발(금빛 폭발·금 간 구덩이·돌)
     console.log(`[SETT R] IMPACT damage applied to ${hits.length} target(s), grabbedBonusHp=${grabbedBonusHp.toFixed(0)}, maxDmg=${maxDmg.toFixed(1)}`);
   
 };
@@ -660,6 +695,7 @@ CharacterController.prototype._settEndR = function(seq, aborted) {
       refreshUnitCcTags(target);
     }
     this._sett.rSeq = null;
+    for (const k of ['rBody', 'rAvatar', 'rTrail', 'rMis']) _stLolStop(this, k, k === 'rAvatar'); // 177차 - 금빛 몸은 착지하면 바로 꺼진다(원작)
     this.currentActionKey = null; this.currentPhase = null;
     if (aborted && this.sequencePlayer && this.sequencePlayer.isPlaying) this.sequencePlayer.cancel();
     this._resumeAfterAction(); // 요청 9/19: 대기 중이던 이동 명령/재교전을 자연스럽게 이어간다

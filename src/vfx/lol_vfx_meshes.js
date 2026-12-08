@@ -527,3 +527,30 @@ function lolVfxMeshShape(path) {
   _lolMeshCache.set(key, shape);
   return shape;
 }
+// 177차: 세트(원작 정의 40개). .scb는 공개되지 않아 근사 모양 - 크기는 원작 정의의 birthScale0·scale0와 공식 스킬 영상으로 정했다.
+//   휘두름 메시는 한 바퀴 띠로 두고(원작 uvScale 0.5 → 텍스처가 반 바퀴만 덮는다) 방향은 텍스처 흐름이 맡는다.
+const _settSaucer = (R, h) => _lolMeshGrid(4, 32, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * R * b, h * b, Math.cos(t) * R * b], uv: [a, b], a: Math.sin(Math.min(1, b * 1.15) * Math.PI * 0.5) }; });
+const _settComet = (r, L) => _lolMeshGrid(8, 16, (a, b) => { const t = a * Math.PI * 2, k = Math.sqrt(1 - b) * r; return { p: [Math.sin(t) * k, Math.cos(t) * k, -L * b], uv: [a, b] }; });
+// R 구덩이: 원작 메시는 움푹한 그릇이지만 이 게임 바닥에 묻히면 테두리만 짙은 고리로 보여(177차 점검) 바닥 바로 위 원판으로 둔다.
+//   텍스처(금 간 구덩이)는 불투명이라 바깥 30%에서 투명하게 흐린다. uv는 위에서 본 평면 투영.
+const _settCrater = (R, h) => _lolMeshGrid(6, 40, (a, b) => { const t = a * Math.PI * 2, x = Math.sin(t) * R * b, z = Math.cos(t) * R * b; return { p: [x, h, z], uv: [0.5 + x / (2 * R), 0.5 - z / (2 * R)], a: Math.min(1, Math.max(0, (1 - b) / 0.3)) }; });
+// W 바닥 사다리꼴(+X 방향 길이 L, 시작 반폭 w0 → 끝 반폭 w1): u = 가로, v = 세트 0 → 끝 1
+const _settTrapX = (L, w0, w1) => _lolMeshGrid(4, 4, (a, b) => { const w = w0 + (w1 - w0) * b; return { p: [L * b, 0, (a - 0.5) * 2 * w], uv: [a, b] }; });
+const _settTrapZ = (L, w0, w1) => _lolMeshGrid(4, 4, (a, b) => { const w = w0 + (w1 - w0) * b; return { p: [(a - 0.5) * 2 * w, 0, L * b], uv: [a, b] }; });
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  sett_base_ba_01_mesh: () => lolMeshBand(100, 170, 0, 360, 48, 0), // 평타 왼손: 배율 (0.7, 0, 0.3) → 가로 약 120 × 앞뒤 50 납작한 고리, 높이 160
+  sett_base_ba_swipe_02: () => lolMeshBand(60, 140, 0, 360, 48, 110), // 오른손(패시브) 강타: 몸 높이 110
+  sett_base_q_swipe_a_mesh: () => lolMeshBand(70, 160, 0, 360, 48, 110), // Q 왼손 훅(배율 1.2 → 반경 84~192)
+  sett_base_q_swipe_b_mesh: () => lolMeshBand(70, 160, 360, 0, 48, 110), // Q 오른손 훅(반대로 돈다)
+  sett_base_saucer_mesh: () => _settSaucer(10, 4), // 공기 압력 고리(접시): 배율 10~50 → 반경 100~500
+  sett_base_comet_mesh: () => _settComet(10, 100), // 혜성 꼬리: 머리 반경 10, 뒤(−Z)로 100
+  sett_base_air_mesh: () => _ornnMeshDome(50, 1), // E 공기 덮개: 배율 (2.4, 2.5, 3) → 120~150
+  sett_base_plane: () => lolMeshPlane(25, 25), // E 바닥 판: 배율 9 × 8 → 450 × 400
+  sett_base_w_ground_layer: () => _settTrapX(60, 12.5, 26), // W 바닥 사다리꼴: 배율 13 × 12 → 길이 780, 폭 300 → 620
+  sett_base_w_ground_cone: () => _settTrapZ(527, 150, 310), // W 사다리꼴 테두리: 배율 (1, 1, 1.5) → 길이 790
+  sett_base_r_crater: () => _settCrater(1, 0.01), // R 구덩이: 배율 300 → 반경 300, 바닥 위 약 3
+  sett_base_r_ring: () => lolMeshFrustum(10, 11, 3, 40), // R 충격 벽: 배율 50 × 0.32~0.56 → 반경 160~280
+  sett_base_r_taurus: () => lolMeshFrustum(100, 110, 30, 40), // R 톱니 고리 벽: 배율 3 × 0.8~1.25 → 반경 240~375
+  sett_base_r_cas_shockwave: () => lolMeshRing(60, 100, 48), // R 바닥 충격파: 배율 4 × 0.24~1.2 → 반경 96~480
+  sett_base_r_cylinder: () => lolMeshFrustum(5, 5, 20, 24), // R 돌진 바람 원통: 배율 15 → 반경 75
+});

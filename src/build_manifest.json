@@ -59,6 +59,7 @@
     "src/champions/garen.js",
     "src/champions/garen_vfx.js",
     "src/champions/sett.js",
+    "src/champions/sett_lol_vfx.js",
     "src/champions/renekton.js",
     "src/champions/yasuo.js",
     "src/champions/yone.js",

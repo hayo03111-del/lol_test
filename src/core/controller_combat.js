@@ -201,7 +201,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
       this._dariusApplyBleed(target);
       if (overrideId === 'W') { this._dariusWOnHit(target); this._consumeAttackOverrideOnConfirmedHit('W'); }
     }
-    if (this.championId === 'sett') this._settOnBasicAttackHit(target, attackHand);
+    if (this.championId === 'sett') this._settOnBasicAttackHit(target, attackHand, null, !!isCritical); // 177차: 치명타 적중 이펙트 구분
     if (this.championId === 'masteryi') {
       // 평타 자체로 챔피언을 처치해도 R 패시브(기본 스킬 쿨감 70%)/R 연장이 발동해야 한다(예전엔 누락).
       if (wouldKill) this._masteryiOnKill(target, { type: 'BASIC_ATTACK' });

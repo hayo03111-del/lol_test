@@ -404,6 +404,7 @@ class CharacterController {
     if (typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차: 노틸러스 보호막·R 표식 이펙트, 손의 닻
     if (typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차: 애쉬 활 빛·매·수정화살·서리 안개
     if (typeof this._leesinLolStopAll === 'function') this._leesinLolStopAll(); // 174차: 리 신 손 빛·표식·보호막·불꽃
+    if (typeof settLolStopAll === 'function') settLolStopAll(this); // 177차: 세트 충전·R 몸 빛
     // 죽음의 세계 크기 변화(0.25초)가 진행 중이면 즉시 원래 크기로 맞춘다.
     if (this._morde?.rSize && typeof this._mordeTickSizeAnim === 'function') { this._morde.rSize.selfTo = 1; this._morde.rSize.targetTo = 1; this._morde.rSize.start = -1e9; this._mordeTickSizeAnim(); }
     // 버그 수정(위와 동일 - "챔피언 교체 후 이전 챔피언 투사체" 문제):
@@ -1523,6 +1524,7 @@ class CharacterController {
     this._asheUpdate(dt);
     if (typeof this._nautilusUpdate === 'function') this._nautilusUpdate(dt);
     if (typeof this._leesinUpdate === 'function') this._leesinUpdate(dt); // 174차: 원작 형식 이펙트(상태에 딸린 것)
+    if (this.championId === 'sett' && typeof settLolVfxUpdate === 'function') settLolVfxUpdate(this); // 177차: 데이터 미리 읽기·애니메이션 이벤트·Q 손 빛
     if (typeof this._rammusUpdate === 'function') this._rammusUpdate(dt);
     if (typeof this._luxUpdate === 'function') this._luxUpdate(dt);
     if (typeof this._shenUpdate === 'function') this._shenUpdate(dt);

@@ -1,0 +1,59 @@
+// 177차: 세트 원작 형식 이펙트 - 원작 정의 40개(빼는 에미터만 뺌)·텍스처·근사 메시·스킬 코드가 부르는 이름·
+// 애니메이션 이벤트·상태에 딸린 이펙트·정리·온라인 복제.
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+let pass = 0;
+function assert(cond, msg) { if (!cond) { console.error('FAIL:', msg); process.exitCode = 1; } else { pass++; console.log('ok:', msg); } }
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+const d = JSON.parse(read('assets/lolvfx/data/sett_skin0.json'));
+const sys = Object.values(d.vfx).filter((v) => v && v.__type === 'VfxSystemDefinitionData');
+const byName = new Map(sys.map((v) => [v.particleName, v]));
+assert(sys.length === 40 && sys.every((v) => v.handAuthored !== 1), `원작 정의 40개(손으로 쓴 정의 없음) - ${sys.length}개`);
+assert(sys.every((v) => (v.complexEmitterDefinitionData || []).length > 0), '빈 정의가 없다');
+const ems = (n) => (byName.get(n).complexEmitterDefinitionData || []).map((e) => e.emitterName);
+// 뺀 에미터(tools/sett_vfx_authored.py)
+const allEm = sys.flatMap((v) => v.complexEmitterDefinitionData);
+assert(!allEm.some((e) => e.primitive && e.primitive.__type === 'VfxPrimitiveAttachedMesh' && e.textureMult), '둘째 텍스처로 범위를 좁히는 몸 덧칠(팔만 빛남)은 뺐다 - 이 엔진에선 몸 전체가 칠해진다');
+assert(ems('Sett_Base_W_Max_Buf_Avatar').length >= 5, 'W 충전 금빛 몸(둘째 텍스처 없는 덧칠)은 남았다');
+assert(!ems('Sett_Base_R_AoE').some((n) => ['vortex_cap2', 'vortex6', 'dust2', 'dust3', 'dust4'].includes(n)), 'R: 스텐실 뚜껑·막대가 되는 고리·네모 먼지를 뺐다');
+assert(!ems('Sett_Base_E_cas').some((n) => n === 'GroundLines' || n === 'GroundLines2') && ems('Sett_Base_E_cas').includes('GroundLines3'), 'E: 180° 돌린 줄기는 빼고(코드가 반대 방향으로 한 번 더 낸다) 앞 줄기는 남았다');
+assert(!ems('Sett_Base_E_cas_child').some((n) => /^hitbox_L/.test(n)) && !ems('Sett_Base_E_tar_child_dust').some((n) => /^(dust4|dust6|hitbox_RT)/.test(n)), 'E: 네모 모서리로 보이는 흙먼지를 뺐다');
+// 텍스처는 모두 있고, 세트 폴더에 안 쓰는 텍스처는 없다
+const tex = new Set((JSON.stringify(d.vfx).match(/"ASSETS\/[^"]+\.(tex|dds)"/gi) || []).map((t) => 'assets/lolvfx/' + t.slice(1, -1).toLowerCase().replace(/\.(tex|dds)$/, '.png')));
+const noFile = [...tex].filter((f) => !fs.existsSync(path.join(ROOT, f)));
+assert(tex.size >= 50 && noFile.length === 0, `텍스처 ${tex.size}개가 모두 있다${noFile.length ? ' - 없음: ' + noFile.join(',') : ''}`);
+const dir = 'assets/lolvfx/assets/characters/sett/skins/base/particles/';
+const extra = fs.readdirSync(path.join(ROOT, dir)).filter((f) => !tex.has(dir + f));
+assert(extra.length === 0, `안 쓰는 텍스처가 없다${extra.length ? ' - ' + extra.join(',') : ''}`);
+// 근사 메시: 데이터가 쓰는 메시마다 모양이 있다(스텐실 뚜껑은 뺐다)
+const meshes = new Set((JSON.stringify(d.vfx).match(/"[^"]+\.scb"/gi) || []).map((m) => m.slice(1, -1).split('/').pop().toLowerCase().replace(/\.scb$/, '')));
+const msrc = read('src/vfx/lol_vfx_meshes.js');
+const noShape = [...meshes].filter((m) => !new RegExp('\\b' + m + ': \\(\\)').test(msrc));
+assert(meshes.size >= 14 && noShape.length === 0, `메시 ${meshes.size}개에 근사 모양이 있다${noShape.length ? ' - 없음: ' + noShape.join(',') : ''}`);
+assert(/_settCrater = \(R, h\)[\s\S]{0,200}p: \[x, h, z\][\s\S]{0,120}a: /.test(msrc), 'R 구덩이는 바닥 위 원판(가장자리 흐림) - 땅에 묻혀 고리만 보이지 않게');
+// 스킬 코드가 부르는 이름은 모두 데이터에 있다
+const code = ['src/champions/sett.js', 'src/champions/sett_lol_vfx.js', 'src/core/controller_casting.js'].map(read).join('\n');
+const called = new Set([...code.matchAll(/'(Sett_Base_[A-Za-z0-9_]+)'/g)].map((m) => m[1]));
+for (const m of code.matchAll(/`Sett_Base_([A-Za-z0-9_]*)\$\{[^}]+\}([A-Za-z0-9_]*)`/g)) for (const x of ['Max', 'Min', 'Edge', 'Center']) if (byName.has(`Sett_Base_${m[1]}${x}${m[2]}`)) called.add(`Sett_Base_${m[1]}${x}${m[2]}`);
+const missing = [...called].filter((n) => !byName.has(n));
+assert(called.size >= 15 && missing.length === 0, `코드가 부르는 이펙트 ${called.size}개가 모두 데이터에 있다${missing.length ? ' - 없음: ' + missing.join(',') : ''}`);
+for (const k of ['Q_Hit', 'Q_Buf_Avatar', 'Q_Buf_Feet', 'Q_Buf_Haste', 'Q_Buf_Hands', 'W_Max_Buf', 'W_Max_Buf_Avatar', 'W_Shared_Warning_Player', 'E_cas', 'E_tar_child_hit', 'R_Cas_Body', 'R_Cas_Avatar', 'R_Mis_Trail', 'R_AoE']) assert(called.has('Sett_Base_' + k), `코드가 ${k}를 부른다`);
+// 애니메이션 이벤트
+assert(d.animEvents && d.animEvents.Spell1_A && d.animEvents.Attack1_Hit, '원작 애니메이션 이벤트(평타·Q 휘두름)');
+const rt = read('src/champions/sett_lol_vfx.js');
+assert(/\/spell1\/\.test\(ck\) && !\(\(c\._sett && c\._sett\.qUsesRemaining\) > 0\)\) return;/.test(rt), 'Q 휘두름 이벤트는 강화 평타가 남았을 때만(이 게임은 보통 오른손 평타에도 Spell1 클립을 쓴다)');
+assert(/emote_\|recall\|taunt\|joke\|dance\|death/.test(rt), '감정 표현·귀환·사망 이벤트는 내지 않는다');
+assert(/s\.stop\(!!opts\.stopHard\)/.test(rt) && /key: 'wChargeAvatar', stopAfter: wWind \+ 0\.1, stopHard: true/.test(read('src/champions/sett.js')), 'W 금빛 몸은 주먹을 내지르면 바로 꺼진다');
+assert(/_stLolStop\(this, k, k === 'rAvatar'\)/.test(read('src/champions/sett.js')), 'R 금빛 몸은 착지하면 바로 꺼진다');
+const cast = read('src/core/controller_casting.js');
+assert(/'Sett_Base_E_cas', 'fixed', \{ position: ePos, dir: eSide \}\)[\s\S]{0,200}'Sett_Base_E_cas', 'fixed', \{ position: ePos\.clone\(\), dir: eSide\.clone\(\)\.negate\(\) \}/.test(cast), 'E는 양옆(오른쪽·왼쪽)으로 낸다');
+assert(!/Sett_Base_W_\$\{mx\}_AoE_Mis/.test(cast), 'W 주먹 기운(_Mis)은 W_*_AoE가 자식으로 내므로 따로 내지 않는다');
+assert(/this\._settOnBasicAttackHit\(target, attackHand, null, !!isCritical\)/.test(read('src/core/controller_combat.js')), '평타 적중(치명타 구분)');
+assert(/settLolVfxUpdate\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/controller_lifecycle.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
+const man = read('src/build_manifest.json');
+assert(man.indexOf('src/champions/sett_lol_vfx.js') > man.indexOf('src/champions/sett.js'), '빌드 목록에 sett_lol_vfx.js(sett.js 뒤)');
+const net = read('src/net/net_session.js');
+assert(/\['settLolFxNet', 'play'\], \['settLolFxNet', 'stop'\]/.test(net) && /settLolFxNet: typeof settLolFxNet/.test(net), '온라인 복제(settLolFxNet.play/stop)');
+console.log(`\n${pass} passed`);

@@ -1437,7 +1437,7 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     // Time도 사실상 0)은 두 이벤트를 분리할 실익이 없어 생략한다(기존과
     // 동일하게 onFire 하나로 처리).
     if (db && db.W && db.W.animationNames && db.W.animationNames.length) {
-      vfx.spawn('w', this.root.position.clone());
+      if (!(this.championId === 'sett' && typeof settLolVfxActive === 'function' && settLolVfxActive())) vfx.spawn('w', this.root.position.clone()); // 177차: 세트는 원작 형식 충전 이펙트(sett.js)
     }
     // 기획안 반영(가렌 W "용기"): Cast Time 0초 스킬이므로 보호막/피해감소는
     // runAction() 애니메이션 타이밍과 무관하게 여기서 즉시 적용한다.
@@ -1476,15 +1476,21 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     if (settWData) {
       const wLen = lolRangeToWorld(settWData.range), wHw0 = lolRangeToWorld(settWData.centerHalfWidth), wHwS = lolRangeToWorld(settWData.startHalfWidth ?? settWData.centerHalfWidth), wHw1 = lolRangeToWorld(settWData.endHalfWidth);
       const wWind = SKILL_TIMING_DATABASE.sett?.W?.eventTime || 0.75;
-      vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'trapezoid', length: wLen, hw0: wHwS, hw1: wHw1, hold: true, opacity: 0.18 }, 0xff9a5a, wWind);
-      vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, hold: true, opacity: 0.32, yOffset: 0.005 }, 0xfff0c8, wWind);
+      // 177차: 원작 바닥 예고(무늬 있는 주황 사다리꼴 - W_Shared_Warning_Player). 데이터가 없으면 예전 단순 표시.
+      if (!(typeof settLolVfxActive === 'function' && settLolVfxActive() && settLolFxNet.play(this, 'Sett_Base_W_Shared_Warning_Player', 'fixed', { position: settWOrigin.clone().setY(0), dir: settWForward, key: 'wWarn', stopAfter: wWind }))) {
+        vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'trapezoid', length: wLen, hw0: wHwS, hw1: wHw1, hold: true, opacity: 0.18 }, 0xff9a5a, wWind);
+        vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, hold: true, opacity: 0.32, yOffset: 0.005 }, 0xfff0c8, wWind);
+      }
     }
     this.runAction('w', STATE.W_CAST, {
       onFire: () => {
         // 94차(원작 W-점멸): 주먹은 발사 순간 세트가 있는 자리에서 나간다(방향은 조준한 그대로). 예전엔 시전 시작 위치를 고정해
         // 0.75초 준비 중에 점멸해도 판정이 원래 자리에서 나갔다.
         settWOrigin.copy(this.root.position);
-        if (settWData) {
+        // 177차: 원작 강펀치 - 바닥을 쓸고 가는 먼지 고랑·돌 조각(W_*_AoE). 사다리꼴을 따라 날아가는 주먹 기운(W_*_AoE_Mis)은 W_*_AoE가 자식으로 낸다.
+        const settLolW = this.championId === 'sett' && typeof settLolVfxActive === 'function' && settLolVfxActive()
+          && settLolFxNet.play(this, `Sett_Base_W_${this._sett && this._sett.wMax ? 'Max' : 'Min'}_AoE`, 'fixed', { position: settWOrigin.clone().setY(0), dir: settWForward, stopAfter: 2 });
+        if (settWData && !settLolW) {
           const wLen = lolRangeToWorld(settWData.range), wHw0 = lolRangeToWorld(settWData.centerHalfWidth), wHwS = lolRangeToWorld(settWData.startHalfWidth ?? settWData.centerHalfWidth), wHw1 = lolRangeToWorld(settWData.endHalfWidth);
           vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'trapezoid', length: wLen, hw0: wHwS, hw1: wHw1, opacity: 0.4 }, 0xff8a3a, 0.4);
           vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, opacity: 0.75, yOffset: 0.005 }, 0xffffff, 0.45);
@@ -1492,7 +1498,7 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
         // 세트 W 문서 8/9절: 실제 전방 사다리꼴 범위 탐색 + 중앙(True Damage)/
         // 양옆(Physical Damage) 판정 - _settWOnCast가 getAllEnemyUnits() 전체를
         // 대상으로 판정한다(더 이상 currentTarget 단일 대상에 의존하지 않음).
-        vfx.spawn('w', this.root.position.clone());
+        if (!settLolW) vfx.spawn('w', this.root.position.clone());
         // 보호막은 위(runAction 호출 전) _settWApplyShield()가 이미 즉시
         // 처리했다 - 여기서는 그 함수가 저장해 둔 wPendingSpent로 타격만
         // SKILL_TIMING_DATABASE.sett.W(0.75초) 시점에 처리한다.
@@ -1608,7 +1614,13 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
           // 빌보드 스프라이트('e')를 띄웠다 - 실제 판정은 세트 중심 반경 e.range(490)
           // 원이므로 그 원을 지면 충격파로 보여준다(색/수명은 연출값).
           const eData = CHAMPION_DATA.sett?.E;
-          if (eData) vfx.groundShockwave(this.root.position, lolRangeToWorld(eData.range), 0xffb070, 0.4);
+          // 177차: 원작 양옆 강타(E_cas - 세트 양쪽으로 금빛 줄기·먼지). 원작은 한 줄기를 앞(+Z)으로, 180° 돌린 줄기를 뒤로 낸다.
+          //   이 엔진은 자식 이펙트에 입자 회전을 넘기지 않아 둘이 한쪽에 겹치므로, 돌린 쪽을 데이터에서 빼고(tools/sett_vfx_authored.py)
+          //   오른쪽·왼쪽을 앞으로 둔 E_cas를 두 번 낸다.
+          const eSide = new THREE.Vector3(-facing.z, 0, facing.x), ePos = this.root.position.clone().setY(0);
+          const eLol = typeof settLolVfxActive === 'function' && settLolVfxActive() && settLolFxNet.play(this, 'Sett_Base_E_cas', 'fixed', { position: ePos, dir: eSide });
+          if (eLol) settLolFxNet.play(this, 'Sett_Base_E_cas', 'fixed', { position: ePos.clone(), dir: eSide.clone().negate() });
+          if (eData && !eLol) vfx.groundShockwave(this.root.position, lolRangeToWorld(eData.range), 0xffb070, 0.4);
           this._settEOnCast(facing);
         },
       });
