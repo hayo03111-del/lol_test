@@ -347,7 +347,7 @@ function getWorldPosition(entity) {
 }
 // Collision Radius ≠ Mesh Scale. collisionRadius가 명시적으로 없으면
 // 기존에 쓰이던 radius 필드(더미의 bodyRadius 등)로 안전하게 폴백한다.
-// 179차: 유닛의 추가 체력(기본 체력 밖의 최대 체력). 챔피언은 bonusHealth 칸이 없어 예전 코드(세트·리 신 R)는 늘 0으로 계산했다.
+// 180차: 유닛의 추가 체력(기본 체력 밖의 최대 체력). 챔피언은 bonusHealth 칸이 없어 예전 코드(세트·리 신 R)는 늘 0으로 계산했다.
 //   챔피언은 최대 체력 계산(character_controller.js recomputeStats)에 더하는 세 값을 합치고, 허수아비처럼 bonusHealth가 있으면 그 값을 쓴다.
 function getUnitBonusHealth(u) {
   if (!u) return 0;

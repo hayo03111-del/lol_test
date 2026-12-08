@@ -58,7 +58,7 @@ CharacterController.prototype._settPassiveTick = function(dt) {
     if (!cd || this.championId !== 'sett' || this.hp <= 0 || this.hp >= this.maxHp) return;
     const perTick = valueByBreakpoints(cd.passive.regenByLevelBreakpoints, this.champLevel);
     const missingPercent = ((this.maxHp - this.hp) / this.maxHp) * 100;
-    const step = (isAramRulesActive() && cd.passive.aramRegenMissingHpStep) || 5; // 179차: 칼바람은 잃은 체력 10%당(원작 ARAM MissingHealthUnit 0.02)
+    const step = (isAramRulesActive() && cd.passive.aramRegenMissingHpStep) || 5; // 180차: 칼바람은 잃은 체력 10%당(원작 ARAM MissingHealthUnit 0.02)
     const extraRegen = perTick * (missingPercent / step);
     // 공용 회복 배율(정령의형상 증폭 + 그리버스 감소).
     this.hp = Math.min(this.maxHp, this.hp + extraRegen * dt * getHealReceivedMultiplier(this));
@@ -71,7 +71,7 @@ CharacterController.prototype._settQOnCast = function() {
     const q = cd.Q;
     applyStatus(this, { id: 'settQ_ms', type: 'MS_BUFF', duration: q.moveSpeedDuration, value: q.moveSpeedBonusPercent / 100 });
     this._sett.qUsesRemaining = 2;
-    this._sett.qExpiresAt = performance.now() + (q.enhancedWindow || 4) * 1000; // 179차: 원작 강화 평타는 4초 안에 써야 한다
+    this._sett.qExpiresAt = performance.now() + (q.enhancedWindow || 4) * 1000; // 180차: 원작 강화 평타는 4초 안에 써야 한다
     this._sett.qHandStep = 0; // 94차: Q 두 방은 왼손부터
     _stLolPlay(this, 'Sett_Base_Q_Buf_Avatar', 'model', {}); // 177차: 시전 순간 몸에 금빛이 번진다
     _stLolPlay(this, 'Sett_Base_Q_Buf_Feet', 'unit', {});
@@ -79,7 +79,7 @@ CharacterController.prototype._settQOnCast = function() {
   
 };
 
-// 179차: Q 강화 평타 유효 시간(4초)이 지나면 남은 강화 횟수를 없앤다 - 예전엔 동작만 6초 뒤 풀리고 추가 피해는 끝없이 남았다
+// 180차: Q 강화 평타 유효 시간(4초)이 지나면 남은 강화 횟수를 없앤다 - 예전엔 동작만 6초 뒤 풀리고 추가 피해는 끝없이 남았다
 CharacterController.prototype._settQExpire = function() {
     if (this._sett && this._sett.qUsesRemaining > 0 && this._sett.qExpiresAt && performance.now() > this._sett.qExpiresAt) { this._sett.qUsesRemaining = 0; return true; }
     return false;
@@ -95,7 +95,7 @@ CharacterController.prototype._settQOnHit = function(target) {
     // 대상 최대 체력의 (1% + 공격력 100당 1~3%) - 공격력은 총 공격력 기준(PC 위키 "per 100 AD").
     const hpPercent = q.perHitMaxHpPercent + (this.stats.attackDamage / 100) * skillVal(q.perHitMaxHpPercentPer100AdByLevel, lvl);
     let dmg = skillVal(q.perHitFlatByLevel, lvl) + (target.maxHp || 0) * (hpPercent / 100);
-    if (target.isMonster && q.monsterCapPerHit) dmg = Math.min(dmg, q.monsterCapPerHit); // 179차: 원작 - 몬스터에겐 타격당 최대 400
+    if (target.isMonster && q.monsterCapPerHit) dmg = Math.min(dmg, q.monsterCapPerHit); // 180차: 원작 - 몬스터에겐 타격당 최대 400
     applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this, armorPenPercent: this.armorPenPercent || 0 }); // 91차: 평타 추가 피해로 분류
     this._sett.qUsesRemaining -= 1;
     console.log(`[SETT Q] Q EMPOWERED HIT (uses left: ${this._sett.qUsesRemaining})`);
@@ -664,7 +664,7 @@ CharacterController.prototype._settRImpact = function(seq) {
     // 필드를 그대로 사용한다(더미는 챔피언이 아니라 성장/추가 체력
     // 개념이 없는 고정 스탯 대상이라 기본값 0 - 실제 챔피언 대상이라면
     // 그 챔피언 자신의 bonusHealth를 갖고 있어야 한다).
-    const grabbedBonusHp = getUnitBonusHealth(seq.target); // 179차: 챔피언의 추가 체력(예전 bonusHealth 칸은 챔피언에 없어 늘 0이었다)
+    const grabbedBonusHp = getUnitBonusHealth(seq.target); // 180차: 챔피언의 추가 체력(예전 bonusHealth 칸은 챔피언에 없어 늘 0이었다)
     const maxDmg = skillVal(r.maxDamageByLevel, lvl) + r.bonusAdRatio * this._getBonusAD() + grabbedBonusHp * (skillVal(r.bonusHpPercentByLevel, lvl) / 100);
     for (const h of hits) {
       // 버그 수정(요청 10/20/21, 공식 수치 확인함): 예전엔 "1 - 거리/반경"을
