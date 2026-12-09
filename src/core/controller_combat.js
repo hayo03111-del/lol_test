@@ -1080,6 +1080,7 @@ CharacterController.prototype._beginAttackSwing = function() {
           if (this.championId === 'ahri' && typeof this._ahriBasicAttackFx === 'function') this._ahriBasicAttackFx(baProj); // 163차
           if (this.championId === 'lux' && typeof this._luxBasicAttackFx === 'function') this._luxBasicAttackFx(baProj, !!willCrit); // 169차
           if (this.championId === 'ashe' && typeof this._asheBasicAttackFx === 'function') this._asheBasicAttackFx(baProj, !!willCrit); // 172차
+          if (this.championId === 'lissandra' && typeof this._lissBasicAttackFx === 'function') this._lissBasicAttackFx(baProj, !!willCrit); // 183차
         } else if (target.hp > 0) {
           this._applyMeleeBasicAttackHit(target, attackResult, overrideId, attackHand, willCrit);
         }
