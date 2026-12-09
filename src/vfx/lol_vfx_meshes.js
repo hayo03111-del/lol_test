@@ -567,3 +567,87 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
     return { p: [Math.sin(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R], uv: [b * 1.5, a] };
   }),
 });
+// 183차: 리산드라(원작 정의 36개). .skn 셋(E 손·R 얼음 첨탑·R 바닥 조각)은 원작 OBJ(lol_vfx_mesh_data.js), .scb는 공개되지 않아 근사 모양.
+//   크기는 원작 정의의 birthScale0·scale0와 공식 스킬 영상(ability_0127_*)으로 정했다. 방향은 엔진의 회전 순서(Z → X → Y)로 원작 birthRotation0을
+//   거친 뒤의 모습을 기준으로 잡았다 - 원작 메시의 실제 축은 알 수 없어 [추정]이다.
+// 마름모 단면 결정 기둥(Y축으로 늘임): secs = [[y, 반폭 x, 반두께 z], ...], 텍스처 영역 u0~u1·v0~v1. alongU면 길이 방향이 u(가로로 그린 창 텍스처).
+function _lissCrystal(secs, u0, u1, v0, v1, alongU = false) {
+  const n = secs.length - 1, y0 = secs[0][0], y1 = secs[n][0], ring = [[-1, 0], [0, 1], [1, 0], [0, -1], [-1, 0]], across = [0, 0.5, 1, 0.5, 0];
+  return _lolMeshGrid(n, 4, (a, b) => {
+    const [y, hx, hz] = secs[Math.round(b * n)], k = Math.round(a * 4), t = (y - y0) / (y1 - y0 || 1);
+    const along = alongU ? u0 + (u1 - u0) * t : v0 + (v1 - v0) * t, ac = alongU ? v0 + (v1 - v0) * across[k] : u0 + (u1 - u0) * across[k];
+    return { p: [ring[k][0] * hx, y, ring[k][1] * hz], uv: alongU ? [along, ac] : [ac, along] };
+  });
+}
+// 여러 결정을 한 모양으로(위치·기울기를 준 결정 기둥 묶음) - parts의 각 모양을 삼각형으로 합친다
+function _lissMerge(parts) {
+  const pos = [], uv = [], idx = [];
+  for (const { g, dx = 0, dz = 0, tilt = 0, yaw = 0 } of parts) {
+    const base = pos.length, ct = Math.cos(tilt * _lolDeg), st = Math.sin(tilt * _lolDeg), cy = Math.cos(yaw * _lolDeg), sy = Math.sin(yaw * _lolDeg);
+    for (let i = 0; i < g.pos.length; i++) {
+      let [x, y, z] = g.pos[i];
+      [x, y] = [x * ct + y * st, -x * st + y * ct]; // 바깥(+X)으로 기울임
+      [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+      pos.push([x + dx, y, z + dz]); uv.push(g.uv[i]);
+    }
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+      const p0 = base + r * (g.cols + 1) + c, p1 = p0 + 1, q0 = p0 + g.cols + 1, q1 = q0 + 1;
+      idx.push(p0, q0, p1, p1, q0, q1);
+    }
+  }
+  return { pos, uv, idx };
+}
+// 원뿔(+Y로 높이 h, 밑 반지름 r): u = 둘레, v = 끝 0 → 밑 1 / along 'negx'면 -X로 눕힌다
+const _lissCone = (r, h, axis = 'y') => _lolMeshGrid(4, 24, (a, b) => {
+  const t = a * Math.PI * 2, rr = r * b, x = Math.sin(t) * rr, z = Math.cos(t) * rr, y = h * (1 - b);
+  return { p: axis === 'negx' ? [-y, x, z] : [x, y, z], uv: [a, b], a: Math.min(1, (1 - b) * 3) };
+});
+// Z축 나선 원통(바람 소용돌이): 반지름 r, z 0 → L, 둘레 u, 길이 v
+const _lissHelix = (r, L) => _lolMeshGrid(6, 24, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * r, Math.cos(t) * r, L * b], uv: [a, b], a: Math.sin(b * Math.PI) }; });
+// 얼음 덩어리(자신 R): 육각 결정 기둥 여럿 - 가운데 큰 기둥(반지름 60, 높이 150)과 둘레의 기울어진 작은 기둥 6개(높이 90~120)
+const _lissIceBlock = (k = 1) => _lissMerge([
+  { g: _lissCrystal([[0, 55 * k, 55 * k], [110 * k, 60 * k, 60 * k], [150 * k, 8 * k, 8 * k]], 0.05, 0.42, 0.45, 0.05) },
+  ...[0, 60, 120, 180, 240, 300].map((yaw, i) => ({ g: _lissCrystal([[0, 26 * k, 26 * k], [(70 + 15 * (i % 3)) * k, 22 * k, 22 * k], [(95 + 15 * (i % 3)) * k, 4 * k, 4 * k]], 0.55, 0.98, 0.85, 0.45),
+    dx: Math.cos(yaw * _lolDeg) * 48 * k, dz: -Math.sin(yaw * _lolDeg) * 48 * k, tilt: 28, yaw })),
+]);
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  // Q 얼음창: 회전 (270, 180, 0)을 거치면 +Y가 앞(+Z)이 된다. 배율 (0.49, 0.56, 0.64) → 길이 약 190·폭 30(공식 영상: 챔피언 키만 한 창).
+  //   텍스처 아래쪽 밝은 가로 창(u 0.15~0.95, v 0.76~0.92 - 밝은 띠)을 길이 방향으로 입힌다 - 왼쪽(u 0.15)이 뾰족한 끝.
+  lissandra_q_spike_01: () => _lissCrystal([[-170, 6, 5], [-100, 22, 16], [60, 26, 18], [140, 12, 8], [170, 1, 1]], 0.95, 0.15, 0.76, 0.92, true),
+  // Q 파편 폭발 원뿔(다른 챔피언과 같이 쓰는 이즈리얼 총구 원뿔) - 끝이 -X(회전 (0, 90, 0)을 거치면 앞)로 벌어진다고 보았다[추정].
+  //   배율 (7, 17, 7) × 최대 (7, 10, 7) → 길이 약 200, 반지름 50. E 시전(배율 12 × 4)에서는 길이 60의 작은 섬광.
+  common_ezreal_pulsefire_muzzle_cone: () => _lissCone(0.7, 1.2, 'negx'),
+  // 얼음 결정 조각(평타·적중·패시브 폭발): 길이 12·폭 6 → 배율 2~6이면 24~72
+  lissandra_ba_crystal: () => _lissCrystal([[-6, 0.5, 0.5], [-2, 3, 2.5], [3, 2.5, 2], [6, 0.4, 0.4]], 0.0, 0.6, 0.05, 0.45), // 어두운 남색 면 + 왼쪽 밝은 모서리(공식 영상: 검푸른 조각)
+  // W 속박 결정: 원작은 바닥 50 아래(EmitterPosition)에서 50° 기울여 솟는다. 배율은 5.5 × 붙은 대상 크기 배율(0.005 × 130 = 0.65) ≈ 3.6이고
+  //   수명이 무한(-1)이라 높이 배율이 처음 값(0.5)에 머문다 → 길이 방향 약 1.8. 길이 105면 땅 위로 약 70(공식 영상: 허리 높이 결정이 발을 둘러싼다).
+  lissandra_crystal_root: () => _lissCrystal([[0, 9, 6], [65, 7, 5], [105, 0.5, 0.5]], 0.0, 0.45, 1, 0),
+  // E 갈퀴 뒤 얼음 가시: 가로 0.4 × 높이 0.35 십자 판 → 배율 140이면 56 × 49(공식 영상: 갈퀴 뒤로 낮고 가는 검은 자국), 텍스처 위쪽 줄(가시)
+  lissandra_e_crystal: () => _lissMerge([
+    { g: _lolMeshGrid(1, 1, (a, b) => ({ p: [-0.2 + 0.4 * a, 0.35 * (1 - b), 0], uv: [a, 0.02 + 0.46 * b] })) },
+    { g: _lolMeshGrid(1, 1, (a, b) => ({ p: [0, 0.35 * (1 - b), -0.2 + 0.4 * a], uv: [a, 0.52 + 0.46 * b] })) },
+  ]),
+  // E 도착 소용돌이: 반지름 40 → 55, 높이 70(배율 1.1 × 최대 (0.5, 3, 0.5))
+  lissandra_e_swirl: () => lolMeshFrustum(40, 55, 70, 32),
+  // 패시브 노예 주위 바람 나선: Z축 원통 - 회전 X 90 + 배율 -5로 위로 선다. 반지름 1.6 × 48 = 77, 길이 24 × 5 = 120
+  lissandra_base_windhelix: () => _lissHelix(1.6, 24),
+  // 자신 R 얼음 덩어리(배율 (1.3, 1.3, 1.5) → 높이 약 200, 폭 약 200)·번쩍임 덮개
+  lissandra_r_iceblock: () => _lissIceBlock(1),
+  lissandra_r_iceblock_flash: () => _lissIceBlock(1.04),
+  lissandra_r_selfcast_swhoosh: () => lolMeshFrustum(70, 50, 150, 32), // 자신 R 휘감는 바람(배율 1.8·1.4 → 반지름 90~125, 높이 210)
+  // W: 바닥 금(배율 4 → 반지름 450), 퍼지는 오로라 벽(배율 3 × 0.5 → 2: 반지름 110 → 450), 얼음 물결 고리(배율 7 → 반지름 450)
+  lissandra_w_cracks: () => lolMeshRing(8, 112, 48),
+  lissandra_w_cloud_geo: () => lolMeshFrustum(75, 80, 18, 48),
+  lissandra_w_praxiswave_geo: () => lolMeshFrustum(64, 64, 10, 48),
+  // R 검은 얼음 테두리 빛(배율 9 → 반지름 550)
+  lissandra_r_groundchunks_growflat: () => lolMeshDisc(61, 48, 6, 'polar'),
+  lissandra_r_mark_swirl: () => lolMeshFrustum(40, 46, 40, 32), // R 대상 표식 소용돌이(배율 0.75 × 2~3 → 반지름 60~90)
+  // 원작 .skn(OBJ): E 얼음 손, R 얼음 첨탑, R 바닥 얼음 조각
+  // E 손: 원작은 땅 아래(-119)에서 손 애니메이션(Lissandra_E_Hand.anm)으로 끌어올린다 - 애니메이션이 없어 묶인 자세를 위로 옮긴다.
+  //   회전 (-90, 180, 0)을 거치면 메시 +Z가 위라 +Z로 180(× 0.75 = 135) 올려 손가락이 땅 위로 나오게 했다[추정].
+  lissandra_e_hand: () => { const g = lolMeshFromData('lissandra_e_hand'); if (g) g.pos = g.pos.map(([x, y, z]) => [x, y, z + 180]); return g; },
+  lissandra_ult: () => lolMeshFromData('lissandra_ult'),
+  lissandra_r_groundchunks_rig: () => lolMeshFromData('lissandra_r_groundchunks_rig'),
+  // Q 부서지는 창(.skn이지만 꼭짓점 7천 개라 넣지 않았다): 원작처럼 Z축으로 길이 4.4·폭 0.6 → 배율 75면 길이 330(Q 창과 같은 텍스처)
+  lissandraspearshatter: () => { const g = _lissCrystal([[-2.2, 0.05, 0.05], [-1.2, 0.3, 0.2], [1.2, 0.3, 0.2], [2.2, 0.05, 0.05]], 0.95, 0.15, 0.68, 0.93, true); g.pos = g.pos.map(([x, y, z]) => [x, z + 0.25, y]); return g; },
+});
