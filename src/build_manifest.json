@@ -95,6 +95,7 @@
     "src/champions/ornn_lol_vfx.js",
     "src/champions/blitzcrank.js",
     "src/champions/blitzcrank_lol_vfx.js",
+    "src/champions/lissandra.js",
     "src/champions/vex_lol_vfx.js",
     "src/champions/aatrox_lol_vfx.js",
     "src/core/controller_post_class_helpers.js",

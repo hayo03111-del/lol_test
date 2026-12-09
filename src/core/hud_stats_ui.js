@@ -236,6 +236,10 @@ function getSkillRecastState(c, key) {
       const z = key === 'E' && c._lux && c._lux.zone; if (!z) return null;
       return z.ready ? win(z.expiresAt, cd.E.zoneDurationSec || 5) : { remaining: cd.E.zoneDurationSec || 5, total: cd.E.zoneDurationSec || 5 };
     }
+    case 'lissandra': { // 181차: E 갈퀴가 날아가는 동안(재사용 순간이동 창)
+      const m = key === 'E' && c._liss && c._liss.claw;
+      return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
+    }
     case 'vex':
       return key === 'R' && c._vex && c._vex.recastTarget ? win(c._vex.recastReadyUntil, 4) : null;
     case 'rammus': {

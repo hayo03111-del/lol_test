@@ -1096,6 +1096,55 @@ const CHAMPION_DATA = {
       //   PassiveManaRatio 0.05는 어느 계산식도 읽지 않는다(178차 확인) - 실제로 쓰이는 0.02를 따른다.
     },
   },
+  lissandra: {
+    displayName: '리산드라',
+    // 181차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/lissandra/lissandra.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리·투사체 속도·폭·시전 시간)와 Data Dragon ko_KR(이름·설명), 영어 설명(lol.stringtable).
+    // 위키 본문은 이 환경에서 열리지 않아 검색 결과 요약으로만 일부 대조했다. 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을
+    // 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 620, hpGrowth: 110, hpRegen: 7, hpRegenGrowth: 0.55, // 게임 데이터 초당 1.4·0.11 = 5초당 7·0.55
+      ad: 55, adGrowth: 2.7, attackSpeed: 0.656, attackSpeedRatio: 0.625, attackSpeedGrowthPercent: 1.5, // 공격력 성장 2.7은 게임 데이터(Data Dragon은 0)
+      armor: 22, armorGrowth: 4.2, mr: 30, mrGrowth: 1.3,
+      range: 550, moveSpeed: 325, mana: 475, manaGrowth: 30, manaRegen: 8, manaRegenGrowth: 0.4,
+      windupPercent: 0.1875, // 게임 데이터 mAttackDelayCastOffsetPercent -0.1125 → 0.3 - 0.1125
+    },
+    passive: {
+      name: '냉기의 지배',
+      desc: '리산드라 근처에서 적 챔피언이 죽으면 얼음 노예가 된다. 얼음 노예는 살아 있는 적을 쫓아가며 주변 적을 25% 둔화시키고, 4초 뒤 부서져 주변에 마법 피해를 준다.',
+      rangeLol: 1350, explosionDelaySec: 4, radius: 450, slowPercent: 25, // 게임 데이터 LissandraPassive: Range·ExplosionDelay·Radius·MoveSpeedMod
+      damageLevel1: 120, damagePerLevel: 20, damageBreakLevel: 13, damagePerLevelAfterBreak: 30, apRatio: 0.5, damageType: 'MAGICAL', // 레벨 1~18: 120~520(+주문력 50%)
+      slowRadius: 450, // [추정] 둔화 범위 - 게임 데이터에 따로 없어 폭발 반경과 같게 두었다
+      thrallSpeedStart: 150, thrallSpeedEnd: 350, // [추정] 노예 이동 속도 - "시간이 지날수록 빨라진다"(위키 검색 요약)만 있고 값이 없다
+    },
+    Q: {
+      name: '얼음 파편', cooldown: [7, 6, 5, 4, 3], mana: [55, 60, 65, 70, 75],
+      range: 725, width: 75, missileSpeed: 2200, castTimeSec: 0.25, // 사거리 725(게임 데이터 표시값·Data Dragon), 폭·속도는 LissandraQMissile
+      damageByLevel: [80, 115, 150, 185, 220], apRatio: 0.75, damageType: 'MAGICAL',
+      slowPercentByLevel: [20, 24, 28, 32, 36], slowSec: 1.5,
+      shardWidth: 90, shardSpeed: 2200, // 처음 맞은 적에게서 부서진 파편(LissandraQShards 폭 90·속도 2200)이 뒤쪽 적에게 같은 피해·둔화
+      shardTotalRange: 1050, // [추정] 파편이 닿는 거리(리산드라에서) - 게임 데이터의 LissandraQShards 사거리 1650은 쓰임을 확인하지 못했다
+    },
+    W: {
+      name: '서릿발', cooldown: [10, 9.5, 9, 8.5, 8], mana: 40, radius: 450, // 게임 데이터 castRange 450(자기 중심)
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.7, rootSecByLevel: [1.25, 1.35, 1.45, 1.55, 1.65], damageType: 'MAGICAL',
+      // 즉시 시전(시전 시간 없음)으로 다뤘다 - 게임 데이터 spellCastTime 0.25는 동작 길이 기준으로 보인다[추정]
+    },
+    E: {
+      name: '얼음갈퀴 길', cooldown: [24, 21, 18, 15, 12], mana: [80, 85, 90, 95, 100],
+      range: 1025, width: 125, missileSpeed: 850, castTimeSec: 0.25, // 사거리 1025(위키 검색 요약·LissandraEMissile), 폭 125(LissandraEMissile), 속도 850(LissandraE)
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.6, damageType: 'MAGICAL',
+      // 갈퀴가 날아가는 동안 다시 쓰면 갈퀴 자리로 순간이동한다(비용·시전 시간 없음)
+    },
+    R: {
+      name: '얼음 무덤', cooldown: [120, 100, 80], mana: 100, range: 550, castTimeSec: 0.25, // 사거리 550(Data Dragon·위키 검색 요약)
+      enemyStunSec: 1.5, selfStasisSec: 2.5,
+      healByLevel: [100, 150, 200], healApRatio: 0.55, healMissingHpPerPercent: 1, // 잃은 체력 1%당 회복량 1% 증가(최대 +100%)
+      damageByLevel: [150, 250, 350], apRatio: 0.75, damageType: 'MAGICAL',
+      iceRadius: 550, iceDurationSec: 3, slowPercentByLevel: [45, 60, 75], // 검은 얼음 반경 550(위키 검색 요약 - 게임 데이터 castRadius 690/710은 쓰임 미확인)
+      pickLol: 200, // 커서 근처의 적 챔피언을 대상으로 잡는 여유 거리(조작용) - 없으면 자신에게 쓴다
+    },
+  },
   leesin: {
     displayName: '리 신',
     stats: {

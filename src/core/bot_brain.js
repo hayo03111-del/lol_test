@@ -153,7 +153,7 @@ function botPlanSkill(bot, slot, target, opts = {}) {
 const BOT_ROLE = {
   nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank', blitzcrank: 'tank', // 175차
   yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin',
-  ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage',
+  ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage', lissandra: 'mage', // 181차
 };
 const BOT_ROLE_TUNING = {
   tank: { retreatPct: -0.1, engageExtraLol: 100, hpWeight: 0.4 },

@@ -308,6 +308,7 @@ class CharacterController {
     if (typeof this._gwenReset === 'function') this._gwenReset(); else this._gwen = null; // 107차 그웬(gwen.js) - 안개 메시 정리
     if (typeof this._aatroxReset === 'function') this._aatroxReset(); else this._aatrox = null; // 107차 아트록스(aatrox.js) - 사슬 메시·크기 정리
     if (typeof this._ornnReset === 'function') this._ornnReset(); else this._ornn = null; // 126차 오른(ornn.js) - 기둥·정령 메시 정리
+    if (typeof this._lissReset === 'function') this._lissReset(); else this._liss = null; // 181차 리산드라(lissandra.js) - 창·갈퀴·얼음 지대·노예 메시 정리
     if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
       passiveReadyAt: new Map(),
@@ -375,6 +376,7 @@ class CharacterController {
       for (const m of [this._nilahWeaponRig.glow.meshA, this._nilahWeaponRig.glow.meshB]) { if (!m) continue; if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
       this._nilahWeaponRig.glow = null;
     }
+    if (typeof this._lissReset === 'function' && this._liss) this._lissReset(); // 181차: 리산드라 메시
     if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
     // 챔피언 교체/재선택 중 이전 레넥톤의 지속 R 오라가 남지 않도록 정리한다.
@@ -1533,6 +1535,7 @@ class CharacterController {
     if (typeof this._aatroxUpdate === 'function') this._aatroxUpdate(dt);
     if (typeof this._ornnUpdate === 'function') this._ornnUpdate(dt); // 126차
     if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
+    if (typeof this._lissUpdate === 'function') this._lissUpdate(dt); // 181차
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }
 }

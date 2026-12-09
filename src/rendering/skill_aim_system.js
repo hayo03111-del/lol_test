@@ -115,6 +115,12 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
+  lissandra: { // 181차 - Q 얼음창 725×75 직선, W 즉시(자기 주변 450), E 갈퀴 1025×125 직선(날아가는 동안은 재사용 순간이동), R 적 챔피언(550) 또는 자신
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' },
+    E: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width, instantIf: (c) => !!(c._liss && c._liss.claw) },
+    R: { type: 'unit', range: (c, d) => d.range, approach: false }, // 커서 근처 적이 없으면 자신에게(lissandra.js _lissPickRTarget)
+  },
   blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' },
