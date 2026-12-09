@@ -292,6 +292,8 @@ this._myChampUpdate(dt);
 
 ## 11. 빌드 & 검증 절차
 
+0. **(182차) 모델 압축**: 새 `assets/champions/<id>.glb`를 넣었으면 `bash tools/compress_glb.sh assets/champions/<id>.glb`로
+   줄인다(텍스처 WebP·meshopt 압축, 보통 절반 이하). 압축 안 한 GLB가 있으면 `tests/loading_test.js`가 실패한다.
 1. `python3 tools/build.py` - `src/build_manifest.json` 순서대로 전부
    이어붙여 `dist/runtime.js`를 만든다.
 2. **문법 검증(중요)**: `node --check`는 파일이 `import`로 시작하면
