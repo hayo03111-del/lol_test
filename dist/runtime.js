@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // 180차: 저장소 GLB는 meshopt로 압축돼 있다(tools/compress_glb.sh). 모든 GLTFLoader가 압축을 풀 수 있게 기본으로 디코더를 단다.
 class GLTFLoader extends GLTFLoaderBase { constructor(manager) { super(manager); this.setMeshoptDecoder(MeshoptDecoder); } }
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // 183차: 맵 정적 조각 합치기
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 
@@ -7741,6 +7742,8 @@ function createHowlingAbyssMap(scene) {
   hemi.color.setHex(0xd2ecff); hemi.groundColor.setHex(0x1a2a36); hemi.intensity = 0.95;
   dirLight.color.setHex(0xe4f2ff); dirLight.intensity = 1.05; dirLight.position.set(-26, 38, -22);
 
+  // 183차: 움직이지 않는 맵 조각(1,556개)을 재질·구역별로 합친다(그리기 호출·장면 물체 수 감소). 모양·재질은 그대로다.
+  try { haMergeStaticMeshes(group, cfg); } catch (e) { console.warn('[MAP] 정적 조각 합치기 실패 - 따로 그린다', e); }
   scene.add(group);
   const pathBlueToRed = [], pathRedToBlue = [];
   for (let i = 0; i < 11; i++) { const z = cfg.laneMinZ + 6 + (i / 10) * (bridgeLen - 12); pathBlueToRed.push(new THREE.Vector3(0, .02, z * S)); }
@@ -7752,6 +7755,68 @@ function createHowlingAbyssMap(scene) {
     spawnBlue: haLolToWorld(HA_SPAWN_LOL.BLUE), spawnRed: haLolToWorld(HA_SPAWN_LOL.RED),
     blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
     pathBlueToRed, pathRedToBlue, clampPosition, isInsidePlayableArea, updateSnow };
+}
+// 183차: 정적 맵 조각 합치기. 맵은 지형·벽·바위·장식이 각각 따로 만든 메시라(1,556개, 재질은 61종) 매 프레임 물체마다
+// 행렬 갱신·화면 밖 판정·그리기 호출이 든다. 같은 재질·같은 꼭짓점 속성인 불투명 메시를 다리 방향(z) 구역별로 하나로 합친다.
+// - 구역으로 나누는 이유: 하나로 합치면 화면 밖 판정이 통째로 돼서, 화면에 안 보이는 쪽까지 늘 그린다.
+// - 합치지 않는 것: 반투명 재질(그리는 순서가 바뀌면 겹침이 달라진다 - 불투명도 0.85 이상인 얼음 조각만 예외), 숨긴 것, 스킨·인스턴스·점, 그리기 순서를 정한 것,
+//   userData.noMerge, 재질이 여럿인 것, 한 묶음에 하나뿐인 것.
+// - 좌우 반전(음수 배율) 메시는 합칠 때 삼각형 감기 방향을 뒤집어 앞면이 그대로 보이게 한다.
+const HA_MERGE_CHUNK = 14; // 구역 길이(줄이기 전 단위). 다리 전체 약 140 → 10구역 남짓
+function haMergeStaticMeshes(root, cfg) {
+  if (typeof mergeGeometries !== 'function') return 0;
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const buckets = new Map(), center = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.isPoints) return;
+    const mt = o.material;
+    if (Array.isArray(mt) || !mt || o.renderOrder !== 0 || (o.userData && o.userData.noMerge)) return;
+    // 반투명은 거의 불투명한 얼음 조각(불투명도 0.85 이상·깊이 기록·한 면)만 합친다 - 겹침 순서 차이가 눈에 띄지 않는다
+    if (mt.transparent && !(mt.opacity >= 0.85 && mt.depthWrite && mt.side === THREE.FrontSide)) return;
+    for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return;
+    const g = o.geometry; if (!g || !g.attributes.position || (g.morphAttributes && Object.keys(g.morphAttributes).length)) return; // 재질이 하나라 면 묶음(groups)은 상관없다
+    const attrs = Object.keys(g.attributes).sort().map((k) => `${k}:${g.attributes[k].itemSize}:${g.attributes[k].normalized ? 1 : 0}:${g.attributes[k].array.constructor.name}`).join(',');
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    center.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+    const chunk = Math.floor((center.z - cfg.laneMinZ) / HA_MERGE_CHUNK);
+    const key = `${o.material.uuid}|${attrs}|${g.index ? 'i' : 'n'}|${chunk}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
+    let b = buckets.get(key); if (!b) { b = []; buckets.set(key, b); }
+    b.push(o);
+  });
+  const rel = new THREE.Matrix4();
+  let merged = 0, removed = 0;
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const geos = list.map((o) => {
+      rel.multiplyMatrices(inv, o.matrixWorld);
+      const g = o.geometry.clone(); g.clearGroups(); g.applyMatrix4(rel);
+      if (rel.determinant() < 0) haFlipWinding(g);
+      return g;
+    });
+    const mg = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (!mg) continue;
+    mg.computeBoundingSphere(); mg.computeBoundingBox();
+    const m = new THREE.Mesh(mg, list[0].material);
+    m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.name = 'HA_MERGED';
+    root.add(m); merged++;
+    for (const o of list) { o.parent.remove(o); o.geometry.dispose(); removed++; }
+  }
+  // 비게 된 묶음(Group)은 지운다(장면 물체 수)
+  const empty = []; root.traverse((o) => { if (o !== root && !o.isMesh && !o.isPoints && o.children.length === 0 && o.type === 'Group') empty.push(o); });
+  for (const o of empty) o.parent.remove(o);
+  root.userData.mergeStats = { merged, removed };
+  return merged;
+}
+// 삼각형 감기 방향 뒤집기(좌우 반전 배율을 굳힐 때 앞면이 뒤집히지 않게)
+function haFlipWinding(g) {
+  if (g.index) { const a = g.index.array; for (let i = 0; i + 2 < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } g.index.needsUpdate = true; return; }
+  for (const attr of Object.values(g.attributes)) {
+    const n = attr.itemSize, arr = attr.array;
+    for (let v = 0; v + 2 < attr.count; v += 3) for (let k = 0; k < n; k++) { const i1 = (v + 1) * n + k, i2 = (v + 2) * n + k; const t = arr[i1]; arr[i1] = arr[i2]; arr[i2] = t; }
+    attr.needsUpdate = true;
+  }
 }
 // 칼바람 나락 맵(요청 "칼바람 나락 맵 다시 넣고"): 지형·절벽·장식·눈을 만든다. 생성에 실패하면(텍스처 서버 문제 등과 무관하게
 // 코드 오류일 때) 예전처럼 맵 없는 연습장 경계로 돌아간다. 지형 텍스처는 코드로 그리고(73차), CommunityDragon에 닿으면
