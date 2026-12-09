@@ -52,6 +52,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._aatroxCastQ(m, f), W: (c, m, f) => c._aatroxCastW(m, f),
     E: (c, m, f) => c._aatroxCastE(m, f), R: (c, m, f) => c._aatroxCastR(m, f),
   },
+  lissandra: { // 181차
+    Q: (c, m, f) => c._lissCastQ(m, f), W: (c, m, f) => c._lissCastW(m, f),
+    E: (c, m, f) => c._lissCastE(m, f), R: (c, m, f) => c._lissCastR(m, f),
+  },
   blitzcrank: { // 175차
     Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
     E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
@@ -431,6 +435,11 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
       return;
     }
     // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
+    // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
+    if (this.championId === 'lissandra' && (slot === 'W' || (slot === 'E' && this._liss && this._liss.claw))) {
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
     if (this.championId === 'blitzcrank' && (slot === 'W' || slot === 'E')) {
       this._dispatchCast(slot, mouseWorldPoint, false);
       return;
@@ -1007,7 +1016,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
       }
       // 가렌 Q 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
       // 예전엔 세트와 같은 임시 상한 6.0초를 그대로 썼다.
-      const qWindow = (this.championId === 'garen' && this._champData().Q.enhancedWindow) || 6.0;
+      const qWindow = ((this.championId === 'garen' || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 180차: 세트도 원작 4초
       this._activateAttackOverrideFromDb('Q', qWindow);
       if (this.championId === 'sett') {
         // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한
@@ -2063,6 +2072,7 @@ CharacterController.prototype._isMovementAbility = function(slot) {
       if (slot === 'E') return !!(this._yone && !this._yone.eSpirit); // 첫 돌진(복귀는 이동 스킬 아님)
       if (slot === 'R') return true;
       return false;
+    case 'lissandra': return slot === 'E' && !!(this._liss && this._liss.claw); // 181차: E 재사용(갈퀴 자리로 순간이동)
     case 'vex': return slot === 'R' && !!(this._vex && this._vex.recastTarget && now < this._vex.recastReadyUntil); // 재시전 돌진
     default: return false;
   }

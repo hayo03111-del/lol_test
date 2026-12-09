@@ -84,6 +84,10 @@ const SKILL_TIMING_DATABASE = {
   lux: {
     R: { eventTime: 1, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
   },
+  // 181차: 리산드라 GLB에도 Channel 클립이 있지만 R(얼음 무덤)은 채널형이 아니다(실제 시전은 lissandra.js).
+  lissandra: {
+    R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
+  },
   // 105차: 쉔 R은 3초 정신 집중 뒤 순간 이동 - shen.js가 직접 처리(GLB Channel 클립으로 채널을 추정하지 않게 등록).
   shen: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -154,6 +158,7 @@ const CHAMPION_ALIASES = {
   'aatrox':'aatrox', '아트록스':'aatrox', 'ornn':'ornn', '오른':'ornn', // 126차
  
   'blitzcrank':'blitzcrank', '블리츠크랭크':'blitzcrank',
+  'lissandra':'lissandra', '리산드라':'lissandra', // 181차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',

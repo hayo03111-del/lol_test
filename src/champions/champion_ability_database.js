@@ -318,6 +318,17 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i], empoweredAttackClips: ['Spell3'] },
     R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
   },
+  // 181차: 리산드라.glb(43클립, 사용자 제공). 게임 데이터: Q Spell1, W Spell2(=Spell2_BASE + Spell2_ICE, GLB 이름 Lissandra_Spell2.anm),
+  // E Spell3(재사용 순간이동 Spell3_Port), R 적에게 Spell4·자신에게 Spell4_Self. 대기·달리기는 Idle1_Base·Run_Base.
+  lissandra: {
+    idleAnimationNames: ['Idle1_Base'],
+    moveAnimationNames: ['Run_Base'],
+    attackAnimationNames: ['Attack1', 'Attack2'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Lissandra_Spell2.anm', 'Spell2_ICE'], animationPatterns: [/spell2/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+    R: { animationNames: ['Spell4', 'Spell4_Self'], animationPatterns: [/^spell4/i] },
+  },
   rammus: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],

@@ -2114,6 +2114,7 @@ const CHAMPION_UNIT_SIZE_LOL = {
   rammus:      { pathing: 35, selection: 120, skinScale: 1.5, verified: true },
   shen:        { gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
   gwen:        { gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
+  lissandra:   { pathing: 35, selection: 120, skinScale: 1.12, verified: true }, // 181차: CommunityDragon lissandra.bin(이동 35·선택 120 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.12)
   blitzcrank:  { gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
   ornn:        { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
   aatrox:      { gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
@@ -2336,6 +2337,13 @@ function getWorldPosition(entity) {
 }
 // Collision Radius ≠ Mesh Scale. collisionRadius가 명시적으로 없으면
 // 기존에 쓰이던 radius 필드(더미의 bodyRadius 등)로 안전하게 폴백한다.
+// 180차: 유닛의 추가 체력(기본 체력 밖의 최대 체력). 챔피언은 bonusHealth 칸이 없어 예전 코드(세트·리 신 R)는 늘 0으로 계산했다.
+//   챔피언은 최대 체력 계산(character_controller.js recomputeStats)에 더하는 세 값을 합치고, 허수아비처럼 bonusHealth가 있으면 그 값을 쓴다.
+function getUnitBonusHealth(u) {
+  if (!u) return 0;
+  if (typeof u.bonusHealth === 'number') return Math.max(0, u.bonusHealth);
+  return Math.max(0, (u.bonusMaxHp || 0) + (u.itemBonusMaxHp || 0) + (u.runeMaxHp || 0));
+}
 function getCollisionRadius(entity) {
   if (!entity) return 0;
   if (entity.collisionRadius != null) return entity.collisionRadius;
@@ -2484,7 +2492,7 @@ function isRangedAttacker(unit) {
   return lol > 300;
 }
 // 평타 투사체 속도(LoL 단위/초 - 위키 기본 공격 미사일 속도). 목록에 없으면 2000.
-const BASIC_ATTACK_MISSILE_SPEED_LOL = { ashe: 2000, varus: 2000, ezreal: 2000, ahri: 1750, vex: 1600, lux: 1400 }; // 럭스 1400은 추정
+const BASIC_ATTACK_MISSILE_SPEED_LOL = { ashe: 2000, varus: 2000, ezreal: 2000, ahri: 1750, vex: 1600, lux: 1400, lissandra: 2200 }; // 181차: 리산드라 2200은 게임 데이터 LissandraBasicAttack // 럭스 1400은 추정
 function basicAttackMissileSpeedWorld(unit) {
   return lolRangeToWorld(BASIC_ATTACK_MISSILE_SPEED_LOL[unit && unit.championId] || 2000);
 }
@@ -4136,6 +4144,7 @@ const CHAMPION_DATA = {
       // 112차: 위키 표의 5·6번째 값(1.025·1.05)은 19·20레벨 칸이다(18레벨까지만 오르는 협곡에선 쓰이지 않음). 예전엔 17·18레벨로 추정했다.
       // V25.17 패치 기록(초당 0.15/0.5/1/2, 1/6/11/16레벨)과도 같다.
       regenByLevelBreakpoints: { breakpoints: [1, 6, 11, 16], values: [0.15, 0.5, 1, 2] },
+      aramRegenMissingHpStep: 10, // 180차: 칼바람 나락은 잃은 체력 10%당(원작 SettPassive DataValuesModeOverride.ARAM MissingHealthUnit 0.02)
     },
     Q: {
       name: '주먹다짐', cooldown: [9, 8, 7, 6, 5], mana: 0,
@@ -4144,6 +4153,7 @@ const CHAMPION_DATA = {
       // 버그 수정: 예전엔 "공격력 100당 %"를 공격력 × 0.01~0.03 고정 피해로 계산했고, 기본 체력 비율도
       // 1~3%로 들어가 있었다(V14.5부터 전 레벨 1%).
       perHitFlatByLevel: [10, 20, 30, 40, 50], perHitMaxHpPercent: 1, perHitMaxHpPercentPer100AdByLevel: [1, 1.5, 2, 2.5, 3],
+      enhancedWindow: 4, monsterCapPerHit: 400, // 180차: 원작 sett.bin SettQ Duration 4, MonsterCap 400(타격당)
       damageType: 'PHYSICAL',
     },
     W: {
@@ -4861,6 +4871,55 @@ const CHAMPION_DATA = {
       passiveDamageByLevel: [50, 100, 150], passiveApRatioByLevel: [0.3, 0.4, 0.5], passiveMaxManaRatio: 0.02, passiveDelaySec: 1,
       // 기본 지속 효과의 마나 계수: 게임 데이터 계산식(PassiveDamage)은 최대 마나 × 0.02를 직접 적고(AbilityResourceByCoefficient), DataValue
       //   PassiveManaRatio 0.05는 어느 계산식도 읽지 않는다(178차 확인) - 실제로 쓰이는 0.02를 따른다.
+    },
+  },
+  lissandra: {
+    displayName: '리산드라',
+    // 181차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/lissandra/lissandra.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리·투사체 속도·폭·시전 시간)와 Data Dragon ko_KR(이름·설명), 영어 설명(lol.stringtable).
+    // 위키 본문은 이 환경에서 열리지 않아 검색 결과 요약으로만 일부 대조했다. 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을
+    // 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 620, hpGrowth: 110, hpRegen: 7, hpRegenGrowth: 0.55, // 게임 데이터 초당 1.4·0.11 = 5초당 7·0.55
+      ad: 55, adGrowth: 2.7, attackSpeed: 0.656, attackSpeedRatio: 0.625, attackSpeedGrowthPercent: 1.5, // 공격력 성장 2.7은 게임 데이터(Data Dragon은 0)
+      armor: 22, armorGrowth: 4.2, mr: 30, mrGrowth: 1.3,
+      range: 550, moveSpeed: 325, mana: 475, manaGrowth: 30, manaRegen: 8, manaRegenGrowth: 0.4,
+      windupPercent: 0.1875, // 게임 데이터 mAttackDelayCastOffsetPercent -0.1125 → 0.3 - 0.1125
+    },
+    passive: {
+      name: '냉기의 지배',
+      desc: '리산드라 근처에서 적 챔피언이 죽으면 얼음 노예가 된다. 얼음 노예는 살아 있는 적을 쫓아가며 주변 적을 25% 둔화시키고, 4초 뒤 부서져 주변에 마법 피해를 준다.',
+      rangeLol: 1350, explosionDelaySec: 4, radius: 450, slowPercent: 25, // 게임 데이터 LissandraPassive: Range·ExplosionDelay·Radius·MoveSpeedMod
+      damageLevel1: 120, damagePerLevel: 20, damageBreakLevel: 13, damagePerLevelAfterBreak: 30, apRatio: 0.5, damageType: 'MAGICAL', // 레벨 1~18: 120~520(+주문력 50%)
+      slowRadius: 450, // [추정] 둔화 범위 - 게임 데이터에 따로 없어 폭발 반경과 같게 두었다
+      thrallSpeedStart: 150, thrallSpeedEnd: 350, // [추정] 노예 이동 속도 - "시간이 지날수록 빨라진다"(위키 검색 요약)만 있고 값이 없다
+    },
+    Q: {
+      name: '얼음 파편', cooldown: [7, 6, 5, 4, 3], mana: [55, 60, 65, 70, 75],
+      range: 725, width: 75, missileSpeed: 2200, castTimeSec: 0.25, // 사거리 725(게임 데이터 표시값·Data Dragon), 폭·속도는 LissandraQMissile
+      damageByLevel: [80, 115, 150, 185, 220], apRatio: 0.75, damageType: 'MAGICAL',
+      slowPercentByLevel: [20, 24, 28, 32, 36], slowSec: 1.5,
+      shardWidth: 90, shardSpeed: 2200, // 처음 맞은 적에게서 부서진 파편(LissandraQShards 폭 90·속도 2200)이 뒤쪽 적에게 같은 피해·둔화
+      shardTotalRange: 1050, // [추정] 파편이 닿는 거리(리산드라에서) - 게임 데이터의 LissandraQShards 사거리 1650은 쓰임을 확인하지 못했다
+    },
+    W: {
+      name: '서릿발', cooldown: [10, 9.5, 9, 8.5, 8], mana: 40, radius: 450, // 게임 데이터 castRange 450(자기 중심)
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.7, rootSecByLevel: [1.25, 1.35, 1.45, 1.55, 1.65], damageType: 'MAGICAL',
+      // 즉시 시전(시전 시간 없음)으로 다뤘다 - 게임 데이터 spellCastTime 0.25는 동작 길이 기준으로 보인다[추정]
+    },
+    E: {
+      name: '얼음갈퀴 길', cooldown: [24, 21, 18, 15, 12], mana: [80, 85, 90, 95, 100],
+      range: 1025, width: 125, missileSpeed: 850, castTimeSec: 0.25, // 사거리 1025(위키 검색 요약·LissandraEMissile), 폭 125(LissandraEMissile), 속도 850(LissandraE)
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.6, damageType: 'MAGICAL',
+      // 갈퀴가 날아가는 동안 다시 쓰면 갈퀴 자리로 순간이동한다(비용·시전 시간 없음)
+    },
+    R: {
+      name: '얼음 무덤', cooldown: [120, 100, 80], mana: 100, range: 550, castTimeSec: 0.25, // 사거리 550(Data Dragon·위키 검색 요약)
+      enemyStunSec: 1.5, selfStasisSec: 2.5,
+      healByLevel: [100, 150, 200], healApRatio: 0.55, healMissingHpPerPercent: 1, // 잃은 체력 1%당 회복량 1% 증가(최대 +100%)
+      damageByLevel: [150, 250, 350], apRatio: 0.75, damageType: 'MAGICAL',
+      iceRadius: 550, iceDurationSec: 3, slowPercentByLevel: [45, 60, 75], // 검은 얼음 반경 550(위키 검색 요약 - 게임 데이터 castRadius 690/710은 쓰임 미확인)
+      pickLol: 200, // 커서 근처의 적 챔피언을 대상으로 잡는 여유 거리(조작용) - 없으면 자신에게 쓴다
     },
   },
   leesin: {
@@ -7767,6 +7826,17 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i], empoweredAttackClips: ['Spell3'] },
     R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
   },
+  // 181차: 리산드라.glb(43클립, 사용자 제공). 게임 데이터: Q Spell1, W Spell2(=Spell2_BASE + Spell2_ICE, GLB 이름 Lissandra_Spell2.anm),
+  // E Spell3(재사용 순간이동 Spell3_Port), R 적에게 Spell4·자신에게 Spell4_Self. 대기·달리기는 Idle1_Base·Run_Base.
+  lissandra: {
+    idleAnimationNames: ['Idle1_Base'],
+    moveAnimationNames: ['Run_Base'],
+    attackAnimationNames: ['Attack1', 'Attack2'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Lissandra_Spell2.anm', 'Spell2_ICE'], animationPatterns: [/spell2/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+    R: { animationNames: ['Spell4', 'Spell4_Self'], animationPatterns: [/^spell4/i] },
+  },
   rammus: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],
@@ -8063,6 +8133,10 @@ const SKILL_TIMING_DATABASE = {
   lux: {
     R: { eventTime: 1, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
   },
+  // 181차: 리산드라 GLB에도 Channel 클립이 있지만 R(얼음 무덤)은 채널형이 아니다(실제 시전은 lissandra.js).
+  lissandra: {
+    R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
+  },
   // 105차: 쉔 R은 3초 정신 집중 뒤 순간 이동 - shen.js가 직접 처리(GLB Channel 클립으로 채널을 추정하지 않게 등록).
   shen: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -8133,6 +8207,7 @@ const CHAMPION_ALIASES = {
   'aatrox':'aatrox', '아트록스':'aatrox', 'ornn':'ornn', '오른':'ornn', // 126차
  
   'blitzcrank':'blitzcrank', '블리츠크랭크':'blitzcrank',
+  'lissandra':'lissandra', '리산드라':'lissandra', // 181차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',
@@ -14946,6 +15021,12 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
+  lissandra: { // 181차 - Q 얼음창 725×75 직선, W 즉시(자기 주변 450), E 갈퀴 1025×125 직선(날아가는 동안은 재사용 순간이동), R 적 챔피언(550) 또는 자신
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' },
+    E: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width, instantIf: (c) => !!(c._liss && c._liss.claw) },
+    R: { type: 'unit', range: (c, d) => d.range, approach: false }, // 커서 근처 적이 없으면 자신에게(lissandra.js _lissPickRTarget)
+  },
   blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' },
@@ -15756,6 +15837,7 @@ const ATTACK_SEQUENCE_OVERRIDES = {
   aatrox: ['attack1', 'attack2', 'attack3'], // 107차: 실제 GLB 평타 3개(+Crit)
   ornn: ['attack1', 'attack2', 'attack3'], // 126차: 실제 GLB 평타 3개(+Crit)
   blitzcrank: ['attack1', 'attack2'], // 175차: 게임 데이터 평타 2개(각 50%)+Crit
+  lissandra: ['attack1', 'attack2'], // 181차: 게임 데이터 평타 2개(각 50%)+Crit
 };
 // 시퀀스 배열에서의 위치를 챔피언 고유의 "손/방향" 의미로 변환한다.
 // 새 챔피언이 추가되면 이 매핑만 확장하면 된다 - 애니메이션 선택 로직
@@ -15832,6 +15914,7 @@ const SKILL_HITBOX_SHAPE = {
   gwen: { R: { type: 'line', widthField: 'width' } }, // 107차
   aatrox: { W: { type: 'line', widthField: 'width' } }, // 107차
   blitzcrank: { Q: { type: 'line', widthField: 'width' } }, // 175차
+  lissandra: { Q: { type: 'line', widthField: 'width' }, E: { type: 'line', widthField: 'width' } }, // 181차
   ornn: { Q: { type: 'line', widthField: 'width' }, W: { type: 'line', widthField: 'width' }, E: { type: 'line', widthField: 'dashWidth' } }, // 126차
 };
 // 45차: 링 길이를 범용 필드(range/range1/radius…)로 못 맞추는 스킬. 숫자(LoL) = 그 길이, null = 표시 안 함(사거리가 없는 스킬).
@@ -16679,6 +16762,7 @@ class CharacterController {
     if (typeof this._gwenReset === 'function') this._gwenReset(); else this._gwen = null; // 107차 그웬(gwen.js) - 안개 메시 정리
     if (typeof this._aatroxReset === 'function') this._aatroxReset(); else this._aatrox = null; // 107차 아트록스(aatrox.js) - 사슬 메시·크기 정리
     if (typeof this._ornnReset === 'function') this._ornnReset(); else this._ornn = null; // 126차 오른(ornn.js) - 기둥·정령 메시 정리
+    if (typeof this._lissReset === 'function') this._lissReset(); else this._liss = null; // 181차 리산드라(lissandra.js) - 창·갈퀴·얼음 지대·노예 메시 정리
     if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
       passiveReadyAt: new Map(),
@@ -16746,6 +16830,7 @@ class CharacterController {
       for (const m of [this._nilahWeaponRig.glow.meshA, this._nilahWeaponRig.glow.meshB]) { if (!m) continue; if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
       this._nilahWeaponRig.glow = null;
     }
+    if (typeof this._lissReset === 'function' && this._liss) this._lissReset(); // 181차: 리산드라 메시
     if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
     // 챔피언 교체/재선택 중 이전 레넥톤의 지속 R 오라가 남지 않도록 정리한다.
@@ -17864,6 +17949,7 @@ class CharacterController {
     this._settPassiveTick(dt);
     this._settPassiveTimeoutTick();
     this._settGritTick(dt);
+    this._settQExpire(); // 180차: Q 강화 평타 4초
     this._settShieldDecayTick(dt);
     this._settUpdateR(dt);
     this._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
@@ -17903,6 +17989,7 @@ class CharacterController {
     if (typeof this._aatroxUpdate === 'function') this._aatroxUpdate(dt);
     if (typeof this._ornnUpdate === 'function') this._ornnUpdate(dt); // 126차
     if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
+    if (typeof this._lissUpdate === 'function') this._lissUpdate(dt); // 181차
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }
 }
@@ -19967,6 +20054,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._aatroxCastQ(m, f), W: (c, m, f) => c._aatroxCastW(m, f),
     E: (c, m, f) => c._aatroxCastE(m, f), R: (c, m, f) => c._aatroxCastR(m, f),
   },
+  lissandra: { // 181차
+    Q: (c, m, f) => c._lissCastQ(m, f), W: (c, m, f) => c._lissCastW(m, f),
+    E: (c, m, f) => c._lissCastE(m, f), R: (c, m, f) => c._lissCastR(m, f),
+  },
   blitzcrank: { // 175차
     Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
     E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
@@ -20346,6 +20437,11 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
       return;
     }
     // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
+    // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
+    if (this.championId === 'lissandra' && (slot === 'W' || (slot === 'E' && this._liss && this._liss.claw))) {
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
     if (this.championId === 'blitzcrank' && (slot === 'W' || slot === 'E')) {
       this._dispatchCast(slot, mouseWorldPoint, false);
       return;
@@ -20922,7 +21018,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
       }
       // 가렌 Q 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
       // 예전엔 세트와 같은 임시 상한 6.0초를 그대로 썼다.
-      const qWindow = (this.championId === 'garen' && this._champData().Q.enhancedWindow) || 6.0;
+      const qWindow = ((this.championId === 'garen' || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 180차: 세트도 원작 4초
       this._activateAttackOverrideFromDb('Q', qWindow);
       if (this.championId === 'sett') {
         // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한
@@ -21978,6 +22074,7 @@ CharacterController.prototype._isMovementAbility = function(slot) {
       if (slot === 'E') return !!(this._yone && !this._yone.eSpirit); // 첫 돌진(복귀는 이동 스킬 아님)
       if (slot === 'R') return true;
       return false;
+    case 'lissandra': return slot === 'E' && !!(this._liss && this._liss.claw); // 181차: E 재사용(갈퀴 자리로 순간이동)
     case 'vex': return slot === 'R' && !!(this._vex && this._vex.recastTarget && now < this._vex.recastReadyUntil); // 재시전 돌진
     default: return false;
   }
@@ -22180,6 +22277,8 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'gwen' && typeof this._gwenOnDeath === 'function') this._gwenOnDeath(); // 107차: 안개·재시전 창 정리
     if (this.championId === 'aatrox' && typeof this._aatroxOnDeath === 'function') this._aatroxOnDeath(); // 107차: Q 창·사슬·R 정리
     if (this.championId === 'ornn' && typeof this._ornnOnDeath === 'function') this._ornnOnDeath(); // 126차: W·Q 균열·R 재시전 창 정리
+    if (this.championId === 'lissandra' && typeof this._lissOnDeath === 'function') this._lissOnDeath(); // 181차: 갈퀴·자기 얼음 무덤 정리
+    if (typeof lissandraOnChampionDeath === 'function') lissandraOnChampionDeath(this); // 181차: 근처 적 리산드라의 얼음 노예
     if (this.championId === 'blitzcrank' && typeof this._blitzOnDeath === 'function') this._blitzOnDeath(); // 175차: 손·사슬·강화 평타·감전 표식 정리
     // 세트 R 도중 사망: 위 _clearActionTimers()가 시퀀스를 끊으면 잡힌 대상의 제압(isGrabbedBySett)이
     // 풀리지 않고 영구히 남았다 - 정상 종료 함수로 대상을 먼저 풀어준다.
@@ -23346,7 +23445,7 @@ CharacterController.prototype._settWIsMax = function(spent) {
 
 // Extracted from CharacterController: _settLeftHandRangeBonusWorld
 CharacterController.prototype._settLeftHandRangeBonusWorld = function() { 
-    if (this.championId !== 'sett' || !this._sett.qUsesRemaining) return 0;
+    if (this.championId !== 'sett' || !this._sett.qUsesRemaining || this._settQExpire()) return 0;
     const cd = this._champData(); if (!cd) return 0;
     // 80차: PC 위키 - 강화된 다음 기본 공격 2회 모두 사거리 +50(예전엔 왼손 1회만).
     return lolRangeToWorld(cd.Q.leftHandRangeBonus || 0);
@@ -23394,7 +23493,8 @@ CharacterController.prototype._settPassiveTick = function(dt) {
     if (!cd || this.championId !== 'sett' || this.hp <= 0 || this.hp >= this.maxHp) return;
     const perTick = valueByBreakpoints(cd.passive.regenByLevelBreakpoints, this.champLevel);
     const missingPercent = ((this.maxHp - this.hp) / this.maxHp) * 100;
-    const extraRegen = perTick * (missingPercent / 5);
+    const step = (isAramRulesActive() && cd.passive.aramRegenMissingHpStep) || 5; // 180차: 칼바람은 잃은 체력 10%당(원작 ARAM MissingHealthUnit 0.02)
+    const extraRegen = perTick * (missingPercent / step);
     // 공용 회복 배율(정령의형상 증폭 + 그리버스 감소).
     this.hp = Math.min(this.maxHp, this.hp + extraRegen * dt * getHealReceivedMultiplier(this));
   
@@ -23406,6 +23506,7 @@ CharacterController.prototype._settQOnCast = function() {
     const q = cd.Q;
     applyStatus(this, { id: 'settQ_ms', type: 'MS_BUFF', duration: q.moveSpeedDuration, value: q.moveSpeedBonusPercent / 100 });
     this._sett.qUsesRemaining = 2;
+    this._sett.qExpiresAt = performance.now() + (q.enhancedWindow || 4) * 1000; // 180차: 원작 강화 평타는 4초 안에 써야 한다
     this._sett.qHandStep = 0; // 94차: Q 두 방은 왼손부터
     _stLolPlay(this, 'Sett_Base_Q_Buf_Avatar', 'model', {}); // 177차: 시전 순간 몸에 금빛이 번진다
     _stLolPlay(this, 'Sett_Base_Q_Buf_Feet', 'unit', {});
@@ -23413,15 +23514,23 @@ CharacterController.prototype._settQOnCast = function() {
   
 };
 
+// 180차: Q 강화 평타 유효 시간(4초)이 지나면 남은 강화 횟수를 없앤다 - 예전엔 동작만 6초 뒤 풀리고 추가 피해는 끝없이 남았다
+CharacterController.prototype._settQExpire = function() {
+    if (this._sett && this._sett.qUsesRemaining > 0 && this._sett.qExpiresAt && performance.now() > this._sett.qExpiresAt) { this._sett.qUsesRemaining = 0; return true; }
+    return false;
+};
+
 // Extracted from CharacterController: _settQOnHit
 CharacterController.prototype._settQOnHit = function(target) { 
     if (!this._sett.qUsesRemaining || this._sett.qUsesRemaining <= 0) return;
+    if (this._settQExpire()) return;
     const cd = this._champData(); if (!cd) return;
     const q = cd.Q;
     const lvl = Math.max(1, this.skillLevels.Q || 1);
     // 대상 최대 체력의 (1% + 공격력 100당 1~3%) - 공격력은 총 공격력 기준(PC 위키 "per 100 AD").
     const hpPercent = q.perHitMaxHpPercent + (this.stats.attackDamage / 100) * skillVal(q.perHitMaxHpPercentPer100AdByLevel, lvl);
-    const dmg = skillVal(q.perHitFlatByLevel, lvl) + (target.maxHp || 0) * (hpPercent / 100);
+    let dmg = skillVal(q.perHitFlatByLevel, lvl) + (target.maxHp || 0) * (hpPercent / 100);
+    if (target.isMonster && q.monsterCapPerHit) dmg = Math.min(dmg, q.monsterCapPerHit); // 180차: 원작 - 몬스터에겐 타격당 최대 400
     applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this, armorPenPercent: this.armorPenPercent || 0 }); // 91차: 평타 추가 피해로 분류
     this._sett.qUsesRemaining -= 1;
     console.log(`[SETT Q] Q EMPOWERED HIT (uses left: ${this._sett.qUsesRemaining})`);
@@ -23990,7 +24099,7 @@ CharacterController.prototype._settRImpact = function(seq) {
     // 필드를 그대로 사용한다(더미는 챔피언이 아니라 성장/추가 체력
     // 개념이 없는 고정 스탯 대상이라 기본값 0 - 실제 챔피언 대상이라면
     // 그 챔피언 자신의 bonusHealth를 갖고 있어야 한다).
-    const grabbedBonusHp = Math.max(0, seq.target.bonusHealth || 0);
+    const grabbedBonusHp = getUnitBonusHealth(seq.target); // 180차: 챔피언의 추가 체력(예전 bonusHealth 칸은 챔피언에 없어 늘 0이었다)
     const maxDmg = skillVal(r.maxDamageByLevel, lvl) + r.bonusAdRatio * this._getBonusAD() + grabbedBonusHp * (skillVal(r.bonusHpPercentByLevel, lvl) / 100);
     for (const h of hits) {
       // 버그 수정(요청 10/20/21, 공식 수치 확인함): 예전엔 "1 - 거리/반경"을
@@ -29632,7 +29741,7 @@ CharacterController.prototype._leesinRKick = function(target, dmg, lvl) {
     target._pullState = { from, to, duration: r.knockbackSec || 0.8, elapsed: 0 };
     // 경로 충돌: 넉백 선분(from→to)에서 (차인 대상 반경 + 상대 반경) 안에 들어오는 적.
     const kickedRadius = typeof getCollisionRadius === 'function' ? getCollisionRadius(target) : 0;
-    const bonusHp = Math.max(0, target.bonusHealth || 0);
+    const bonusHp = getUnitBonusHealth(target); // 180차: 챔피언의 추가 체력(예전 bonusHealth 칸은 챔피언에 없어 늘 0이었다)
     const collideDmg = dmg + bonusHp * (skillVal(r.collisionBonusHpRatioByLevel, lvl) / 100);
     const units = typeof getTargetableEnemyUnits === 'function' ? getTargetableEnemyUnits() : [];
     for (const u of units) {
@@ -38330,6 +38439,461 @@ function blitzLolVfxTick(c) {
 }
 if (typeof window !== 'undefined') { window.blitzLolVfxActive = blitzLolVfxActive; window.blitzLolVfxLoad = blitzLolVfxLoad; window.blitzLolFx = blitzLolFx; } // 점검 도구용
 
+/* ===== src/champions/lissandra.js ===== */
+/* ============================================================
+   리산드라(Lissandra) 전투 로직 - 181차
+   ------------------------------------------------------------
+   수치는 전부 champion_data.js의 lissandra 항목(출처·추정 표시도 그쪽 주석).
+   원작 형식 이펙트는 다음 차수 - 지금은 단순 도형(얼음색 창·갈퀴·얼음 지대·얼음 덩어리)으로 보여 준다.
+
+   - 패시브(냉기의 지배): 리산드라 근처(1350)에서 적 챔피언이 죽으면 그 자리에 얼음 노예가 생긴다.
+     노예는 가까운 적을 쫓아가며(점점 빨라진다) 주변 적을 25% 둔화시키고, 4초 뒤 부서져 반경 450에 마법 피해.
+   - Q(얼음 파편): 0.25초 시전 뒤 얼음창이 725 직선으로 날아간다. 처음 맞은 적(미니언 포함)에게 마법 피해·1.5초 둔화,
+     그 자리에서 부서진 파편이 같은 방향으로 계속 날아가 뒤쪽 적에게도 같은 피해·둔화.
+   - W(서릿발): 즉시. 반경 450 적에게 마법 피해 + 속박.
+   - E(얼음갈퀴 길): 0.25초 시전 뒤 갈퀴가 1025 직선으로 날아가며 닿는 적에게 마법 피해.
+     갈퀴가 날아가는 동안 다시 쓰면 갈퀴 자리로 순간이동(비용·시전 시간 없음).
+   - R(얼음 무덤): 커서 근처 적 챔피언(사거리 550)이 있으면 그 적을 1.5초 기절, 없으면 자신에게 써서 2.5초 경직(무적·대상 지정 불가)
+     + 체력 회복(잃은 체력 1%당 1% 증가). 어느 쪽이든 대상에게서 검은 얼음이 퍼져 반경 550에 마법 피해,
+     얼음은 3초 남아 그 위의 적을 둔화시킨다.
+   ============================================================ */
+
+CharacterController.prototype._lissIsAlive = function() {
+  return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
+};
+CharacterController.prototype._lissAimDir = function(mouseWorldPoint) {
+  const dir = mouseWorldPoint
+    ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0)
+    : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
+  if (dir.lengthSq() < 1e-8) dir.set(0, 0, 1).applyQuaternion(this.root.quaternion);
+  return dir.setY(0).normalize();
+};
+CharacterController.prototype._lissCastGate = function() {
+  return this._lissIsAlive() && !isSilenced(this) && !isCrowdControlled(this);
+};
+CharacterController.prototype._lissMagic = function(u, raw, isUltimate = false) {
+  if (!u || u.hp <= 0 || u.isStructure) return 0;
+  return applyDamage(u, { isUltimate, rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this }) || 0;
+};
+// 스킬이 맞힐 수 있는 적(구조물·와드·대상 지정 불가 제외)
+function _lissHittable(c, u) {
+  if (!u || u.hp <= 0 || u.isStructure || u.isWard || u.isUntargetable || u.isDead) return false;
+  return !(typeof canRealmInteract === 'function' && !canRealmInteract(c, u));
+}
+
+/* ---------------- 단순 도형(원작 이펙트는 다음 차수) ---------------- */
+const LISS_ICE = 0x9fe4ff, LISS_DARK = 0x3b2f8f;
+function _lissAdd(m) {
+  if (typeof scene !== 'undefined' && scene) scene.add(m);
+  if (typeof netMirror === 'function') netMirror(m); // 100차 방식: 온라인 대전 참가자 화면에도
+  return m;
+}
+function _lissDispose(m) {
+  if (!m) return;
+  if (m.parent) m.parent.remove(m);
+  m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+}
+function _lissIceMat(color = LISS_ICE, opacity = 0.85) {
+  return new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, transparent: true, opacity, metalness: 0.1, roughness: 0.25, depthWrite: false });
+}
+// 얼음창(Q) - 앞(+Z)으로 뾰족한 길쭉한 결정
+function _lissMakeSpear(lenLol, thickLol) {
+  const g = new THREE.Group();
+  const geo = new THREE.ConeGeometry(1, 1, 6); geo.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(geo, _lissIceMat(0xc8f2ff, 0.9));
+  m.scale.set(lolRangeToWorld(thickLol), lolRangeToWorld(thickLol), lolRangeToWorld(lenLol));
+  g.add(m);
+  return _lissAdd(g);
+}
+// 바닥 원판(W 서릿발·R 검은 얼음)
+function _lissMakeDisc(center, radiusLol, color, opacity) {
+  const r = lolRangeToWorld(radiusLol);
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.93, r, 64), new THREE.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: Math.min(1, opacity + 0.35), depthWrite: false, side: THREE.DoubleSide }));
+  disc.rotation.x = ring.rotation.x = -Math.PI / 2;
+  g.add(disc, ring);
+  g.position.set(center.x, 0.05, center.z);
+  return _lissAdd(g);
+}
+// 얼음 덩어리(R 대상·자신을 감싼다) - 대상 크기에 맞춘 반투명 결정
+function _lissMakeTomb(unit) {
+  const r = Math.max(lolRangeToWorld(60), getCollisionRadius(unit) * 1.25);
+  const geo = new THREE.IcosahedronGeometry(1, 0);
+  const m = new THREE.Mesh(geo, _lissIceMat(0xb8ecff, 0.45));
+  m.scale.set(r, r * 2.1, r);
+  return _lissAdd(m);
+}
+// 얼음 노예 - 반투명 얼음 기둥(머리·몸). 원작은 죽은 챔피언 모습을 얼린 것
+function _lissMakeThrall() {
+  const g = new THREE.Group();
+  const mat = _lissIceMat(0xa8e6ff, 0.7);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 1.3, 8), mat);
+  body.position.y = 0.65;
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), mat.clone());
+  head.position.y = 1.55;
+  g.add(body, head);
+  g.scale.setScalar(BASE_UNIT * 0.85);
+  return _lissAdd(g);
+}
+function _lissFx(pos, color = LISS_ICE) {
+  if (typeof vfx !== 'undefined' && vfx) vfx.spawn('hit', pos.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0)), undefined, { color });
+}
+
+/* ---------------- 시전 공통 ---------------- */
+// 시전 시간 동안 잠그고(clip 재생) fire()를 부른 뒤, 남은 모션은 이동으로 끊을 수 있는 후딜(럭스·블리츠크랭크와 같은 처리).
+CharacterController.prototype._lissBeginCast = function(slot, dir, castTimeSec, clipNames, fire) {
+  const key = 'liss' + slot;
+  if (dir) this.faceDirectionInstant(dir);
+  this._clearActionTimers();
+  this.targetPos = null; this.isChasing = false;
+  this.currentActionKey = key; this.currentPhase = 'STARTUP'; this.phaseCancelable = false;
+  this.setState(STATE[slot + '_CAST']);
+  const clip = this.resolveClip(clipNames);
+  this.playFirstAvailable(clipNames, { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: true });
+  const fireTimer = this._champTimeout(() => {
+    if (this.currentActionKey !== key || !this._lissIsAlive()) return;
+    this.currentPhase = 'ACTIVE';
+    fire();
+    if (this.currentActionKey !== key) return;
+    this.currentPhase = 'RECOVERY'; this.phaseCancelable = true;
+    if (this.pendingMove || this.pendingCast) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, castTimeSec * 1000);
+  this._actionTimers.push(fireTimer);
+  const doneTimer = this._champTimeout(() => {
+    if (this.currentActionKey === key) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, Math.max(castTimeSec + 0.05, clip ? clip.duration : castTimeSec + 0.3) * 1000);
+  this._actionTimers.push(doneTimer);
+};
+
+// 직선으로 날아가는 것(Q 창·파편, E 갈퀴)이 이번 프레임에 지나간 구간 [prev, cur]에 닿은 적.
+// 노틸러스 Q·블리츠크랭크 Q와 같은 기준: 진행 방향 거리 ± 충돌 반경, 옆 거리 ≤ 반폭 + 충돌 반경. contact = 닿은 진행 거리.
+CharacterController.prototype._lissSweep = function(origin, dir, prev, cur, halfWidth, skip) {
+  const out = [];
+  for (const u of getAllEnemyUnits()) {
+    if (!_lissHittable(this, u) || (skip && skip.has(u))) continue;
+    const up = getWorldPosition(u); if (!up) continue;
+    const r = getCollisionRadius(u);
+    const rx = up.x - origin.x, rz = up.z - origin.z;
+    const along = rx * dir.x + rz * dir.z;
+    if (along < -r || along < prev - r || along > cur + r) continue;
+    if (Math.abs(rx * dir.z - rz * dir.x) > halfWidth + r) continue;
+    out.push({ u, contact: Math.max(0, along - r) });
+  }
+  out.sort((a, b) => a.contact - b.contact);
+  return out;
+};
+
+/* ---------------- 패시브 - 냉기의 지배 ---------------- */
+// controller_lifecycle.js _die()에서 모든 챔피언 죽음마다 부른다: 근처의 적 리산드라에게 얼음 노예를 예약한다
+// (적 목록이 "지금 행동 중인 챔피언" 기준이라 노예는 리산드라 자신의 매 프레임 처리에서 만든다).
+function lissandraOnChampionDeath(dead) {
+  if (!dead || typeof listChampionUnits !== 'function') return;
+  const dp = getWorldPosition(dead); if (!dp) return;
+  for (const c of listChampionUnits()) {
+    if (!c || c === dead || c.championId !== 'lissandra' || !c._liss || !isChampionAlive(c)) continue;
+    if ((c.team || PLAYER_TEAM) === (dead.team || PLAYER_TEAM)) continue;
+    if (typeof canRealmInteract === 'function' && !canRealmInteract(c, dead)) continue;
+    const p = c._champData().passive;
+    if (getHorizontalDistance(c.root.position, dp) > lolRangeToWorld(p.rangeLol)) continue;
+    c._liss.pendingThralls.push(dp.clone().setY(0));
+  }
+}
+CharacterController.prototype._lissPassiveLevelDamage = function() {
+  const p = this._champData().passive;
+  const lvl = Math.max(1, Math.min(18, this.champLevel || 1));
+  const early = Math.min(lvl, p.damageBreakLevel - 1) - 1;          // 2~12레벨: 레벨마다 +20
+  const late = Math.max(0, lvl - (p.damageBreakLevel - 1));          // 13레벨부터: 레벨마다 +30
+  return p.damageLevel1 + p.damagePerLevel * early + p.damagePerLevelAfterBreak * late;
+};
+CharacterController.prototype._lissTickThralls = function(dt) {
+  const s = this._liss, p = this._champData().passive, now = performance.now();
+  while (s.pendingThralls.length) {
+    const pos = s.pendingThralls.shift();
+    s.thralls.push({ pos, bornAt: now, explodeAt: now + p.explosionDelaySec * 1000, mesh: _lissMakeThrall() });
+    debugSkillHit('Lissandra 패시브(얼음 노예)', this);
+  }
+  for (let i = s.thralls.length - 1; i >= 0; i--) {
+    const t = s.thralls[i];
+    // 가장 가까운 살아 있는 적(챔피언 우선)을 쫓는다 - 점점 빨라진다
+    let best = null, bestD = Infinity, bestChamp = false;
+    for (const u of getAllEnemyUnits()) {
+      if (!_lissHittable(this, u)) continue;
+      const up = getWorldPosition(u); if (!up) continue;
+      const d = getHorizontalDistance(up, t.pos), champ = !!u.isChampion;
+      if ((champ && !bestChamp) || (champ === bestChamp && d < bestD)) { best = u; bestD = d; bestChamp = champ; }
+    }
+    const k = Math.min(1, (now - t.bornAt) / (p.explosionDelaySec * 1000));
+    if (best && bestD > getCollisionRadius(best)) {
+      const to = getWorldPosition(best);
+      const step = Math.min(bestD - getCollisionRadius(best), lolRangeToWorld(p.thrallSpeedStart + (p.thrallSpeedEnd - p.thrallSpeedStart) * k) * dt);
+      const dir = new THREE.Vector3(to.x - t.pos.x, 0, to.z - t.pos.z).normalize();
+      t.pos.addScaledVector(dir, Math.max(0, step));
+      if (t.mesh) t.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+    }
+    if (typeof constrainUnitPosition === 'function') constrainUnitPosition(this, t.pos);
+    if (t.mesh) t.mesh.position.set(t.pos.x, 0, t.pos.z);
+    for (const { unit } of findEnemiesInRadius(t.pos, p.slowRadius)) {
+      if (_lissHittable(this, unit)) applyStatus(unit, { id: 'lissP_slow', type: 'SLOW', duration: 0.25, value: p.slowPercent / 100, source: this });
+    }
+    if (now >= t.explodeAt) {
+      const raw = this._lissPassiveLevelDamage() + p.apRatio * (this.stats.abilityPower || 0);
+      let hits = 0;
+      for (const { unit } of findEnemiesInRadius(t.pos, p.radius)) {
+        if (!_lissHittable(this, unit)) continue;
+        this._lissMagic(unit, raw); hits++;
+      }
+      _lissDispose(t.mesh);
+      s.thralls.splice(i, 1);
+      if (typeof vfx !== 'undefined' && vfx && vfx.groundShockwave) vfx.groundShockwave(t.pos.clone(), lolRangeToWorld(p.radius), LISS_ICE, 0.45);
+      debugSkillHit('Lissandra 패시브(얼음 노예 폭발)', this, { dmg: raw.toFixed(1), hits });
+    }
+  }
+};
+
+/* ---------------- Q - 얼음 파편 ---------------- */
+CharacterController.prototype._lissCastQ = function(mouseWorldPoint, free = false) {
+  if (!this._lissCastGate()) return;
+  const q = this._champData().Q;
+  const dir = this._lissAimDir(mouseWorldPoint);
+  if (!this._payCost('Q', free)) return;
+  const lvl = Math.max(1, this.skillLevels.Q || 1);
+  this._lissBeginCast('Q', dir, q.castTimeSec, ['Spell1'], () => {
+    const origin = this.root.position.clone();
+    this._liss.missiles.push({
+      kind: 'spear', origin, dir: dir.clone(), traveled: 0, maxDist: lolRangeToWorld(q.range), speed: lolRangeToWorld(q.missileSpeed),
+      halfWidth: lolRangeToWorld(q.width) * 0.5, lvl, ap: this.stats.abilityPower || 0, hit: new Set(), mesh: _lissMakeSpear(110, 16),
+    });
+  });
+};
+CharacterController.prototype._lissQHit = function(m, u) {
+  const q = this._champData().Q;
+  const raw = skillVal(q.damageByLevel, m.lvl) + q.apRatio * m.ap;
+  this._lissMagic(u, raw);
+  if (u.hp > 0) applyStatus(u, { id: 'lissQ_slow', type: 'SLOW', duration: q.slowSec, value: skillVal(q.slowPercentByLevel, m.lvl) / 100, source: this });
+  _lissFx(getWorldPosition(u));
+  debugSkillHit(m.kind === 'spear' ? 'Lissandra Q(얼음 파편)' : 'Lissandra Q(파편)', u, { dmg: raw.toFixed(1) });
+};
+CharacterController.prototype._lissEHit = function(m, u) {
+  const e = this._champData().E;
+  const raw = skillVal(e.damageByLevel, m.lvl) + e.apRatio * m.ap;
+  this._lissMagic(u, raw);
+  _lissFx(getWorldPosition(u));
+  debugSkillHit('Lissandra E(얼음갈퀴 길)', u, { dmg: raw.toFixed(1) });
+};
+// 날아가는 것 전부(창·파편·갈퀴)를 움직이고 판정한다
+CharacterController.prototype._lissTickMissiles = function(dt) {
+  const s = this._liss, q = this._champData().Q;
+  for (let i = s.missiles.length - 1; i >= 0; i--) {
+    const m = s.missiles[i];
+    const prev = m.traveled;
+    m.traveled = Math.min(m.maxDist, m.traveled + m.speed * dt);
+    let done = m.traveled >= m.maxDist - 1e-6;
+    if (m.kind === 'spear') {
+      const first = this._lissSweep(m.origin, m.dir, prev, m.traveled, m.halfWidth, m.hit)[0];
+      if (first) {
+        // 처음 맞은 적에서 부서진다 - 파편이 그 자리부터 같은 방향으로 날아가 뒤쪽 적을 맞힌다(맞은 적은 다시 맞지 않는다)
+        m.traveled = first.contact;
+        this._lissQHit(m, first.u);
+        const shardHit = new Set([first.u]);
+        s.missiles.push({
+          kind: 'shard', origin: m.origin, dir: m.dir, traveled: first.contact, maxDist: Math.max(first.contact, lolRangeToWorld(q.shardTotalRange)),
+          speed: lolRangeToWorld(q.shardSpeed), halfWidth: lolRangeToWorld(q.shardWidth) * 0.5, lvl: m.lvl, ap: m.ap, hit: shardHit, mesh: _lissMakeSpear(60, 22),
+        });
+        done = true;
+      } else if (done) debugSkillMiss('Lissandra Q(얼음 파편)', '맞은 대상 없음');
+    } else {
+      for (const { u } of this._lissSweep(m.origin, m.dir, prev, m.traveled, m.halfWidth, m.hit)) {
+        m.hit.add(u);
+        if (m.kind === 'shard') this._lissQHit(m, u); else this._lissEHit(m, u);
+      }
+    }
+    if (m.mesh) {
+      m.mesh.position.set(m.origin.x + m.dir.x * m.traveled, m.origin.y + BASE_UNIT * (m.kind === 'claw' ? 0.15 : 0.7), m.origin.z + m.dir.z * m.traveled);
+      m.mesh.lookAt(m.mesh.position.x + m.dir.x, m.mesh.position.y, m.mesh.position.z + m.dir.z);
+    }
+    if (done) {
+      _lissDispose(m.mesh);
+      s.missiles.splice(i, 1);
+      if (m === s.claw) s.claw = null;
+    }
+  }
+};
+
+/* ---------------- W - 서릿발 ---------------- */
+CharacterController.prototype._lissCastW = function(mouseWorldPoint, free = false) {
+  if (!this._lissCastGate()) return;
+  if (!this._payCost('W', free)) return;
+  const w = this._champData().W;
+  const lvl = Math.max(1, this.skillLevels.W || 1);
+  const center = this.root.position.clone();
+  const raw = skillVal(w.damageByLevel, lvl) + w.apRatio * (this.stats.abilityPower || 0);
+  const rootSec = skillVal(w.rootSecByLevel, lvl);
+  let hits = 0;
+  for (const { unit } of findEnemiesInRadius(center, w.radius)) {
+    if (!_lissHittable(this, unit)) continue;
+    this._lissMagic(unit, raw);
+    if (unit.hp > 0) applyStatus(unit, { id: 'lissW_root', type: 'ROOT', duration: rootSec, value: 1, source: this });
+    _lissFx(getWorldPosition(unit));
+    hits++;
+  }
+  // 즉시 시전 - 평타·이동 중이 아니면 동작만 보여 준다(행동을 끊지 않는다)
+  if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Lissandra_Spell2.anm', 'Spell2_ICE', 'Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
+  this._liss.fields.push({ kind: 'w', center, until: performance.now() + 600, mesh: _lissMakeDisc(center, w.radius, LISS_ICE, 0.35) });
+  debugSkillHit('Lissandra W(서릿발)', this, { hits, dmg: raw.toFixed(1) });
+};
+
+/* ---------------- E - 얼음갈퀴 길 ---------------- */
+CharacterController.prototype._lissCastE = function(mouseWorldPoint, free = false) {
+  if (this._liss.claw) { this._lissTeleportToClaw(); return; } // 재사용: 갈퀴 자리로 순간이동
+  if (!this._lissCastGate()) return;
+  const e = this._champData().E;
+  const dir = this._lissAimDir(mouseWorldPoint);
+  if (!this._payCost('E', free)) return;
+  const lvl = Math.max(1, this.skillLevels.E || 1);
+  this._lissBeginCast('E', dir, e.castTimeSec, ['Spell3'], () => {
+    const claw = {
+      kind: 'claw', origin: this.root.position.clone(), dir: dir.clone(), traveled: 0, maxDist: lolRangeToWorld(e.range), speed: lolRangeToWorld(e.missileSpeed),
+      halfWidth: lolRangeToWorld(e.width) * 0.5, lvl, ap: this.stats.abilityPower || 0, hit: new Set(), mesh: _lissMakeSpear(70, 40),
+    };
+    claw.clawUntil = performance.now() + (claw.maxDist / claw.speed) * 1000; // 재사용 창(HUD)
+    this._liss.missiles.push(claw);
+    this._liss.claw = claw;
+  });
+};
+CharacterController.prototype._lissClawPos = function() {
+  const m = this._liss && this._liss.claw;
+  return m ? new THREE.Vector3(m.origin.x + m.dir.x * m.traveled, this.root.position.y, m.origin.z + m.dir.z * m.traveled) : null;
+};
+CharacterController.prototype._lissTeleportToClaw = function() {
+  const s = this._liss, m = s.claw;
+  if (!m || !this._lissCastGate() || (typeof isRooted === 'function' && isRooted(this))) return;
+  const from = this.root.position.clone();
+  let to = this._lissClawPos();
+  if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) to = howlingAbyssMap.clampPosition(to);
+  if (typeof constrainUnitPosition === 'function') constrainUnitPosition(this, to);
+  to.y = from.y;
+  // 갈퀴는 순간이동과 함께 사라진다
+  const idx = s.missiles.indexOf(m);
+  if (idx >= 0) s.missiles.splice(idx, 1);
+  _lissDispose(m.mesh);
+  s.claw = null;
+  this._clearActionTimers();
+  this.currentActionKey = null; this.currentPhase = null;
+  this.targetPos = null; this.isChasing = false;
+  this.root.position.copy(to);
+  this.faceDirectionInstant(m.dir);
+  this.playFirstAvailable(['Spell3_Port'], { loop: THREE.LoopOnce, fade: 0.04, clampWhenFinished: false });
+  _lissFx(from); _lissFx(to);
+  this._resumeAfterAction();
+  debugSkillHit('Lissandra E(순간이동)', this, { dist: worldDistanceToLol(getHorizontalDistance(from, to)).toFixed(0) });
+};
+
+/* ---------------- R - 얼음 무덤 ---------------- */
+// 대상: 커서 근처(또는 봇이 고른)의 적 챔피언. 커서가 다른 곳이면(예전 대상이 남아 있어도) 자신에게 쓴다.
+CharacterController.prototype._lissPickRTarget = function(mouseWorldPoint) {
+  const r = this._champData().R;
+  const t = this.currentTarget;
+  if (!t || !t.isChampion || !isChampionAlive(t) || (t.team || ENEMY_TEAM) === (this.team || PLAYER_TEAM) || t.isUntargetable) return null;
+  if (typeof canRealmInteract === 'function' && !canRealmInteract(this, t)) return null;
+  if (mouseWorldPoint && getHorizontalDistance(getWorldPosition(t), mouseWorldPoint) > lolRangeToWorld(r.pickLol) + getCollisionRadius(t)) return null;
+  return t;
+};
+CharacterController.prototype._lissCastR = function(mouseWorldPoint, free = false) {
+  if (!this._lissCastGate()) return;
+  const r = this._champData().R;
+  const target = this._lissPickRTarget(mouseWorldPoint);
+  if (target && !isInRange(this, target, r.range)) { debugSkillMiss('Lissandra R(얼음 무덤)', 'out of range'); return; }
+  if (!this._payCost('R', free)) return;
+  const lvl = Math.max(1, this.skillLevels.R || 1);
+  const dir = target ? new THREE.Vector3().subVectors(getWorldPosition(target), this.root.position).setY(0) : null;
+  this._lissBeginCast('R', dir && dir.lengthSq() > 1e-8 ? dir.normalize() : null, r.castTimeSec, target ? ['Spell4'] : ['Spell4_Self', 'Spell4'], () => {
+    if (target) {
+      if (!isChampionAlive(target) || target.isUntargetable) { debugSkillMiss('Lissandra R(얼음 무덤)', '대상 없음'); return; }
+      applyStatus(target, { id: 'lissR_stun', type: 'STUN', duration: r.enemyStunSec, value: 1, source: this });
+      this._liss.tombs.push({ unit: target, until: performance.now() + r.enemyStunSec * 1000, mesh: _lissMakeTomb(target) });
+    } else {
+      this._lissSelfStasis(lvl);
+    }
+    this._lissDarkIce((target ? getWorldPosition(target) : this.root.position).clone(), lvl);
+  });
+};
+CharacterController.prototype._lissSelfStasis = function(lvl) {
+  const r = this._champData().R, now = performance.now();
+  // 경직: 무적 + 대상 지정 불가 + 행동 불가(존야의 모래시계와 같은 방식 - STASIS + isUntargetable)
+  this.isUntargetable = true;
+  this._liss.stasisUntil = now + r.selfStasisSec * 1000;
+  applyStatus(this, { id: 'lissR_stasis', type: 'STASIS', duration: r.selfStasisSec });
+  const missing = this.maxHp > 0 ? Math.max(0, 1 - this.hp / this.maxHp) : 0;
+  const heal = (skillVal(r.healByLevel, lvl) + r.healApRatio * (this.stats.abilityPower || 0)) * (1 + missing * r.healMissingHpPerPercent);
+  const healed = typeof healAlly === 'function' ? healAlly(this, this, heal) : 0;
+  if (typeof updateBars === 'function') updateBars(this);
+  this._liss.tombs.push({ unit: this, until: this._liss.stasisUntil, mesh: _lissMakeTomb(this) });
+  debugSkillHit('Lissandra R(얼음 무덤 - 자신)', this, { heal: heal.toFixed(1), healed: (healed || 0).toFixed(1) });
+};
+CharacterController.prototype._lissDarkIce = function(center, lvl) {
+  const r = this._champData().R;
+  const raw = skillVal(r.damageByLevel, lvl) + r.apRatio * (this.stats.abilityPower || 0);
+  let hits = 0;
+  for (const { unit } of findEnemiesInRadius(center, r.iceRadius)) {
+    if (!_lissHittable(this, unit)) continue;
+    this._lissMagic(unit, raw, true);
+    hits++;
+  }
+  this._liss.fields.push({ kind: 'r', center, lvl, until: performance.now() + r.iceDurationSec * 1000, mesh: _lissMakeDisc(center, r.iceRadius, LISS_DARK, 0.4) });
+  debugSkillHit('Lissandra R(검은 얼음)', this, { hits, dmg: raw.toFixed(1) });
+};
+CharacterController.prototype._lissTickFields = function() {
+  const s = this._liss, now = performance.now(), r = this._champData().R;
+  for (let i = s.fields.length - 1; i >= 0; i--) {
+    const f = s.fields[i];
+    if (now >= f.until) { _lissDispose(f.mesh); s.fields.splice(i, 1); continue; }
+    if (f.kind !== 'r') continue;
+    const slow = skillVal(r.slowPercentByLevel, f.lvl) / 100;
+    for (const { unit } of findEnemiesInRadius(f.center, r.iceRadius)) {
+      if (_lissHittable(this, unit)) applyStatus(unit, { id: 'lissR_slow', type: 'SLOW', duration: 0.25, value: slow, source: this });
+    }
+  }
+  for (let i = s.tombs.length - 1; i >= 0; i--) {
+    const t = s.tombs[i];
+    const up = getWorldPosition(t.unit);
+    if (now >= t.until || !up || !(t.unit.hp > 0)) { _lissDispose(t.mesh); s.tombs.splice(i, 1); continue; }
+    if (t.mesh) t.mesh.position.set(up.x, (up.y || 0) + t.mesh.scale.y * 0.8, up.z);
+  }
+};
+
+/* ---------------- 매 프레임 / 정리 ---------------- */
+CharacterController.prototype._lissUpdate = function(dt) {
+  if (this.championId !== 'lissandra' || !this._liss) return;
+  const s = this._liss;
+  if (s.stasisUntil && performance.now() >= s.stasisUntil) {
+    s.stasisUntil = 0;
+    if (!this._itemStasisUntil) this.isUntargetable = false;
+  }
+  if (s.missiles.length) this._lissTickMissiles(dt);
+  if (s.fields.length || s.tombs.length) this._lissTickFields();
+  if (s.thralls.length || s.pendingThralls.length) this._lissTickThralls(dt);
+};
+CharacterController.prototype._lissReset = function() {
+  const s = this._liss;
+  if (s) {
+    for (const m of s.missiles) _lissDispose(m.mesh);
+    for (const f of s.fields) _lissDispose(f.mesh);
+    for (const t of s.tombs) _lissDispose(t.mesh);
+    for (const t of s.thralls) _lissDispose(t.mesh);
+    if (s.stasisUntil && !this._itemStasisUntil) this.isUntargetable = false;
+  }
+  this._liss = { missiles: [], claw: null, fields: [], tombs: [], thralls: [], pendingThralls: [], stasisUntil: 0 };
+};
+// 죽으면: 갈퀴(순간이동)·자기 얼음 무덤을 거둔다. 이미 날아간 창·검은 얼음·얼음 노예는 그대로 끝까지 간다(원작과 같은지는 확인 못 함).
+CharacterController.prototype._lissOnDeath = function() {
+  const s = this._liss;
+  if (!s) return;
+  if (s.claw) { const i = s.missiles.indexOf(s.claw); if (i >= 0) s.missiles.splice(i, 1); _lissDispose(s.claw.mesh); s.claw = null; }
+  for (let i = s.tombs.length - 1; i >= 0; i--) if (s.tombs[i].unit === this) { _lissDispose(s.tombs[i].mesh); s.tombs.splice(i, 1); }
+  if (s.stasisUntil) { s.stasisUntil = 0; if (!this._itemStasisUntil) this.isUntargetable = false; }
+};
+
 /* ===== src/champions/vex_lol_vfx.js ===== */
 /* vex_lol_vfx.js — 154차: 벡스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(오른 이펙트 파일과 같은 구조)
  * 데이터: assets/lolvfx/data/vex_skin0.json (tools/vex_vfx_authored.py)
@@ -42676,6 +43240,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   renekton: ['W'], sett: ['E', 'R'], varus: ['R'], yasuo: ['Q'], yone: ['Q', 'R'], rammus: ['Q', 'E', 'R'], lux: ['Q'], shen: ['E'],
   aatrox: ['Q', 'W'], // 107차: Q 강타 지점 공중에 뜸, W 끌어오기
   ornn: ['E', 'R'], // 126차: E 충격파 공중에 뜸, R 박치기한 정령 공중에 뜸
+  lissandra: ['W', 'R'], // 181차: W 속박, R 기절
   blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
 function abilityHasteCooldown(ctrl, baseCd, slot) {
@@ -48051,6 +48616,17 @@ const CHAMPION_ICON_META = {
    "R": "정전기장"
   },
   "iconVariants": []
+ },
+ "lissandra": {
+  "passiveName": "냉기의 지배",
+  "passiveDesc": "리산드라 주변의 적 챔피언이 쓰러지면 얼음 노예가 됩니다. 얼음 노예는 주변의 적을 모두 둔화시키고 잠시 후 극도로 차가운 냉기에 의해 폭발하며 마법 피해를 입힙니다.",
+  "spellNames": {
+   "Q": "얼음 파편",
+   "W": "서릿발",
+   "E": "얼음갈퀴 길",
+   "R": "얼음 무덤"
+  },
+  "iconVariants": []
  }
 };
 
@@ -48567,7 +49143,7 @@ const RUNE_SHARD_ROWS = [
    ============================================================ */
 const RUNE_STORAGE_KEY = 'lolsim.runePage.v1';
 // 적응형 능력치가 주문력으로 가는 챔피언(아이템 추가 공격력·주문력이 같을 때) - 원작은 챔피언마다 기본값이 있다.
-const RUNE_ADAPTIVE_AP_CHAMPS = new Set(['ahri', 'lux', 'vex', 'mordekaiser', 'chogath', 'gwen']); // 107차: 그웬(위키 adaptivetype Magic)
+const RUNE_ADAPTIVE_AP_CHAMPS = new Set(['ahri', 'lux', 'vex', 'mordekaiser', 'chogath', 'gwen', 'lissandra']); // 181차: 리산드라 // 107차: 그웬(위키 adaptivetype Magic)
 const RUNE_SHARD_EFFECTS = {
   adaptive: { adaptive: 9 }, as: { asPercent: 0.10 }, ah: { ah: 8 }, ms: { msPercent: 0.02 },
   hpScale: { hpScale: [10, 180] }, hp: { hp: 65 }, tenacity: { tenacity: 0.15, slowResist: 0.15 }, // 83차: V25.22부터 강인함·둔화 저항 각 15%
@@ -48585,7 +49161,7 @@ const RUNE_DEFAULT_PAGES = {
   mage: { primary: 8100, keystone: 8112, rows: [8139, 8140, 8106], secondary: 8200, secondaryRunes: [8210, 8237], shards: ['adaptive', 'adaptive', 'hpScale'] },
   marksman: { primary: 8000, keystone: 8008, rows: [8009, 9104, 8014], secondary: 8400, secondaryRunes: [8473, 8242], shards: ['as', 'adaptive', 'hpScale'] },
 };
-const RUNE_DEFAULT_ROLE = { ahri: 'mage', lux: 'mage', vex: 'mage', ezreal: 'marksman', ashe: 'marksman', varus: 'marksman' };
+const RUNE_DEFAULT_ROLE = { ahri: 'mage', lux: 'mage', vex: 'mage', lissandra: 'mage', ezreal: 'marksman', ashe: 'marksman', varus: 'marksman' };
 
 function runeFind(id) {
   if (typeof RUNE_TREES === 'undefined') return null;
@@ -49161,6 +49737,10 @@ function getSkillRecastState(c, key) {
     case 'lux': {
       const z = key === 'E' && c._lux && c._lux.zone; if (!z) return null;
       return z.ready ? win(z.expiresAt, cd.E.zoneDurationSec || 5) : { remaining: cd.E.zoneDurationSec || 5, total: cd.E.zoneDurationSec || 5 };
+    }
+    case 'lissandra': { // 181차: E 갈퀴가 날아가는 동안(재사용 순간이동 창)
+      const m = key === 'E' && c._liss && c._liss.claw;
+      return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
     }
     case 'vex':
       return key === 'R' && c._vex && c._vex.recastTarget ? win(c._vex.recastReadyUntil, 4) : null;
@@ -50993,6 +51573,7 @@ const CHAMPION_MODEL_LIBRARY = [
   ['gwen', '그웬'], ['aatrox', '아트록스'], // 107차
   ['ornn', '오른'], // 126차
   ['blitzcrank', '블리츠크랭크'], // 175차
+  ['lissandra', '리산드라'], // 181차
 ];
 const CHAMPION_MODEL_DIR = 'assets/champions/';
 function loadChampionFromLibrary(id) {
@@ -52479,7 +53060,7 @@ function botPlanSkill(bot, slot, target, opts = {}) {
 const BOT_ROLE = {
   nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank', blitzcrank: 'tank', // 175차
   yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin',
-  ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage',
+  ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage', lissandra: 'mage', // 181차
 };
 const BOT_ROLE_TUNING = {
   tank: { retreatPct: -0.1, engageExtraLol: 100, hpWeight: 0.4 },
@@ -53692,7 +54273,7 @@ function _netHiddenFromGuest(u) { return _netHiddenFrom(u, 'RED'); }
 // 100차: 챔피언 내부 상태(재시전 창·충전·중첩·표식·아이템 재사용 대기 등) - 참가자 화면의 조준·스킬 칸·표식이 방장과 같게.
 // 110차: subStates(스킬 하위 상태 - 끝나는 시각)도 보낸다. 참가자 예측이 대기·걷기 동작을 고를 때 쓰는데(_idleClips·_moveClips), 예전엔 오지 않아
 // 아트록스 R 변신 중에도 참가자 화면의 내 챔피언이 평소 대기·달리기 동작을 했다(요네 Q·가렌 Q 등 하위 상태 이동 동작도 같다).
-const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
+const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
 function _netChampState(st, c) {
   const out = {}; let any = false;
   if (!st.csSent) st.csSent = new Map();

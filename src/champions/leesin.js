@@ -518,7 +518,7 @@ CharacterController.prototype._leesinRKick = function(target, dmg, lvl) {
     target._pullState = { from, to, duration: r.knockbackSec || 0.8, elapsed: 0 };
     // 경로 충돌: 넉백 선분(from→to)에서 (차인 대상 반경 + 상대 반경) 안에 들어오는 적.
     const kickedRadius = typeof getCollisionRadius === 'function' ? getCollisionRadius(target) : 0;
-    const bonusHp = Math.max(0, target.bonusHealth || 0);
+    const bonusHp = getUnitBonusHealth(target); // 180차: 챔피언의 추가 체력(예전 bonusHealth 칸은 챔피언에 없어 늘 0이었다)
     const collideDmg = dmg + bonusHp * (skillVal(r.collisionBonusHpRatioByLevel, lvl) / 100);
     const units = typeof getTargetableEnemyUnits === 'function' ? getTargetableEnemyUnits() : [];
     for (const u of units) {

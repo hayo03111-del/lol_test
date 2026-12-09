@@ -75,3 +75,16 @@ assert(man.indexOf('src/champions/sett_lol_vfx.js') > man.indexOf('src/champions
 const net = read('src/net/net_session.js');
 assert(/\['settLolFxNet', 'play'\], \['settLolFxNet', 'stop'\]/.test(net) && /settLolFxNet: typeof settLolFxNet/.test(net), '온라인 복제(settLolFxNet.play/stop)');
 console.log(`\n${pass} passed`);
+// 180차: Q·패시브·R 원작 대조(sett.bin)
+{
+  const st = read('src/champions/sett.js'), cdS = read('src/champions/champion_data.js'), g = read('src/core/00_global_constants.js');
+  assert(/enhancedWindow: 4, monsterCapPerHit: 400/.test(cdS) && /\(this\.championId === 'garen' \|\| this\.championId === 'sett'\) && this\._champData\(\)\.Q\.enhancedWindow/.test(read('src/core/controller_casting.js')), 'Q 강화 평타 4초(예전 임시 6초), 몬스터 타격당 최대 400');
+  assert(/qExpiresAt = performance\.now\(\) \+ \(q\.enhancedWindow \|\| 4\) \* 1000/.test(st) && /this\._settQExpire\(\); \/\/ 180차/.test(read('src/core/character_controller.js')) && /if \(this\._settQExpire\(\)\) return;/.test(st), '4초가 지나면 남은 강화 횟수(추가 피해)도 사라진다');
+  assert(/if \(target\.isMonster && q\.monsterCapPerHit\) dmg = Math\.min\(dmg, q\.monsterCapPerHit\)/.test(st), 'Q 몬스터 상한 적용');
+  assert(/aramRegenMissingHpStep: 10/.test(cdS) && /isAramRulesActive\(\) && cd\.passive\.aramRegenMissingHpStep\) \|\| 5/.test(st), '패시브 체력 재생: 칼바람은 잃은 체력 10%당');
+  const fn = g.match(/function getUnitBonusHealth\(u\) \{[\s\S]*?\n\}/)[0];
+  const gb = new Function(fn + '; return getUnitBonusHealth;')();
+  assert(gb({ maxHp: 3000, itemBonusMaxHp: 800, bonusMaxHp: 100, runeMaxHp: 65 }) === 965 && gb({ bonusHealth: 0, maxHp: 300 }) === 0 && gb(null) === 0, '추가 체력: 챔피언은 아이템·효과·룬 체력의 합, 허수아비는 bonusHealth');
+  assert(/const grabbedBonusHp = getUnitBonusHealth\(seq\.target\)/.test(st) && /const bonusHp = getUnitBonusHealth\(target\)/.test(read('src/champions/leesin.js')) && !/target\.bonusHealth \|\| 0/.test(st + read('src/champions/leesin.js')), 'R(세트·리 신)의 추가 체력 비례 피해가 챔피언에게도 들어간다');
+}
+console.log(`\n${pass} passed (180차 포함)`);
