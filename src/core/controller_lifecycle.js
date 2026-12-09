@@ -194,6 +194,7 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'gwen' && typeof this._gwenOnDeath === 'function') this._gwenOnDeath(); // 107차: 안개·재시전 창 정리
     if (this.championId === 'aatrox' && typeof this._aatroxOnDeath === 'function') this._aatroxOnDeath(); // 107차: Q 창·사슬·R 정리
     if (this.championId === 'ornn' && typeof this._ornnOnDeath === 'function') this._ornnOnDeath(); // 126차: W·Q 균열·R 재시전 창 정리
+    if (this.championId === 'olaf' && typeof this._olafOnDeath === 'function') this._olafOnDeath(); // 185차: 라그나로크 끝
     if (this.championId === 'lissandra' && typeof this._lissOnDeath === 'function') this._lissOnDeath(); // 181차: 갈퀴·자기 얼음 무덤 정리
     if (typeof lissandraOnChampionDeath === 'function') lissandraOnChampionDeath(this); // 181차: 근처 적 리산드라의 얼음 노예
     if (this.championId === 'blitzcrank' && typeof this._blitzOnDeath === 'function') this._blitzOnDeath(); // 175차: 손·사슬·강화 평타·감전 표식 정리

@@ -308,6 +308,7 @@ class CharacterController {
     if (typeof this._gwenReset === 'function') this._gwenReset(); else this._gwen = null; // 107차 그웬(gwen.js) - 안개 메시 정리
     if (typeof this._aatroxReset === 'function') this._aatroxReset(); else this._aatrox = null; // 107차 아트록스(aatrox.js) - 사슬 메시·크기 정리
     if (typeof this._ornnReset === 'function') this._ornnReset(); else this._ornn = null; // 126차 오른(ornn.js) - 기둥·정령 메시 정리
+    if (typeof this._olafReset === 'function') this._olafReset(); else this._olaf = null; // 185차 올라프(olaf.js) - 도끼 메시 정리
     if (typeof this._lissReset === 'function') this._lissReset(); else this._liss = null; // 181차 리산드라(lissandra.js) - 창·갈퀴·얼음 지대·노예 메시 정리
     if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
@@ -376,6 +377,7 @@ class CharacterController {
       for (const m of [this._nilahWeaponRig.glow.meshA, this._nilahWeaponRig.glow.meshB]) { if (!m) continue; if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
       this._nilahWeaponRig.glow = null;
     }
+    if (typeof this._olafReset === 'function' && this._olaf) this._olafReset(); // 185차: 올라프 도끼
     if (typeof this._lissReset === 'function' && this._liss) this._lissReset(); // 181차: 리산드라 메시
     if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
@@ -547,10 +549,12 @@ class CharacterController {
       this.stats.windupModifier = base.windupModifier != null ? base.windupModifier : 1;
       this.stats.attackSpeedRatio = base.attackSpeedRatio || base.baseAttackSpeed;
       if (this.championId === 'aatrox' && typeof this._aatroxRAdPercent === 'function') this.stats.attackDamage *= 1 + this._aatroxRAdPercent() / 100; // 107차: 아트록스 R 공격력 +20~40%
+      if (this.championId === 'olaf' && typeof this._olafRBonusAd === 'function') this.stats.attackDamage += this._olafRBonusAd(this.stats.attackDamage); // 185차: 올라프 R 공격력
+      const olafRes = (this.championId === 'olaf' && typeof this._olafRResist === 'function') ? this._olafRResist() : 0; // 185차: 올라프 R 기본 지속 효과
       const gwenRes = (this.championId === 'gwen' && typeof this._gwenMistResist === 'function') ? this._gwenMistResist() : 0; // 107차: 그웬 W 안개 안 방어력·마법 저항력
-      this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + gwenRes;
+      this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + gwenRes + olafRes;
       this.stats.baseArmor = base.armor;
-      this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + gwenRes;
+      this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + gwenRes + olafRes;
       if (this.championId === 'ornn' && typeof ornnPassiveResistBonus === 'function') { // 126차: 오른 패시브 - 추가 방어력·마법 저항력 10% 증가
         const ob = ornnPassiveResistBonus(this, this.stats.armor, base.armor, this.stats.magicResist, base.magicResist);
         this.stats.armor += ob.armor; this.stats.magicResist += ob.mr;
@@ -1375,6 +1379,9 @@ class CharacterController {
       const movingTowardEnemy = this.isChasing && this.currentTarget && this.currentTarget.hp > 0;
       if (!movingTowardEnemy) msBuff = Math.max(0, msBuff - (settQms.value || 0));
     }
+    // 185차: 올라프 R 이동 속도는 적 챔피언 쪽으로 갈 때만
+    const olafRms = this.championId === 'olaf' ? getStatus(this, 'olafR_ms') : null;
+    if (olafRms && typeof olafRHasteApplies === 'function' && !olafRHasteApplies(this)) msBuff = Math.max(0, msBuff - (olafRms.value || 0));
     this.stats.percentMoveSpeedBonus = msBuff + (this.itemBonusMoveSpeedPercent || 0) + (typeof runeMoveSpeedBonus === 'function' ? runeMoveSpeedBonus(this) : 0);
     // 58차 버그 수정: 고정 이동 속도 버프(MS_BUFF_FLAT - 요우무 유령검 +20, 칠흑의 양날도끼 열정 등)는 LoL 단위인데 world 단위
     // 기본 이동 속도에 그대로 더해, +20이 LoL 약 2300으로 들어가 이동 속도가 1000 넘게 치솟았다. world로 바꿔 더한다.
@@ -1394,6 +1401,7 @@ class CharacterController {
       + (typeof itemSpellbladeReadyAttackSpeedPercent === 'function' ? itemSpellbladeReadyAttackSpeedPercent(this) : 0);
     if (this.championId === 'nilah' && this._nilahQActive()) this.stats.bonusAttackSpeedPercent += this._nilahCurrentQASPercent();
     if (this.championId === 'mordekaiser' && this._morde) this.stats.bonusAttackSpeedPercent += this._morde.rStolenAsBonus || 0; // R로 훔친 공격 속도
+    if (this.championId === 'olaf' && this._olaf && typeof this._olafPassiveAsBonus === 'function') this.stats.bonusAttackSpeedPercent += this._olafPassiveAsBonus(); // 185차: 광전사의 분노
   }
   update(dt) {
     safeMixerUpdate(this.mixer, dt, `champion:${this.championId}`);
@@ -1535,6 +1543,7 @@ class CharacterController {
     if (typeof this._aatroxUpdate === 'function') this._aatroxUpdate(dt);
     if (typeof this._ornnUpdate === 'function') this._ornnUpdate(dt); // 126차
     if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
+    if (typeof this._olafUpdate === 'function') this._olafUpdate(dt); // 185차
     if (typeof this._lissUpdate === 'function') this._lissUpdate(dt); // 181차
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }

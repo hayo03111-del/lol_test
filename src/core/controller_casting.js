@@ -52,6 +52,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._aatroxCastQ(m, f), W: (c, m, f) => c._aatroxCastW(m, f),
     E: (c, m, f) => c._aatroxCastE(m, f), R: (c, m, f) => c._aatroxCastR(m, f),
   },
+  olaf: { // 185차
+    Q: (c, m, f) => c._olafCastQ(m, f), W: (c, m, f) => c._olafCastW(m, f),
+    E: (c, m, f) => c._olafCastE(m, f), R: (c, m, f) => c._olafCastR(m, f),
+  },
   lissandra: { // 181차
     Q: (c, m, f) => c._lissCastQ(m, f), W: (c, m, f) => c._lissCastW(m, f),
     E: (c, m, f) => c._lissCastE(m, f), R: (c, m, f) => c._lissCastR(m, f),
@@ -224,6 +228,12 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     // 요청(귀환 캔슬): 귀환 중 QWER 입력 -> 귀환 모션부터 중단(Idle로 정리)한
     // 다음, 평소와 동일한 캐스트 가능 여부 판정(canStartNewAction)을 거친다.
     if (this.state === STATE.RECALL) { this.cancelRecall(); this.setState(STATE.IDLE); }
+    // 185차: 올라프 R(라그나로크)은 기절·침묵 중에도 쓸 수 있는 즉시 시전(게임 데이터 canCastWhileDisabled) - 행동을 끊지 않는다.
+    // W(버티기)도 시전 시간 없는 자기 강화라 평타 중에 바로 쓴다.
+    if (this.championId === 'olaf' && (slot === 'R' || (slot === 'W' && !isCrowdControlled(this)))) {
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
     if (isCrowdControlled(this)) { const m = `${slot} - 기절/속박 상태`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; } // 기획안 8절: 기절/속박 중에는 스킬을 쓸 수 없다
     // PC 위키(Crowd control - Root): 속박 중에는 이동 스킬(모든 돌진·점멸, 귀환)을 쓸 수 없다. 다른 스킬은 쓸 수 있다.
     // 예전엔 속박이 걷기만 막아 돌진 스킬로 그대로 빠져나갈 수 있었다.

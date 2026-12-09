@@ -2115,6 +2115,7 @@ const CHAMPION_UNIT_SIZE_LOL = {
   rammus:      { pathing: 35, selection: 120, skinScale: 1.5, verified: true },
   shen:        { gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
   gwen:        { gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
+  olaf:        { pathing: 35, selection: 111.1, skinScale: 1.2, verified: true }, // 185차: CommunityDragon olaf.bin(이동 35·선택 111 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
   lissandra:   { pathing: 35, selection: 120, skinScale: 1.12, verified: true }, // 181차: CommunityDragon lissandra.bin(이동 35·선택 120 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.12)
   blitzcrank:  { gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
   ornn:        { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
@@ -2933,6 +2934,8 @@ function applyStatus(target, effect) {
   // 같은 규칙. 예전엔 다리우스 출혈처럼 source 없이 건 지속 피해가 틱마다 "출처 없음"이 돼, 봇이 건 출혈이 처치·관통에 잡히지 않았다.
   // 126차: 오른 W(불꽃 풀무질) 중 저지 불가 - 남이 건 군중 제어를 받지 않는다(세트 R과 같은 방식)
   if (CC_TYPES.has(effect.type) && effect.source !== target && typeof ornnIsUnstoppable === 'function' && ornnIsUnstoppable(target)) return null;
+  // 185차: 올라프 R(라그나로크) - 남이 건 이동 불가·방해 효과에 면역(둔화·방어력 감소는 받는다)
+  if (effect.source !== target && typeof olafIsCcImmune === 'function' && olafIsCcImmune(target, effect.type)) return null;
   // 126차: 오른 불안정 - 이동 불가 효과가 걸리면 지속 +30%·추가 마법 피해(한 번). 출처를 채우기 전에 본다(강제 이동은 출처가 없다).
   if (typeof ornnBrittleOnImmobilize === 'function' && target.statusEffects.length) effect = ornnBrittleOnImmobilize(target, effect);
   if (!effect.source && typeof combatPerspective === 'function') { const a = combatPerspective(); if (a && a !== target) effect = { ...effect, source: a }; }
@@ -4921,6 +4924,57 @@ const CHAMPION_DATA = {
       damageByLevel: [150, 250, 350], apRatio: 0.75, damageType: 'MAGICAL',
       iceRadius: 550, iceDurationSec: 3, slowPercentByLevel: [45, 60, 75], // 검은 얼음 반경 550(위키 검색 요약 - 게임 데이터 castRadius 690/710은 쓰임 미확인)
       pickLol: 200, // 커서 근처의 적 챔피언을 대상으로 잡는 여유 거리(조작용) - 없으면 자신에게 쓴다
+    },
+  },
+  olaf: {
+    displayName: '올라프',
+    // 185차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/olaf/olaf.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리·투사체 속도·폭·시전 시간)와 CommunityDragon ko_kr 챔피언 설명(이름·설명). 게임 데이터 배열은
+    // 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 645, hpGrowth: 119, hpRegen: 6.5, hpRegenGrowth: 0.6, // 게임 데이터 초당 1.3·0.12 = 5초당 6.5·0.6
+      ad: 68, adGrowth: 4.7, attackSpeed: 0.72, attackSpeedRatio: 0.694, attackSpeedGrowthPercent: 2.7,
+      armor: 35, armorGrowth: 4.2, mr: 32, mrGrowth: 2.05,
+      range: 125, moveSpeed: 350, mana: 316, manaGrowth: 50, manaRegen: 7.5, manaRegenGrowth: 0.6, // 마나 재생 초당 1.5·0.12
+      windupPercent: 0.234375, // 게임 데이터 mAttackDelayCastOffsetPercent -0.065625 → 0.3 - 0.065625
+    },
+    passive: {
+      name: '광전사의 분노',
+      desc: '잃은 체력에 비례해 공격 속도와 생명력 흡수를 얻는다. 체력이 30% 이하일 때 최대(공격 속도 50~100%, 생명력 흡수 8~25% - 레벨에 따라).',
+      maxAttackSpeedStart: 0.5, maxAttackSpeedEnd: 1.0, maxLifeStealStart: 0.08, maxLifeStealEnd: 0.25, // 계산식 MaxAttackSpeed·MaxLifeSteal(레벨 1→18, 능력치 성장 곡선)
+      maxStatsThreshold: 0.3, // 체력 30% 이하에서 최대
+      // 잃은 체력에 "선형"으로 비례한다고 보았다[추정] - DataValue AttackSpeedPerMissingHPPerc 0.009는 어느 계산식도 읽지 않는다.
+    },
+    Q: {
+      name: '역류', cooldown: 9, mana: [50, 55, 60, 65, 70],
+      range: 1000, minRange: 425, width: 90, missileSpeed: 1600, castTimeSec: 0.25, // 커서가 425보다 가까워도 425까지 날아간다(MinimumRange)
+      damageByLevel: [70, 120, 170, 220, 270], bonusAdRatio: 1.0, damageType: 'PHYSICAL', // TotalDamage = BaseDamage + 추가 공격력 100%
+      slowPercentByLevel: [30, 35, 40, 45, 50], slowMinSec: 1, slowMaxSec: 3, slowMinDist: 400, slowMaxDist: 800, // 날아간 거리 400→1초, 800→3초
+      shredPercent: 20, shredSec: 4, // 맞은 적 챔피언 방어력 20% 감소 4초
+      pickupCooldownSec: 2.5, // 도끼를 주우면 재사용 대기시간이 "던진 뒤 2.5초"로 줄어든다(이미 지났으면 바로)
+      pickupRadius: 220, // [추정] 줍는 거리 - 게임 데이터 castRadius 220을 썼다(원작 값 미확인)
+      // 도끼는 Q 재사용 대기시간이 끝날 때까지 땅에 남는다(위키 검색 요약)
+    },
+    W: {
+      name: '버티기', cooldown: [16, 15, 14, 13, 12], mana: 50, durationSec: 5,
+      attackSpeedPercentByLevel: [40, 50, 60, 70, 80],
+      shieldByLevel: [10, 40, 70, 100, 130], shieldMissingHpRatio: 0.175, shieldSec: 2.5, shieldMaxThreshold: 0.3, // 잃은 체력의 17.5%(체력 30% 이하면 최대 - 잃은 체력 70%로 계산)
+      // 평타 초기화(게임 데이터 Trait_AttackReset). 시전 시간 없이 바로 쓴다(블리츠크랭크 W와 같은 처리)
+    },
+    E: {
+      name: '무모한 강타', cooldown: [11, 10, 9, 8, 7], mana: 0, range: 325,
+      castTimeSec: 0.25, castTimeMinSec: 0.175, castTimeAsCap: 1.25, // 추가 공격 속도 125%까지 시전 시간이 0.175초로 줄어든다(선형으로 보았다[추정])
+      damageByLevel: [70, 115, 160, 205, 250], adRatio: 0.5, damageType: 'TRUE', // TotalDamage = BaseDamage + 총 공격력 50%
+      healthCostPercent: 0.4, // 체력 소모 = 피해량의 40%, 대상을 처치하면 돌려받는다
+      attackRefreshSec: 1, monsterRefreshSec: 2, // 기본 공격 시 재사용 대기시간 1초(몬스터 2초) 감소
+    },
+    R: {
+      name: '라그나로크', cooldown: [100, 90, 80], mana: 100, castTimeSec: 0,
+      passiveResistByLevel: [10, 15, 20], // 기본 지속 효과: 방어력·마법 저항력
+      durationSec: 3, extendSec: 2.5, // 평타·무모한 강타로 챔피언을 맞히면 2.5초 연장
+      flatAdByLevel: [10, 20, 30], totalAdRatio: 0.25, // 활성 중 공격력 = 10/20/30 + 총 공격력 25%
+      hasteSec: 1, hastePercentByLevel: [20, 45, 70], // 처음 1초 동안 적 챔피언 쪽으로 이동할 때 이동 속도
+      // 시전 시 이동 불가·방해 효과(기절·속박·침묵·매혹·공포·도발·공중에 뜸·제압)를 지우고 지속 동안 면역. 둔화는 막지 않는다[추정 - 설명의 분류를 따름].
     },
   },
   leesin: {
@@ -7829,6 +7883,16 @@ const championAbilityDatabase = {
   },
   // 181차: 리산드라.glb(43클립, 사용자 제공). 게임 데이터: Q Spell1, W Spell2(=Spell2_BASE + Spell2_ICE, GLB 이름 Lissandra_Spell2.anm),
   // E Spell3(재사용 순간이동 Spell3_Port), R 적에게 Spell4·자신에게 Spell4_Self. 대기·달리기는 Idle1_Base·Run_Base.
+  // 185차: olaf.glb(19클립, 사용자 제공). 게임 데이터: Q Spell1, W Spell2(게임 데이터 이름은 Spell4지만 GLB에선 Spell2가 W 동작), E Spell3, R Spell4.
+  olaf: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run'],
+    attackAnimationNames: ['Attack1', 'Attack2', 'Attack3'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+    R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
+  },
   lissandra: {
     idleAnimationNames: ['Idle1_Base'],
     moveAnimationNames: ['Run_Base'],
@@ -8134,6 +8198,10 @@ const SKILL_TIMING_DATABASE = {
   lux: {
     R: { eventTime: 1, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
   },
+  // 185차: 올라프 GLB에도 Channel 클립이 있지만 R(라그나로크)은 즉시 시전(실제 시전은 olaf.js).
+  olaf: {
+    R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: false, lockAbility: false },
+  },
   // 181차: 리산드라 GLB에도 Channel 클립이 있지만 R(얼음 무덤)은 채널형이 아니다(실제 시전은 lissandra.js).
   lissandra: {
     R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -8208,7 +8276,8 @@ const CHAMPION_ALIASES = {
   'aatrox':'aatrox', '아트록스':'aatrox', 'ornn':'ornn', '오른':'ornn', // 126차
  
   'blitzcrank':'blitzcrank', '블리츠크랭크':'blitzcrank',
-  'lissandra':'lissandra', '리산드라':'lissandra', // 181차
+  'lissandra':'lissandra', '리산드라':'lissandra',
+  'olaf':'olaf', '올라프':'olaf', // 185차 // 181차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',
@@ -15182,6 +15251,12 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
+  olaf: { // 185차 - Q 도끼 425~1000×90 직선, W·R 즉시, E 적 대상 325
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' },
+    E: { type: 'unit', range: (c, d) => d.range },
+    R: { type: 'instant' },
+  },
   lissandra: { // 181차 - Q 얼음창 725×75 직선, W 즉시(자기 주변 450), E 갈퀴 1025×125 직선(날아가는 동안은 재사용 순간이동), R 적 챔피언(550) 또는 자신
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'instant' },
@@ -15998,6 +16073,7 @@ const ATTACK_SEQUENCE_OVERRIDES = {
   aatrox: ['attack1', 'attack2', 'attack3'], // 107차: 실제 GLB 평타 3개(+Crit)
   ornn: ['attack1', 'attack2', 'attack3'], // 126차: 실제 GLB 평타 3개(+Crit)
   blitzcrank: ['attack1', 'attack2'], // 175차: 게임 데이터 평타 2개(각 50%)+Crit
+  olaf: ['attack1', 'attack2', 'attack3'], // 185차: 게임 데이터 평타 3개(Attack1·2·3)+Crit
   lissandra: ['attack1', 'attack2'], // 181차: 게임 데이터 평타 2개(각 50%)+Crit
 };
 // 시퀀스 배열에서의 위치를 챔피언 고유의 "손/방향" 의미로 변환한다.
@@ -16075,6 +16151,7 @@ const SKILL_HITBOX_SHAPE = {
   gwen: { R: { type: 'line', widthField: 'width' } }, // 107차
   aatrox: { W: { type: 'line', widthField: 'width' } }, // 107차
   blitzcrank: { Q: { type: 'line', widthField: 'width' } }, // 175차
+  olaf: { Q: { type: 'line', widthField: 'width' } }, // 185차
   lissandra: { Q: { type: 'line', widthField: 'width' }, E: { type: 'line', widthField: 'width' } }, // 181차
   ornn: { Q: { type: 'line', widthField: 'width' }, W: { type: 'line', widthField: 'width' }, E: { type: 'line', widthField: 'dashWidth' } }, // 126차
 };
@@ -16923,6 +17000,7 @@ class CharacterController {
     if (typeof this._gwenReset === 'function') this._gwenReset(); else this._gwen = null; // 107차 그웬(gwen.js) - 안개 메시 정리
     if (typeof this._aatroxReset === 'function') this._aatroxReset(); else this._aatrox = null; // 107차 아트록스(aatrox.js) - 사슬 메시·크기 정리
     if (typeof this._ornnReset === 'function') this._ornnReset(); else this._ornn = null; // 126차 오른(ornn.js) - 기둥·정령 메시 정리
+    if (typeof this._olafReset === 'function') this._olafReset(); else this._olaf = null; // 185차 올라프(olaf.js) - 도끼 메시 정리
     if (typeof this._lissReset === 'function') this._lissReset(); else this._liss = null; // 181차 리산드라(lissandra.js) - 창·갈퀴·얼음 지대·노예 메시 정리
     if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
@@ -16991,6 +17069,7 @@ class CharacterController {
       for (const m of [this._nilahWeaponRig.glow.meshA, this._nilahWeaponRig.glow.meshB]) { if (!m) continue; if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
       this._nilahWeaponRig.glow = null;
     }
+    if (typeof this._olafReset === 'function' && this._olaf) this._olafReset(); // 185차: 올라프 도끼
     if (typeof this._lissReset === 'function' && this._liss) this._lissReset(); // 181차: 리산드라 메시
     if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
@@ -17162,10 +17241,12 @@ class CharacterController {
       this.stats.windupModifier = base.windupModifier != null ? base.windupModifier : 1;
       this.stats.attackSpeedRatio = base.attackSpeedRatio || base.baseAttackSpeed;
       if (this.championId === 'aatrox' && typeof this._aatroxRAdPercent === 'function') this.stats.attackDamage *= 1 + this._aatroxRAdPercent() / 100; // 107차: 아트록스 R 공격력 +20~40%
+      if (this.championId === 'olaf' && typeof this._olafRBonusAd === 'function') this.stats.attackDamage += this._olafRBonusAd(this.stats.attackDamage); // 185차: 올라프 R 공격력
+      const olafRes = (this.championId === 'olaf' && typeof this._olafRResist === 'function') ? this._olafRResist() : 0; // 185차: 올라프 R 기본 지속 효과
       const gwenRes = (this.championId === 'gwen' && typeof this._gwenMistResist === 'function') ? this._gwenMistResist() : 0; // 107차: 그웬 W 안개 안 방어력·마법 저항력
-      this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + gwenRes;
+      this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + gwenRes + olafRes;
       this.stats.baseArmor = base.armor;
-      this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + gwenRes;
+      this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + gwenRes + olafRes;
       if (this.championId === 'ornn' && typeof ornnPassiveResistBonus === 'function') { // 126차: 오른 패시브 - 추가 방어력·마법 저항력 10% 증가
         const ob = ornnPassiveResistBonus(this, this.stats.armor, base.armor, this.stats.magicResist, base.magicResist);
         this.stats.armor += ob.armor; this.stats.magicResist += ob.mr;
@@ -17990,6 +18071,9 @@ class CharacterController {
       const movingTowardEnemy = this.isChasing && this.currentTarget && this.currentTarget.hp > 0;
       if (!movingTowardEnemy) msBuff = Math.max(0, msBuff - (settQms.value || 0));
     }
+    // 185차: 올라프 R 이동 속도는 적 챔피언 쪽으로 갈 때만
+    const olafRms = this.championId === 'olaf' ? getStatus(this, 'olafR_ms') : null;
+    if (olafRms && typeof olafRHasteApplies === 'function' && !olafRHasteApplies(this)) msBuff = Math.max(0, msBuff - (olafRms.value || 0));
     this.stats.percentMoveSpeedBonus = msBuff + (this.itemBonusMoveSpeedPercent || 0) + (typeof runeMoveSpeedBonus === 'function' ? runeMoveSpeedBonus(this) : 0);
     // 58차 버그 수정: 고정 이동 속도 버프(MS_BUFF_FLAT - 요우무 유령검 +20, 칠흑의 양날도끼 열정 등)는 LoL 단위인데 world 단위
     // 기본 이동 속도에 그대로 더해, +20이 LoL 약 2300으로 들어가 이동 속도가 1000 넘게 치솟았다. world로 바꿔 더한다.
@@ -18009,6 +18093,7 @@ class CharacterController {
       + (typeof itemSpellbladeReadyAttackSpeedPercent === 'function' ? itemSpellbladeReadyAttackSpeedPercent(this) : 0);
     if (this.championId === 'nilah' && this._nilahQActive()) this.stats.bonusAttackSpeedPercent += this._nilahCurrentQASPercent();
     if (this.championId === 'mordekaiser' && this._morde) this.stats.bonusAttackSpeedPercent += this._morde.rStolenAsBonus || 0; // R로 훔친 공격 속도
+    if (this.championId === 'olaf' && this._olaf && typeof this._olafPassiveAsBonus === 'function') this.stats.bonusAttackSpeedPercent += this._olafPassiveAsBonus(); // 185차: 광전사의 분노
   }
   update(dt) {
     safeMixerUpdate(this.mixer, dt, `champion:${this.championId}`);
@@ -18150,6 +18235,7 @@ class CharacterController {
     if (typeof this._aatroxUpdate === 'function') this._aatroxUpdate(dt);
     if (typeof this._ornnUpdate === 'function') this._ornnUpdate(dt); // 126차
     if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
+    if (typeof this._olafUpdate === 'function') this._olafUpdate(dt); // 185차
     if (typeof this._lissUpdate === 'function') this._lissUpdate(dt); // 181차
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }
@@ -19186,6 +19272,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
     if (this.championId === 'aatrox') this._aatroxOnBasicAttackHit(target, overrideId); // 107차: 사신 태세
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
+    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target); // 185차: E 재사용 대기시간 감소·R 연장
     if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
     // 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상"과 동일).
@@ -20216,6 +20303,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._aatroxCastQ(m, f), W: (c, m, f) => c._aatroxCastW(m, f),
     E: (c, m, f) => c._aatroxCastE(m, f), R: (c, m, f) => c._aatroxCastR(m, f),
   },
+  olaf: { // 185차
+    Q: (c, m, f) => c._olafCastQ(m, f), W: (c, m, f) => c._olafCastW(m, f),
+    E: (c, m, f) => c._olafCastE(m, f), R: (c, m, f) => c._olafCastR(m, f),
+  },
   lissandra: { // 181차
     Q: (c, m, f) => c._lissCastQ(m, f), W: (c, m, f) => c._lissCastW(m, f),
     E: (c, m, f) => c._lissCastE(m, f), R: (c, m, f) => c._lissCastR(m, f),
@@ -20388,6 +20479,12 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     // 요청(귀환 캔슬): 귀환 중 QWER 입력 -> 귀환 모션부터 중단(Idle로 정리)한
     // 다음, 평소와 동일한 캐스트 가능 여부 판정(canStartNewAction)을 거친다.
     if (this.state === STATE.RECALL) { this.cancelRecall(); this.setState(STATE.IDLE); }
+    // 185차: 올라프 R(라그나로크)은 기절·침묵 중에도 쓸 수 있는 즉시 시전(게임 데이터 canCastWhileDisabled) - 행동을 끊지 않는다.
+    // W(버티기)도 시전 시간 없는 자기 강화라 평타 중에 바로 쓴다.
+    if (this.championId === 'olaf' && (slot === 'R' || (slot === 'W' && !isCrowdControlled(this)))) {
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
     if (isCrowdControlled(this)) { const m = `${slot} - 기절/속박 상태`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; } // 기획안 8절: 기절/속박 중에는 스킬을 쓸 수 없다
     // PC 위키(Crowd control - Root): 속박 중에는 이동 스킬(모든 돌진·점멸, 귀환)을 쓸 수 없다. 다른 스킬은 쓸 수 있다.
     // 예전엔 속박이 걷기만 막아 돌진 스킬로 그대로 빠져나갈 수 있었다.
@@ -22439,6 +22536,7 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'gwen' && typeof this._gwenOnDeath === 'function') this._gwenOnDeath(); // 107차: 안개·재시전 창 정리
     if (this.championId === 'aatrox' && typeof this._aatroxOnDeath === 'function') this._aatroxOnDeath(); // 107차: Q 창·사슬·R 정리
     if (this.championId === 'ornn' && typeof this._ornnOnDeath === 'function') this._ornnOnDeath(); // 126차: W·Q 균열·R 재시전 창 정리
+    if (this.championId === 'olaf' && typeof this._olafOnDeath === 'function') this._olafOnDeath(); // 185차: 라그나로크 끝
     if (this.championId === 'lissandra' && typeof this._lissOnDeath === 'function') this._lissOnDeath(); // 181차: 갈퀴·자기 얼음 무덤 정리
     if (typeof lissandraOnChampionDeath === 'function') lissandraOnChampionDeath(this); // 181차: 근처 적 리산드라의 얼음 노예
     if (this.championId === 'blitzcrank' && typeof this._blitzOnDeath === 'function') this._blitzOnDeath(); // 175차: 손·사슬·강화 평타·감전 표식 정리
@@ -39155,6 +39253,387 @@ CharacterController.prototype._lissBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _lissLol(self, crit ? 'Lissandra_Base_BasicAttack_crit_hit' : 'Lissandra_Base_BasicAttack_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
+/* ===== src/champions/olaf.js ===== */
+/* ============================================================
+   올라프(Olaf) 전투 로직 - 185차
+   ------------------------------------------------------------
+   수치는 전부 champion_data.js의 olaf 항목(출처·추정 표시도 그쪽 주석).
+
+   - 패시브(광전사의 분노): 잃은 체력에 비례해 추가 공격 속도·생명력 흡수(체력 30% 이하에서 최대, 레벨에 따라 50~100%·8~25%).
+     공격 속도는 _syncDynamicStats(매 프레임), 생명력 흡수는 item_system.js applyItemPhysicalVamp가 olafPassiveLifeSteal로 더한다.
+   - Q(역류): 0.25초 시전 뒤 도끼가 커서 쪽(425~1000)으로 날아가며 닿는 적 모두에게 물리 피해·둔화(날아간 거리 400→1초, 800→3초),
+     적 챔피언은 방어력 20% 감소 4초. 끝자리에 도끼가 꽂혀 Q 재사용 대기시간이 끝날 때까지 남는다.
+     올라프가 도끼를 주우면 재사용 대기시간이 "던진 뒤 2.5초"로 줄어든다(이미 지났으면 바로 쓸 수 있다).
+   - W(버티기): 즉시. 5초 공격 속도, 2.5초 보호막(잃은 체력 비례), 평타 초기화.
+   - E(무모한 강타): 대상 지정(325). 고정 피해, 체력 소모(피해의 40%) - 처치하면 돌려받는다. 평타마다 재사용 대기시간 1초(몬스터 2초) 감소.
+   - R(라그나로크): 기본 지속 효과 방어력·마법 저항력. 사용 시(기절 중에도) 이동 불가·방해 효과를 지우고 3초 면역, 공격력 증가,
+     챔피언에게 평타·E를 맞히면 2.5초 연장, 처음 1초 동안 적 챔피언 쪽으로 이동할 때 이동 속도.
+   ============================================================ */
+
+CharacterController.prototype._olafIsAlive = function() {
+  return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
+};
+CharacterController.prototype._olafCastGate = function() {
+  return this._olafIsAlive() && !isSilenced(this) && !isCrowdControlled(this);
+};
+function _olafHittable(c, u) {
+  if (!u || u.hp <= 0 || u.isStructure || u.isWard || u.isUntargetable || u.isDead) return false;
+  return !(typeof canRealmInteract === 'function' && !canRealmInteract(c, u));
+}
+// 원작 능력치 성장 곡선(레벨 1→18)으로 시작값~끝값 사이를 고른다(계산식 ByCharLevelInterpolation, mScaleByStatProgressionMultiplier).
+function _olafByLevel(start, end, level) {
+  const k = typeof statGrowthFactor === 'function' ? statGrowthFactor(level) / statGrowthFactor(18) : (Math.max(1, level) - 1) / 17;
+  return start + (end - start) * Math.max(0, Math.min(1, k));
+}
+
+/* ---------------- 이펙트(원작 형식은 olaf_lol_vfx.js - 없으면 단순 도형) ---------------- */
+const OLAF_AXE = 0xc9d3dc, OLAF_RAGE = 0xff4a2a;
+const _olafLol = (c, name, at, opts) => typeof olafLolPlay === 'function' && olafLolPlay(c, name, at, opts);
+const _olafLolStop = (c, key, hard) => { if (typeof olafLolStop === 'function') olafLolStop(c, key, hard); };
+function _olafAdd(m) {
+  if (typeof scene !== 'undefined' && scene) scene.add(m);
+  if (typeof netMirror === 'function') netMirror(m);
+  return m;
+}
+function _olafDispose(m) {
+  if (!m) return;
+  if (m.parent) m.parent.remove(m);
+  m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+}
+// 단순 도끼(자루 + 날) - 데이터를 못 읽을 때
+function _olafMakeAxe() {
+  const g = new THREE.Group();
+  const s = BASE_UNIT;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.9 * s, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 }));
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.32 * s, 0.05 * s), new THREE.MeshStandardMaterial({ color: OLAF_AXE, metalness: 0.7, roughness: 0.3 }));
+  blade.position.set(0.2 * s, 0.32 * s, 0);
+  g.add(handle, blade);
+  return _olafAdd(g);
+}
+function _olafFx(pos, color) {
+  if (typeof vfx !== 'undefined' && vfx && pos) vfx.spawn('hit', pos.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0)), undefined, { color });
+}
+const _olafFxPos = (u) => (getWorldPosition(u) || new THREE.Vector3()).clone();
+
+/* ---------------- 시전 공통(리산드라와 같은 처리) ---------------- */
+CharacterController.prototype._olafBeginCast = function(slot, dir, castTimeSec, clipNames, fire) {
+  const key = 'olaf' + slot;
+  if (dir) this.faceDirectionInstant(dir);
+  this._clearActionTimers();
+  this.targetPos = null; this.isChasing = false;
+  this.currentActionKey = key; this.currentPhase = 'STARTUP'; this.phaseCancelable = false;
+  this.setState(STATE[slot + '_CAST']);
+  const clip = this.resolveClip(clipNames);
+  this.playFirstAvailable(clipNames, { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: true });
+  const fireTimer = this._champTimeout(() => {
+    if (this.currentActionKey !== key || !this._olafIsAlive()) return;
+    this.currentPhase = 'ACTIVE';
+    fire();
+    if (this.currentActionKey !== key) return;
+    this.currentPhase = 'RECOVERY'; this.phaseCancelable = true;
+    if (this.pendingMove || this.pendingCast) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, castTimeSec * 1000);
+  this._actionTimers.push(fireTimer);
+  const doneTimer = this._champTimeout(() => {
+    if (this.currentActionKey === key) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, Math.max(castTimeSec + 0.05, clip ? Math.min(clip.duration, castTimeSec + 0.5) : castTimeSec + 0.3) * 1000);
+  this._actionTimers.push(doneTimer);
+};
+
+/* ---------------- 패시브 - 광전사의 분노 ---------------- */
+// 0(체력 가득) ~ 1(체력 30% 이하)
+CharacterController.prototype._olafRageRatio = function() {
+  if (!(this.maxHp > 0) || !(this.hp > 0)) return 0;
+  const p = this._champData().passive;
+  const missing = 1 - this.hp / this.maxHp;
+  return Math.max(0, Math.min(1, missing / (1 - p.maxStatsThreshold)));
+};
+CharacterController.prototype._olafPassiveAsBonus = function() {
+  const p = this._champData().passive;
+  return this._olafRageRatio() * _olafByLevel(p.maxAttackSpeedStart, p.maxAttackSpeedEnd, this.champLevel || 1);
+};
+function olafPassiveLifeSteal(c) {
+  if (!c || c.championId !== 'olaf' || typeof c._olafRageRatio !== 'function') return 0;
+  const p = c._champData().passive;
+  return c._olafRageRatio() * _olafByLevel(p.maxLifeStealStart, p.maxLifeStealEnd, c.champLevel || 1);
+}
+
+/* ---------------- Q - 역류 ---------------- */
+CharacterController.prototype._olafCastQ = function(mouseWorldPoint, free = false) {
+  if (!this._olafCastGate()) return;
+  const q = this._champData().Q;
+  const to = mouseWorldPoint ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0) : null;
+  const dir = to && to.lengthSq() > 1e-8 ? to.clone().normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0).normalize();
+  const wantLol = to ? worldDistanceToLol(to.length()) : q.range;
+  const distLol = Math.max(q.minRange, Math.min(q.range, wantLol));
+  if (!this._payCost('Q', free)) return;
+  const lvl = Math.max(1, this.skillLevels.Q || 1);
+  const s = this._olaf;
+  // 새로 던지면 땅에 있던 도끼는 사라진다(한 번에 하나)
+  this._olafRemoveAxe(false);
+  s.qThrownAt = performance.now();
+  this._olafBeginCast('Q', dir, q.castTimeSec, ['Spell1'], () => {
+    const origin = this.root.position.clone();
+    const m = {
+      origin, dir: dir.clone(), traveled: 0, maxDist: lolRangeToWorld(distLol), speed: lolRangeToWorld(q.missileSpeed),
+      halfWidth: lolRangeToWorld(q.width) * 0.5, lvl, bonusAd: this._getBonusAD(), hit: new Set(), mesh: null, fxKey: 'qMis' + (++s.serial),
+    };
+    s.missile = m;
+    _olafLol(this, 'Olaf_Base_Q_cas', 'unit', {});
+    if (!_olafLol(this, 'Olaf_Base_Q_mis', 'path', { position: origin.clone().setY(origin.y + BASE_UNIT * 0.7), dir, speed: m.speed, length: m.maxDist, key: m.fxKey, stopAfter: m.maxDist / m.speed + 0.05 })) m.mesh = _olafMakeAxe();
+  });
+};
+CharacterController.prototype._olafQHit = function(m, u, alongWorld) {
+  const q = this._champData().Q;
+  const raw = skillVal(q.damageByLevel, m.lvl) + q.bonusAdRatio * m.bonusAd;
+  applyDamage(u, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, isAbility: true, source: this });
+  if (u.hp > 0) {
+    // 둔화 지속시간은 도끼가 날아간 거리(맞은 자리까지)에 비례한다: 400 이하 1초 ~ 800 이상 3초
+    const d = worldDistanceToLol(alongWorld);
+    const k = Math.max(0, Math.min(1, (d - q.slowMinDist) / (q.slowMaxDist - q.slowMinDist)));
+    const sec = q.slowMinSec + (q.slowMaxSec - q.slowMinSec) * k;
+    applyStatus(u, { id: 'olafQ_slow', type: 'SLOW', duration: sec, value: skillVal(q.slowPercentByLevel, m.lvl) / 100, source: this });
+    if (u.isChampion) applyStatus(u, { id: 'olafQ_shred', type: 'ARMOR_SHRED', duration: q.shredSec, value: q.shredPercent / 100, source: this });
+    _olafLol(this, 'Olaf_Base_Q_slow', 'unit', { unit: u, stopAfter: sec });
+  }
+  if (!_olafLol(this, 'Olaf_Base_Q_tar', 'fixed', { position: _olafFxPos(u), dir: m.dir })) _olafFx(getWorldPosition(u), OLAF_AXE);
+  debugSkillHit('Olaf Q(역류)', u, { dmg: raw.toFixed(1), distLol: worldDistanceToLol(alongWorld).toFixed(0) });
+};
+CharacterController.prototype._olafTickMissile = function(dt) {
+  const s = this._olaf, m = s.missile;
+  const prev = m.traveled;
+  m.traveled = Math.min(m.maxDist, m.traveled + m.speed * dt);
+  for (const u of getAllEnemyUnits()) {
+    if (!_olafHittable(this, u) || m.hit.has(u)) continue;
+    const up = getWorldPosition(u); if (!up) continue;
+    const r = getCollisionRadius(u);
+    const rx = up.x - m.origin.x, rz = up.z - m.origin.z;
+    const along = rx * m.dir.x + rz * m.dir.z;
+    if (along < prev - r || along > m.traveled + r || along < -r) continue;
+    if (Math.abs(rx * m.dir.z - rz * m.dir.x) > m.halfWidth + r) continue;
+    m.hit.add(u);
+    this._olafQHit(m, u, Math.max(0, Math.min(m.maxDist, along)));
+  }
+  if (m.mesh) {
+    m.mesh.position.set(m.origin.x + m.dir.x * m.traveled, m.origin.y + BASE_UNIT * 0.7, m.origin.z + m.dir.z * m.traveled);
+    m.mesh.rotation.set(0, Math.atan2(m.dir.x, m.dir.z), (performance.now() / 1000) * -18); // 빙글빙글 돈다
+  }
+  if (m.traveled >= m.maxDist - 1e-6) {
+    if (!m.hit.size) debugSkillMiss('Olaf Q(역류)', '맞은 대상 없음');
+    _olafLolStop(this, m.fxKey, true);
+    s.missile = null;
+    this._olafLandAxe(new THREE.Vector3(m.origin.x + m.dir.x * m.maxDist, 0, m.origin.z + m.dir.z * m.maxDist), m.dir, m.mesh);
+  }
+};
+// 끝자리에 도끼가 꽂힌다 - Q 재사용 대기시간이 끝날 때까지 남는다
+CharacterController.prototype._olafLandAxe = function(pos, dir, flyingMesh) {
+  const s = this._olaf;
+  if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) pos = howlingAbyssMap.clampPosition(pos);
+  pos.y = this.root.position.y;
+  let mesh = flyingMesh || null;
+  const lol = _olafLol(this, 'Olaf_Base_Q_Axe_Ally', 'fixed', { position: pos.clone(), dir, key: 'qAxe' });
+  if (lol) { _olafDispose(mesh); mesh = null; _olafLol(this, 'Olaf_Base_Q_Axe_Smoke', 'fixed', { position: pos.clone(), dir }); }
+  else {
+    if (!mesh) mesh = _olafMakeAxe();
+    mesh.position.set(pos.x, pos.y + BASE_UNIT * 0.35, pos.z);
+    mesh.rotation.set(0, Math.atan2(dir.x, dir.z), -2.4); // 날이 땅에 박힌 모습
+  }
+  s.axe = { pos, dir: dir.clone(), mesh, landedAt: performance.now() };
+};
+CharacterController.prototype._olafRemoveAxe = function(pickedUp) {
+  const s = this._olaf;
+  if (!s || !s.axe) return;
+  _olafDispose(s.axe.mesh);
+  _olafLolStop(this, 'qAxe', true);
+  if (pickedUp) _olafLol(this, 'Olaf_Base_Q_buf_pickup', 'unit', {});
+  s.axe = null;
+};
+CharacterController.prototype._olafTickAxe = function() {
+  const s = this._olaf, a = s.axe, q = this._champData().Q;
+  // Q를 다시 쓸 수 있게 되면 도끼는 사라진다
+  if (!(this.cooldowns.Q > 0)) { this._olafRemoveAxe(false); return; }
+  if (!this._olafIsAlive()) return;
+  const d = getHorizontalDistance(this.root.position, a.pos);
+  if (d > lolRangeToWorld(q.pickupRadius) + (this.collisionRadius || 0)) return;
+  // 줍기: 던진 뒤 2.5초(스킬 가속 적용)로 - 이미 지났으면 바로
+  const elapsed = (performance.now() - (s.qThrownAt || 0)) / 1000;
+  const target = typeof abilityHasteCooldown === 'function' ? abilityHasteCooldown(this, q.pickupCooldownSec, 'Q') : q.pickupCooldownSec;
+  this.cooldowns.Q = Math.max(0, Math.min(this.cooldowns.Q, target - elapsed));
+  this._olafRemoveAxe(true);
+  debugSkillHit('Olaf Q(도끼 줍기)', this, { cd: this.cooldowns.Q.toFixed(2) });
+};
+
+/* ---------------- W - 버티기 ---------------- */
+CharacterController.prototype._olafCastW = function(mouseWorldPoint, free = false) {
+  if (!this._olafCastGate()) return;
+  if (!this._payCost('W', free)) return;
+  const w = this._champData().W;
+  const lvl = Math.max(1, this.skillLevels.W || 1);
+  applyStatus(this, { id: 'olafW_as', type: 'AS_BUFF', duration: w.durationSec, value: skillVal(w.attackSpeedPercentByLevel, lvl) / 100, source: this });
+  const missing = Math.min(Math.max(0, this.maxHp - this.hp), this.maxHp * (1 - w.shieldMaxThreshold));
+  const shield = (skillVal(w.shieldByLevel, lvl) + w.shieldMissingHpRatio * missing) * (typeof getShieldReceivedMultiplier === 'function' ? getShieldReceivedMultiplier(this) : 1);
+  addShield(this, 'olafW', shield, w.shieldSec);
+  this._olaf.wUntil = performance.now() + w.durationSec * 1000;
+  if (typeof this.resetAttackTimer === 'function') this.resetAttackTimer(); // 평타 초기화
+  if (typeof this.recomputeStats === 'function') this.recomputeStats();
+  if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
+  if (_olafLol(this, 'Olaf_Base_W_cas', 'unit', {})) {
+    _olafLol(this, 'Olaf_Base_W_buf_blood', 'unit', { key: 'wBuf', stopAfter: w.durationSec });
+    _olafLol(this, 'Olaf_Base_W_shield', 'unit', { key: 'wShield', stopAfter: w.shieldSec });
+  } else _olafFx(this.root.position, 0xff6a4a);
+  debugSkillHit('Olaf W(버티기)', this, { shield: shield.toFixed(1), as: skillVal(w.attackSpeedPercentByLevel, lvl) });
+};
+
+/* ---------------- E - 무모한 강타 ---------------- */
+CharacterController.prototype._olafETarget = function() {
+  const t = this.currentTarget;
+  if (!t || t === this || t.hp <= 0 || t.isDead || t.isStructure || t.isUntargetable) return null;
+  if ((t.team || ENEMY_TEAM) === (this.team || PLAYER_TEAM)) return null;
+  if (typeof canRealmInteract === 'function' && !canRealmInteract(this, t)) return null;
+  return t;
+};
+CharacterController.prototype._olafECastTime = function() {
+  const e = this._champData().E;
+  const bonus = typeof this._totalBonusAttackSpeed === 'function' ? this._totalBonusAttackSpeed() : 0;
+  return e.castTimeSec - (e.castTimeSec - e.castTimeMinSec) * Math.max(0, Math.min(1, bonus / e.castTimeAsCap));
+};
+CharacterController.prototype._olafEDamage = function(lvl) {
+  const e = this._champData().E;
+  return skillVal(e.damageByLevel, lvl) + e.adRatio * (this.stats.attackDamage || 0);
+};
+CharacterController.prototype._olafCastE = function(mouseWorldPoint, free = false) {
+  if (!this._olafCastGate()) return;
+  const e = this._champData().E;
+  const target = this._olafETarget();
+  if (!target) { debugSkillMiss('Olaf E(무모한 강타)', '대상 없음'); return; }
+  if (!isInRange(this, target, e.range)) { debugSkillMiss('Olaf E(무모한 강타)', 'out of range'); return; }
+  if (!this._payCost('E', free)) return;
+  const lvl = Math.max(1, this.skillLevels.E || 1);
+  const dir = new THREE.Vector3().subVectors(getWorldPosition(target), this.root.position).setY(0);
+  _olafLol(this, 'Olaf_Base_E_cas', 'unit', {});
+  this._olafBeginCast('E', dir.lengthSq() > 1e-8 ? dir.normalize() : null, this._olafECastTime(), ['Spell3'], () => {
+    if (!(target.hp > 0) || target.isDead || target.isUntargetable) { debugSkillMiss('Olaf E(무모한 강타)', '대상 없음'); return; }
+    const raw = this._olafEDamage(lvl);
+    // 체력 소모(피해의 40%) - 자기 체력으로는 죽지 않는다(1 남김)
+    const cost = free ? 0 : raw * e.healthCostPercent;
+    if (cost > 0) { this.hp = Math.max(1, this.hp - cost); if (typeof updateBars === 'function') updateBars(this); }
+    const hpBefore = target.hp, floored = typeof isFlooredTrainingDummy === 'function' && isFlooredTrainingDummy(target);
+    const dealt = applyDamage(target, { rawDamage: raw, damageType: DAMAGE_TYPE.TRUE, isCritical: false, critMultiplier: 1, isAbility: true, source: this }) || 0;
+    const killed = !floored && hpBefore > 0 && (hpBefore <= dealt || target.hp <= 0);
+    if (killed && cost > 0) { this.hp = Math.min(this.maxHp, this.hp + cost); if (typeof updateBars === 'function') updateBars(this); } // 처치하면 돌려받는다
+    if (target.isChampion) this._olafExtendR();
+    if (!_olafLol(this, 'Olaf_Base_E_tar', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() })) _olafFx(getWorldPosition(target), 0xffe9a8);
+    debugSkillHit('Olaf E(무모한 강타)', target, { dmg: raw.toFixed(1), hpCost: cost.toFixed(1), killed });
+  });
+};
+CharacterController.prototype._olafFacing = function() {
+  return new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0).normalize();
+};
+// 평타가 맞을 때(controller_combat.js _onBasicAttackHit): E 재사용 대기시간 1초(몬스터 2초) 감소, 챔피언이면 R 연장
+CharacterController.prototype._olafOnBasicAttackHit = function(target) {
+  if (!target) return;
+  const e = this._champData().E;
+  if ((this.skillLevels.E || 0) >= 1 && this.cooldowns.E > 0) this.cooldowns.E = Math.max(0, this.cooldowns.E - (target.isMonster ? e.monsterRefreshSec : e.attackRefreshSec));
+  if (target.isChampion) this._olafExtendR();
+};
+
+/* ---------------- R - 라그나로크 ---------------- */
+// 면역(남이 건 것만 막는다 - 01_status_effect_system.js applyStatus). 둔화·방어력 감소는 막지 않는다.
+const OLAF_R_IMMUNE = new Set(['STUN', 'ROOT', 'SILENCE', 'CHARM', 'FEAR', 'TAUNT', 'KNOCKUP', 'SUPPRESSION']);
+function olafIsCcImmune(u, type) {
+  return !!(u && u.championId === 'olaf' && u._olaf && u._olaf.rUntil > performance.now() && (!type || OLAF_R_IMMUNE.has(type)));
+}
+CharacterController.prototype._olafRActive = function() {
+  return !!(this._olaf && this._olaf.rUntil > performance.now());
+};
+CharacterController.prototype._olafRResist = function() {
+  const lvl = this.skillLevels ? (this.skillLevels.R || 0) : 0;
+  return lvl >= 1 ? skillVal(this._champData().R.passiveResistByLevel, lvl) : 0;
+};
+// recomputeStats()가 부른다 - 활성 중 공격력(10/20/30 + 총 공격력 25%). total은 이 보너스를 더하기 전 총 공격력.
+CharacterController.prototype._olafRBonusAd = function(total) {
+  if (!this._olafRActive()) return 0;
+  const r = this._champData().R, lvl = Math.max(1, this._olaf.rLvl || 1);
+  return skillVal(r.flatAdByLevel, lvl) + r.totalAdRatio * (total || 0);
+};
+CharacterController.prototype._olafCastR = function(mouseWorldPoint, free = false) {
+  // 기절·침묵 중에도 쓸 수 있다(게임 데이터 canCastWhileDisabled) - 살아 있기만 하면
+  if (!this._olafIsAlive()) return;
+  if (!this._payCost('R', free)) return;
+  const r = this._champData().R, s = this._olaf, now = performance.now();
+  s.rLvl = Math.max(1, this.skillLevels.R || 1);
+  s.rUntil = now + r.durationSec * 1000;
+  s.rHasteUntil = now + r.hasteSec * 1000;
+  // 정화: 걸려 있는 이동 불가·방해 효과를 지운다
+  this.statusEffects = (this.statusEffects || []).filter((e) => !(OLAF_R_IMMUNE.has(e.type) && e.source !== this));
+  if (this._yasuoAirborne) this._yasuoAirborne.elapsed = this._yasuoAirborne.duration; // 공중에 뜬 상태도 바로 내려온다
+  if (typeof refreshUnitCcTags === 'function') refreshUnitCcTags(this);
+  applyStatus(this, { id: 'olafR_ms', type: 'MS_BUFF', duration: r.hasteSec, value: skillVal(r.hastePercentByLevel, s.rLvl) / 100, source: this });
+  this.recomputeStats();
+  if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell4'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
+  if (_olafLol(this, 'Olaf_Base_R_cas', 'unit', {})) {
+    _olafLol(this, 'Olaf_Base_R_buf', 'unit', { key: 'rBuf' });
+    _olafLol(this, 'Olaf_Base_R_buff_weap', 'unit', { key: 'rWeap' });
+  } else _olafFx(this.root.position, OLAF_RAGE);
+  debugSkillHit('Olaf R(라그나로크)', this, { ad: this._olafRBonusAd(this.stats.attackDamage).toFixed(1) });
+};
+CharacterController.prototype._olafExtendR = function() {
+  if (!this._olafRActive()) return;
+  this._olaf.rUntil += this._champData().R.extendSec * 1000;
+};
+CharacterController.prototype._olafEndR = function() {
+  const s = this._olaf;
+  s.rUntil = 0; s.rHasteUntil = 0;
+  clearStatus(this, 'olafR_ms');
+  _olafLolStop(this, 'rBuf', false); _olafLolStop(this, 'rWeap', false);
+  this.recomputeStats();
+};
+// _syncDynamicStats(): R 이동 속도는 적 챔피언 쪽으로 갈 때만(세트 Q와 같은 방식)
+function olafRHasteApplies(c) {
+  const t = c.currentTarget;
+  if (c.isChasing && t && t.isChampion && t.hp > 0) return true;
+  if (!c.targetPos) return false;
+  const dx = c.targetPos.x - c.root.position.x, dz = c.targetPos.z - c.root.position.z;
+  const len = Math.hypot(dx, dz); if (len < 1e-4) return false;
+  // 이동 방향 45° 안에 적 챔피언이 있으면 "그쪽으로 간다"고 본다[추정]
+  for (const u of (typeof getAllEnemyUnits === 'function' ? getAllEnemyUnits() : [])) {
+    if (!u.isChampion || !(u.hp > 0)) continue;
+    const p = getWorldPosition(u); if (!p) continue;
+    const ux = p.x - c.root.position.x, uz = p.z - c.root.position.z, ul = Math.hypot(ux, uz);
+    if (ul > 1e-4 && (ux * dx + uz * dz) / (ul * len) > Math.SQRT1_2) return true;
+  }
+  return false;
+}
+
+/* ---------------- 매 프레임 / 정리 ---------------- */
+CharacterController.prototype._olafUpdate = function(dt) {
+  if (this.championId !== 'olaf' || !this._olaf) return;
+  if (typeof olafLolVfxUpdate === 'function') olafLolVfxUpdate(this);
+  const s = this._olaf, now = performance.now();
+  if (s.missile) this._olafTickMissile(dt);
+  if (s.axe) this._olafTickAxe();
+  if (s.rUntil && now >= s.rUntil) this._olafEndR();
+  // R 랭크(기본 지속 효과 방어력·마법 저항력)가 바뀌면 능력치를 다시 계산한다
+  const rl = this.skillLevels ? (this.skillLevels.R || 0) : 0;
+  if (rl !== s.rStatLvl) { s.rStatLvl = rl; this.recomputeStats(); }
+};
+CharacterController.prototype._olafReset = function() {
+  const s = this._olaf;
+  if (s) {
+    if (s.missile) { _olafDispose(s.missile.mesh); _olafLolStop(this, s.missile.fxKey, true); }
+    if (s.axe) { _olafDispose(s.axe.mesh); _olafLolStop(this, 'qAxe', true); }
+    for (const k of ['wBuf', 'wShield', 'rBuf', 'rWeap']) _olafLolStop(this, k, true);
+  }
+  this._olaf = { missile: null, axe: null, qThrownAt: 0, wUntil: 0, rUntil: 0, rHasteUntil: 0, rLvl: 0, rStatLvl: -1, serial: 0 };
+};
+// 죽으면 라그나로크가 끝난다. 이미 날아간 도끼·땅의 도끼는 그대로 둔다(땅의 도끼는 Q 재사용 대기시간이 끝나면 사라진다).
+CharacterController.prototype._olafOnDeath = function() {
+  const s = this._olaf;
+  if (!s) return;
+  if (s.rUntil) this._olafEndR();
+  for (const k of ['wBuf', 'wShield']) _olafLolStop(this, k, true);
+};
+
 /* ===== src/champions/lissandra_lol_vfx.js ===== */
 /* lissandra_lol_vfx.js — 183차: 리산드라 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(세트·럭스와 같은 구조)
  * 데이터: assets/lolvfx/data/lissandra_skin0.json (tools/lissandra_vfx_authored.py)
@@ -43630,6 +44109,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   renekton: ['W'], sett: ['E', 'R'], varus: ['R'], yasuo: ['Q'], yone: ['Q', 'R'], rammus: ['Q', 'E', 'R'], lux: ['Q'], shen: ['E'],
   aatrox: ['Q', 'W'], // 107차: Q 강타 지점 공중에 뜸, W 끌어오기
   ornn: ['E', 'R'], // 126차: E 충격파 공중에 뜸, R 박치기한 정령 공중에 뜸
+  olaf: ['Q'], // 185차: Q 둔화
   lissandra: ['W', 'R'], // 181차: W 속박, R 기절
   blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
@@ -44816,7 +45296,7 @@ function applyItemVamp(source, finalDmg, opts = null) {
 // (다리우스 Q/가렌 E/야스오 Q 등). 기본 공격이면 피해 종류와 무관(요네 아자카나 평타의
 // 마법 절반 포함).
 function applyItemPhysicalVamp(source, finalDmg, damageType, isBasicAttack = false) {
-  const vampPct = (source && ((source.itemPhysicalVampPercent || 0) + (source.runePhysicalVamp || 0))) || 0; // 52차: 전설: 핏빛 길
+  const vampPct = (source && ((source.itemPhysicalVampPercent || 0) + (source.runePhysicalVamp || 0) + (typeof olafPassiveLifeSteal === 'function' ? olafPassiveLifeSteal(source) : 0))) || 0; // 185차: 올라프 패시브 // 52차: 전설: 핏빛 길
   if (!source || !(vampPct > 0) || !(finalDmg > 0)) return;
   if (!isBasicAttack) return;
   if (typeof source.hp !== 'number' || typeof source.maxHp !== 'number') return;
@@ -49017,6 +49497,17 @@ const CHAMPION_ICON_META = {
    "R": "얼음 무덤"
   },
   "iconVariants": []
+ },
+ "olaf": {
+  "passiveName": "광전사의 분노",
+  "passiveDesc": "올라프가 잃은 체력에 비례해 공격 속도와 생명력 흡수를 얻습니다.",
+  "spellNames": {
+   "Q": "역류",
+   "W": "버티기",
+   "E": "무모한 강타",
+   "R": "라그나로크"
+  },
+  "iconVariants": []
  }
 };
 
@@ -51963,7 +52454,8 @@ const CHAMPION_MODEL_LIBRARY = [
   ['gwen', '그웬'], ['aatrox', '아트록스'], // 107차
   ['ornn', '오른'], // 126차
   ['blitzcrank', '블리츠크랭크'], // 175차
-  ['lissandra', '리산드라'], // 181차
+  ['lissandra', '리산드라'],
+  ['olaf', '올라프'], // 185차 // 181차
 ];
 const CHAMPION_MODEL_DIR = 'assets/champions/';
 function loadChampionFromLibrary(id) {
@@ -54663,7 +55155,7 @@ function _netHiddenFromGuest(u) { return _netHiddenFrom(u, 'RED'); }
 // 100차: 챔피언 내부 상태(재시전 창·충전·중첩·표식·아이템 재사용 대기 등) - 참가자 화면의 조준·스킬 칸·표식이 방장과 같게.
 // 110차: subStates(스킬 하위 상태 - 끝나는 시각)도 보낸다. 참가자 예측이 대기·걷기 동작을 고를 때 쓰는데(_idleClips·_moveClips), 예전엔 오지 않아
 // 아트록스 R 변신 중에도 참가자 화면의 내 챔피언이 평소 대기·달리기 동작을 했다(요네 Q·가렌 Q 등 하위 상태 이동 동작도 같다).
-const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
+const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|olaf|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
 function _netChampState(st, c) {
   const out = {}; let any = false;
   if (!st.csSent) st.csSent = new Map();

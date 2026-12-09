@@ -238,6 +238,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   renekton: ['W'], sett: ['E', 'R'], varus: ['R'], yasuo: ['Q'], yone: ['Q', 'R'], rammus: ['Q', 'E', 'R'], lux: ['Q'], shen: ['E'],
   aatrox: ['Q', 'W'], // 107차: Q 강타 지점 공중에 뜸, W 끌어오기
   ornn: ['E', 'R'], // 126차: E 충격파 공중에 뜸, R 박치기한 정령 공중에 뜸
+  olaf: ['Q'], // 185차: Q 둔화
   lissandra: ['W', 'R'], // 181차: W 속박, R 기절
   blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
@@ -1424,7 +1425,7 @@ function applyItemVamp(source, finalDmg, opts = null) {
 // (다리우스 Q/가렌 E/야스오 Q 등). 기본 공격이면 피해 종류와 무관(요네 아자카나 평타의
 // 마법 절반 포함).
 function applyItemPhysicalVamp(source, finalDmg, damageType, isBasicAttack = false) {
-  const vampPct = (source && ((source.itemPhysicalVampPercent || 0) + (source.runePhysicalVamp || 0))) || 0; // 52차: 전설: 핏빛 길
+  const vampPct = (source && ((source.itemPhysicalVampPercent || 0) + (source.runePhysicalVamp || 0) + (typeof olafPassiveLifeSteal === 'function' ? olafPassiveLifeSteal(source) : 0))) || 0; // 185차: 올라프 패시브 // 52차: 전설: 핏빛 길
   if (!source || !(vampPct > 0) || !(finalDmg > 0)) return;
   if (!isBasicAttack) return;
   if (typeof source.hp !== 'number' || typeof source.maxHp !== 'number') return;

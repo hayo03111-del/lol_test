@@ -115,6 +115,12 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
+  olaf: { // 185차 - Q 도끼 425~1000×90 직선, W·R 즉시, E 적 대상 325
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' },
+    E: { type: 'unit', range: (c, d) => d.range },
+    R: { type: 'instant' },
+  },
   lissandra: { // 181차 - Q 얼음창 725×75 직선, W 즉시(자기 주변 450), E 갈퀴 1025×125 직선(날아가는 동안은 재사용 순간이동), R 적 챔피언(550) 또는 자신
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'instant' },

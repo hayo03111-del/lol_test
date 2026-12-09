@@ -1145,6 +1145,57 @@ const CHAMPION_DATA = {
       pickLol: 200, // 커서 근처의 적 챔피언을 대상으로 잡는 여유 거리(조작용) - 없으면 자신에게 쓴다
     },
   },
+  olaf: {
+    displayName: '올라프',
+    // 185차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/olaf/olaf.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리·투사체 속도·폭·시전 시간)와 CommunityDragon ko_kr 챔피언 설명(이름·설명). 게임 데이터 배열은
+    // 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 645, hpGrowth: 119, hpRegen: 6.5, hpRegenGrowth: 0.6, // 게임 데이터 초당 1.3·0.12 = 5초당 6.5·0.6
+      ad: 68, adGrowth: 4.7, attackSpeed: 0.72, attackSpeedRatio: 0.694, attackSpeedGrowthPercent: 2.7,
+      armor: 35, armorGrowth: 4.2, mr: 32, mrGrowth: 2.05,
+      range: 125, moveSpeed: 350, mana: 316, manaGrowth: 50, manaRegen: 7.5, manaRegenGrowth: 0.6, // 마나 재생 초당 1.5·0.12
+      windupPercent: 0.234375, // 게임 데이터 mAttackDelayCastOffsetPercent -0.065625 → 0.3 - 0.065625
+    },
+    passive: {
+      name: '광전사의 분노',
+      desc: '잃은 체력에 비례해 공격 속도와 생명력 흡수를 얻는다. 체력이 30% 이하일 때 최대(공격 속도 50~100%, 생명력 흡수 8~25% - 레벨에 따라).',
+      maxAttackSpeedStart: 0.5, maxAttackSpeedEnd: 1.0, maxLifeStealStart: 0.08, maxLifeStealEnd: 0.25, // 계산식 MaxAttackSpeed·MaxLifeSteal(레벨 1→18, 능력치 성장 곡선)
+      maxStatsThreshold: 0.3, // 체력 30% 이하에서 최대
+      // 잃은 체력에 "선형"으로 비례한다고 보았다[추정] - DataValue AttackSpeedPerMissingHPPerc 0.009는 어느 계산식도 읽지 않는다.
+    },
+    Q: {
+      name: '역류', cooldown: 9, mana: [50, 55, 60, 65, 70],
+      range: 1000, minRange: 425, width: 90, missileSpeed: 1600, castTimeSec: 0.25, // 커서가 425보다 가까워도 425까지 날아간다(MinimumRange)
+      damageByLevel: [70, 120, 170, 220, 270], bonusAdRatio: 1.0, damageType: 'PHYSICAL', // TotalDamage = BaseDamage + 추가 공격력 100%
+      slowPercentByLevel: [30, 35, 40, 45, 50], slowMinSec: 1, slowMaxSec: 3, slowMinDist: 400, slowMaxDist: 800, // 날아간 거리 400→1초, 800→3초
+      shredPercent: 20, shredSec: 4, // 맞은 적 챔피언 방어력 20% 감소 4초
+      pickupCooldownSec: 2.5, // 도끼를 주우면 재사용 대기시간이 "던진 뒤 2.5초"로 줄어든다(이미 지났으면 바로)
+      pickupRadius: 220, // [추정] 줍는 거리 - 게임 데이터 castRadius 220을 썼다(원작 값 미확인)
+      // 도끼는 Q 재사용 대기시간이 끝날 때까지 땅에 남는다(위키 검색 요약)
+    },
+    W: {
+      name: '버티기', cooldown: [16, 15, 14, 13, 12], mana: 50, durationSec: 5,
+      attackSpeedPercentByLevel: [40, 50, 60, 70, 80],
+      shieldByLevel: [10, 40, 70, 100, 130], shieldMissingHpRatio: 0.175, shieldSec: 2.5, shieldMaxThreshold: 0.3, // 잃은 체력의 17.5%(체력 30% 이하면 최대 - 잃은 체력 70%로 계산)
+      // 평타 초기화(게임 데이터 Trait_AttackReset). 시전 시간 없이 바로 쓴다(블리츠크랭크 W와 같은 처리)
+    },
+    E: {
+      name: '무모한 강타', cooldown: [11, 10, 9, 8, 7], mana: 0, range: 325,
+      castTimeSec: 0.25, castTimeMinSec: 0.175, castTimeAsCap: 1.25, // 추가 공격 속도 125%까지 시전 시간이 0.175초로 줄어든다(선형으로 보았다[추정])
+      damageByLevel: [70, 115, 160, 205, 250], adRatio: 0.5, damageType: 'TRUE', // TotalDamage = BaseDamage + 총 공격력 50%
+      healthCostPercent: 0.4, // 체력 소모 = 피해량의 40%, 대상을 처치하면 돌려받는다
+      attackRefreshSec: 1, monsterRefreshSec: 2, // 기본 공격 시 재사용 대기시간 1초(몬스터 2초) 감소
+    },
+    R: {
+      name: '라그나로크', cooldown: [100, 90, 80], mana: 100, castTimeSec: 0,
+      passiveResistByLevel: [10, 15, 20], // 기본 지속 효과: 방어력·마법 저항력
+      durationSec: 3, extendSec: 2.5, // 평타·무모한 강타로 챔피언을 맞히면 2.5초 연장
+      flatAdByLevel: [10, 20, 30], totalAdRatio: 0.25, // 활성 중 공격력 = 10/20/30 + 총 공격력 25%
+      hasteSec: 1, hastePercentByLevel: [20, 45, 70], // 처음 1초 동안 적 챔피언 쪽으로 이동할 때 이동 속도
+      // 시전 시 이동 불가·방해 효과(기절·속박·침묵·매혹·공포·도발·공중에 뜸·제압)를 지우고 지속 동안 면역. 둔화는 막지 않는다[추정 - 설명의 분류를 따름].
+    },
+  },
   leesin: {
     displayName: '리 신',
     stats: {

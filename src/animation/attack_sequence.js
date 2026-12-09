@@ -63,6 +63,7 @@ const ATTACK_SEQUENCE_OVERRIDES = {
   aatrox: ['attack1', 'attack2', 'attack3'], // 107차: 실제 GLB 평타 3개(+Crit)
   ornn: ['attack1', 'attack2', 'attack3'], // 126차: 실제 GLB 평타 3개(+Crit)
   blitzcrank: ['attack1', 'attack2'], // 175차: 게임 데이터 평타 2개(각 50%)+Crit
+  olaf: ['attack1', 'attack2', 'attack3'], // 185차: 게임 데이터 평타 3개(Attack1·2·3)+Crit
   lissandra: ['attack1', 'attack2'], // 181차: 게임 데이터 평타 2개(각 50%)+Crit
 };
 // 시퀀스 배열에서의 위치를 챔피언 고유의 "손/방향" 의미로 변환한다.
@@ -140,6 +141,7 @@ const SKILL_HITBOX_SHAPE = {
   gwen: { R: { type: 'line', widthField: 'width' } }, // 107차
   aatrox: { W: { type: 'line', widthField: 'width' } }, // 107차
   blitzcrank: { Q: { type: 'line', widthField: 'width' } }, // 175차
+  olaf: { Q: { type: 'line', widthField: 'width' } }, // 185차
   lissandra: { Q: { type: 'line', widthField: 'width' }, E: { type: 'line', widthField: 'width' } }, // 181차
   ornn: { Q: { type: 'line', widthField: 'width' }, W: { type: 'line', widthField: 'width' }, E: { type: 'line', widthField: 'dashWidth' } }, // 126차
 };

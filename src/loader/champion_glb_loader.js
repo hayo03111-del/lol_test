@@ -474,7 +474,8 @@ const CHAMPION_MODEL_LIBRARY = [
   ['gwen', '그웬'], ['aatrox', '아트록스'], // 107차
   ['ornn', '오른'], // 126차
   ['blitzcrank', '블리츠크랭크'], // 175차
-  ['lissandra', '리산드라'], // 181차
+  ['lissandra', '리산드라'],
+  ['olaf', '올라프'], // 185차 // 181차
 ];
 const CHAMPION_MODEL_DIR = 'assets/champions/';
 function loadChampionFromLibrary(id) {

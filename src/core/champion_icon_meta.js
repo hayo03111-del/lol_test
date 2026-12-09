@@ -291,5 +291,16 @@ const CHAMPION_ICON_META = {
    "R": "얼음 무덤"
   },
   "iconVariants": []
+ },
+ "olaf": {
+  "passiveName": "광전사의 분노",
+  "passiveDesc": "올라프가 잃은 체력에 비례해 공격 속도와 생명력 흡수를 얻습니다.",
+  "spellNames": {
+   "Q": "역류",
+   "W": "버티기",
+   "E": "무모한 강타",
+   "R": "라그나로크"
+  },
+  "iconVariants": []
  }
 };

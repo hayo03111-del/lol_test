@@ -84,6 +84,10 @@ const SKILL_TIMING_DATABASE = {
   lux: {
     R: { eventTime: 1, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
   },
+  // 185차: 올라프 GLB에도 Channel 클립이 있지만 R(라그나로크)은 즉시 시전(실제 시전은 olaf.js).
+  olaf: {
+    R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: false, lockAbility: false },
+  },
   // 181차: 리산드라 GLB에도 Channel 클립이 있지만 R(얼음 무덤)은 채널형이 아니다(실제 시전은 lissandra.js).
   lissandra: {
     R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -158,7 +162,8 @@ const CHAMPION_ALIASES = {
   'aatrox':'aatrox', '아트록스':'aatrox', 'ornn':'ornn', '오른':'ornn', // 126차
  
   'blitzcrank':'blitzcrank', '블리츠크랭크':'blitzcrank',
-  'lissandra':'lissandra', '리산드라':'lissandra', // 181차
+  'lissandra':'lissandra', '리산드라':'lissandra',
+  'olaf':'olaf', '올라프':'olaf', // 185차 // 181차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',

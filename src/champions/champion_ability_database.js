@@ -320,6 +320,16 @@ const championAbilityDatabase = {
   },
   // 181차: 리산드라.glb(43클립, 사용자 제공). 게임 데이터: Q Spell1, W Spell2(=Spell2_BASE + Spell2_ICE, GLB 이름 Lissandra_Spell2.anm),
   // E Spell3(재사용 순간이동 Spell3_Port), R 적에게 Spell4·자신에게 Spell4_Self. 대기·달리기는 Idle1_Base·Run_Base.
+  // 185차: olaf.glb(19클립, 사용자 제공). 게임 데이터: Q Spell1, W Spell2(게임 데이터 이름은 Spell4지만 GLB에선 Spell2가 W 동작), E Spell3, R Spell4.
+  olaf: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run'],
+    attackAnimationNames: ['Attack1', 'Attack2', 'Attack3'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+    R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
+  },
   lissandra: {
     idleAnimationNames: ['Idle1_Base'],
     moveAnimationNames: ['Run_Base'],
