@@ -449,6 +449,7 @@ function loadFromArrayBuffer(buffer, fileName) {
 function loadChampionFile(file) {
   if (!file) return;
   glbErrMsgEl.textContent = '';
+  loadingChampId = null; const lt = document.getElementById('loadingTitle'); if (lt) lt.textContent = '모델 분석 중...';
   loadingEl.classList.add('show');
   const reader = new FileReader();
   reader.onload = (ev) => loadFromArrayBuffer(ev.target.result, file.name);
@@ -483,9 +484,9 @@ function loadChampionFromLibrary(id) {
     glbEntryEl.classList.add('show');
     return;
   }
+  setLoadingChampion(id, (CHAMPION_MODEL_LIBRARY.find(([k]) => k === id) || [])[1]); // 180차: 진행 막대
   loadingEl.classList.add('show');
-  fetch(CHAMPION_MODEL_DIR + id + '.glb')
-    .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); })
+  championGlbFetch(id) // 180차: 로비에서 미리 받은 것·봇이 받은 것을 같이 쓴다
     .then((buf) => loadFromArrayBuffer(buf, id + '.glb'))
     .catch((err) => { loadingEl.classList.remove('show'); glbErrMsgEl.textContent = `${id} 모델을 불러오지 못했어요 (${err.message || err})`; glbEntryEl.classList.add('show'); });
 }
@@ -1364,10 +1365,12 @@ const BUNDLED_BUILDING_GLBS = {
 function loadBundledBuildingAssets() {
   return Promise.all(Object.entries(BUNDLED_BUILDING_GLBS).map(([key, url]) => new Promise((resolve) => {
     if (minionBuildingAssets[key]) { resolve(); return; } // 직접 올린 파일이 이미 있으면 그쪽을 쓴다
-    new GLTFLoader().load(url, (gltf) => {
+    const fail = (err) => { console.warn(`[MODEL LOAD ERROR] ${url}:`, err && err.message ? err.message : err); resolve(); };
+    // 180차: 받은 양을 세며 받는다(로딩 화면 진행률)
+    fetchWithProgress(url, 'world:' + key, 'world').then((buf) => new GLTFLoader().parse(buf, '', (gltf) => {
       minionBuildingAssets[key] = { gltf, clipNames: new Set(gltf.animations.map((a) => a.name)), slot: { key } };
       renderMinionAssetStatus(); resolve();
-    }, undefined, (err) => { console.warn(`[MODEL LOAD ERROR] ${url}:`, err && err.message ? err.message : err); resolve(); });
+    }, fail)).catch(fail);
   })));
 }
 const embeddedBuildingAssetsReady = Promise.race([

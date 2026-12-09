@@ -220,7 +220,8 @@ function createHowlingAbyssMap(scene) {
       material.map = t; if (!material.vertexColors) material.color.setHex(0xffffff); material.needsUpdate = true;
       material.userData.textureSource = t.image && t.image.src;
     };
-    loader.load(HA_TEX_LOCAL + name, apply, undefined, () => loader.load(HA_TEX_REMOTE + name, apply, undefined, () => {}));
+    // 180차: 저장소 사본은 WebP(PNG 5.9MB → 0.9MB, tools/fetch_ha_textures.py)
+    loader.load(HA_TEX_LOCAL + name.replace(/\.png$/, '.webp'), apply, undefined, () => loader.load(HA_TEX_REMOTE + name, apply, undefined, () => {}));
   }
   const pillarMat = std({ map: wallTex, color: 0xb0bdc6, roughness: .85 });
   const cliffMat = std({ map: rockTex, color: 0xa8b8c4, flatShading: true });
