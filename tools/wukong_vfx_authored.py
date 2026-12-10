@@ -72,7 +72,7 @@ FROM_SKIN5 = {
     'MonkeyKing_Base_BA_tar_02': 'MonkeyKing_Base_BA_tar_01',
     'MonkeyKing_Skin05_BA_tar_crit_01': 'MonkeyKing_Base_BA_tar_crit_01',
     'MonkeyKing_Skin05_E_Mis_self_01': 'MonkeyKing_Base_E_Mis_self_01',
-    'MonkeyKing_Skin05_E_tar_01': 'MonkeyKing_Base_E_tar_01',
+    # 187차: E 적중은 스킨 5번 정의(주황 섬광·바닥 그림자 판)가 기본 스킨 영상(붉은 빛)과 달라 직접 쓴다(hand의 E_tar_01)
     'MonkeyKing_Skin05_Q_Buf_A': 'MonkeyKing_Base_Q_Buf_A',
     'MonkeyKing_Skin05_Q_Buf_B': 'MonkeyKing_Base_Q_Buf_B',
     'MonkeyKing_Skin05_R_Cas_01': 'MonkeyKing_Base_R_Cas_01',
@@ -98,6 +98,30 @@ RECOLOR = {
     # R: 바깥 테두리 금빛, 안쪽 붉은 갈색 흐림(공식 R1 영상)
     ('MonkeyKing_Base_R_Cas_01', 'borderspinadd1'): [0.8, 0.18, 0.08, 0.45],
 }
+# 수명 동안의 색(Color)을 흰색으로, 불투명도는 배로(최대 1), 크기는 배율로: (정의, 에미터) → (불투명도 배율, 크기 배율)
+# E 근두운의 구름 연기: 스킨 5번은 옅은 푸른 연기(최대 0.42) - 공식 E1 영상의 기본 스킨은 크고 진한 흰 구름
+WHITEN = {
+    ('MonkeyKing_Base_E_Mis_self_01', 'smoke2'): (2.0, 1.3),
+}
+
+
+def _whiten(e, alpha_mul, size_mul):
+    c = e.get('Color')
+    if c:
+        def fix(v):
+            return [1.0, 1.0, 1.0, min(1.0, v[3] * alpha_mul)]
+        if 'constantValue' in c:
+            c['constantValue'] = fix(c['constantValue'])
+        d = c.get('dynamics')
+        if d and d.get('values'):
+            d['values'] = [fix(v) for v in d['values']]
+    b = e.get('birthScale0')
+    if b and size_mul != 1.0:
+        if 'constantValue' in b:
+            b['constantValue'] = [x * size_mul for x in b['constantValue']]
+        d = b.get('dynamics')
+        if d and d.get('values'):
+            d['values'] = [[x * size_mul for x in v] for v in d['values']]
 
 
 def _lower_base(path):
@@ -141,6 +165,9 @@ def from_skin5(skin5):
             rc = RECOLOR.get((name, e.get('emitterName')))
             if rc:
                 e['birthColor'] = {'constantValue': rc, '__type': 'ValueColor'}
+            wh = WHITEN.get((name, e.get('emitterName')))
+            if wh:
+                _whiten(e, *wh)
             ems.append(e)
         s['complexEmitterDefinitionData'] = ems
         s.pop('simpleEmitterDefinitionData', None)
@@ -188,10 +215,18 @@ def hand():
     ])
     # Q 적중(공식 Q1 영상 4.3초): 대상 몸에 큰 금빛·주황 폭발과 불티
     add('MonkeyKing_Base_Q_tar_01', [
-        em('Nova', 'MonkeyKing_Blast_Nova_23', life=0.3, size=[110, 110, 110], pos=[0, 90, 0], scale=[(0, [0.5] * 3), (1, [1.3] * 3)], color=flash(GOLD_W)),
-        em('Burst', 'Wukong_Base_R_Suck_flash', life=0.25, size=[90, 90, 90], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(ORANGE)),
-        em('Glow', 'Wukong_Base_Glow', life=0.35, size=[130, 130, 130], pos=[0, 90, 0], color=flash(ORANGE, 0.7)),
-        sparks('Sparks', GOLD, 12, 420, 30, pos=[0, 90, 0]),
+        # 187차: 공식 Q1 영상 6.3초 - 채운 섬광이 아니라 대상을 감싸는 붉은·주황 고리(속이 비었다)와 불티. 예전 채운 원판(Glow·Nova)은 뺐다.
+        em('Swirl', 'Wukong_Base_Swirl', life=0.45, size=[85, 85, 85], pos=[0, 80, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], spin=[540, 0, 0],
+           scale=[(0, [0.7] * 3), (1, [1.15] * 3)], color=COL([(0, ORANGE + [0]), (0.08, ORANGE + [1]), (0.5, RED + [0.85]), (1, RED + [0])])),
+        em('Burst', 'Wukong_Base_R_Suck_flash', life=0.18, size=[45, 45, 45], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(ORANGE, 0.6)),
+        sparks('Sparks', GOLD, 10, 380, 24, pos=[0, 90, 0]),
+    ])
+    # E 적중(공식 E1 영상 2.2초·5.3초·6.6초): 대상 몸에 붉은 빛 덩어리와 작은 불티 - 바닥 판·주황 별빛은 없다
+    add('MonkeyKing_Base_E_tar_01', [
+        em('RedGlow', 'Wukong_Base_Glow', life=0.4, size=[75, 75, 75], pos=[0, 90, 0], scale=[(0, [0.8] * 3), (1, [1.2] * 3)],
+           color=COL([(0, RED + [0]), (0.1, RED + [1]), (0.6, RED + [0.7]), (1, RED + [0])])),
+        em('Core', 'MonkeyKing_Base_E_Impact_Flash', life=0.2, size=[45, 45, 45], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash([1.0, 0.45, 0.35], 0.8)),
+        sparks('Sparks', ORANGE, 8, 300, 20, pos=[0, 90, 0]),
     ])
     # Q 방어력 감소(공식 Q1 영상 4.3~7초): 대상 발밑에 붉은 고리(MonkeyKing_ArmorDebuff), 머리 위에 금 간 방패(원작 텍스처 공용 Jarvan 방패)
     add('MonkeyKing_Base_Q_Tar_debuff_01', [

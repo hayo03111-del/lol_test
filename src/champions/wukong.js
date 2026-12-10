@@ -545,6 +545,11 @@ CharacterController.prototype._wukongStartSpin = function(castNo) {
   applyStatus(this, { id: 'wukongR_ghost', type: 'GHOST', duration: r.spinSec, value: 1, source: this }); // 유체화(위키)
   this.setSubState('R', r.spinSec);
   if (!_wkFx(this, 'R_Cas_01', 'unit', { key: 'rSpin' })) { if (!s.ring) s.ring = _wukongMakeSpinRing(r.radius); }
+  // 평타 도중(선딜·후딜)이나 회전 마무리 동작 중에 쓰면 그 동작을 끊고 바로 돈다(회전 중엔 평타를 못 한다)
+  if (this.currentActionKey && /^(attack|crit|wukongRLeave)/.test(this.currentActionKey) && !this._dashState) {
+    this._clearActionTimers(); this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
+    if (typeof this._resumeAfterAction === 'function') this._resumeAfterAction();
+  }
   // 동작: 여의봉 회전(Spell4)을 반복 - 서 있든 걷든(ability DB의 R substateLocomotion)
   if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell4'], { loop: THREE.LoopRepeat, fade: 0.06 });
   // 분신도 따라 돈다(같은 사용 - 공중에 뜸 공유)
