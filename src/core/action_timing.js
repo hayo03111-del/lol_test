@@ -172,6 +172,11 @@ function buildActionData(resolver, abilityResolver) {
     const timing = deriveActionTiming(clip, { fireRatio: 0.5 });
     data.crit = { clips: critNames, timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
   }
+  // 187차: 오공 치명타 평타는 Spell3(게임 데이터 MonkeyKingCritAttack의 애니메이션). 이름이 Crit인 클립은 Q(파쇄격) 강화 평타다.
+  if (abilityResolver.championId === 'wukong' && resolver.clipByName('Spell3')) {
+    const timing = deriveActionTiming(resolver.clipByName('Spell3'), { fireRatio: 0.5 });
+    data.crit = { clips: ['Spell3'], timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
+  }
 
   // 패시브(2연속 공격) 4타 전용 클립 - 'passive' 역할이 비어 있으면(대부분의
   // 챔피언) clips:[]로 남고, _masteryiArmPassiveAttack()이 이를 확인해

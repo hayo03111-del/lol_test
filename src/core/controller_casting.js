@@ -455,7 +455,8 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
       return;
     }
     // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
-    if (this.championId === 'wukong' && (slot === 'Q' || slot === 'R')) {
+    // 187차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
+    if (this.championId === 'wukong' && (slot === 'Q' || slot === 'R' || this.currentActionKey === 'wukongW')) {
       this._dispatchCast(slot, mouseWorldPoint, false);
       return;
     }

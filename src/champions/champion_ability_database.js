@@ -339,15 +339,17 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
     R: { animationNames: ['Spell4', 'Spell4_Self'], animationPatterns: [/^spell4/i] },
   },
-  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 클립 이름(Spell1~4)만으로는 스킬을 알 수 없어 동작을 그려 보고 골랐다[추정]:
-  // Q 강화 평타 Spell1(여의봉 찌르기), W Spell2(제자리 회전), E Spell3(여의봉을 짚고 뛰어오름), R Spell4(여의봉을 옆으로 뻗고 도는 0.3초 반복).
+  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 187차: 게임 데이터(monkeyking.bin 스킬별 mAnimationName)로 확인해 고쳤다 -
+  // Q 강화 평타 Crit(MonkeyKingQAttack), W Crit(MonkeyKingDecoy), 치명타 평타 Spell3(MonkeyKingCritAttack - action_timing.js),
+  // R 끝 Spell2(SpinToWinLeave). R 시전(SpinToWin)도 데이터상 Spell3이지만 시전 시간이 없는 2초 회전이라, 반복 클립(mFlags 2) 중 회전 동작인 Spell4를 반복한다.
+  // E(근두운)는 데이터에 동작 이름이 없다 - 반복 클립 Spell1(구름을 탄 듯한 앞으로 숙인 자세)을 돌진 동안 쓴다[추정].
   wukong: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],
     attackAnimationNames: ['Attack1', 'Attack2'],
-    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i], empoweredAttackClips: ['Spell1'] },
-    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
-    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+    Q: { animationNames: ['Crit'], animationPatterns: [/^crit$/i], empoweredAttackClips: ['Crit'] },
+    W: { animationNames: ['Crit'], animationPatterns: [/^crit$/i] },
+    E: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
     R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i], substateLocomotion: { moveClips: ['Spell4'], idleClips: ['Spell4'] } },
   },
   rammus: {

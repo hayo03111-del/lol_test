@@ -1,4 +1,6 @@
 // 186차 오공(wukong.js) 테스트: 수치, 패시브 중첩·방어력, Q 강화 평타, W 돌진·투명·분신, E 돌진·분신 추가 대상, R 회전·두 번째 사용.
+// 187차: 중첩 1초씩 감소, 분신 유닛(적이 대상으로 잡음·체력·포탑 즉사·처치 보상·대상 고르기), 투명은 평타 적중에서 깨짐,
+//        R 다시 눌러 끝내기·0.3초 잠금·다른 스킬로 끊김·W로 분신에게 넘기기·공중에 뜸 공유·피해마다 중첩.
 // 하네스는 round112_values_test.js와 같다(실제 소스를 VM에 로드).
 // combat_core_bugfix_test.js / nautilus_test.js와 같은 방식으로 실제 소스를 VM에
 // 로드하고, 무거운 생성자 대신 Object.create(CharacterController.prototype)로 뼈대만
@@ -116,6 +118,8 @@ this.leesinOmnivampOnDamage = leesinOmnivampOnDamage;
 this.getShieldById = getShieldById; this.addShield = addShield; this.tickShields = tickShields;
 this.skillAimSpecStub = null;
 this.unitIsInvisible = unitIsInvisible;
+this.wukongCloneUnits = wukongCloneUnits;
+this.getAllEnemyUnits = getAllEnemyUnits;
 
 `, context);
 
@@ -176,7 +180,7 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
 
 
 context._wukongMakeSpinRing = () => fakeObj();
-const WK = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Attack1', 'Attack2', 'Idle1', 'Run'];
+const WK = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Crit', 'Attack1', 'Attack2', 'Idle1', 'Run'];
 // 데이터
 {
   const d = CHAMPION_DATA.wukong;
@@ -192,8 +196,12 @@ const WK = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Attack1', 'Attack2', 'Idle1
   const e = makeEnemy(0, L(100));
   for (let i = 0; i < 7; i++) c._wukongOnHitEnemy(e);
   assert(c._wukong.stacks === 5 && near(c._wukongPassiveArmor(), 60), '패시브 최대 5중첩 = 6배');
-  step(c, 5.1);
-  assert(c._wukong.stacks === 0 && near(c._wukongPassiveArmor(), 10), '5초 뒤 중첩 만료');
+  step(c, 5.05);
+  assert(c._wukong.stacks === 4, '5초 뒤 1중첩 감소(FallOffRate 1)');
+  step(c, 1);
+  assert(c._wukong.stacks === 3, '그 뒤 1초마다 1중첩씩');
+  step(c, 3.1);
+  assert(c._wukong.stacks === 0 && near(c._wukongPassiveArmor(), 10), '모두 사라지면 기본 방어력');
   c.hp = 1000; step(c, 5);
   assert(near(c.hp, 1000 + 2000 * 0.0035, 0.05), '5초마다 최대 체력 0.35% 회복');
 }
@@ -203,7 +211,7 @@ const WK = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Attack1', 'Attack2', 'Idle1
   const e = makeEnemy(0, L(100)); setEnemies(e);
   c._wukongCastQ(null);
   assert(c.mp === 1000 - 20 && c._wukongQArmed() && c._wukongRangeBonusLol() === 135, 'Q: 마나 20, 강화 6초, 사거리 +135');
-  assert(c.attackOverrides.some((o) => o.id === 'wukongQ'), 'Q: Spell1 평타 대체');
+  assert(c.attackOverrides.some((o) => o.id === 'wukongQ' && o.clips.join() === 'Crit'), 'Q: Crit(게임 데이터 MonkeyKingQAttack) 평타 대체');
   const dmg = taken(e, () => c._wukongOnBasicAttackHit(e, 'wukongQ'));
   assert(near(dmg, 20 + 0.5 * 40), 'Q: 추가 물리 피해 20 + 추가 공격력 50%');
   assert(hasType(e, 'ARMOR_SHRED') && near(slowOf(e, 'wukongQ_shred'), 0.10), 'Q: 방어력 10% 감소');
@@ -211,28 +219,102 @@ const WK = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Attack1', 'Attack2', 'Idle1
   c.cooldowns.Q = 5; c._wukongOnBasicAttackHit(e, null);
   assert(near(c.cooldowns.Q, 4.5), '평타 적중마다 Q 재사용 대기시간 0.5초 감소');
 }
-// W: 돌진(최대 300)·투명 1초·분신 4초, 분신이 최근 맞힌 적을 친다
+// 분신 몸·보상은 화면·보상 시스템 없이 흉내 낸다
+CharacterController.prototype._wukongCloneBody = function(pos) {
+  const o = { position: new Vector3(pos.x, 0, pos.z), quaternion: { setFromUnitVectors() {}, copy() {} }, userData: { wkModel: null }, traverse() {}, add() {} };
+  o.parent = { remove(x) { if (x.parent === this) x.parent = null; } };
+  return o;
+};
+const rewards = [];
+stubs.grantGold = (c, n) => { rewards.push(['gold', c, n]); return n; };
+stubs.gainExperience = (c, n) => rewards.push(['exp', c, n]);
+stubs.rewardGameActive = () => true;
+const cloneOf = (c) => c._wukong.clone && c._wukong.clone.unit;
+// W: 돌진(최대 300)·투명 1초·분신 4초
 {
   const c = makeChamp('wukong', WK);
-  const e = makeEnemy(0, L(150)); setEnemies(e);
+  setEnemies();
   c._wukongCastW(new Vector3(L(1000), 0, 0));
   const ds = c._dashState;
   assert(ds && near(ds.to.x, L(300), 1e-6), 'W: 커서 쪽으로 최대 300 돌진');
-  assert(context.unitIsInvisible(c) && c._wukong.clone, 'W: 투명 + 분신');
-  c._wukong.recent.set(e, now);
-  const h0 = e.hp; step(c, 1.5);
+  assert(context.unitIsInvisible(c) && cloneOf(c), 'W: 투명 + 분신 유닛');
+  assert(c.phaseCancelable === true, 'W: 돌진 중에도 다른 스킬을 쓸 수 있다');
+  step(c, 1.1);
   assert(!context.unitIsInvisible(c), 'W: 투명 1초');
-  assert(h0 - e.hp > 0 && near((h0 - e.hp) % (100 * 0.35), 0, 1e-6), 'W: 분신 평타는 공격력 35%');
   step(c, 3);
-  assert(!c._wukong.clone, 'W: 분신 4초 뒤 사라짐');
+  assert(!c._wukong.clone && context.wukongCloneUnits.length === 0, 'W: 분신 4초 뒤 사라짐(목록에서도)');
   c.cooldowns.W = 0; c.root.position.set(0, 0, 0); c._wukongCastW(new Vector3(L(10), 0, 0));
   assert(near(c._dashState.to.x, L(100), 1e-6), 'W: 최소 100은 간다');
+  c._wukongRemoveClone();
 }
-// W 투명은 평타로 깨진다
+// 분신 유닛: 적의 대상 목록에 들어가고, 체력은 오공의 현재 체력, 방어력은 오공 값
+{
+  const c = makeChamp('wukong', WK); c.hp = 1234; c.stats.armor = 77;
+  setEnemies();
+  c._wukongCastW(new Vector3(L(200), 0, 0));
+  const u = cloneOf(c);
+  assert(u.hp === 1234 && u.maxHp === 2000 && u.isChampion && u.team === 'BLUE', '분신: 체력 = 오공의 현재 체력, 대상 지정상 챔피언');
+  step(c, 0.05);
+  assert(u.armor === 77, '분신: 방어력 = 오공 방어력');
+  const foe = makeEnemy(L(100), 0); foe.championId = 'garen';
+  setController(foe);
+  assert(context.getAllEnemyUnits().includes(u), '분신: 적 팀의 대상 목록에 들어간다(때릴 수 있다)');
+  setController(c);
+  assert(!context.getAllEnemyUnits().includes(u), '분신: 아군은 대상으로 못 잡는다');
+  // 챔피언에게 맞으면 체력이 깎이고, 처치하면 골드 25·경험치 44
+  context.applyDamage(u, { rawDamage: 200, damageType: 'TRUE', source: foe });
+  assert(near(u.hp, 1034), '분신: 피해를 받는다');
+  rewards.length = 0;
+  context.applyDamage(u, { rawDamage: 5000, damageType: 'TRUE', source: foe });
+  assert(!c._wukong.clone && rewards.some((r) => r[0] === 'gold' && r[1] === foe && r[2] === 25) && rewards.some((r) => r[0] === 'exp' && r[2] === 44), '분신 처치: 골드 25·경험치 44');
+}
+// 분신: 포탑 피해에 바로 죽는다
+{
+  const c = makeChamp('wukong', WK); setEnemies();
+  c._wukongCastW(new Vector3(L(200), 0, 0));
+  const u = cloneOf(c);
+  context.applyDamage(u, { rawDamage: 1, damageType: 'TRUE', source: { isTurret: true, team: 'RED' }, canDamageStructures: true });
+  assert(u.hp === 0 && !c._wukong.clone, '분신: 포탑 피해 1로도 즉사');
+}
+// 분신 평타 대상: 오공이 평타하는 대상 → 오공이 마지막으로 피해를 준 적 → 가까운 적
 {
   const c = makeChamp('wukong', WK);
+  const near1 = makeEnemy(L(100), 0), b = makeEnemy(0, L(200)), last = makeEnemy(-L(150), 0);
+  setEnemies(near1, b, last);
+  c._wukongCastW(new Vector3(L(500), 0, L(2000)));
+  const cl = c._wukong.clone;
+  assert(c._wukongClonePickTarget(cl) === near1, '분신: 아무 정보 없으면 사거리 안 가장 가까운 적');
+  c._wukong.lastHit = last;
+  assert(c._wukongClonePickTarget(cl) === last, '분신: 오공이 마지막으로 피해를 준 적 우선');
+  c.currentTarget = b; c.state = STATE.ATTACK;
+  assert(c._wukongClonePickTarget(cl) === b, '분신: 오공이 평타하는 대상 최우선');
+  c.currentTarget = null; c.state = 'IDLE'; c._wukong.lastHit = null;
+  const h0 = near1.hp; step(c, 1.5);
+  assert(h0 - near1.hp > 0 && near((h0 - near1.hp) % (100 * 0.35), 0, 1e-6), '분신 평타: 공격력 35%');
+  const far = makeEnemy(L(500), 0); setEnemies(far);
+  assert(c._wukongClonePickTarget(cl) === null, '분신: 사거리(275) 밖은 안 친다');
+  c._wukongRemoveClone();
+}
+// Q: 분신의 다음 평타 강화 + 평타 타이머 초기화
+{
+  const c = makeChamp('wukong', WK); setEnemies();
   c._wukongCastW(new Vector3(L(200), 0, 0));
-  assert(c._wukongBeforeAttack() && !context.unitIsInvisible(c), '평타 시작이 투명을 깬다');
+  const cl = c._wukong.clone; cl.nextAttackAt = now + 5000;
+  c._wukongCastQ(null);
+  assert(cl.qArmed && cl.nextAttackAt <= now, 'Q: 분신 강화 + 평타 타이머 초기화');
+  c._wukongRemoveClone();
+}
+// 투명: 평타 시작이 아니라 선딜이 끝나 맞는 순간 깨진다. E로는 안 깨진다.
+{
+  const c = makeChamp('wukong', WK);
+  const t = makeEnemy(0, L(300)); setEnemies(t);
+  c._wukongCastW(new Vector3(L(200), 0, 0)); c._dashState = null; c.currentActionKey = null;
+  assert(c._wukongBeforeAttack() && context.unitIsInvisible(c), '평타 시작으로는 투명이 안 깨진다');
+  c.currentTarget = t; c.root.position.set(0, 0, 0); c._wukongCastE(null);
+  assert(c._dashState && context.unitIsInvisible(c), 'E로는 투명이 안 깨진다');
+  c._wukongOnBasicAttackHit(t, null);
+  assert(!context.unitIsInvisible(c), '평타가 맞는 순간 투명이 깨진다');
+  c._wukongRemoveClone();
 }
 // E: 대상 + 주변 2명(분신), 마법 피해, 공격 속도
 {
@@ -243,6 +325,7 @@ const WK = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Attack1', 'Attack2', 'Idle1
   c.currentTarget = t;
   c._wukongCastE(null);
   assert(c._dashState && c._dashState.follow && c._dashState.follow.target === t, 'E: 대상에게 따라가는 돌진');
+  assert(c.played.includes('Spell1'), 'E: 돌진 동작 Spell1');
   assert(c._wukong.ghosts.length === 2 && c._wukong.ghosts.every((g) => g.target === a || g.target === b), 'E: 주변 챔피언 2명에게 분신');
   const h = [t.hp, a.hp, b.hp];
   c.root.position.set(0, 0, L(500) - L(75)); c._dashState.onArrive();
@@ -259,39 +342,68 @@ const WK = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Attack1', 'Attack2', 'Idle1
   c._wukongCastE(null);
   assert(!c._dashState && c.mp === 1000, 'E: 650 밖이면 시전 안 함');
 }
-// R: 2초 회전, 0.25초마다 피해, 처음 맞으면 띄움, 두 번째 사용과 재사용 대기시간
+// R: 2초 회전, 0.25초마다 피해, 피해마다 패시브 중첩, 두 번째 사용과 재사용 대기시간
 {
   const c = makeChamp('wukong', WK);
   const e = makeEnemy(0, L(200)), out = makeEnemy(0, L(500)); setEnemies(e, out);
   c._wukongCastR(null);
   assert(c.mp === 900 && c.cooldowns.R === 0 && c._wukongSpinning(), 'R: 마나 100, 재사용 대기시간은 아직');
   assert(!c._wukongBeforeAttack(), 'R: 도는 동안 평타 없음');
-  const h0 = e.hp; step(c, 2.05);
+  assert(context.isGhosted(c), 'R: 도는 동안 유체화');
+  const h0 = e.hp; step(c, 0.55);
+  assert(c._wukong.stacks === 2, 'R: 피해 틱마다 패시브 1중첩');
+  step(c, 1.5);
   const per = (1.375 * 100 + 0.04 * 3000) * 0.25;
   assert(near(h0 - e.hp, per * 8, 1e-3), 'R: 8번 틱(초당 공격력 137.5% + 최대 체력 4%)');
   assert(out.hp === 3000, 'R: 반경 밖 안 맞음');
-  assert(!c._wukongSpinning(), 'R: 2초 뒤 끝');
+  assert(!c._wukongSpinning() && !context.isGhosted(c), 'R: 2초 뒤 끝(유체화도 끝)');
   c._wukongCastR(null);
-  assert(c.mp === 900 && c.cooldowns.R === 130 && c._wukongSpinning(), 'R: 두 번째는 비용 없음, 이제 재사용 대기시간 130');
+  assert(!c._wukongSpinning(), 'R: 끝나고 1초 안엔 두 번째 못 씀');
+  step(c, 1.05);
+  c._wukongCastR(null);
+  assert(c.mp === 900 && c.cooldowns.R === 0 && c._wukongSpinning(), 'R: 두 번째는 비용 없음(재사용 대기시간은 끝난 뒤)');
+  step(c, 2.1);
+  assert(c.cooldowns.R === 130, 'R: 두 번째 회전이 끝나면 재사용 대기시간 130');
 }
+// R: 0.5초 뒤 다시 누르면 끝난다(그 전엔 무시). 8초 안에 두 번째를 안 쓰면 재사용 대기시간
 {
   const c = makeChamp('wukong', WK); setEnemies();
-  c._wukongCastR(null); advance(500); c._wukongCastR(null);
-  assert(c.cooldowns.R === 0, 'R: 1초 안엔 두 번째 못 씀');
+  c._wukongCastR(null); step(c, 0.3); c._wukongCastR(null);
+  assert(c._wukongSpinning(), 'R: 0.5초 전엔 다시 눌러도 계속 돈다');
+  step(c, 0.3); c._wukongCastR(null);
+  assert(!c._wukongSpinning() && c.cooldowns.R === 0, 'R: 0.5초 뒤 다시 누르면 끝(재사용 대기시간은 아직)');
   step(c, 8);
-  assert(c.cooldowns.R > 0 && c._wukong.rRecastUntil === 0, 'R: 8초 지나면 재사용 대기시간 시작');
+  assert(c.cooldowns.R > 0 && c._wukong.rWindowUntil === 0, 'R: 8초 지나면 재사용 대기시간 시작');
 }
-// R 첫 피격 띄우기
+// R: 처음 0.3초는 다른 스킬 못 씀, 그 뒤 Q는 회전을 끊는다
+{
+  const c = makeChamp('wukong', WK); setEnemies();
+  c._wukongCastR(null); step(c, 0.1);
+  c._wukongCastQ(null);
+  assert(!c._wukongQArmed() && c._wukongSpinning(), 'R: 0.3초 안엔 Q 못 씀');
+  step(c, 0.3); c._wukongCastQ(null);
+  assert(c._wukongQArmed() && !c._wukongSpinning(), 'R: 0.3초 뒤 Q를 쓰면 회전이 끊긴다');
+}
+// R 중 W: 회전이 분신에게 넘어간다. 공중에 뜸은 같은 사용에서 오공·분신 통틀어 대상마다 한 번. 넘겨받은 분신 회전은 Q로 끊긴다.
 {
   const c = makeChamp('wukong', WK);
   const e = makeEnemy(0, L(200)); setEnemies(e);
   c._wukongCastR(null); step(c, 0.3);
   assert(hasType(e, 'KNOCKUP'), 'R: 처음 맞은 적 띄우기');
+  e.statusEffects.length = 0;
+  step(c, 0.1); c._wukongCastW(new Vector3(L(300), 0, 0));
+  const cl = c._wukong.clone;
+  assert(!c._wukongSpinning() && cl && cl.spin && cl.spin.transferred, 'R 중 W: 회전이 분신에게 넘어간다');
+  step(c, 0.6);
+  assert(!hasType(e, 'KNOCKUP'), 'R: 분신 회전은 이미 띄운 적을 다시 안 띄운다');
+  c._wukongCastQ(null);
+  assert(!cl.spin, '넘겨받은 분신 회전은 Q로 끊긴다');
+  c._wukongRemoveClone();
 }
 // 사망: 분신·회전 정리
 {
   const c = makeChamp('wukong', WK);
-  c._wukongCastW(new Vector3(L(200), 0, 0)); c._wukongCastR(null);
+  c._wukongCastW(new Vector3(L(200), 0, 0)); c._dashState = null; c.currentActionKey = null; c._wukongCastR(null);
   c._wukongOnDeath();
-  assert(!c._wukong.clone && !c._wukong.spin && !context.unitIsInvisible(c) && c.cooldowns.R > 0, '사망 시 정리');
+  assert(!c._wukong.clone && !c._wukong.spin && !context.unitIsInvisible(c) && c.cooldowns.R > 0 && context.wukongCloneUnits.length === 0, '사망 시 정리');
 }

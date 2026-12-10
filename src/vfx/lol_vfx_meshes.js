@@ -651,3 +651,14 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   // Q 부서지는 창(.skn이지만 꼭짓점 7천 개라 넣지 않았다): 원작처럼 Z축으로 길이 4.4·폭 0.6 → 배율 75면 길이 330(Q 창과 같은 텍스처)
   lissandraspearshatter: () => { const g = _lissCrystal([[-2.2, 0.05, 0.05], [-1.2, 0.3, 0.2], [1.2, 0.3, 0.2], [2.2, 0.05, 0.05]], 0.95, 0.15, 0.68, 0.93, true); g.pos = g.pos.map(([x, y, z]) => [x, z + 0.25, y]); return g; },
 });
+// 187차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  // 평타 휘두름(배율 1, 회전 Y 180, 발밑 기준): 앞 반원 띠. UV는 u 방향으로 흐른다(particleUVScrollRate -12 → -2.4) - 반경 40 → 220(평타 사거리 175 + 몸), 높이 90
+  wukong_base_ba_01_swipe: () => lolMeshBand(40, 220, 80, -80, 24, 90),
+  wukong_base_ba_02_swipe: () => lolMeshBand(40, 220, -80, 80, 24, 100),
+  wukong_base_ba_03_swipe: () => lolMeshBand(40, 200, 40, -140, 24, 60), // E 내려찍기(Spell3): 위에서 앞으로 - 낮게
+  // E 근두운 양옆 구름결(배율 (3, 15, 5), 회전 Y 90): 낮은 원뿔대 → 길이 약 150·폭 약 90·높이 60[추정]
+  wukong_base_nimbussides: () => lolMeshFrustum(22, 30, 4, 32),
+  // E 돌진 바람 나선(배율 (9, 9, -18)): Z축 나선 반지름 8 → 72, 길이 10 → 180(뒤로)
+  monkeyking_base_e_airhelix: () => _lissHelix(8, 10),
+});

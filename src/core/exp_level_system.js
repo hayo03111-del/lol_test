@@ -463,6 +463,7 @@ function getMinionEnemyChampions(minion) {
   let n = 0;
   for (let i = 0; i < out.length; i++) { const c = out[i]; if (c && c.team && c.team !== minion.team) out[n++] = c; }
   out.length = n;
+  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 187차: 오공 분신도 챔피언처럼 노린다
   return out;
 }
 function closestAcquirable(minion, candidates) {
@@ -483,7 +484,7 @@ function closestAcquirable(minion, candidates) {
 // 돌아간다(원작 추격 제한 - 예전엔 인식 범위 안에만 있으면 어디까지든 따라왔다).
 const MINION_CHASE_LEASH_LOL = 700;
 const MINION_LEASH_IGNORE_MS = 2000;
-function isChampionLike(u) { return !!(u && (u.isChampion || typeof u.championId === 'string')); }
+function isChampionLike(u) { return !!(u && (u.isChampion || u.isWukongClone || typeof u.championId === 'string')); }
 function minionTargetRank(minion, u, now) {
   if (!u) return 99;
   const cfh = minion._callForHelp;

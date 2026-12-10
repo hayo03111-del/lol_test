@@ -170,6 +170,7 @@ class VisionSystem {
     if (team === VISION_TEAM_BLUE && typeof placedAllies !== 'undefined') for (const a of placedAllies) if (a && a.hp > 0) out.push(a);
     if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.team === team && b.hp > 0) out.push(b); // 96차: 아군 봇
     if (typeof minions !== 'undefined') for (const m of minions) if (m && !m.isDead && m.team === team) out.push(m);
+    if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (u.team === team) out.push(u); // 187차: 오공 분신
     return out;
   }
 

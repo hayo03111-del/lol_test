@@ -43,7 +43,9 @@ function botCanSee(bot, unit) {
 }
 // 상대 팀 챔피언(살아 있고 대상 지정 가능, 봇 팀에게 보임) - 가까운 순.
 function botEnemyChampions(bot) {
-  return listChampionUnits()
+  // 187차: 오공 분신도 챔피언으로 본다(봇은 진짜와 분신을 가려내지 못한다 - 원작에서 사람이 속는 것과 같은 효과).
+  const clones = typeof liveWukongClones === 'function' ? liveWukongClones() : [];
+  return listChampionUnits().concat(clones)
     .filter((c) => c && c !== bot && c.team !== bot.team && isChampionAlive(c) && !c.isUntargetable && !(typeof gwenMistHides === 'function' && gwenMistHides(c, bot)) && botCanSee(bot, c)
       && (typeof canRealmInteract !== 'function' || canRealmInteract(bot, c)))
     .sort((a, b) => _botDist(bot, a) - _botDist(bot, b));

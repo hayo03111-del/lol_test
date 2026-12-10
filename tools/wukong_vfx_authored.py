@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""187차: 오공 이펙트 데이터(assets/lolvfx/data/monkeyking_skin0.json)를 만든다.
+
+기본 스킨(skin0.bin)에 들어 있는 원작 정의는 W 분신 재질(MonkeyKing_Base_W_copy_01) 하나뿐이다. 나머지 기본 스킨 정의는 여러 스킨 공용 bin
+(MonkeyKing_Multi_Skins_...)에 있는데 CommunityDragon에 올라와 있지 않다(최신·9.1~14.1 확인, 쉔·모데카이저와 같은 상황).
+대신 기본 스킨 텍스처(assets/characters/monkeyking/skins/base/particles, 89장)는 공개돼 있다.
+
+그래서 두 가지로 만든다.
+  1. 스킨 5번 정의(skin5.bin)를 바탕으로: 이 스킨의 평타 궤적·치명타 적중·E 근두운·E 적중·Q 강화·R 회전·W 분신 소멸 정의는
+     기본 스킨 텍스처(Wukong_Base_*)를 그대로 쓰는 에미터가 많다 - 기본 스킨 정의를 고쳐 만든 것으로 보인다[추정].
+     에미터 구조·크기·시간·회전은 그대로 두고, 스킨 전용 텍스처는 비슷한 기본 텍스처로 바꾸고(TEX_MAP), 바꿀 것이 없는 에미터는 뺀다.
+     색은 공식 스킬 영상(ability_0062_Q1·W1·E1·R1)의 기본 스킨에 맞춰 고친다(RECOLOR). 스킨 5번이 직접 만든 "MonkeyKing_Base_BA_tar_02"는 그대로 쓴다.
+  2. 스킨 5번에도 없는 것(Q 적중·방어력 감소 표시·Q 시전, W 시전 연기, R 적중·공중에 뜸, 대기 구름)은 기본 텍스처로 손으로 쓴다
+     (정의마다 handAuthored 표시 - tools/ezreal_vfx_authored.py의 형식 도우미를 쓴다).
+원작 메시(.scb)는 공개되지 않아 근사 모양을 src/vfx/lol_vfx_meshes.js(187차 절)에 둔다.
+
+사용법: python3 -I tools/wukong_vfx_authored.py skin0.bin.json animations_skin0.bin.json skin5.bin.json assets/lolvfx/data/monkeyking_skin0.json
+  입력: https://raw.communitydragon.org/latest/game/data/characters/monkeyking/skins/skin0.bin.json
+        https://raw.communitydragon.org/latest/game/data/characters/monkeyking/animations/skin0.bin.json
+        https://raw.communitydragon.org/latest/game/data/characters/monkeyking/skins/skin5.bin.json
+"""
+import copy
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ezreal_vfx_authored as ez  # noqa: E402
+
+BASE = 'ASSETS/Characters/MonkeyKing/Skins/Base/Particles/'
+ez.TEX = BASE
+F, V3, C3, COL, fade, flash = ez.F, ez.V3, ez.C3, ez.COL, ez.fade, ez.flash
+ROOT = 'Characters/MonkeyKing/Skins/Skin0/Particles/'
+
+# 공식 영상에서 뽑은 색(기본 오공: 금빛·주황 불꽃, 붉은 테두리, 흰 구름)
+GOLD = [1.0, 0.78, 0.3]
+GOLD_W = [1.0, 0.92, 0.65]
+ORANGE = [1.0, 0.5, 0.12]
+RED = [0.85, 0.12, 0.05]
+WHITE = [1.0, 1.0, 1.0]
+
+# 스킨 5번 텍스처 → 기본 텍스처(파일 이름만, 확장자 .tex). None이면 그 에미터를 뺀다.
+TEX_MAP = {
+    'monkeyking_skin05_smoke': 'MonkeyKing_Base_P_Smoke01',
+    'monkeyking_skin05_r_clouds': 'Wukong_Base_Clouds',
+    'monkeyking_skin05_r_clouds2': 'Wukong_Base_Clouds2',
+    'monkeyking_skin05_r_lens-rainbow': 'MonkeyKing_Flare-Rainbow_white_05',
+    'monkeyking_skin05_lens-rainbow': 'MonkeyKing_Flare-Rainbow_white_05',
+    'monkeyking_skin05_hit_flash2': 'MonkeyKing_Base_E_Impact_Flash',
+    'monkeyking_skin05_hit_flash_2x2': 'MonkeyKing_Base_E_Impact_Flash',
+    'monkeyking_skin05_hit_sparks': 'MonkeyKing_Skin05_Hit_Sparks',  # 기본 폴더에 같은 이름이 있다
+    'monkeyking_skin05_bigglow02': 'BigGlow02',
+    'monkeyking_skin05_nova': 'MonkeyKing_Blast_Nova_23',
+    'monkeyking_skin05_glow-soft': 'Wukong_Base_Glow',
+    'monkeyking_skin05_flame_sparks': 'MonkeyKing_Base_P_Sparks',
+    'monkeyking_skin05_i_flame': 'MonkeyKing_Flames02',
+    'monkeyking_skin05_q_staff_twirl': 'MonkeyKing_staff_twirl_04',
+    'monkeyking_skin05_white_fill': 'Wukong_Base_White',
+    'monkeyking_skin05_meshglow': 'Wukong_Base_Glow',
+    'monkeyking_skin05_r_wind': 'MonkeyKing_Base_E_Mis_self_01_Wind',
+    'wukong_skin05_gradient': 'MonkeyKing_color-rampdown',
+}
+# 스킨 5번 전용 메시는 모양을 알 수 없어(.scb 미공개, 기본 스킨에 없는 장식) 그 에미터를 뺀다. 기본 메시(Wukong_Base_*, MonkeyKing_Base_*)는 근사 모양이 있다.
+BASE_MESHES = {'wukong_base_ba_01_swipe', 'wukong_base_ba_02_swipe', 'wukong_base_ba_03_swipe', 'wukong_base_nimbussides', 'monkeyking_base_e_airhelix'}
+
+# 스킨 5번 정의 → 기본 이름(스킨 5번에서 가져올 것)
+FROM_SKIN5 = {
+    'MonkeyKing_Skin05_BA_01_Swipe': 'MonkeyKing_Base_BA_01_Swipe',
+    'MonkeyKing_Skin05_BA_02_Swipe': 'MonkeyKing_Base_BA_02_Swipe',
+    'MonkeyKing_Skin05_BA_03_Swipe': 'MonkeyKing_Base_BA_03_Swipe',
+    'MonkeyKing_Base_BA_tar_02': 'MonkeyKing_Base_BA_tar_01',
+    'MonkeyKing_Skin05_BA_tar_crit_01': 'MonkeyKing_Base_BA_tar_crit_01',
+    'MonkeyKing_Skin05_E_Mis_self_01': 'MonkeyKing_Base_E_Mis_self_01',
+    'MonkeyKing_Skin05_E_tar_01': 'MonkeyKing_Base_E_tar_01',
+    'MonkeyKing_Skin05_Q_Buf_A': 'MonkeyKing_Base_Q_Buf_A',
+    'MonkeyKing_Skin05_Q_Buf_B': 'MonkeyKing_Base_Q_Buf_B',
+    'MonkeyKing_Skin05_R_Cas_01': 'MonkeyKing_Base_R_Cas_01',
+    'MonkeyKing_Skin05_R_Cas_glow_01': 'MonkeyKing_Base_R_Cas_glow_01',
+    'MonkeyKing_Skin05_W_death_ally_01': 'MonkeyKing_Base_W_death_ally_01',
+    'MonkeyKing_Skin05_W_death_enemy_01': 'MonkeyKing_Base_W_death_enemy_01',
+    'MonkeyKing_Skin05_W_Tar_Decoy_01': 'MonkeyKing_Base_W_Tar_Decoy_01',
+}
+# 가져온 정의에서 더 뺄 에미터(영상의 기본 스킨에 없는 것): 이름 → 이유
+DROP = {
+    # 스킨 5번의 푸른 밤하늘 배경(BG: 짙은 남색 원판) - 기본 스킨 R에는 바닥이 어두워지지 않는다(공식 R1 영상)
+    'MonkeyKing_Base_R_Cas_01': {'BG', 'ForecastDust', 'Cloud1'},
+    'MonkeyKing_Base_E_Mis_self_01': {'BG1'},
+    'MonkeyKing_Base_BA_tar_crit_01': {'Glow'},  # 스킨 5번의 보라 섬광(0.05초)
+}
+# 색 고치기: (정의, 에미터) → 새 birthColor(RGBA). 영상의 기본 스킨 색.
+RECOLOR = {
+    # E 근두운: 스킨 5번은 푸른 흰 구름 - 기본은 흰 구름(공식 E1 영상)
+    ('MonkeyKing_Base_E_Mis_self_01', 'BG2'): [1.0, 1.0, 1.0, 1.0],
+    ('MonkeyKing_Base_E_Mis_self_01', 'MainTrail1'): [1.0, 0.97, 0.9, 0.85],
+    ('MonkeyKing_Base_E_Mis_self_01', 'Mesh1'): [1.0, 1.0, 1.0, 0.45],
+    ('MonkeyKing_Base_E_Mis_self_01', 'AirHelix'): [1.0, 0.95, 0.8, 0.5],
+    # R: 바깥 테두리 금빛, 안쪽 붉은 갈색 흐림(공식 R1 영상)
+    ('MonkeyKing_Base_R_Cas_01', 'borderspinadd1'): [0.8, 0.18, 0.08, 0.45],
+}
+
+
+def _lower_base(path):
+    return path.replace('\\', '/').split('/')[-1].lower().rsplit('.', 1)[0]
+
+
+def _retex(e):
+    """에미터의 텍스처·메시를 기본 스킨 것으로 바꾼다. 쓸 수 없으면 False."""
+    s = json.dumps(e)
+    for m in re.findall(r'"(ASSETS/[^"]+?\.(?:tex|dds))"', s):
+        b = _lower_base(m)
+        if 'skin05' in b or b.startswith('wukong_skin05'):
+            new = TEX_MAP.get(b)
+            if not new:
+                return False
+            s = s.replace('"' + m + '"', '"' + BASE + new + '.tex"')
+        elif 'cubemap' in b:
+            return False  # 반사 맵(이 엔진은 쓰지 않는다)
+    for m in re.findall(r'"(ASSETS/[^"]+?\.(?:scb|sco|skn))"', s):
+        if _lower_base(m) not in BASE_MESHES:
+            return False
+    e.clear()
+    e.update(json.loads(s))
+    return True
+
+
+def from_skin5(skin5):
+    out = {}
+    for v in skin5.values():
+        if not isinstance(v, dict) or v.get('__type') != 'VfxSystemDefinitionData':
+            continue
+        name = FROM_SKIN5.get(v.get('particleName'))
+        if not name:
+            continue
+        s = copy.deepcopy(v)
+        drop = DROP.get(name, set())
+        ems = []
+        for e in s.get('complexEmitterDefinitionData', []):
+            if e.get('emitterName') in drop or not _retex(e):
+                continue
+            rc = RECOLOR.get((name, e.get('emitterName')))
+            if rc:
+                e['birthColor'] = {'constantValue': rc, '__type': 'ValueColor'}
+            ems.append(e)
+        s['complexEmitterDefinitionData'] = ems
+        s.pop('simpleEmitterDefinitionData', None)
+        path = ROOT + name
+        s.update({'particleName': name, 'particlePath': path, 'objectPath': path, 'fromSkin5': 1})
+        out[path] = s
+    return out
+
+
+def em(name, texture, **k):
+    mesh = k.pop('mesh', None)
+    e = ez.em(name, texture, **k)
+    if mesh:
+        e['primitive'] = {'mMesh': {'mSimpleMeshName': BASE + mesh + '.scb', '__type': 'VfxMeshDefinitionData'}, '__type': 'VfxPrimitiveMesh'}
+    return e
+
+
+def system(name, emitters):
+    path = ROOT + name
+    return path, {'complexEmitterDefinitionData': emitters, 'visibilityRadius': 50000.0, 'particleName': name, 'particlePath': path,
+                  'flags': 197, 'objectPath': path, 'handAuthored': 1, '__type': 'VfxSystemDefinitionData'}
+
+
+def sparks(name, rgb, n, speed, size, life=0.45, texture='Wukong_Base_Sparkles', up=0.0, pos=None):
+    k = dict(rate=n, life=life, life_rnd=[0.6, 1.2], size=[size, size, size], size_rnd=[[0.5, 1.2], None, None], sphere=15,
+             vel=[speed, 0, 0], vel_rnd=[[0.4, 1.0], None, None], drag=[3, 3, 3], color=fade(rgb, 1, 0.05, 0.4))
+    if up:
+        k['accel'] = [0, up, 0]
+    if pos:
+        k['pos'] = pos
+    return em(name, texture, **k)
+
+
+def hand():
+    S = {}
+
+    def add(name, ems):
+        p, s = system(name, ems)
+        S[p] = s
+
+    # Q 시전(애니메이션 이벤트 Crit - 이 저장소는 Spell1에 건다): 봉 끝에 금빛 섬광
+    add('MonkeyKing_Base_Q_Cas_01', [
+        em('Flash', 'Wukong_Base_Glow2', life=0.3, size=[90, 90, 90], spin=[300, 0, 0], color=flash(GOLD_W)),
+        em('Glow', 'Wukong_Base_Glow', life=0.35, size=[70, 70, 70], color=flash(ORANGE, 0.8)),
+    ])
+    # Q 적중(공식 Q1 영상 4.3초): 대상 몸에 큰 금빛·주황 폭발과 불티
+    add('MonkeyKing_Base_Q_tar_01', [
+        em('Nova', 'MonkeyKing_Blast_Nova_23', life=0.3, size=[110, 110, 110], pos=[0, 90, 0], scale=[(0, [0.5] * 3), (1, [1.3] * 3)], color=flash(GOLD_W)),
+        em('Burst', 'Wukong_Base_R_Suck_flash', life=0.25, size=[90, 90, 90], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(ORANGE)),
+        em('Glow', 'Wukong_Base_Glow', life=0.35, size=[130, 130, 130], pos=[0, 90, 0], color=flash(ORANGE, 0.7)),
+        sparks('Sparks', GOLD, 12, 420, 30, pos=[0, 90, 0]),
+    ])
+    # Q 방어력 감소(공식 Q1 영상 4.3~7초): 대상 발밑에 붉은 고리(MonkeyKing_ArmorDebuff), 머리 위에 금 간 방패(원작 텍스처 공용 Jarvan 방패)
+    add('MonkeyKing_Base_Q_Tar_debuff_01', [
+        em('Ring', 'MonkeyKing_ArmorDebuff', prim='quad', rot=[90, 0, 0], ground=True, life=3.0, size=[80, 80, 80], spin=[0, 0, 120],
+           color=COL([(0, RED + [0]), (0.05, RED + [1]), (0.85, RED + [0.9]), (1, RED + [0])])),
+        em('Shield', 'Jarvan_Base_P_Armor_Shred', life=3.0, size=[26, 26, 26], pos=[0, 230, 0],
+           color=COL([(0, [1, 1, 1, 0]), (0.05, [1, 1, 1, 1]), (0.85, [1, 1, 1, 1]), (1, [1, 1, 1, 0])])),
+    ])
+    # W 시전(공식 W1 영상 1.2초): 오공이 사라지는 자리에 금빛 연기 뭉치(같은 편은 밝게, 적에겐 연기만)
+    puff = [
+        em('Poof', 'MonkeyKing_poof', single=False, rate=14, lifetime=0.1, life=0.7, life_rnd=[0.7, 1.2], size=[70, 70, 70], size_rnd=[[0.7, 1.3], None, None],
+           sphere=50, pos=[0, 70, 0], vel=[0, 90, 0], drag=[2, 2, 2], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], spin=[60, 0, 0],
+           scale=[(0, [0.6] * 3), (1, [1.3] * 3)], color=COL([(0, GOLD_W + [0]), (0.1, GOLD_W + [0.85]), (0.6, GOLD + [0.5]), (1, GOLD + [0])])),
+        sparks('Sparkles', GOLD_W, 10, 150, 26, life=0.7, up=60, pos=[0, 80, 0]),
+    ]
+    add('MonkeyKing_Base_W_cas_ally_01', puff)
+    add('MonkeyKing_Base_W_cas_enemy_01', puff[:1])
+    # 분신 소멸(공식 W1 영상 6.5초): 금빛 연기와 원숭이 문장(MonkeyKing_MK_Symbol). 스킨 5번 정의는 스킨 전용 메시뿐이라 기본 텍스처로 쓴다.
+    death = puff + [
+        em('Symbol', 'MonkeyKing_MK_Symbol_05', life=0.9, size=[45, 45, 45], pos=[0, 120, 0], vel=[0, 60, 0], drag=[1, 1, 1],
+           color=COL([(0, [1, 1, 1, 0]), (0.15, [1, 1, 1, 1]), (0.7, [1, 1, 1, 0.9]), (1, [1, 1, 1, 0])])),
+    ]
+    add('MonkeyKing_Base_W_death_ally_01', death)
+    add('MonkeyKing_Base_W_death_enemy_01', death)
+    # R 적중: 붉은 베기 섬광과 금빛 불티(공식 R1 영상)
+    add('MonkeyKing_Base_R_tar_01', [
+        em('Swipe', 'MonkeyKing_Skin05_R_Hit_Swipe', life=0.2, size=[90, 90, 90], pos=[0, 80, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(GOLD_W)),
+        em('Glow', 'Wukong_Base_Glow', life=0.25, size=[70, 70, 70], pos=[0, 80, 0], color=flash(ORANGE, 0.7)),
+        sparks('Sparks', GOLD, 6, 300, 22, life=0.35, pos=[0, 80, 0]),
+    ])
+    # R 공중에 뜸: 대상 발밑 먼지
+    add('MonkeyKing_Base_R_tar_dir_01', [
+        em('Dust', 'MonkeyKing_Base_P_Smoke01', single=False, rate=10, lifetime=0.1, life=0.6, size=[60, 60, 60], sphere=40, vel=[0, 80, 0], drag=[2, 2, 2],
+           rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade([0.75, 0.68, 0.55], 0.6, 0.1, 0.5)),
+    ])
+    # 대기 동작 3(애니메이션 이벤트 Idle3): 발밑 작은 흰 구름
+    add('MonkeyKing_Base_Idle_cloud_01', [
+        em('Cloud', 'Wukong_Base_Clouds', single=False, rate=12, lifetime=0.6, life=1.0, size=[45, 35, 45], sphere=30, pos=[0, 15, 0], vel=[0, 20, 0],
+           rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(WHITE, 0.7, 0.2, 0.6)),
+    ])
+    return S
+
+
+def main(skin_path, anim_path, skin5_path, out_path):
+    here = os.path.dirname(os.path.abspath(__file__))
+    import subprocess
+    tmp = out_path + '.tmp'
+    subprocess.run([sys.executable, '-I', os.path.join(here, 'extract_lol_vfx.py'), skin_path, anim_path, tmp], check=True)
+    data = json.load(open(tmp, encoding='utf8'))
+    os.remove(tmp)
+    skin5 = json.load(open(skin5_path, encoding='utf8'))
+    vfx = data['vfx']
+    vfx.update(from_skin5(skin5))
+    for p, s in hand().items():
+        if p not in vfx:  # 스킨 5번에서 가져온 것이 먼저(W 분신 소멸은 스킨 5번 것이 스킨 전용 메시뿐이라 비어 있으면 손으로 쓴 것)
+            vfx[p] = s
+        elif not vfx[p].get('complexEmitterDefinitionData'):
+            vfx[p] = s
+    # W 분신 소멸: 스킨 5번 정의에서 남는 것이 바닥 빛·구름뿐이라 손으로 쓴 것을 쓴다
+    for nm in ('MonkeyKing_Base_W_death_ally_01', 'MonkeyKing_Base_W_death_enemy_01', 'MonkeyKing_Base_W_Tar_Decoy_01'):
+        hp = {k: v for k, v in hand().items() if k == ROOT + nm}
+        if hp:
+            vfx.update(hp)
+    rmap = {}
+    for v in vfx.values():
+        if isinstance(v, dict) and v.get('__type') == 'ResourceResolver':
+            rmap.update(v.get('resourceMap') or {})
+    names = {v.get('particleName') for v in vfx.values() if isinstance(v, dict)}
+    ev_out = {}
+    for clip, lst in (data.get('animEvents') or {}).items():
+        keep = []
+        for ev in lst:
+            nm = rmap.get(ev[0], ev[0])
+            nm = nm.split('/')[-1] if isinstance(nm, str) else nm
+            if nm in names and not re.search(r'emote|death', nm, re.I):
+                keep.append([nm] + ev[1:])
+        if keep:
+            ev_out[clip] = keep
+    data['animEvents'] = ev_out
+    with open(out_path, 'w', encoding='utf8') as f:
+        json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+    n = sum(1 for v in vfx.values() if isinstance(v, dict) and v.get('__type') == 'VfxSystemDefinitionData')
+    print(f'정의 {n}개, 애니메이션 이벤트 {sum(len(v) for v in ev_out.values())}개 → {out_path}')
+    for v in vfx.values():
+        if isinstance(v, dict) and v.get('__type') == 'VfxSystemDefinitionData':
+            print('  ', v['particleName'], len(v.get('complexEmitterDefinitionData', [])), 'skin5' if v.get('fromSkin5') else ('hand' if v.get('handAuthored') else 'orig'))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 5:
+        print(__doc__)
+        sys.exit(1)
+    main(*sys.argv[1:])

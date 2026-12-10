@@ -75,6 +75,7 @@ function findEntityById(id) {
   if (typeof turrets !== 'undefined' && (u = _findIn(turrets, id))) return u;
   if (typeof inhibitorBuildings !== 'undefined' && (u = _findIn(inhibitorBuildings, id))) return u;
   if (typeof nexusBuildings !== 'undefined' && (u = _findIn(nexusBuildings, id))) return u;
+  if (typeof wukongCloneUnits !== 'undefined' && (u = _findIn(wukongCloneUnits, id))) return u; // 187차: 오공 분신
   if (typeof wardSystem !== 'undefined' && wardSystem && wardSystem.wards) for (const w of wardSystem.wards) if (!w.destroyed && entityId(w) === id) return w;
   return null;
 }
