@@ -454,3 +454,17 @@ CharacterController.prototype._olafOnDeath = function() {
   if (s.rUntil) this._olafEndR();
   for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.olaf = {
+  adjustAttackDamage(c) { c.stats.attackDamage += c._olafRBonusAd(c.stats.attackDamage); }, // 185차: R 공격력
+  bonusResists(c) { return c._olafRResist(); }, // 185차: R 기본 지속 효과(방어력·마법 저항력)
+  // 185차: R 이동 속도는 적 챔피언 쪽으로 갈 때만
+  adjustMoveSpeedBuff(c, msBuff) {
+    const olafRms = getStatus(c, 'olafR_ms');
+    if (olafRms && typeof olafRHasteApplies === 'function' && !olafRHasteApplies(c)) msBuff = Math.max(0, msBuff - (olafRms.value || 0));
+    return msBuff;
+  },
+  bonusAttackSpeedPercent(c) { return c._olaf ? c._olafPassiveAsBonus() : 0; }, // 185차: 광전사의 분노
+  update(c, dt) { c._olafUpdate(dt); },
+};

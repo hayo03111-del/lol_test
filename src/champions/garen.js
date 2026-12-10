@@ -204,3 +204,8 @@ CHAMPION_SKILL_HOOKS.garen = {
   ownVfx: (c, slot) => slot === 'R', // 115차: 하늘에서 꽂히는 검은 _garenROnHit의 원작 이펙트
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.garen = {
+  update(c, dt) { c._garenPassiveTick(dt); },
+};

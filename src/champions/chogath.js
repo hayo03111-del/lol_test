@@ -274,3 +274,8 @@ CharacterController.prototype._tickSizeScale = function(dt) {
   const next = Math.abs(target - cur) < 1e-3 ? target : cur + (target - cur) * Math.min(1, (dt || 0) * 8);
   setUnitSizeMod(this, 'chogathFeast', next);
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 초가스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.chogath = {
+  bonusAttackRangeLol(c) { return chogathFeastBonus(c).attackRangeLol; }, // 81차: 포식 중첩 평타 사거리
+};

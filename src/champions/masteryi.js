@@ -918,3 +918,33 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
     }, duration * 1000);
     this._actionTimers.push(endTimer);
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.masteryi = {
+  // W(명상)는 애니메이션이 끝날 때까지 평타·다른 시전이 W를 끊지 못한다(E/R은 따로 버프 진입점으로 W를 유지한 채 적용).
+  // 이동은 허용한다 - moveTo()가 명상을 즉시 취소하고 이동으로 바꾼다. 명상 중 평타 입력은 명상을 끝내고 바로 평타로 잇는다(명캔).
+  actionAuthority(c) {
+    if (c.currentActionKey === 'w' || c.currentActionKey === 'masteryiW') return { canMove: true, canAttack: true, canCast: false, canTurn: true };
+    return null;
+  },
+  // 명상은 후딜(RECOVERY)까지 보장한다 - 기다리던 이동 명령은 명상이 끝난 뒤 _resumeAfterAction()이 쓴다.
+  holdsPendingMove(c, key) { return key === 'w' || key === 'masteryiW'; },
+  onActionRecoveryComplete(c, key) { if (key === 'w') c._masteryiEndMeditate(); },
+  // R(최후의 전사): "둔화 효과에 면역" - 걸린 둔화는 지우지 않고 이동 속도 계산에만 0으로(R이 끝나면 남은 둔화가 다시 적용).
+  slowImmune(c) { return hasStatus(c, 'MASTERYI_R_AS'); },
+  // Q(일격필살) 상태 머신이 끝났는데 행동 키만 남은 경우
+  clearStaleActionKey(c) {
+    if (c.currentActionKey === 'masteryiQ' && !c._masteryi?.alpha) {
+      c.currentActionKey = null;
+      c.currentPhase = null;
+      c.phaseCancelable = false;
+      c.isUntargetable = false;
+      if (c.model) c.model.visible = true;
+      c._resumeAfterAction();
+    }
+  },
+  update(c, dt) {
+    c._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
+    c._masteryiUpdateAlphaStrike(dt); // Q 상태 머신 - setTimeout이 아니라 매 프레임 dt로 진행(요청 문서 1 섹션 5)
+  },
+};

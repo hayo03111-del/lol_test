@@ -848,3 +848,28 @@ CharacterController.prototype._nilahFinalQACheck = function() {
   
 };
 
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.nilah = {
+  // 닐라 지형 충돌 반경 32·선택 반경 120(실제 bin 확인)은 25차부터 CHAMPION_UNIT_SIZE_LOL 표에서 공통 코드가 넣는다.
+  setupAfterStats(c) { c.armorPenPercent = 0; },
+  // 'nilahW'/'nilahE'/'nilahR'/'nilahQTail'은 actionData에 없는 닐라 전용 임시 키라, 공용 판정으로 떨어지면 data가 없어 canMove가
+  // 항상 false였다(원작: W는 즉시 버프, E는 돌진이 위치를 직접 바꾼다).
+  // 'nilahQ'는 여기 넣지 않는다 - Q는 타격이 확정되는 짧은 선딜 동안만 다른 평타·스킬처럼 붙잡는다.
+  // R(환희)은 이동이 허용된다("unable to basic attack and cast her other abilities during Apotheosis, but she is able to move").
+  // 다만 이동 명령이 R을 취소하면 안 된다 - moveTo()는 STARTUP에서 canMove:true면 행동을 끊고 이동하므로, 선딜 동안만
+  // false로 두고 채널 중(ACTIVE)에는 true로 둬 이동 명령이 기다렸다가 채널이 끝나면 이어지게 한다.
+  // Q 후딜(판정 이후 남은 모션)은 이동·평타·스킬로 언제든 끊을 수 있다.
+  actionAuthority(c) {
+    const k = c.currentActionKey;
+    if (k === 'nilahW' || k === 'nilahE') return { canMove: true, canAttack: false, canCast: false, canTurn: true };
+    if (k === 'nilahQTail') return { canMove: true, canAttack: true, canCast: true, canTurn: true };
+    if (k === 'nilahR') return { canMove: c.currentPhase !== 'STARTUP', canAttack: false, canCast: false, canTurn: true };
+    return null;
+  },
+  bonusAttackSpeedPercent(c) { return c._nilahQActive() ? c._nilahCurrentQASPercent() : 0; },
+  updateBeforeStats(c, dt) {
+    c._nilahUpdate(dt);
+    if (c._nilahWeaponRig) c._nilahWeaponRig.active = !!(c.currentActionKey && /nilah(Q|E|R)/.test(String(c.currentActionKey)));
+  },
+};

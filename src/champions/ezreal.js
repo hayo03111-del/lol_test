@@ -426,3 +426,8 @@ CharacterController.prototype._ezrealBasicAttackFx = function(proj, crit) {
   const onHit = proj.onHit, self = this;
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ezLolPlay(self, crit ? 'Ezreal_Base_BA_crit_tar' : 'Ezreal_Base_BA_tar', 'fixed', { position: _ezHitPos(t) }); return r; };
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 이즈리얼 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.ezreal = {
+  update(c, dt) { c._ezrealUpdate(dt); },
+};

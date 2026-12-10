@@ -316,3 +316,22 @@ CHAMPION_SKILL_HOOKS.darius = {
   rCastStart(c, target) { if (target && target.mesh) c._dariusStartRLeap(target); },
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.darius = {
+  // E(포획) 기본 지속 효과: 방어구 관통 - 챔피언 설정 때 한 번 맞춘다(스킬 레벨이 바뀌면 darius.js가 다시 맞춘다)
+  setupBeforeStats(c) {
+    const eData = CHAMPION_DATA.darius.E;
+    c.armorPenPercent = skillVal(eData.armorPenPercentByLevel, c.skillLevels.E || 1) / 100;
+  },
+  // Q 연속 동작(qChain) 시퀀스가 끝났는데 행동 키만 남은 경우
+  clearStaleActionKey(c) {
+    if (c.currentActionKey === 'qChain' && !c.sequencePlayer.isPlaying) {
+      c.currentActionKey = null;
+      c.currentPhase = null;
+      c.phaseCancelable = false;
+      c._resumeAfterAction();
+    }
+  },
+  update(c) { c._dariusPassiveTick(); },
+};

@@ -683,3 +683,19 @@ CharacterController.prototype._yasuoETargetLockLeft = function(target) {
   if (!this._yasuo || !target) return 0;
   return Math.max(0, ((this._yasuo.eTargetCooldowns.get(this._yasuoTargetKey(target)) || 0) - performance.now()) / 1000);
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.yasuo = {
+  setupAfterStats(c) {
+    c._yasuo.lastMovePosition = c.root.position.clone(); c.mp = 0;
+    c._applyPassiveCritDamage();
+  },
+  setupFinal(c) { c.mp = 0; }, // 기력(이동 누적 보호막)은 0에서 시작
+  adjustCrit(c) { c._applyIntentCrit(); },
+  // 기본 이동은 항상 Run1_Raw. Q 직후의 Run1_IN_Raw는 _yasuoPlayPostQMoveEntry()가 한 번 재생하는 동안만 임시 클립으로
+  // 등록되므로 일반 이동 로직이 IN 모션을 반복하지 않는다.
+  moveClips(c) {
+    return (c._locoHaste && typeof c._hasteMoveClipName === 'function' && c._hasteMoveClipName()) ? [c._hasteMoveClipName(), 'Run1_Raw'] : ['Run1_Raw'];
+  },
+  update(c, dt) { c._yasuoTick(dt); },
+};

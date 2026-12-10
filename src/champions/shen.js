@@ -413,3 +413,9 @@ CharacterController.prototype._shenReset = function() {
   this._shen = { blade: null, recall: null, zone: null, r: null, kiReadyAt: 0, qAttacks: 0, qEmpowered: false, qUntil: 0, qLvl: 1, qEnergyGiven: false, bob: 0 };
   if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('shenQ');
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 쉔 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.shen = {
+  bonusAttackRangeLol(c) { return c._shenQRangeBonusLol(); }, // 105차: 황혼의 습격 강화 평타 사거리 +75
+  update(c, dt) { c._shenUpdate(dt); },
+};

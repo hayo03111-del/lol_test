@@ -491,3 +491,8 @@ CharacterController.prototype._rammusReset = function() {
   }
   this._rammus = { roll: null, wUntil: 0, wStartedAt: 0, wArmor: 0, wMr: 0, jump: null, aftershocks: null, spin: null };
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.rammus = {
+  update(c, dt) { c._rammusUpdate(dt); },
+};

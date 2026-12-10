@@ -889,3 +889,26 @@ CHAMPION_SKILL_HOOKS.sett = {
   empowerQUsesDataWindow: true, // 180차: 강화 평타 유효 시간 원작 4초(CHAMPION_DATA.sett.Q.enhancedWindow)
   empowerQArmed(c) { c._settQArmed(); },
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.sett = {
+  // 요청 16/17: 세트 Q 이동 속도는 적 챔피언에게 다가갈 때만 적용된다(강화 평타 횟수와는 따로).
+  // 버그 수정(예전): 세트에게 걸린 "모든" 이동 속도 버프(아이템·다른 효과)를 0으로 만들었다. Q 버프 몫만 뺀다.
+  adjustMoveSpeedBuff(c, msBuff) {
+    const settQms = getStatus(c, 'settQ_ms');
+    if (settQms && settQms.expiresAt > performance.now()) {
+      const movingTowardEnemy = c.isChasing && c.currentTarget && c.currentTarget.hp > 0;
+      if (!movingTowardEnemy) msBuff = Math.max(0, msBuff - (settQms.value || 0));
+    }
+    return msBuff;
+  },
+  update(c, dt) {
+    c._settPassiveTick(dt);
+    c._settPassiveTimeoutTick();
+    c._settGritTick(dt);
+    c._settQExpire(); // 180차: Q 강화 평타 4초
+    c._settShieldDecayTick(dt);
+    c._settUpdateR(dt);
+    if (typeof settLolVfxUpdate === 'function') settLolVfxUpdate(c); // 177차: 데이터 미리 읽기·애니메이션 이벤트·Q 손 빛
+  },
+};

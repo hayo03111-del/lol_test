@@ -48,7 +48,7 @@ assert(/'Mordekaiser_Base_Q_Charge_Body', 'unit'/.test(read('src/champions/morde
 // 스킬 코드: 원작 형식이 있으면 예전 단순 이펙트를 건너뛰고, 끝·죽음·챔피언 교체 때 끈다
 const morde = read('src/champions/mordekaiser.js');
 assert(/_mordeLolStopAll/.test(morde) && /_mordeLolStopAll/.test(read('src/core/controller_lifecycle.js')) && /_mordeLolStopAll/.test(read('src/core/character_controller.js')), '죽음·챔피언 교체 때 남는 오라를 끈다');
-assert(/mordeLolVfxTick\(this\)/.test(read('src/core/character_controller.js')), '애니메이션 이벤트를 매 프레임 확인한다');
+assert(/CHAMPION_CONTROLLER_HOOKS\.mordekaiser = \{[\s\S]{0,900}mordeLolVfxTick\(c\)/.test(read('src/champions/mordekaiser.js')), '애니메이션 이벤트를 매 프레임 확인한다');
 const rt = read('src/champions/mordekaiser_lol_vfx.js');
 assert(/mordeLolFx\(c, name, 'bone', \{ bone \}\)/.test(rt), '애니메이션 이벤트는 원작 뼈에 붙는다');
 // 빌드 목록·온라인 복제

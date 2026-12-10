@@ -410,3 +410,15 @@ CharacterController.prototype._renektonTick = function(dt) {
   
 };
 
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.renekton = {
+  setupAfterStats(c) {
+    c.bonusMaxHp = 0;
+    c.mp = 0;
+    c.playFirstAvailable(['Idle1'], { loop: THREE.LoopRepeat, fade: 0 });
+  },
+  // R(강신): 지속 중 사거리 +25(PC 위키)
+  bonusAttackRangeLol(c) { return (c._renekton && c._renekton.rActive) ? (CHAMPION_DATA.renekton.R.bonusAttackRange || 0) : 0; },
+  update(c, dt) { c._renektonTick(dt); },
+};

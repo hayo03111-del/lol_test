@@ -69,7 +69,7 @@ assert(/_stLolStop\(this, k, k === 'rAvatar'\)/.test(read('src/champions/sett.js
 assert(/'Sett_Base_E_cas', 'fixed', \{ position: ePos, dir: eSide \}\)[\s\S]{0,200}'Sett_Base_E_cas', 'fixed', \{ position: ePos\.clone\(\), dir: eSide\.clone\(\)\.negate\(\) \}/.test(stSrc), 'E는 양옆(오른쪽·왼쪽)으로 낸다');
 assert(!/Sett_Base_W_\$\{mx\}_AoE_Mis/.test(cast), 'W 주먹 기운(_Mis)은 W_*_AoE가 자식으로 내므로 따로 내지 않는다');
 assert(/this\._settOnBasicAttackHit\(target, attackHand, null, !!isCritical\)/.test(read('src/core/controller_combat.js')), '평타 적중(치명타 구분)');
-assert(/settLolVfxUpdate\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/controller_lifecycle.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
+assert(/CHAMPION_CONTROLLER_HOOKS\.sett = \{[\s\S]{0,1200}settLolVfxUpdate\(c\)/.test(read('src/champions/sett.js')) && /settLolStopAll\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/controller_lifecycle.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
 const man = read('src/build_manifest.json');
 assert(man.indexOf('src/champions/sett_lol_vfx.js') > man.indexOf('src/champions/sett.js'), '빌드 목록에 sett_lol_vfx.js(sett.js 뒤)');
 const net = read('src/net/net_session.js');
@@ -79,7 +79,7 @@ console.log(`\n${pass} passed`);
 {
   const st = read('src/champions/sett.js'), cdS = read('src/champions/champion_data.js'), g = read('src/core/00_global_constants.js');
   assert(/enhancedWindow: 4, monsterCapPerHit: 400/.test(cdS) && /const qWindow = \(hooks\.empowerQUsesDataWindow && this\._champData\(\)\.Q\.enhancedWindow\) \|\| 6\.0/.test(read('src/core/controller_casting.js')) && /CHAMPION_SKILL_HOOKS\.sett = \{[\s\S]{0,200}empowerQUsesDataWindow: true/.test(st), 'Q 강화 평타 4초(예전 임시 6초), 몬스터 타격당 최대 400');
-  assert(/qExpiresAt = performance\.now\(\) \+ \(q\.enhancedWindow \|\| 4\) \* 1000/.test(st) && /this\._settQExpire\(\); \/\/ 180차/.test(read('src/core/character_controller.js')) && /if \(this\._settQExpire\(\)\) return;/.test(st), '4초가 지나면 남은 강화 횟수(추가 피해)도 사라진다');
+  assert(/qExpiresAt = performance\.now\(\) \+ \(q\.enhancedWindow \|\| 4\) \* 1000/.test(st) && /c\._settQExpire\(\); \/\/ 180차/.test(st) && /if \(this\._settQExpire\(\)\) return;/.test(st), '4초가 지나면 남은 강화 횟수(추가 피해)도 사라진다');
   assert(/if \(target\.isMonster && q\.monsterCapPerHit\) dmg = Math\.min\(dmg, q\.monsterCapPerHit\)/.test(st), 'Q 몬스터 상한 적용');
   assert(/aramRegenMissingHpStep: 10/.test(cdS) && /isAramRulesActive\(\) && cd\.passive\.aramRegenMissingHpStep\) \|\| 5/.test(st), '패시브 체력 재생: 칼바람은 잃은 체력 10%당');
   const fn = g.match(/function getUnitBonusHealth\(u\) \{[\s\S]*?\n\}/)[0];

@@ -1,8 +1,8 @@
 # 새 챔피언 추가 가이드 (템플릿)
 
 이 문서는 애쉬(Ashe)를 추가할 때 실제로 밟았던 모든 연결 지점을 그대로
-체크리스트로 옮긴 것이다. 챔피언 하나를 추가하려면 **필수 5개 파일**
-(그중 `character_controller.js`는 6곳)을 건드려야 하고, 모션/범위
+체크리스트로 옮긴 것이다(189·191·193·194차 코드 정리에 맞춰 고쳤다). 챔피언 하나를 추가하려면 **필수 5개 파일**을
+건드려야 하고, 모션/범위
 표시를 깔끔하게 다듬으려면 선택 항목 몇 개를 더 건드리면 된다.
 순서대로 따라가면 된다.
 
@@ -15,10 +15,11 @@
   `champion_data.js`의 `CHAMPION_DATA.<id>`에만 두고, 로직은
   `src/champions/<id>.js`의 `CharacterController.prototype` 확장
   함수로 둔다. 튜닝하고 싶으면 데이터 파일만 고치면 되게 만든다.
-- **공용 Controller 코드(`character_controller.js`)는 "분기 추가"로만
-  건드린다**: 기존 챔피언의 로직을 재배치/삭제하지 않는다. 항상
-  `if (this.championId === '<id>') { ... }` 형태로 맨 앞이나 기존
-  분기들 사이에 새 분기 하나를 추가하는 식으로만 손댄다.
+- **공용 Controller 코드에 챔피언 이름 비교를 늘리지 않는다**(189차부터 정리 중): 시전 입력은
+  `CHAMPION_CAST_RULES`, 공용 스킬 흐름은 `CHAMPION_SKILL_HOOKS`(controller_casting.js),
+  캐릭터 본체(능력치·행동 권한·매 프레임)는 `CHAMPION_CONTROLLER_HOOKS`(character_controller.js, 194차)에
+  챔피언 파일 쪽에서 등록한다. 아직 표가 없는 파일(controller_combat.js·controller_lifecycle.js 등)만
+  예전처럼 `if (this.championId === '<id>') { ... }` 분기를 추가한다.
 - **수치를 지어내지 않는다**: 공식 수치를 확인하지 못한 값은 반드시
   "근사값"이라고 주석에 명시한다(이 프로젝트 전체의 원칙 - README의
   각 챔피언 섹션 참고).
@@ -97,7 +98,7 @@ myChamp: {
 자세한 내부 패턴(상태이상/투사체/히트 디텍션/시야/전 맵 사거리
 궁극기)은 아래 "10. 공용 유틸리티 레퍼런스"를 참고.
 
-## 4. (필수) CharacterController 연결 - 6곳(+선택 1곳)
+## 4. (필수) CharacterController 연결
 
 CharacterController는 여러 파일로 나뉘어 있다(전부 같은 클래스의 메서드):
 
@@ -109,9 +110,8 @@ CharacterController는 여러 파일로 나뉘어 있다(전부 같은 클래스
 | `src/core/controller_casting.js` | `castAbility()`, 시전 입력 규칙 표(`CHAMPION_CAST_RULES`), 시전 라우팅 표(`CHAMPION_DIRECT_CASTS`/`CHAMPION_SLOT_CASTS`), 공용 `_castQ/W/E/R` |
 | `src/core/controller_lifecycle.js` | 귀환, `takeDamage()`, `_die()`, 부활 |
 
-전부 "기존 챔피언 분기 바로 옆에 한 줄/한 블록 추가"다. 자리를 찾을 때는
-가장 최근에 추가된 챔피언(현재는 `ashe`)의 분기를 `grep -n "championId === 'ashe'"`로
-찾아서 그 바로 옆에 같은 패턴으로 추가하면 된다.
+표가 있는 곳(4-4, 4-4-1, 4-5, 4-7)은 챔피언 파일에서 등록한다. 나머지(4-3, 4-6)는 가장 최근에 추가된
+챔피언의 분기를 `grep -n "championId === 'wukong'"`로 찾아 그 옆에 같은 패턴으로 추가한다.
 
 ### 4-1. `_freshChampionStates()` - 챔피언 전용 상태 초기화(한 곳)
 
@@ -209,13 +209,21 @@ if (this.championId === 'myChamp' && this._myChamp) {
 }
 ```
 
-### 4-7. `update(dt)` - 매 프레임 틱 호출 (character_controller.js)
+### 4-7. 캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS` - 매 프레임·능력치·행동 권한 (character_controller.js, 194차부터)
 
-다른 챔피언들의 `this._xUpdate(dt);` 호출 옆에 한 줄 추가:
+`character_controller.js`에는 챔피언 이름 비교를 넣지 않는다. 챔피언 파일 끝에서 필요한 칸만 채운다
+(`tests/controller_hooks_test.js`가 지킨다):
 
 ```js
-this._myChampUpdate(dt);
+CHAMPION_CONTROLLER_HOOKS.myChamp = {
+  update(c, dt) { c._myChampUpdate(dt); },                // 매 프레임(필수에 가깝다)
+  bonusAttackRangeLol(c) { return c._myChampRangeBonus(); }, // 강화 평타 사거리(LoL 단위)
+  adjustAttackDamage(c) { c.stats.attackDamage += 10; },   // 능력치 계산 중 공격력
+};
 ```
+
+칸 목록(능력치 계산, 이동 속도·공격 속도·사거리, 행동 권한, 매 프레임 등)과 부르는 자리는
+`character_controller.js` 끝의 `CHAMPION_CONTROLLER_HOOKS` 위 설명에 있다. 예: 오공 `wukong.js`, 올라프 `olaf.js`, 닐라 `nilah.js` 끝.
 
 ## 5. (필수) `src/build_manifest.json`
 
@@ -339,9 +347,9 @@ this._myChampUpdate(dt);
 - [ ] `champion_data.js`에 `CHAMPION_DATA.<id>` 추가
 - [ ] `champion_ability_database.js`에 `championAbilityDatabase.<id>` 추가
 - [ ] `src/champions/<id>.js` 작성(`_TEMPLATE.js` 복사)
-- [ ] CharacterController 6~7곳: `_freshChampionStates()` / (필요 시) `applyChampionData()` 정리 /
+- [ ] CharacterController 연결: `_freshChampionStates()` / (필요 시) `applyChampionData()` 정리 /
       `_onBasicAttackHit()`(combat) / (선택) 시전 입력 규칙 표 `CHAMPION_CAST_RULES`(casting) / 시전 라우팅 표(casting) /
-      `_die()`(lifecycle) / `update()`
+      `_die()`(lifecycle) / 캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS`(챔피언 파일 끝, `update` 등)
 - [ ] `build_manifest.json`에 파일 추가
 - [ ] (선택) `skill_timing_database.js`(캐스트 타임/모델 배율/별칭)
 - [ ] (선택) `action_timing.js`(평타/정지/이동 클립 강제)

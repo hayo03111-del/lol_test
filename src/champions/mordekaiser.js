@@ -506,3 +506,17 @@ CHAMPION_SKILL_HOOKS.mordekaiser = {
   },
   rOnHit(c, target) { c._mordeROnFire(target); },
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
+  bonusAttackSpeedPercent(c) { return c._morde ? (c._morde.rStolenAsBonus || 0) : 0; }, // R로 훔친 공격 속도
+  update(c, dt) {
+    // E 기본 지속 효과(마법 관통): E를 찍은 순간부터 적용된다 - 매 프레임 지금 E 레벨로 다시 계산한다.
+    const cd = c._champData();
+    const eLvl = c.skillLevels && c.skillLevels.E;
+    c.magicPenPercent = (cd && eLvl >= 1) ? skillVal(cd.E.magicPenPercentByLevel, eLvl) / 100 : 0;
+    c._mordePassiveAuraTick(dt);
+    c._mordeUpdateR(); // R(죽음의 세계) 지속시간 만료·대상 사망 감지
+    if (typeof mordeLolVfxTick === 'function') mordeLolVfxTick(c); // 164차: 원작 이펙트 읽기·애니메이션 이벤트(평타 휘두름·철퇴 빛·발자국)
+  },
+};

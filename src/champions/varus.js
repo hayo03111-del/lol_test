@@ -446,3 +446,9 @@ CharacterController.prototype._varusUpdate = function(dt) {
     }
   }
 };
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.varus = {
+  maxAttackSpeed(c) { return (c._varus && c._varus.lv && c._varus.lv.until > performance.now()) ? 3.33 : 0; }, // 패시브(살아있는 복수) 중 공격 속도 상한 3.33(원작)
+  update(c, dt) { c._varusUpdate(dt); },
+};

@@ -15631,35 +15631,16 @@ class CharacterController {
     this.currentExp = 0; // 요청("LoL 경험치 및 레벨 시스템") - 챔피언 교체 시 경험치도 함께 초기화
     this.skillPoints = 0;
     this.skillLevels = { Q: 1, W: 1, E: 1, R: 1 }; // 기본 1랭크로 즉시 테스트 가능(위 생성자 주석 참고)
-    if (this.championId === 'darius') {
-      const eData = CHAMPION_DATA.darius.E;
-      this.armorPenPercent = skillVal(eData.armorPenPercentByLevel, this.skillLevels.E || 1) / 100;
-    }
+    const hooks = this._ctrlHooks();
+    if (hooks.setupBeforeStats) hooks.setupBeforeStats(this);
     this.recomputeStats();
-    if (this.championId === 'renekton') {
-      this.bonusMaxHp = 0;
-      this.mp = 0;
-      this.playFirstAvailable(['Idle1'], { loop: THREE.LoopRepeat, fade: 0 });
-    }
     // 치명타 배율은 챔피언마다 기본값(1.75)으로 되돌린다 - 예전엔 요네(190%)에서 다른
     // 챔피언으로 바꿔도 그 배율이 그대로 남았다. 치명타 확률은 recomputeStats()가 계산.
     this.stats.critMultiplier = 1.75;
-    if (this.championId === 'yasuo') { this._yasuo.lastMovePosition = this.root.position.clone(); this.mp = 0; }
-    // 요네: 사냥꾼의 길(치명타 확률 2배 + 초과분 AD 환산 + 치명타 피해 감소)은
-    // 야스오와 달리 이동 누적형 Flow 보호막이 없으므로 그 부분만 제외하고
-    // 크리티컬 관련 스탯만 매 tick(_yoneTick)에서 계속 갱신한다. 여기서는
-    // 챔피언 교체 시 상태 초기화만 담당.
-    // 83차: 요네·야스오 치명타 피해 감소(91차: 26.17부터 ×0.95)는 "총 치명타 피해"에 곱한다 - 무한의 대검 +30%가 먼저 더해진 뒤 ×0.9((1.75+0.3)×0.9).
-    // 예전엔 1.575에 대검 +0.3을 더해 1.875가 됐다(실제 1.845).
     this.stats.critDamageModifier = 1;
-    if (this.championId === 'yone' || this.championId === 'yasuo') { const p = this._champData().passive; this.stats.critMultiplier = p.critDamage; this.stats.critDamageModifier = p.critDamageModifier || 1; }
-    if (this.championId === 'yone') this.mp = 0;
-    if (this.championId === 'nilah') {
-      this.armorPenPercent = 0;
-      // 닐라 지형 충돌 반경 32·선택 반경 120(실제 bin 확인)은 25차부터 CHAMPION_UNIT_SIZE_LOL 표에서 위 공통 코드가 넣는다.
-    }
+    if (hooks.setupAfterStats) hooks.setupAfterStats(this); // 야스오·요네 치명타 배율, 레넥톤 대기 동작 등
     this.hp = this.maxHp; this.mp = this.maxMp;
-    if (this.championId === 'yasuo') this.mp = 0;
+    if (hooks.setupFinal) hooks.setupFinal(this); // 체력·마나를 채운 뒤(야스오 기력 0)
     updateExpUI(this); // 요청 8: 챔피언 교체 시 경험치 게이지 UI도 즉시 초기화
   }
 
@@ -15689,18 +15670,13 @@ class CharacterController {
       this.stats.windupPercent = base.windupPercent != null ? base.windupPercent : 0.4;
       this.stats.windupModifier = base.windupModifier != null ? base.windupModifier : 1;
       this.stats.attackSpeedRatio = base.attackSpeedRatio || base.baseAttackSpeed;
-      if (this.championId === 'aatrox' && typeof this._aatroxRAdPercent === 'function') this.stats.attackDamage *= 1 + this._aatroxRAdPercent() / 100; // 107차: 아트록스 R 공격력 +20~40%
-      if (this.championId === 'olaf' && typeof this._olafRBonusAd === 'function') this.stats.attackDamage += this._olafRBonusAd(this.stats.attackDamage); // 185차: 올라프 R 공격력
-      const olafRes = (this.championId === 'olaf' && typeof this._olafRResist === 'function') ? this._olafRResist() : 0; // 185차: 올라프 R 기본 지속 효과
-      const gwenRes = (this.championId === 'gwen' && typeof this._gwenMistResist === 'function') ? this._gwenMistResist() : 0; // 107차: 그웬 W 안개 안 방어력·마법 저항력
-      this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + gwenRes + olafRes;
+      const hooks = this._ctrlHooks();
+      if (hooks.adjustAttackDamage) hooks.adjustAttackDamage(this); // 아트록스·올라프 R 공격력
+      const champRes = hooks.bonusResists ? hooks.bonusResists(this) : 0; // 방어력·마법 저항력에 같이 더하는 값(그웬 안개, 올라프 R)
+      this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + champRes;
       this.stats.baseArmor = base.armor;
-      this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + gwenRes + olafRes;
-      if (this.championId === 'wukong' && typeof this._wukongPassiveArmor === 'function') this.stats.armor += this._wukongPassiveArmor(); // 186차: 오공 패시브(바위 피부)
-      if (this.championId === 'ornn' && typeof ornnPassiveResistBonus === 'function') { // 126차: 오른 패시브 - 추가 방어력·마법 저항력 10% 증가
-        const ob = ornnPassiveResistBonus(this, this.stats.armor, base.armor, this.stats.magicResist, base.magicResist);
-        this.stats.armor += ob.armor; this.stats.magicResist += ob.mr;
-      }
+      this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + champRes;
+      if (hooks.adjustResists) hooks.adjustResists(this, base); // 오공 패시브, 오른 패시브
       // 민첩성의 망토(치명타확률 15%) 등 - 이 프로젝트의 기본 챔피언 스탯에는
       // 애초에 크리티컬 확률이 없고(요네/야스오만 자체 패시브로 매 프레임
       // stats.critChance를 1로 강제 재설정 - _yoneTick/_yasuoTick 참고),
@@ -15708,17 +15684,7 @@ class CharacterController {
       // 프레임 또는 그다음 프레임에 자신의 틱 함수가 다시 1로 되돌리므로
       // 문제없다(최대 한 프레임짜리 눈에 띄지 않는 과도 상태).
       this.stats.critChance = (this.itemBonusCritChance || 0);
-      // 야스오/요네 패시브 "의지": 다른 출처 치명타 확률 2배, 100% 초과분 1%당 추가
-      // 공격력 0.5. 버그 수정: 예전엔 아이템이 없어도 치명타 확률을 매 프레임 100%로
-      // 강제해 1레벨부터 모든 평타/Q가 치명타였다.
-      if (this.championId === 'yasuo' || this.championId === 'yone') {
-        const pv = this._champData().passive;
-        const raw = this.stats.critChance * (pv.critChanceMultiplier || 2);
-        this.stats.critChance = Math.min(1, raw);
-        const intentAd = Math.max(0, raw - 1) * 100 * (pv.overcapCritToAd || 0.5);
-        this.stats.attackDamage += intentAd; // attackDamage는 위에서 매번 새로 계산되므로 그냥 더한다
-        this._intentBonusAD = intentAd;
-      }
+      if (hooks.adjustCrit) hooks.adjustCrit(this); // 야스오·요네 패시브(치명타 확률 2배) - _applyIntentCrit
       this.stats.attackRange = base.attackRange;
       // 마법광학 장치 C44(비전 조준)/고속연사포(저격수)의 임시 사거리
       // 보너스가 매 프레임(update()) 덧씌우는 "기준값"을 여기 따로
@@ -15951,12 +15917,8 @@ class CharacterController {
   // 기존 판정 로직이 아무 수정 없이도 올바르게 "이미 알맞은 클립을 재생
   // 중"이라고 인식하게 만든다.
   _moveClips() {
-    // 야스오: 기본 이동은 항상 Run1_Raw. Q 직후의 Run1_IN_Raw는
-    // _yasuoPlayPostQMoveEntry()가 1회성으로 재생하는 동안만 transient로
-    // 등록되므로, 일반 이동 로직이 다시 IN 모션을 반복하지 않는다.
-    if (this.championId === 'yasuo') {
-      return (this._locoHaste && typeof this._hasteMoveClipName === 'function' && this._hasteMoveClipName()) ? [this._hasteMoveClipName(), 'Run1_Raw'] : ['Run1_Raw'];
-    }
+    const hookClips = this._ctrlHooks().moveClips; // 이동 클립을 통째로 정하는 챔피언(야스오)
+    if (hookClips) return hookClips(this);
     if (this.currentActionKey === 'eChannel' && this._eChannelCfg) {
       const current = this._eChannelCfg.clips[this._eChannelDir] || this._eChannelCfg.clips.front;
       const list = current ? [current, ...Object.values(this._eChannelCfg.clips)] : Object.values(this._eChannelCfg.clips);
@@ -16216,18 +16178,10 @@ class CharacterController {
       return { canMove: false, canAttack: false, canCast: false, canTurn: false };
     }
 
-    // Master Yi W(명상)는 캐스트/채널 애니메이션이 끝날 때까지
-    // 이후 입력(기본 공격/다른 캐스트)이 현재 W 액션을 끊지 못한다.
-    // E/R은 별도 버프 전용 진입점(_masteryiCastE/_masteryiCastR)으로
-    // authority를 우회하므로 W 애니메이션을 유지한 채 버프만 적용할 수 있다.
-    // 요청(변경): 이동만은 이제 canMove:true다 - moveTo()가 자체적으로
-    // masteryiW를 감지해 명상을 즉시 취소하고 이동으로 교체하므로(실제
-    // W 취소는 moveTo() 쪽 전용 분기가 담당), 여기서는 "지금 이동 명령을
-    // 내릴 수 있는 상태"임을 정확히 반영만 한다.
-    if (this.championId === 'masteryi' && (this.currentActionKey === 'w' || this.currentActionKey === 'masteryiW')) {
-      // 명상 중 평타 입력은 명상을 종료하고 즉시 다음 평타로 연결되는 명캔을 허용한다.
-      return { canMove: true, canAttack: true, canCast: false, canTurn: true };
-    }
+    // 챔피언 전용 행동 키의 권한(마스터 이 명상, 닐라 W·E·Q 후딜·R) - 각 챔피언 파일의 actionAuthority 연결 지점.
+    // 이 키들은 아래 공용 키(qChain·masteryiQ·actionData)와 겹치지 않는다.
+    const hookAuth = this._ctrlHooks().actionAuthority;
+    if (hookAuth) { const a = hookAuth(this); if (a) return a; }
 
     // 다리우스 Q(qChain)는 Q 애니메이션을 유지한 채 실제 좌표 이동만 허용한다.
     // 이동 입력으로 Q 시퀀스를 취소하거나 일반 이동 애니메이션으로 바꾸지 않는다.
@@ -16249,44 +16203,6 @@ class CharacterController {
       this.isUntargetable = false;
       if (this.model) this.model.visible = true;
       return { canMove: true, canAttack: true, canCast: true, canTurn: true };
-    }
-
-    // 버그 수정(안전장치): 'nilahW'/'nilahE'는 actionData에 등록된 범용
-    // 슬롯 키가 아니라 닐라 전용 임시 상태 키라서, 이 값들이 아래 일반
-    // data 기반 분기로 떨어지면 data가 항상 undefined가 되어 canMove가
-    // 예외 없이 false로 계산됐다(원작 닐라 W/E는 이동을 봉쇄하지 않는다 -
-    // W는 즉시 캐스트되는 버프고, E는 돌진 자체가 위치를 직접 갱신한다).
-    // 각 시전 함수가 시전 종료 시 currentActionKey를 정상적으로 null로
-    // 되돌리지만, 혹시 남는 타이밍 문제가 있어도 이동만은 항상 허용되도록
-    // 이 챔피언 전용 예외를 명시적으로 둔다.
-    // 주의: 'nilahQ'는 여기 포함하지 않는다 - 원작처럼 Q는 타격이 확정되는
-    // 그 짧은 순간(윈드업)에만 다른 평타/스킬과 동일하게 잠깐 붙잡아두는
-    // 게 의도된 동작이다(이동 명령을 내리면 다른 평타처럼 그 자리에서
-    // 즉시 취소되고 이동으로 전환된다 - 완전히 자유로운 것과는 다르다).
-    // 데이터 수정(실제 원작 확인): 닐라 R(환희/Apotheosis)은 다른 챔피언의
-    // "채널링 궁"과 달리 시전 중 이동이 완전히 허용된다 - 실제로 막히는
-    // 것은 평타와 다른 스킬(Q/W/E) 뿐이다("Nilah is unable to basic
-    // attack and cast her other abilities during Apotheosis, but she is
-    // able to move."). 예전에는 'nilahR'도 actionData에 없는 임시 키라서
-    // W/E와 같은 이유로 canMove가 항상 false로 계산돼, 궁을 쓰면 다른
-    // 챔피언처럼 완전히 그 자리에 묶이는 버그가 있었다.
-    if (this.championId === 'nilah' && (this.currentActionKey === 'nilahW' || this.currentActionKey === 'nilahE')) {
-      return { canMove: true, canAttack: false, canCast: false, canTurn: true };
-    }
-    // 닐라 R은 W/E와 조건이 다르다: 이동은 허용하되(원작 그대로), 이동
-    // 명령 자체가 R을 취소해버리면 안 된다(원작 R은 한 번 시작되면 이동
-    // 여부와 무관하게 끝까지 채널링된다). moveTo()는 STARTUP 단계에서
-    // canMove:true를 보면 그 자리에서 액션을 캔슬하고 즉시 이동으로
-    // 바꿔버리므로, 극히 짧은 선딜(STARTUP) 동안만 canMove:false로 반환해
-    // 캔슬을 막고, 채널 중(ACTIVE)에는 canMove:true로 둬서 이동 명령이
-    // 최소한 대기(pendingMove)되었다가 채널이 끝나는 즉시 자연스럽게
-    // 이어지게 한다.
-    // 닐라 Q 후딜(판정 이후 남은 모션): 이동/평타/스킬로 언제든 끊을 수 있다.
-    if (this.championId === 'nilah' && this.currentActionKey === 'nilahQTail') {
-      return { canMove: true, canAttack: true, canCast: true, canTurn: true };
-    }
-    if (this.championId === 'nilah' && this.currentActionKey === 'nilahR') {
-      return { canMove: this.currentPhase !== 'STARTUP', canAttack: false, canCast: false, canTurn: true };
     }
 
     // 버그 수정(위 runAction() 참고): this.actionData[key]에 없는 임시
@@ -16420,7 +16336,7 @@ class CharacterController {
       // Master Yi W는 RECOVERY까지 W 애니메이션을 보장해야 한다.
       // 따라서 W에서는 pendingMove를 보존하고 W recovery 완료 후 _resumeAfterAction()
       // 에서 소비한다.
-      if (this.pendingMove && !(this.championId === 'masteryi' && key === 'w')) {
+      if (this.pendingMove && !this._holdsPendingMove(key)) {
         const p = this.pendingMove; this.pendingMove = null;
         this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
         this._commitMove(p);
@@ -16455,7 +16371,8 @@ class CharacterController {
   }
 
   _onActionRecoveryComplete(key) {
-    if (this.championId === 'masteryi' && key === 'w') this._masteryiEndMeditate();
+    const hooks = this._ctrlHooks();
+    if (hooks.onActionRecoveryComplete) hooks.onActionRecoveryComplete(this, key); // 마스터 이 명상 끝
     if (key.startsWith('attack') || key === 'crit') {
       this.currentActionKey = null; this.currentPhase = null;
       // 버그 수정(일관성): 이전엔 여기서 pendingMove를 확인하지 않고
@@ -16504,83 +16421,39 @@ class CharacterController {
   // 룬·아이템·레벨이 바뀐 그 프레임에는 공격 속도 합산이 예전 값으로 남았다(예: 룬 페이지를 지운 직후 공속이 3% 높게 읽힘) -
   // recomputeStats() 끝에서도 불러 바로 맞춘다.
   _syncDynamicStats() {
-    // 마스터 이 R(최후의 전사): "둔화 효과에 면역됩니다" - R 활성 중에는
-    // 실제로 걸려있는 SLOW 상태이상과 무관하게 이동속도 계산에 0으로
-    // 반영한다(상태이상 자체를 지우지는 않고, 최종 스탯 적용만 막는다 -
-    // R이 끝나면 자연스럽게 원래 남은 슬로우가 다시 적용된다).
-    this.stats.slowPercent = (this.championId === 'masteryi' && hasStatus(this, 'MASTERYI_R_AS')) ? 0 : getSlowPercent(this);
-    // 요청 16/17: 세트 Q 이동속도 버프는 "적 챔피언을 향해 이동 중"일 때만
-    // 적용한다 - Empower(강화 평타 횟수)와는 완전히 독립된 상태이므로,
-    // 여기서 값만 조건부로 걸러낼 뿐 settQ_ms 상태 자체(및 강화 횟수)는
-    // 건드리지 않는다.
+    const hooks = this._ctrlHooks();
+    // 둔화 면역(마스터 이 R) - 상태 효과는 그대로 두고 최종 능력치에만 0으로 넣는다.
+    this.stats.slowPercent = (hooks.slowImmune && hooks.slowImmune(this)) ? 0 : getSlowPercent(this);
     let msBuff = getMoveSpeedBuffPercent(this);
-    // 세트 Q 이속은 적 챔피언에게 다가갈 때만 적용된다 - 버그 수정: 예전엔 세트에게 걸린 "모든" 이속 버프
-    // (아이템·다른 효과)를 0으로 만들었다. Q 버프 몫만 뺀다.
-    const settQms = this.championId === 'sett' ? getStatus(this, 'settQ_ms') : null;
-    if (settQms && settQms.expiresAt > performance.now()) {
-      const movingTowardEnemy = this.isChasing && this.currentTarget && this.currentTarget.hp > 0;
-      if (!movingTowardEnemy) msBuff = Math.max(0, msBuff - (settQms.value || 0));
-    }
-    // 185차: 올라프 R 이동 속도는 적 챔피언 쪽으로 갈 때만
-    const olafRms = this.championId === 'olaf' ? getStatus(this, 'olafR_ms') : null;
-    if (olafRms && typeof olafRHasteApplies === 'function' && !olafRHasteApplies(this)) msBuff = Math.max(0, msBuff - (olafRms.value || 0));
+    if (hooks.adjustMoveSpeedBuff) msBuff = hooks.adjustMoveSpeedBuff(this, msBuff); // 조건부 이동 속도 버프(세트 Q·올라프 R: 적에게 갈 때만)
     this.stats.percentMoveSpeedBonus = msBuff + (this.itemBonusMoveSpeedPercent || 0) + (typeof runeMoveSpeedBonus === 'function' ? runeMoveSpeedBonus(this) : 0);
     // 58차 버그 수정: 고정 이동 속도 버프(MS_BUFF_FLAT - 요우무 유령검 +20, 칠흑의 양날도끼 열정 등)는 LoL 단위인데 world 단위
     // 기본 이동 속도에 그대로 더해, +20이 LoL 약 2300으로 들어가 이동 속도가 1000 넘게 치솟았다. world로 바꿔 더한다.
     this.stats.flatMoveSpeedBonus = typeof getFlatMoveSpeedBuff === 'function' ? lolRangeToWorld(getFlatMoveSpeedBuff(this)) : 0;
-    // 레넥톤 R(강신): 지속 중 사거리 +25(PC 위키).
-    const renektonRRange = (this.championId === 'renekton' && this._renekton && this._renekton.rActive) ? (CHAMPION_DATA.renekton.R.bonusAttackRange || 0) : 0;
-    const chogathRange = (this.championId === 'chogath' && typeof chogathFeastBonus === 'function') ? chogathFeastBonus(this).attackRangeLol : 0; // 81차: 포식 중첩 평타 사거리
-    const shenRange = (this.championId === 'shen' && typeof this._shenQRangeBonusLol === 'function') ? this._shenQRangeBonusLol() : 0; // 105차: 황혼의 습격 강화 평타 사거리 +75
-    const gwenRange = (this.championId === 'gwen' && typeof this._gwenRangeBonusLol === 'function') ? this._gwenRangeBonusLol() : 0; // 107차: 그웬 E 강화 평타 사거리 +75
-    const aatroxRange = (this.championId === 'aatrox' && typeof this._aatroxRangeBonusLol === 'function') ? this._aatroxRangeBonusLol() : 0; // 107차: 아트록스 패시브 강화 평타 사거리 +50
-    const wukongRange = (this.championId === 'wukong' && typeof this._wukongRangeBonusLol === 'function') ? this._wukongRangeBonusLol() : 0; // 186차: 오공 Q 강화 평타 사거리 +135~175
-    this.stats.attackRange = (this._attackRangeBaseWorld || this.stats.attackRange) + lolRangeToWorld((this._itemTempAttackRangeBonusLol || 0) + renektonRRange + chogathRange + shenRange + gwenRange + aatroxRange + wukongRange);
+    const champRange = hooks.bonusAttackRangeLol ? hooks.bonusAttackRangeLol(this) : 0; // 챔피언 스킬의 평타 사거리 증가(LoL 단위)
+    this.stats.attackRange = (this._attackRangeBaseWorld || this.stats.attackRange) + lolRangeToWorld((this._itemTempAttackRangeBonusLol || 0) + champRange);
     // 83차: 공격 속도 감소(얼어붙은 심장 등)는 "총 공격 속도"에 곱한다(출처끼리 곱연산) - 예전엔 추가 공속에서 뺐다.
     this.stats.attackSpeedMultiplier = typeof getAttackSpeedReductionMultiplier === 'function' ? getAttackSpeedReductionMultiplier(this) : 1;
-    // 바루스 패시브(살아있는 복수) 중에는 공격 속도 상한 3.33(원작).
-    this.stats.maxAttackSpeed = (this.championId === 'varus' && this._varus && this._varus.lv && this._varus.lv.until > performance.now()) ? 3.33 : 3.003;
+    this.stats.maxAttackSpeed = (hooks.maxAttackSpeed && hooks.maxAttackSpeed(this)) || 3.003; // 공격 속도 상한을 바꾸는 챔피언(바루스 패시브 3.33)
     this.stats.bonusAttackSpeedPercent = getAttackSpeedBuffPercent(this) + (this.itemBonusAttackSpeedPercent || 0) + (typeof runeAttackSpeedBonus === 'function' ? runeAttackSpeedBonus(this) : 0)
       + (typeof itemSpellbladeReadyAttackSpeedPercent === 'function' ? itemSpellbladeReadyAttackSpeedPercent(this) : 0);
-    if (this.championId === 'nilah' && this._nilahQActive()) this.stats.bonusAttackSpeedPercent += this._nilahCurrentQASPercent();
-    if (this.championId === 'mordekaiser' && this._morde) this.stats.bonusAttackSpeedPercent += this._morde.rStolenAsBonus || 0; // R로 훔친 공격 속도
-    if (this.championId === 'olaf' && this._olaf && typeof this._olafPassiveAsBonus === 'function') this.stats.bonusAttackSpeedPercent += this._olafPassiveAsBonus(); // 185차: 광전사의 분노
+    if (hooks.bonusAttackSpeedPercent) this.stats.bonusAttackSpeedPercent += hooks.bonusAttackSpeedPercent(this); // 닐라 Q, 모데카이저 R, 올라프 패시브
   }
   update(dt) {
     safeMixerUpdate(this.mixer, dt, `champion:${this.championId}`);
     this.sequencePlayer.update(dt); // mixer.update() 다음에 호출 -- action.time이 최신값이어야 clipEnd 판정이 정확함
     if (this.pendingCast && typeof this._flushBufferedCast === 'function') this._flushBufferedCast(); // 94차: 스킬 선입력
 
-    // Q 종료 안전장치:
-    // 전용 Q 상태 머신/시퀀스가 정상 종료했는데 currentActionKey만
-    // 남는 경우를 매 프레임 정리한다. 이 잔여 키는 일반
-    // getActionAuthority()에서 data가 없는 특수 액션으로 취급되어
-    // 이동/공격/스킬을 모두 막을 수 있다.
-    if (this.currentActionKey === 'qChain' &&
-        this.championId === 'darius' &&
-        !this.sequencePlayer.isPlaying) {
-      this.currentActionKey = null;
-      this.currentPhase = null;
-      this.phaseCancelable = false;
-      this._resumeAfterAction();
-    }
-
-    if (this.currentActionKey === 'masteryiQ' &&
-        this.championId === 'masteryi' &&
-        !this._masteryi?.alpha) {
-      this.currentActionKey = null;
-      this.currentPhase = null;
-      this.phaseCancelable = false;
-      this.isUntargetable = false;
-      if (this.model) this.model.visible = true;
-      this._resumeAfterAction();
-    }
+    // 전용 상태 머신·시퀀스가 끝났는데 행동 키만 남은 경우를 매 프레임 정리한다(다리우스 Q 연속 동작, 마스터 이 Q).
+    // 남은 키는 getActionAuthority()에서 데이터 없는 특수 행동으로 취급되어 이동·공격·스킬을 모두 막을 수 있다.
+    const hooks = this._ctrlHooks();
+    if (hooks.clearStaleActionKey) hooks.clearStaleActionKey(this);
 
     // 시전이 끝나 "이동으로 끊을 수 있는" 후딜(RECOVERY + phaseCancelable)에 들어갔는데 기다리던 이동 명령이 있으면
     // 바로 이어간다(원작: 시전 시간이 끝나면 남은 모션은 이동으로 끊긴다). 그 구간에 새로 이동을 누르면 끊기는 것과 같은 규칙.
     if (this.pendingMove && this.currentPhase === 'RECOVERY' && this.phaseCancelable
         && (this.getActionAuthority().canMove || !(this.actionData && this.actionData[this.currentActionKey]))
-        && !(this.championId === 'masteryi' && (this.currentActionKey === 'w' || this.currentActionKey === 'masteryiW'))) {
+        && !this._holdsPendingMove(this.currentActionKey)) {
       const p = this.pendingMove; this.pendingMove = null;
       this._clearActionTimers();
       this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
@@ -16636,59 +16509,9 @@ class CharacterController {
         if (!this.currentActionKey) this._returnToLocomotion();
       }
     }
-    this._nilahUpdate(dt);
-    if (this.championId === 'nilah' && this._nilahWeaponRig) {
-      this._nilahWeaponRig.active = !!(this.currentActionKey && /nilah(Q|E|R)/.test(String(this.currentActionKey)));
-    }
+    if (hooks.updateBeforeStats) hooks.updateBeforeStats(this, dt); // 능력치 합산 전에 돌아야 하는 것(닐라)
     this._syncDynamicStats(); // 106차: 이동 속도·사거리·공속 합산(상태 효과·룬·아이템) - recomputeStats() 끝에서도 부른다
-    this._garenPassiveTick(dt);
-    this._dariusPassiveTick();
-    this._settPassiveTick(dt);
-    this._settPassiveTimeoutTick();
-    this._settGritTick(dt);
-    this._settQExpire(); // 180차: Q 강화 평타 4초
-    this._settShieldDecayTick(dt);
-    this._settUpdateR(dt);
-    this._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
-    // 버그 수정: 지금까지 magicPenPercent는 E를 실제로 시전한 순간에만
-    // 세팅됐다 - 실제로는 "기본 지속 효과"라서 E에 스킬 포인트를 찍은
-    // 순간부터(한 번도 안 눌러도) 이미 적용돼야 한다. 매 프레임 현재 E
-    // 스킬 레벨 기준으로 다시 계산해서 항상 최신 상태를 유지한다.
-    if (this.championId === 'mordekaiser') {
-      const cd = this._champData();
-      const eLvl = this.skillLevels && this.skillLevels.E;
-      this.magicPenPercent = (cd && eLvl >= 1) ? skillVal(cd.E.magicPenPercentByLevel, eLvl) / 100 : 0;
-    }
-    this._mordePassiveAuraTick(dt);
-    // R(죽음의 세계) 상태 머신 tick - 세트 R(_settUpdateR)과 동일한 패턴으로
-    // 매 프레임 지속시간 만료/대상 사망을 감지한다(위 _mordeUpdateR 정의 참고).
-    if (this.championId === 'mordekaiser') this._mordeUpdateR();
-    if (this.championId === 'mordekaiser' && typeof mordeLolVfxTick === 'function') mordeLolVfxTick(this); // 164차: 원작 이펙트 읽기·애니메이션 이벤트(평타 휘두름·철퇴 빛·발자국)
-    // Alpha Strike(마스터 이 Q) 상태 머신 - setTimeout이 아니라 매 프레임
-    // dt로 진행한다(요청 문서 1 섹션 5). masteryi가 아니거나 Q가 진행 중이
-    // 아니면 내부에서 즉시 return.
-    this._masteryiUpdateAlphaStrike(dt);
-    this._renektonTick(dt);
-    this._yasuoTick(dt);
-    if (this.championId === 'yone') this._yoneTick(dt);
-    this._vexUpdateR(dt);
-    this._ezrealUpdate(dt);
-    this._ahriUpdate(dt);
-    this._varusUpdate(dt);
-    this._asheUpdate(dt);
-    if (typeof this._nautilusUpdate === 'function') this._nautilusUpdate(dt);
-    if (typeof this._leesinUpdate === 'function') this._leesinUpdate(dt); // 174차: 원작 형식 이펙트(상태에 딸린 것)
-    if (this.championId === 'sett' && typeof settLolVfxUpdate === 'function') settLolVfxUpdate(this); // 177차: 데이터 미리 읽기·애니메이션 이벤트·Q 손 빛
-    if (typeof this._rammusUpdate === 'function') this._rammusUpdate(dt);
-    if (typeof this._luxUpdate === 'function') this._luxUpdate(dt);
-    if (typeof this._shenUpdate === 'function') this._shenUpdate(dt);
-    if (typeof this._gwenUpdate === 'function') this._gwenUpdate(dt);
-    if (typeof this._aatroxUpdate === 'function') this._aatroxUpdate(dt);
-    if (typeof this._ornnUpdate === 'function') this._ornnUpdate(dt); // 126차
-    if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
-    if (typeof this._olafUpdate === 'function') this._olafUpdate(dt); // 185차
-    if (typeof this._lissUpdate === 'function') this._lissUpdate(dt); // 181차
-    if (typeof this._wukongUpdate === 'function') this._wukongUpdate(dt); // 186차
+    if (hooks.update) hooks.update(this, dt); // 챔피언별 매 프레임 처리(각 챔피언 파일)
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }
 }
@@ -16772,6 +16595,58 @@ CharacterController.prototype._asActor = function(fn) {
 CharacterController.prototype._cancelChampionTimers = function() {
   this._championEpoch = (this._championEpoch || 0) + 1;
   if (this._championTimers) { for (const id of this._championTimers) { clearTimeout(id); clearInterval(id); } this._championTimers.clear(); }
+};
+
+// 194차: 캐릭터 본체(이 파일) 안의 챔피언별 동작 연결 지점. 예전엔 "if (this.championId === 'x') ..."가 이 파일 곳곳에
+// 흩어져 있었다. 이제 각 챔피언 파일 끝에서 CHAMPION_CONTROLLER_HOOKS.<챔피언 id> = { ... }로 필요한 것만 등록하고,
+// 이 파일은 등록된 함수만 부른다(등록이 없으면 공용 동작). c는 그 챔피언의 컨트롤러다.
+//  applyChampionData(챔피언 설정)
+//   setupBeforeStats(c)            첫 능력치 계산 전(다리우스 방어구 관통)
+//   setupAfterStats(c)             능력치 계산·치명타 배율 기본값(1.75) 뒤, 체력·마나를 채우기 전
+//   setupFinal(c)                  체력·마나를 채운 뒤
+//  recomputeStats(능력치 계산)
+//   adjustAttackDamage(c)          기본·아이템·룬 공격력을 더한 뒤 c.stats.attackDamage를 고친다
+//   bonusResists(c) → 수           방어력과 마법 저항력에 같이 더하는 값
+//   adjustResists(c, base)         방어력·마법 저항력을 다 더한 뒤 고친다(base = 레벨 기본 능력치)
+//   adjustCrit(c)                  아이템 치명타 확률을 넣은 뒤 고친다
+//  _syncDynamicStats(매 프레임 능력치)
+//   slowImmune(c) → 참/거짓        참이면 둔화를 0으로
+//   adjustMoveSpeedBuff(c, 수) → 수 이동 속도 버프(%) 합을 고쳐 돌려준다
+//   bonusAttackRangeLol(c) → 수    평타 사거리 증가(LoL 단위)
+//   maxAttackSpeed(c) → 수         공격 속도 상한(0·없음이면 3.003)
+//   bonusAttackSpeedPercent(c) → 수 추가 공격 속도(%)
+//  행동
+//   moveClips(c) → 클립 목록       이동 클립을 통째로 정한다(전환 클립·채널링보다 먼저)
+//   actionAuthority(c) → 권한|null  챔피언 전용 행동 키의 이동·평타·시전·회전 권한. null이면 공용 판정
+//   holdsPendingMove(c, key) → 참/거짓  이 행동 중에는 기다리는 이동 명령으로 끊지 않는다
+//   onActionRecoveryComplete(c, key)  행동 후딜이 끝날 때(공용 정리 전)
+//  update(매 프레임)
+//   clearStaleActionKey(c)         전용 상태 머신이 끝났는데 남은 행동 키 정리
+//   updateBeforeStats(c, dt)       능력치 합산(_syncDynamicStats) 전
+//   update(c, dt)                  능력치 합산 뒤, 아이템 처리 전
+const CHAMPION_CONTROLLER_HOOKS = {};
+const NO_CONTROLLER_HOOKS = Object.freeze({});
+CharacterController.prototype._ctrlHooks = function() {
+  return CHAMPION_CONTROLLER_HOOKS[this.championId] || NO_CONTROLLER_HOOKS;
+};
+CharacterController.prototype._holdsPendingMove = function(key) {
+  const h = this._ctrlHooks().holdsPendingMove;
+  return !!(h && h(this, key));
+};
+// 야스오·요네 패시브 "의지": 다른 출처 치명타 확률 2배, 100% 초과분 1%당 추가 공격력 0.5(passive 데이터의 배율).
+// 버그 수정(예전): 아이템이 없어도 치명타 확률을 매 프레임 100%로 강제해 1레벨부터 모든 평타/Q가 치명타였다.
+CharacterController.prototype._applyIntentCrit = function() {
+  const pv = this._champData().passive;
+  const raw = this.stats.critChance * (pv.critChanceMultiplier || 2);
+  this.stats.critChance = Math.min(1, raw);
+  const intentAd = Math.max(0, raw - 1) * 100 * (pv.overcapCritToAd || 0.5);
+  this.stats.attackDamage += intentAd; // attackDamage는 recomputeStats가 매번 새로 계산하므로 그냥 더한다
+  this._intentBonusAD = intentAd;
+};
+// 야스오·요네 치명타 피해: 83차 - 치명타 피해 감소(91차: 26.17부터 ×0.95)는 "총 치명타 피해"에 곱한다(무한의 대검 +30%가 먼저 더해진 뒤).
+CharacterController.prototype._applyPassiveCritDamage = function() {
+  const p = this._champData().passive;
+  this.stats.critMultiplier = p.critDamage; this.stats.critDamageModifier = p.critDamageModifier || 1;
 };
 
 /* ===== src/core/controller_movement.js ===== */
@@ -21039,6 +20914,25 @@ CHAMPION_SKILL_HOOKS.darius = {
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.darius = {
+  // E(포획) 기본 지속 효과: 방어구 관통 - 챔피언 설정 때 한 번 맞춘다(스킬 레벨이 바뀌면 darius.js가 다시 맞춘다)
+  setupBeforeStats(c) {
+    const eData = CHAMPION_DATA.darius.E;
+    c.armorPenPercent = skillVal(eData.armorPenPercentByLevel, c.skillLevels.E || 1) / 100;
+  },
+  // Q 연속 동작(qChain) 시퀀스가 끝났는데 행동 키만 남은 경우
+  clearStaleActionKey(c) {
+    if (c.currentActionKey === 'qChain' && !c.sequencePlayer.isPlaying) {
+      c.currentActionKey = null;
+      c.currentPhase = null;
+      c.phaseCancelable = false;
+      c._resumeAfterAction();
+    }
+  },
+  update(c) { c._dariusPassiveTick(); },
+};
+
 /* ===== src/champions/darius_vfx.js ===== */
 /* darius_vfx.js — 114차: 다리우스 스킬 이펙트(원작 텍스처 + 위키 스킬 영상 대조).
  * 원작 파티클 정의는 공용 Multi bin에 있어 공개 자료(CommunityDragon)로 받을 수 없다 - 원작 텍스처를 쓰고, 모양·시각·색은
@@ -21568,6 +21462,11 @@ CHAMPION_SKILL_HOOKS.garen = {
   },
   ownVfx: (c, slot) => slot === 'R', // 115차: 하늘에서 꽂히는 검은 _garenROnHit의 원작 이펙트
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.garen = {
+  update(c, dt) { c._garenPassiveTick(dt); },
 };
 
 /* ===== src/champions/garen_vfx.js ===== */
@@ -22779,6 +22678,29 @@ CHAMPION_SKILL_HOOKS.sett = {
   empowerQArmed(c) { c._settQArmed(); },
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.sett = {
+  // 요청 16/17: 세트 Q 이동 속도는 적 챔피언에게 다가갈 때만 적용된다(강화 평타 횟수와는 따로).
+  // 버그 수정(예전): 세트에게 걸린 "모든" 이동 속도 버프(아이템·다른 효과)를 0으로 만들었다. Q 버프 몫만 뺀다.
+  adjustMoveSpeedBuff(c, msBuff) {
+    const settQms = getStatus(c, 'settQ_ms');
+    if (settQms && settQms.expiresAt > performance.now()) {
+      const movingTowardEnemy = c.isChasing && c.currentTarget && c.currentTarget.hp > 0;
+      if (!movingTowardEnemy) msBuff = Math.max(0, msBuff - (settQms.value || 0));
+    }
+    return msBuff;
+  },
+  update(c, dt) {
+    c._settPassiveTick(dt);
+    c._settPassiveTimeoutTick();
+    c._settGritTick(dt);
+    c._settQExpire(); // 180차: Q 강화 평타 4초
+    c._settShieldDecayTick(dt);
+    c._settUpdateR(dt);
+    if (typeof settLolVfxUpdate === 'function') settLolVfxUpdate(c); // 177차: 데이터 미리 읽기·애니메이션 이벤트·Q 손 빛
+  },
+};
+
 /* ===== src/champions/sett_lol_vfx.js ===== */
 /* sett_lol_vfx.js — 177차: 세트 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리 신·노틸러스와 같은 구조)
  * 데이터: assets/lolvfx/data/sett_skin0.json (tools/sett_vfx_authored.py)
@@ -23364,6 +23286,18 @@ CharacterController.prototype._renektonTick = function(dt) {
   
 };
 
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.renekton = {
+  setupAfterStats(c) {
+    c.bonusMaxHp = 0;
+    c.mp = 0;
+    c.playFirstAvailable(['Idle1'], { loop: THREE.LoopRepeat, fade: 0 });
+  },
+  // R(강신): 지속 중 사거리 +25(PC 위키)
+  bonusAttackRangeLol(c) { return (c._renekton && c._renekton.rActive) ? (CHAMPION_DATA.renekton.R.bonusAttackRange || 0) : 0; },
+  update(c, dt) { c._renektonTick(dt); },
+};
 
 /* ===== src/champions/renekton_lol_vfx.js ===== */
 /* renekton_lol_vfx.js — 190차: 레넥톤 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(올라프·리산드라와 같은 구조)
@@ -24185,6 +24119,22 @@ CharacterController.prototype._yasuoPlayPostQMoveEntry = function() {
 CharacterController.prototype._yasuoETargetLockLeft = function(target) {
   if (!this._yasuo || !target) return 0;
   return Math.max(0, ((this._yasuo.eTargetCooldowns.get(this._yasuoTargetKey(target)) || 0) - performance.now()) / 1000);
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.yasuo = {
+  setupAfterStats(c) {
+    c._yasuo.lastMovePosition = c.root.position.clone(); c.mp = 0;
+    c._applyPassiveCritDamage();
+  },
+  setupFinal(c) { c.mp = 0; }, // 기력(이동 누적 보호막)은 0에서 시작
+  adjustCrit(c) { c._applyIntentCrit(); },
+  // 기본 이동은 항상 Run1_Raw. Q 직후의 Run1_IN_Raw는 _yasuoPlayPostQMoveEntry()가 한 번 재생하는 동안만 임시 클립으로
+  // 등록되므로 일반 이동 로직이 IN 모션을 반복하지 않는다.
+  moveClips(c) {
+    return (c._locoHaste && typeof c._hasteMoveClipName === 'function' && c._hasteMoveClipName()) ? [c._hasteMoveClipName(), 'Run1_Raw'] : ['Run1_Raw'];
+  },
+  update(c, dt) { c._yasuoTick(dt); },
 };
 
 /* ===== src/champions/yone.js ===== */
@@ -25260,6 +25210,14 @@ CharacterController.prototype._yoneTick = function(dt) {
   }
   // 치명타 확률/초과분 추가 공격력은 recomputeStats()의 공용 "의지" 처리로 옮겼다
   // (예전엔 매 프레임 치명타 확률 100% 강제 + 매 프레임 recomputeStats 호출).
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 요네 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.yone = {
+  // 사냥꾼의 길(치명타 확률 2배 + 초과분 공격력 환산 + 치명타 피해 감소). 야스오와 달리 이동 누적 보호막은 없다.
+  setupAfterStats(c) { c._applyPassiveCritDamage(); c.mp = 0; },
+  adjustCrit(c) { c._applyIntentCrit(); },
+  update(c, dt) { c._yoneTick(dt); },
 };
 
 /* ===== src/champions/yone_vfx.js ===== */
@@ -26693,6 +26651,31 @@ CharacterController.prototype._nilahFinalQACheck = function() {
 };
 
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.nilah = {
+  // 닐라 지형 충돌 반경 32·선택 반경 120(실제 bin 확인)은 25차부터 CHAMPION_UNIT_SIZE_LOL 표에서 공통 코드가 넣는다.
+  setupAfterStats(c) { c.armorPenPercent = 0; },
+  // 'nilahW'/'nilahE'/'nilahR'/'nilahQTail'은 actionData에 없는 닐라 전용 임시 키라, 공용 판정으로 떨어지면 data가 없어 canMove가
+  // 항상 false였다(원작: W는 즉시 버프, E는 돌진이 위치를 직접 바꾼다).
+  // 'nilahQ'는 여기 넣지 않는다 - Q는 타격이 확정되는 짧은 선딜 동안만 다른 평타·스킬처럼 붙잡는다.
+  // R(환희)은 이동이 허용된다("unable to basic attack and cast her other abilities during Apotheosis, but she is able to move").
+  // 다만 이동 명령이 R을 취소하면 안 된다 - moveTo()는 STARTUP에서 canMove:true면 행동을 끊고 이동하므로, 선딜 동안만
+  // false로 두고 채널 중(ACTIVE)에는 true로 둬 이동 명령이 기다렸다가 채널이 끝나면 이어지게 한다.
+  // Q 후딜(판정 이후 남은 모션)은 이동·평타·스킬로 언제든 끊을 수 있다.
+  actionAuthority(c) {
+    const k = c.currentActionKey;
+    if (k === 'nilahW' || k === 'nilahE') return { canMove: true, canAttack: false, canCast: false, canTurn: true };
+    if (k === 'nilahQTail') return { canMove: true, canAttack: true, canCast: true, canTurn: true };
+    if (k === 'nilahR') return { canMove: c.currentPhase !== 'STARTUP', canAttack: false, canCast: false, canTurn: true };
+    return null;
+  },
+  bonusAttackSpeedPercent(c) { return c._nilahQActive() ? c._nilahCurrentQASPercent() : 0; },
+  updateBeforeStats(c, dt) {
+    c._nilahUpdate(dt);
+    if (c._nilahWeaponRig) c._nilahWeaponRig.active = !!(c.currentActionKey && /nilah(Q|E|R)/.test(String(c.currentActionKey)));
+  },
+};
+
 /* ===== src/champions/nilah_lol_vfx.js ===== */
 /* nilah_lol_vfx.js — 107차: 닐라 스킬 이펙트를 원작 정의로 재생한다
  * 데이터: assets/lolvfx/data/nilah_skin0.json (tools/extract_lol_vfx.py로 CommunityDragon skin0.bin·animations bin에서 뽑음)
@@ -27737,6 +27720,36 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
     this._actionTimers.push(endTimer);
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.masteryi = {
+  // W(명상)는 애니메이션이 끝날 때까지 평타·다른 시전이 W를 끊지 못한다(E/R은 따로 버프 진입점으로 W를 유지한 채 적용).
+  // 이동은 허용한다 - moveTo()가 명상을 즉시 취소하고 이동으로 바꾼다. 명상 중 평타 입력은 명상을 끝내고 바로 평타로 잇는다(명캔).
+  actionAuthority(c) {
+    if (c.currentActionKey === 'w' || c.currentActionKey === 'masteryiW') return { canMove: true, canAttack: true, canCast: false, canTurn: true };
+    return null;
+  },
+  // 명상은 후딜(RECOVERY)까지 보장한다 - 기다리던 이동 명령은 명상이 끝난 뒤 _resumeAfterAction()이 쓴다.
+  holdsPendingMove(c, key) { return key === 'w' || key === 'masteryiW'; },
+  onActionRecoveryComplete(c, key) { if (key === 'w') c._masteryiEndMeditate(); },
+  // R(최후의 전사): "둔화 효과에 면역" - 걸린 둔화는 지우지 않고 이동 속도 계산에만 0으로(R이 끝나면 남은 둔화가 다시 적용).
+  slowImmune(c) { return hasStatus(c, 'MASTERYI_R_AS'); },
+  // Q(일격필살) 상태 머신이 끝났는데 행동 키만 남은 경우
+  clearStaleActionKey(c) {
+    if (c.currentActionKey === 'masteryiQ' && !c._masteryi?.alpha) {
+      c.currentActionKey = null;
+      c.currentPhase = null;
+      c.phaseCancelable = false;
+      c.isUntargetable = false;
+      if (c.model) c.model.visible = true;
+      c._resumeAfterAction();
+    }
+  },
+  update(c, dt) {
+    c._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
+    c._masteryiUpdateAlphaStrike(dt); // Q 상태 머신 - setTimeout이 아니라 매 프레임 dt로 진행(요청 문서 1 섹션 5)
+  },
+};
+
 /* ===== src/champions/chogath.js ===== */
 // 113차: 원작 형식 이펙트(chogath_lol_vfx.js) - 그 파일이 없어도(테스트 등) 스킬은 그대로 돈다
 function _choLolPlay(c, name, at, opts) { return typeof chogathLolPlay === 'function' ? chogathLolPlay(c, name, at, opts) : false; }
@@ -28013,6 +28026,11 @@ CharacterController.prototype._tickSizeScale = function(dt) {
   if (Math.abs(target - cur) < 1e-4) return;
   const next = Math.abs(target - cur) < 1e-3 ? target : cur + (target - cur) * Math.min(1, (dt || 0) * 8);
   setUnitSizeMod(this, 'chogathFeast', next);
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 초가스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.chogath = {
+  bonusAttackRangeLol(c) { return chogathFeastBonus(c).attackRangeLol; }, // 81차: 포식 중첩 평타 사거리
 };
 
 /* ===== src/champions/chogath_lol_vfx.js ===== */
@@ -28730,6 +28748,11 @@ CharacterController.prototype._leesinUpdate = function() {
   }
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 리 신 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.leesin = {
+  update(c, dt) { c._leesinUpdate(dt); },
+};
+
 /* ===== src/champions/leesin_lol_vfx.js ===== */
 /* leesin_lol_vfx.js — 174차: 리 신 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(애쉬·노틸러스와 같은 구조)
  * 데이터: assets/lolvfx/data/leesin_skin0.json (tools/leesin_vfx_authored.py)
@@ -29349,6 +29372,20 @@ CHAMPION_SKILL_HOOKS.mordekaiser = {
     return false;
   },
   rOnHit(c, target) { c._mordeROnFire(target); },
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
+  bonusAttackSpeedPercent(c) { return c._morde ? (c._morde.rStolenAsBonus || 0) : 0; }, // R로 훔친 공격 속도
+  update(c, dt) {
+    // E 기본 지속 효과(마법 관통): E를 찍은 순간부터 적용된다 - 매 프레임 지금 E 레벨로 다시 계산한다.
+    const cd = c._champData();
+    const eLvl = c.skillLevels && c.skillLevels.E;
+    c.magicPenPercent = (cd && eLvl >= 1) ? skillVal(cd.E.magicPenPercentByLevel, eLvl) / 100 : 0;
+    c._mordePassiveAuraTick(dt);
+    c._mordeUpdateR(); // R(죽음의 세계) 지속시간 만료·대상 사망 감지
+    if (typeof mordeLolVfxTick === 'function') mordeLolVfxTick(c); // 164차: 원작 이펙트 읽기·애니메이션 이벤트(평타 휘두름·철퇴 빛·발자국)
+  },
 };
 
 /* ===== src/champions/mordekaiser_lol_vfx.js ===== */
@@ -29993,6 +30030,11 @@ function vexNotifyEnemyDash(unit) {
 
 // 28차: 벡스 R 직선 판정 - 경로상 처음 닿는(가장 가까운) 적 챔피언(미니언·몬스터는 통과).
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 벡스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.vex = {
+  update(c, dt) { c._vexUpdateR(dt); },
+};
+
 /* ===== src/champions/ezreal.js ===== */
 /* ============================================================
    이즈리얼(Ezreal) 전투 로직
@@ -30421,6 +30463,11 @@ CharacterController.prototype._ezrealBasicAttackFx = function(proj, crit) {
   if (!proj || !_ezLolProjectile(this, proj, crit ? 'Ezreal_Base_BA_crit_mis' : 'Ezreal_Base_BA_mis')) return;
   const onHit = proj.onHit, self = this;
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ezLolPlay(self, crit ? 'Ezreal_Base_BA_crit_tar' : 'Ezreal_Base_BA_tar', 'fixed', { position: _ezHitPos(t) }); return r; };
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 이즈리얼 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.ezreal = {
+  update(c, dt) { c._ezrealUpdate(dt); },
 };
 
 /* ===== src/champions/ezreal_lol_vfx.js ===== */
@@ -31296,6 +31343,11 @@ CharacterController.prototype._ahriBasicAttackFx = function(proj) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ahLolPlay(self, 'Ahri_Base_BA_tar', 'fixed', { position: _ahHitPos(t) }); return r; };
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.ahri = {
+  update(c, dt) { c._ahriUpdate(dt); },
+};
+
 /* ===== src/champions/ahri_lol_vfx.js ===== */
 /* ahri_lol_vfx.js — 163차: 아리 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(이즈리얼 ezreal_lol_vfx.js와 같은 구조)
  * 데이터: assets/lolvfx/data/ahri_skin0.json (tools/ahri_vfx_authored.py)
@@ -31886,6 +31938,12 @@ CharacterController.prototype._varusUpdate = function(dt) {
   }
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.varus = {
+  maxAttackSpeed(c) { return (c._varus && c._varus.lv && c._varus.lv.until > performance.now()) ? 3.33 : 0; }, // 패시브(살아있는 복수) 중 공격 속도 상한 3.33(원작)
+  update(c, dt) { c._varusUpdate(dt); },
+};
+
 /* ===== src/champions/ashe.js ===== */
 /* ============================================================
    애쉬(Ashe) 전투 로직
@@ -32434,6 +32492,11 @@ CharacterController.prototype._asheUpdate = function(dt) {
   }
   this._asheTickFreezeFx();
   if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.ashe = {
+  update(c, dt) { c._asheUpdate(dt); },
 };
 
 /* ===== src/champions/ashe_lol_vfx.js ===== */
@@ -33166,6 +33229,11 @@ CharacterController.prototype._nautilusUpdateChain = function() {
   ch.anchor.position.copy(to); ch.anchor.scale.setScalar(lolRangeToWorld(22));
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.nautilus = {
+  update(c, dt) { c._nautilusUpdate(dt); },
+};
+
 /* ===== src/champions/nautilus_lol_vfx.js ===== */
 /* nautilus_lol_vfx.js — 170차: 노틸러스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(모데카이저·아리와 같은 구조)
  * 데이터: assets/lolvfx/data/nautilus_skin0.json (tools/nautilus_vfx_authored.py)
@@ -33853,6 +33921,11 @@ CharacterController.prototype._rammusReset = function() {
   this._rammus = { roll: null, wUntil: 0, wStartedAt: 0, wArmor: 0, wMr: 0, jump: null, aftershocks: null, spin: null };
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.rammus = {
+  update(c, dt) { c._rammusUpdate(dt); },
+};
+
 /* ===== src/champions/shen.js ===== */
 /* ============================================================
    쉔(Shen) 전투 로직 - 105차
@@ -34268,6 +34341,12 @@ CharacterController.prototype._shenReset = function() {
   this._shenRTarget = null;
   this._shen = { blade: null, recall: null, zone: null, r: null, kiReadyAt: 0, qAttacks: 0, qEmpowered: false, qUntil: 0, qLvl: 1, qEnergyGiven: false, bob: 0 };
   if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('shenQ');
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 쉔 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.shen = {
+  bonusAttackRangeLol(c) { return c._shenQRangeBonusLol(); }, // 105차: 황혼의 습격 강화 평타 사거리 +75
+  update(c, dt) { c._shenUpdate(dt); },
 };
 
 /* ===== src/champions/shen_lol_vfx.js ===== */
@@ -34791,6 +34870,11 @@ CharacterController.prototype._luxBasicAttackFx = function(proj, crit) {
   proj.quietHit = true;
   const onHit = proj.onHit, self = this;
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _luxLolPlay(self, crit ? 'Lux_Base_BA_tar_crit' : 'Lux_Base_BA_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.lux = {
+  update(c, dt) { c._luxUpdate(dt); },
 };
 
 /* ===== src/champions/lux_lol_vfx.js ===== */
@@ -35452,6 +35536,13 @@ CharacterController.prototype._gwenReset = function() {
   this._gwen = { snips: 0, snipsUntil: 0, q: null, mist: null, wInside: false, eUntil: 0, eLvl: 1, eRefundPending: false, r: null };
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.gwen = {
+  bonusResists(c) { return c._gwenMistResist(); }, // 107차: W 안개 안 방어력·마법 저항력
+  bonusAttackRangeLol(c) { return c._gwenRangeBonusLol(); }, // 107차: E 강화 평타 사거리 +75
+  update(c, dt) { c._gwenUpdate(dt); },
+};
+
 /* ===== src/champions/gwen_lol_vfx.js ===== */
 /* gwen_lol_vfx.js — 161차: 그웬 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(벡스 vex_lol_vfx.js와 같은 구조)
  * 데이터: assets/lolvfx/data/gwen_skin0.json (tools/gwen_vfx_authored.py)
@@ -36077,6 +36168,13 @@ CharacterController.prototype._aatroxReset = function() {
   this._aatroxFx = { chain: null, wTarget: null, pReadyFx: false, healFxAt: 0 };
   this._aatrox = { passiveReadyAt: 0, passiveNoClip: false, q: null, qCast: null, w: null, rUntil: 0, rLvl: 1, rMsAt: 0 };
   if (typeof this.clearAttackOverride === 'function') { this.clearAttackOverride('aatroxP'); this.clearAttackOverride('aatroxR'); }
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 아트록스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.aatrox = {
+  adjustAttackDamage(c) { c.stats.attackDamage *= 1 + c._aatroxRAdPercent() / 100; }, // 107차: R 공격력 +20~40%
+  bonusAttackRangeLol(c) { return c._aatroxRangeBonusLol(); }, // 107차: 패시브 강화 평타 사거리 +50
+  update(c, dt) { c._aatroxUpdate(dt); },
 };
 
 /* ===== src/champions/ornn.js ===== */
@@ -36772,6 +36870,17 @@ CharacterController.prototype._ornnReset = function() {
   this._ornn = { w: null, r: null };
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.ornn = {
+  // 126차: 패시브 - 추가 방어력·마법 저항력 10% 증가
+  adjustResists(c, base) {
+    if (typeof ornnPassiveResistBonus !== 'function') return;
+    const ob = ornnPassiveResistBonus(c, c.stats.armor, base.armor, c.stats.magicResist, base.magicResist);
+    c.stats.armor += ob.armor; c.stats.magicResist += ob.mr;
+  },
+  update(c, dt) { c._ornnUpdate(dt); },
+};
+
 /* ===== src/champions/ornn_lol_vfx.js ===== */
 /* ornn_lol_vfx.js — 127차: 오른 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(쉔·초가스·아트록스와 같은 방식)
  * 데이터: assets/lolvfx/data/ornn_skin0.json (tools/ornn_vfx_authored.py)
@@ -37292,6 +37401,11 @@ CharacterController.prototype._blitzOnDeath = function() {
   const ready = this._blitz.passiveReadyAt;
   this._blitzReset();
   this._blitz.passiveReadyAt = ready;
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.blitzcrank = {
+  update(c, dt) { c._blitzUpdate(dt); },
 };
 
 /* ===== src/champions/blitzcrank_lol_vfx.js ===== */
@@ -37954,6 +38068,11 @@ CharacterController.prototype._lissBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _lissLol(self, crit ? 'Lissandra_Base_BasicAttack_crit_hit' : 'Lissandra_Base_BasicAttack_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
+// 194차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.lissandra = {
+  update(c, dt) { c._lissUpdate(dt); },
+};
+
 /* ===== src/champions/olaf.js ===== */
 /* ============================================================
    올라프(Olaf) 전투 로직 - 185차
@@ -38410,6 +38529,20 @@ CharacterController.prototype._olafOnDeath = function() {
   if (!s) return;
   if (s.rUntil) this._olafEndR();
   for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
+};
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.olaf = {
+  adjustAttackDamage(c) { c.stats.attackDamage += c._olafRBonusAd(c.stats.attackDamage); }, // 185차: R 공격력
+  bonusResists(c) { return c._olafRResist(); }, // 185차: R 기본 지속 효과(방어력·마법 저항력)
+  // 185차: R 이동 속도는 적 챔피언 쪽으로 갈 때만
+  adjustMoveSpeedBuff(c, msBuff) {
+    const olafRms = getStatus(c, 'olafR_ms');
+    if (olafRms && typeof olafRHasteApplies === 'function' && !olafRHasteApplies(c)) msBuff = Math.max(0, msBuff - (olafRms.value || 0));
+    return msBuff;
+  },
+  bonusAttackSpeedPercent(c) { return c._olaf ? c._olafPassiveAsBonus() : 0; }, // 185차: 광전사의 분노
+  update(c, dt) { c._olafUpdate(dt); },
 };
 
 /* ===== src/champions/olaf_lol_vfx.js ===== */
@@ -39351,6 +39484,13 @@ CharacterController.prototype._wukongOnDeath = function() {
   this._wukongConsumeQ();
 };
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.wukong = {
+  adjustResists(c) { c.stats.armor += c._wukongPassiveArmor(); }, // 186차: 패시브(바위 피부)
+  bonusAttackRangeLol(c) { return c._wukongRangeBonusLol(); }, // 186차: Q 강화 평타 사거리 +135~175
+  update(c, dt) { c._wukongUpdate(dt); },
+};
 
 /* ===== src/champions/wukong_lol_vfx.js ===== */
 /* wukong_lol_vfx.js — 192차: 오공 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·세트와 같은 구조)

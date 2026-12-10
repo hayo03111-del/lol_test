@@ -678,3 +678,10 @@ CharacterController.prototype._wukongOnDeath = function() {
   this._wukongConsumeQ();
 };
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
+
+// 194차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.wukong = {
+  adjustResists(c) { c.stats.armor += c._wukongPassiveArmor(); }, // 186차: 패시브(바위 피부)
+  bonusAttackRangeLol(c) { return c._wukongRangeBonusLol(); }, // 186차: Q 강화 평타 사거리 +135~175
+  update(c, dt) { c._wukongUpdate(dt); },
+};
