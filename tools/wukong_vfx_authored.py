@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""187차: 오공 이펙트 데이터(assets/lolvfx/data/monkeyking_skin0.json)를 만든다.
+"""191차: 오공 이펙트 데이터(assets/lolvfx/data/monkeyking_skin0.json)를 만든다.
 
 기본 스킨(skin0.bin)에 들어 있는 원작 정의는 W 분신 재질(MonkeyKing_Base_W_copy_01) 하나뿐이다. 나머지 기본 스킨 정의는 여러 스킨 공용 bin
 (MonkeyKing_Multi_Skins_...)에 있는데 CommunityDragon에 올라와 있지 않다(최신·9.1~14.1 확인, 쉔·모데카이저와 같은 상황).
@@ -12,7 +12,7 @@
      색은 공식 스킬 영상(ability_0062_Q1·W1·E1·R1)의 기본 스킨에 맞춰 고친다(RECOLOR). 스킨 5번이 직접 만든 "MonkeyKing_Base_BA_tar_02"는 그대로 쓴다.
   2. 스킨 5번에도 없는 것(Q 적중·방어력 감소 표시·Q 시전, W 시전 연기, R 적중·공중에 뜸, 대기 구름)은 기본 텍스처로 손으로 쓴다
      (정의마다 handAuthored 표시 - tools/ezreal_vfx_authored.py의 형식 도우미를 쓴다).
-원작 메시(.scb)는 공개되지 않아 근사 모양을 src/vfx/lol_vfx_meshes.js(187차 절)에 둔다.
+원작 메시(.scb)는 공개되지 않아 근사 모양을 src/vfx/lol_vfx_meshes.js(191차 절)에 둔다.
 
 사용법: python3 -I tools/wukong_vfx_authored.py skin0.bin.json animations_skin0.bin.json skin5.bin.json assets/lolvfx/data/monkeyking_skin0.json
   입력: https://raw.communitydragon.org/latest/game/data/characters/monkeyking/skins/skin0.bin.json
@@ -72,7 +72,7 @@ FROM_SKIN5 = {
     'MonkeyKing_Base_BA_tar_02': 'MonkeyKing_Base_BA_tar_01',
     'MonkeyKing_Skin05_BA_tar_crit_01': 'MonkeyKing_Base_BA_tar_crit_01',
     'MonkeyKing_Skin05_E_Mis_self_01': 'MonkeyKing_Base_E_Mis_self_01',
-    # 187차: E 적중은 스킨 5번 정의(주황 섬광·바닥 그림자 판)가 기본 스킨 영상(붉은 빛)과 달라 직접 쓴다(hand의 E_tar_01)
+    # 191차: E 적중은 스킨 5번 정의(주황 섬광·바닥 그림자 판)가 기본 스킨 영상(붉은 빛)과 달라 직접 쓴다(hand의 E_tar_01)
     'MonkeyKing_Skin05_Q_Buf_A': 'MonkeyKing_Base_Q_Buf_A',
     'MonkeyKing_Skin05_Q_Buf_B': 'MonkeyKing_Base_Q_Buf_B',
     'MonkeyKing_Skin05_R_Cas_01': 'MonkeyKing_Base_R_Cas_01',
@@ -215,7 +215,7 @@ def hand():
     ])
     # Q 적중(공식 Q1 영상 4.3초): 대상 몸에 큰 금빛·주황 폭발과 불티
     add('MonkeyKing_Base_Q_tar_01', [
-        # 187차: 공식 Q1 영상 6.3초 - 채운 섬광이 아니라 대상을 감싸는 붉은·주황 고리(속이 비었다)와 불티. 예전 채운 원판(Glow·Nova)은 뺐다.
+        # 191차: 공식 Q1 영상 6.3초 - 채운 섬광이 아니라 대상을 감싸는 붉은·주황 고리(속이 비었다)와 불티. 예전 채운 원판(Glow·Nova)은 뺐다.
         em('Swirl', 'Wukong_Base_Swirl', life=0.45, size=[85, 85, 85], pos=[0, 80, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], spin=[540, 0, 0],
            scale=[(0, [0.7] * 3), (1, [1.15] * 3)], color=COL([(0, ORANGE + [0]), (0.08, ORANGE + [1]), (0.5, RED + [0.85]), (1, RED + [0])])),
         em('Burst', 'Wukong_Base_R_Suck_flash', life=0.18, size=[45, 45, 45], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(ORANGE, 0.6)),

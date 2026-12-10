@@ -178,13 +178,13 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'ashe') this._asheOnBasicAttackHit(target, isCritical);
     if (this.championId === 'nautilus') this._nautilusOnBasicAttackHit(target);
     if (this.championId === 'nilah') this._nilahOnBasicAttackHit(target, target._lastDamageTakenAmount || 0, wouldKill);
-    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target);
+    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target, isCritical); // 190차: 적중 이펙트(치명타)
     if (this.championId === 'lux') this._luxOnBasicAttackHit(target); // 47차: 광채 표식 터뜨리기
     if (this.championId === 'shen') this._shenOnBasicAttackHit(target); // 105차: 황혼의 습격 강화 평타
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
     if (this.championId === 'aatrox') this._aatroxOnBasicAttackHit(target, overrideId); // 107차: 사신 태세
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
-    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target); // 185차: E 재사용 대기시간 감소·R 연장
+    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target, isCritical); // 185차: E 재사용 대기시간 감소·R 연장(187차: 적중 이펙트)
     if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
     if (this.championId === 'wukong') this._wukongOnBasicAttackHit(target, overrideId, isCritical); // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
@@ -796,7 +796,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     // 버그 수정(원작 규칙): 침묵은 스킬만 막고 기본 공격은 막지 않는다(예전 기획안 8절의
     // "침묵 중 평타 불가"는 원작과 달라 제거).
     if (isCrowdControlled(this)) { this._awaitingAttackTimer = true; return; } // 기절/속박 중에도 마찬가지 - 94차: 풀리면 다시 공격(대기 루프가 재시도)
-    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(187차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
+    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(191차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
     const dirToTarget = new THREE.Vector3().subVectors(target.mesh.position, this.root.position);
     dirToTarget.y = 0; dirToTarget.normalize();
 

@@ -463,7 +463,7 @@ function getMinionEnemyChampions(minion) {
   let n = 0;
   for (let i = 0; i < out.length; i++) { const c = out[i]; if (c && c.team && c.team !== minion.team) out[n++] = c; }
   out.length = n;
-  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 187차: 오공 분신도 챔피언처럼 노린다
+  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 191차: 오공 분신도 챔피언처럼 노린다
   return out;
 }
 function closestAcquirable(minion, candidates) {

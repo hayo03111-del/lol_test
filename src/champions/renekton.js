@@ -1,3 +1,9 @@
+// 190차: 원작 형식 이펙트(renekton_lol_vfx.js). 데이터를 못 읽으면 false - 예전 단순 이펙트를 쓴다.
+const _renektonLol = (c, name, at, opts) => typeof renektonLolPlay === 'function' && renektonLolPlay(c, name, at, opts);
+const _renektonLolStop = (c, key, hard) => { if (typeof renektonLolStop === 'function') renektonLolStop(c, key, hard); };
+const _renektonFxPos = (u) => (getWorldPosition(u) || new THREE.Vector3()).clone();
+const _renektonFxDir = (c, u) => { const d = new THREE.Vector3().subVectors(_renektonFxPos(u), c.root.position).setY(0); return d.lengthSq() > 1e-8 ? d.normalize() : null; };
+
 // Extracted from CharacterController: _renektonData
 CharacterController.prototype._renektonData = function() {  return CHAMPION_DATA.renekton; 
 };
@@ -135,6 +141,9 @@ CharacterController.prototype._renektonCastQ = function(mouseWorldPoint, free=fa
     {
       const radius=q.range + (this._renekton.rActive ? (q.rRangeBonus || 0) : 0);
       const hits=findEnemiesInRadius(this.root.position,radius);
+      // 190차: 회전 베기 고리(반경 400 기준 - 강신 중 480이면 키운다)와 맞은 대상마다 피
+      _renektonLol(this, empowered ? 'Renekton_Base_Q_cas_rage' : 'Renekton_Base_Q_cas', 'unit', { scale: radius / q.range });
+      for (const h of hits) if (h.unit && h.unit.hp > 0) _renektonLol(this, 'Renekton_Base_Q_tar', 'fixed', { position: _renektonFxPos(h.unit), dir: _renektonFxDir(this, h.unit) });
       const tracker={generated:0,champHeal:0};
       for(const h of hits) this._renektonApplyQHit(h.unit,empowered,tracker);
       updateBars(this);
@@ -152,7 +161,7 @@ CharacterController.prototype._renektonCastQ = function(mouseWorldPoint, free=fa
 // Extracted from CharacterController: _renektonCastW
 CharacterController.prototype._renektonCastW = function(mouseWorldPoint, free=false) { 
     const w=this._renektonData().W;
-    if (this._renekton.wArmed && !free) { this._renekton.wArmed=false; this._renekton.wEmpowered=false; return; }
+    if (this._renekton.wArmed && !free) { this._renekton.wArmed=false; this._renekton.wEmpowered=false; _renektonLolStop(this, 'wHot', true); return; }
     if (!free && (this.cooldowns.W>0 || this.state===STATE.DEAD || isSilenced(this))) return;
     this.resetAttackTimer(); // 83차: 무자비한 포식자는 평타 초기화(원작)
     if (!free) this.cooldowns.W=abilityHasteCooldown(this, skillVal(w.cooldown,this.skillLevels.W||1));
@@ -161,6 +170,8 @@ CharacterController.prototype._renektonCastW = function(mouseWorldPoint, free=fa
     this._renekton.wArmed=true; this._renekton.wEmpowered=empowered;
     // PC 위키: 7초 안의 다음 평타만 강화(예전엔 시간 제한이 없었다).
     this._renekton.wArmedUntil = performance.now() + (w.empowerWindowSec || 7) * 1000;
+    // 190차: 원작 칼 달구기(몸 텍스처를 칼만 주황인 원작 텍스처로 바꾸고 초록 가시 줄) - 'model'로 레넥톤 모델을 넘긴다
+    _renektonLol(this, 'Renekton_Base_W_Weapon_Hot_01', 'model', { key: 'wHot', bone: 'C_BUFFBONE_GLB_CHEST_LOC' });
     updateBars(this);
     // 버그 수정: 평타 도중 W를 쓰면 공용 시전 경로가 평타를 취소하는데, W는 강화만 걸고 공격을
     // 재개하지 않아 레넥톤이 그 자리에 멈춰 있었다. 원작 W는 평타 타이머를 초기화하므로 바로 공격을 이어간다.
@@ -216,9 +227,11 @@ CharacterController.prototype._renektonBeginAttackSwing = function() {
 };
 
 // Extracted from CharacterController: _renektonOnBasicAttackHit
-CharacterController.prototype._renektonOnBasicAttackHit = function(target) { 
+CharacterController.prototype._renektonOnBasicAttackHit = function(target, isCritical = false) { 
     if (this.championId!=='renekton' || !target) return;
     this._renektonMarkCombat();
+    if (!this._renekton.wResolving && !target.isTurret && !target.isInhibitor && !target.isNexus) // 190차: 평타 적중 피(W 타격은 _renektonResolveWHit가 낸다)
+      _renektonLol(this, isCritical ? 'Renekton_Base_BA_tar_crit_01' : 'Renekton_Base_BA_tar_01', 'fixed', { position: _renektonFxPos(target), dir: _renektonFxDir(this, target) });
     if (this._renekton.wSeq || this._renekton.wResolving) return; // W sequence owns all its own rage events.
     this._renektonGainRage(5);
     if (target.isTurret || target.isInhibitor || target.isNexus) return;
@@ -243,6 +256,7 @@ CharacterController.prototype._renektonResolveWHit = function(seq) {
       if (seq.hitIndex===0 && (target.isChampion || (!target.isMinion&&!target.isTurret&&!target.isNexus&&!target.isInhibitor))) this._renektonGainRage(10);
     }
     // 91차: 타격마다 적중 효과(원작: 강화 평타의 각 타격이 적중 효과 적용). 분노는 W가 직접 관리(_renektonOnBasicAttackHit는 wSeq 중 건너뜀).
+    _renektonLol(this, 'Renekton_Base_BA_tar_01', 'fixed', { position: _renektonFxPos(target), dir: _renektonFxDir(this, target) }); // 190차: 타격마다 피
     this._renekton.wResolving=true; try { this._onBasicAttackHit(target, null, false, null, false); } finally { this._renekton.wResolving=false; }
     this._renektonMarkCombat();
     if (seq.hitIndex===seq.hits-1 && !seq.empowered) applyStatus(target,{id:'renektonWstun',type:'STUN',duration:seq.stun,value:1});
@@ -278,6 +292,7 @@ CharacterController.prototype._renektonCastE = function(mouseWorldPoint, free=fa
     this._dashState={from:origin,to:dest,duration:dashSec,elapsed:0,faceDir:dir,onTick:collect};
     const empowered=isSecond&&!free&&this._renekton.rage>=50;
     if(empowered)this._renekton.rage-=50;
+    _renektonLol(this, empowered ? 'Renekton_Base_E_rage' : 'Renekton_Base_E_cas', 'unit', { stopAfter: dashSec }); // 190차: 돌진 궤적·흙먼지
     const timer=this._champTimeout(()=>{
       const lvl=this.skillLevels.E||1, extra=this._renektonExtraAD();
       if (getHorizontalDistance(lastPos, dest) > 1e-3) collect(lastPos, this.root.position.clone()); // 마지막 프레임 구간
@@ -285,6 +300,7 @@ CharacterController.prototype._renektonCastE = function(mouseWorldPoint, free=fa
       for(const h of hits){
         const target=h.unit;
         const raw=empowered?(skillVal(e.empoweredDamageByLevel,lvl)+e.empoweredBonusAdRatio*extra):(skillVal(e.damageByLevel,lvl)+e.bonusAdRatio*extra);
+        _renektonLol(this, 'Renekton_Base_E_tar', 'fixed', { position: _renektonFxPos(target), dir: dir.clone() }); // 190차
         applyDamage(target,{rawDamage:raw,damageType:DAMAGE_TYPE.PHYSICAL,isCritical:false,critMultiplier:1});
         if(!empowered){this._renektonGainRage(target.isChampion?e.firstRageChampion:e.firstRageNonChampion);}
         this._renektonMarkCombat();
@@ -315,7 +331,12 @@ CharacterController.prototype._renektonCastR = function(free=false) {
       this._renekton.rBonusMaxHp=skillVal(r.bonusMaxHp,lvl);this.bonusMaxHp=this._renekton.rBonusMaxHp;setUnitSizeMod(this,'renektonR',sizeMul);this.recomputeStats(); /* 83차: 공용 크기 효과 */
       this._renektonGainRage(r.immediateRage);this._renektonMarkCombat();
       if (this._renekton.rAuraVfx) vfx.stopRenektonRAura(this._renekton.rAuraVfx);
-      this._renekton.rAuraVfx = vfx.startRenektonRAura(() => this.root.position, lolRangeToWorld(r.range));
+      this._renekton.rAuraVfx = null;
+      // 190차: 원작 형식(변신 고리·연기·소벡 문양, 모래 폭풍·풍뎅이, 칼 청록 빛). 못 읽으면 예전 보라 고리
+      if (_renektonLol(this, 'Renekton_Base_R_cas', 'unit', {})) {
+        _renektonLol(this, 'Renekton_Base_R_buf', 'unit', { key: 'rBuf' });
+        _renektonLol(this, 'Renekton_Base_R_weapon', 'bone', { bone: 'weapon', key: 'rWeap' });
+      } else this._renekton.rAuraVfx = vfx.startRenektonRAura(() => this.root.position, lolRangeToWorld(r.range));
     }
     this._clearActionTimers();this.currentActionKey='renektonR';this.currentPhase='STARTUP';this.setState(STATE.R_CAST);this.phaseCancelable=false;
     this._renektonPlay('Spell4',{loop:THREE.LoopOnce,fade:0.03,clampWhenFinished:true});
@@ -329,6 +350,7 @@ CharacterController.prototype._renektonEndR = function() {
     if(!this._renekton.rActive)return;
     this._renekton.rActive=false;this._renekton.rActiveUntil=0;this._renekton.rAuraAccum=0;this._renekton.rRageAccum=0;this._renekton.rBonusMaxHp=0;
     if (this._renekton.rAuraVfx) { vfx.stopRenektonRAura(this._renekton.rAuraVfx); this._renekton.rAuraVfx=null; }
+    if (this._renektonLolKeyed && this._renektonLolKeyed.rBuf) { _renektonLolStop(this, 'rBuf', false); _renektonLolStop(this, 'rWeap', false); _renektonLol(this, 'Renekton_Base_R_end', 'unit', {}); } // 190차
     if(this._renekton.rBaseCollisionRadius){this.collisionRadius=this._renekton.rBaseCollisionRadius;this._renekton.rBaseCollisionRadius=0;}
     this.bonusMaxHp=0;setUnitSizeMod(this,'renektonR',1);this.recomputeStats();this.hp=Math.min(this.hp,this.maxHp);updateBars(this);
   
@@ -338,6 +360,7 @@ CharacterController.prototype._renektonEndR = function() {
 CharacterController.prototype._renektonTick = function(dt) { 
     if(this.championId!=='renekton')return;
     const r=this._renekton;
+    if (typeof renektonLolVfxUpdate === 'function') renektonLolVfxUpdate(this); // 190차: 데이터 미리 읽기·애니메이션 이벤트
     // W는 레넥톤이 죽거나 CC에 걸려도 이미 시작한 공격 시퀀스를 끝까지 진행한다.
     if(r.wSeq){
       r.wSeq.elapsed+=dt;
@@ -379,6 +402,8 @@ CharacterController.prototype._renektonTick = function(dt) {
       } else if(since<exitSec) r.nextRageDecayAt=0;
     }
     if(r.wArmed && r.wArmedUntil && now>=r.wArmedUntil && !r.wSeq){r.wArmed=false;r.wEmpowered=false;r.wArmedUntil=0;}
+    // 190차: 칼 달구기는 강화 평타를 쓰거나(타격 판정이 끝날 때) 시간이 지나면 끈다(죽어서 강화가 풀려도)
+    if (!r.wArmed && !r.wSeq && this._renektonLolKeyed && this._renektonLolKeyed.wHot) _renektonLolStop(this, 'wHot', true); // 공식 W1 영상: 친 뒤 칼이 바로 원래 색
     // E 2단 재사용 창 만료
     if(r.eSecondReadyUntil && now>=r.eSecondReadyUntil){r.eSecondReadyUntil=0;r.eFirstHit=false;}
     updateBars(this);

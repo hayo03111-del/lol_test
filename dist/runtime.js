@@ -892,7 +892,7 @@ function resolveDamageSource(source, target) {
 }
 // 95차: 적 챔피언 봇 목록(world/enemy_bot.js가 채운다) - 메인 루프가 그 파일보다 먼저 시작하므로 여기서 만든다.
 const enemyBots = [];
-// 187차: 오공 분신(W) 유닛 - 적이 대상으로 잡고 때릴 수 있다(wukong.js). 적 대상 목록·적 봇·미니언·포탑·시야·온라인 식별자가 이 목록을 본다.
+// 191차: 오공 분신(W) 유닛 - 적이 대상으로 잡고 때릴 수 있다(wukong.js). 적 대상 목록·적 봇·미니언·포탑·시야·온라인 식별자가 이 목록을 본다.
 const wukongCloneUnits = [];
 function liveWukongClones() { return wukongCloneUnits.filter((u) => u && u.hp > 0 && u.mesh && u.mesh.parent); }
 // 95차: 지금 판정하는 쪽 - 적 챔피언 봇이 행동 중이면 그 봇(00_game_clock.js의 전투 행위자), 아니면 플레이어(전역 controller).
@@ -1099,7 +1099,7 @@ function applyDamage(target, result) {
   // 원칙 - killMinion()의 전역 controller 참조 참고).
   const dmgSource = resolveDamageSource(result.source, target);
   // 59차 도움 요청: 적 챔피언이 아군 챔피언(허수아비 포함)에게 피해를 주면 근처 포탑·미니언이 그 챔피언을 노린다.
-  // 187차: 오공 분신(isWukongClone)은 대상 지정상 챔피언이지만 실제 챔피언이 아니다 - 도움 요청·처치 관여·처치 효과를 일으키지 않는다.
+  // 191차: 오공 분신(isWukongClone)은 대상 지정상 챔피언이지만 실제 챔피언이 아니다 - 도움 요청·처치 관여·처치 효과를 일으키지 않는다.
   if (target.isChampion && !target.isWukongClone && dmgSource && dmgSource !== target && (dmgSource.isChampion || typeof dmgSource.championId === 'string')
       && typeof notifyChampionAttackedChampion === 'function') notifyChampionAttackedChampion(dmgSource, target);
   if (target.isChampion && !target.isWukongClone && typeof recordChampionContribution === 'function') recordChampionContribution(target, dmgSource); // 95차: 처치·어시스트 관여
@@ -1697,7 +1697,7 @@ function getAllEnemyUnits(ignoreRealm = false) { // ignoreRealm: 죽음의 세�
   if (typeof listChampionUnits === 'function') {
     for (const c of listChampionUnits()) if (c !== me && foe(c) && isChampionAlive(c) && !(typeof gwenMistHides === 'function' && gwenMistHides(c, me))) list.push(c); // 107차: 그웬 안개 밖에서는 대상으로 못 잡는다
   }
-  // 187차: 오공 분신 - 대상 지정상 챔피언(위키 Decoy "targeting = Champion")이라 적이 고르고 때릴 수 있다.
+  // 191차: 오공 분신 - 대상 지정상 챔피언(위키 Decoy "targeting = Champion")이라 적이 고르고 때릴 수 있다.
   if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (foe(u)) list.push(u);
   // 아군/적군/플레이어 시스템 - 적 진영 미니언/포탑/억제기/넥서스("team이 다르면 적" - isEnemyUnit과 같은 원칙).
   // 아군(같은 팀) 미니언/구조물은 후보에 들어가지 않으므로 "아군은 공격 불가"(요청 20-B)가 자동으로 만족된다.
@@ -3307,8 +3307,8 @@ const CHAMPION_DATA = {
       desc: '방어력이 늘고 5초마다 최대 체력의 일부를 회복한다. 오공이나 분신이 평타·스킬로 적 챔피언을 맞힐 때마다 5초 동안 효과가 100%씩 커진다(최대 5중첩).',
       armorLevel1: 4.5, armorLevel18: 10, // 게임 데이터 BonusArmor(레벨 1~18 사이 보간)
       hpPercentPer5: 0.0035, stackMultiplier: 1, maxStacks: 5, stackDurationSec: 5, // HealthPercentPer5·StackMultiplier·MaxStacks·StackDuration
-      fallOffSec: 1, // 187차: FallOffRate 1 - 지속시간이 끝나면 1초마다 1중첩씩 사라진다(위키 Stone Skin "expire one by one every second").
-      // 187차: 피해를 줄 때마다(R 틱 하나하나 포함) 1중첩 - 위키 "damaging an enemy champion or monster with basic attacks or abilities".
+      fallOffSec: 1, // 191차: FallOffRate 1 - 지속시간이 끝나면 1초마다 1중첩씩 사라진다(위키 Stone Skin "expire one by one every second").
+      // 191차: 피해를 줄 때마다(R 틱 하나하나 포함) 1중첩 - 위키 "damaging an enemy champion or monster with basic attacks or abilities".
     },
     Q: {
       name: '파쇄격', cooldown: [8, 7.5, 7, 6.5, 6], mana: 20,
@@ -3320,7 +3320,7 @@ const CHAMPION_DATA = {
       name: '분신 전사', cooldown: [22, 21, 20, 19, 18], mana: [60, 55, 50, 45, 40],
       range: 300, minRange: 100, dashSpeed: 900, stealthSec: 1, cloneSec: 4, // RangeClamp 300·MinRange 100·DashSpeed 900·StealthDuration·CloneDuration
       cloneDamageByLevel: [35, 40, 45, 50, 55], // 분신의 피해(오공 피해의 %)
-      // 187차: 분신(위키 Pets - Decoy): 사거리 275, 처치 골드 25·경험치 44, 체력 = 시전 때 오공의 "현재" 체력, 방어력·마법 저항력 = 오공의 값,
+      // 191차: 분신(위키 Pets - Decoy): 사거리 275, 처치 골드 25·경험치 44, 체력 = 시전 때 오공의 "현재" 체력, 방어력·마법 저항력 = 오공의 값,
       // 대상 지정상 챔피언(적이 고르고 때릴 수 있다 - 아군은 대상으로 못 잡는다), 포탑 피해에 바로 죽는다, 움직이지 않는다.
       // 평타 대상: 오공이 평타하는 대상 → 오공이 마지막으로 피해를 준 적 → 사거리 안 가장 가까운 유닛.
       cloneRange: 275, cloneGold: 25, cloneExp: 44, cloneRadius: 65,
@@ -3328,14 +3328,14 @@ const CHAMPION_DATA = {
     E: {
       name: '근두운 급습', cooldown: [10, 9.25, 8.5, 7.75, 7], mana: [30, 35, 40, 45, 50],
       range: 650, dashSpeed: 1050, endOffset: 75, extraTargets: 2, extraTargetRange: 700,
-      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음) - 187차: 위키 "(+100% AP)"로 확인
+      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음) - 191차: 위키 "(+100% AP)"로 확인
       attackSpeedByLevel: [40, 45, 50, 55, 60], attackSpeedSec: 5,
     },
     R: {
       name: '회전격', cooldown: [130, 110, 90], mana: 100, // 게임 데이터(Data Dragon 130/120/110과 다르다 - 최신 게임 데이터를 따랐다)
       radius: 315, spinSec: 2, tickSec: 0.25, knockupSec: 0.6, moveSpeedPercent: 20, // 반경 = 게임 데이터 표시 사거리 315
       adRatioPerSec: 1.375, maxHpPercentPerSecByLevel: [4, 6, 8], damageType: 'PHYSICAL', // 2초 동안 총 공격력 275% + 대상 최대 체력 8/12/16%
-      // 187차(위키 Cyclone·게임 데이터): 회전 0.5초 뒤부터 다시 누르면 회전이 끝난다. 끝난 뒤 1초가 지나면 첫 사용 8초 안에 두 번째를 쓸 수 있다
+      // 191차(위키 Cyclone·게임 데이터): 회전 0.5초 뒤부터 다시 누르면 회전이 끝난다. 끝난 뒤 1초가 지나면 첫 사용 8초 안에 두 번째를 쓸 수 있다
       // (두 번째는 비용 없음 - MonkeyKingSpinRecast에 마나 비용이 없다). 처음 0.3초는 다른 스킬을 못 쓰고, 그 뒤 쓰면 회전이 끊긴다(W는 분신에게 넘긴다).
       // 도는 동안 유체화·평타 불가, E 공격 속도 지속시간이 새로 고쳐진다. 공중에 뜸은 같은 사용 안에서 오공·분신 통틀어 대상마다 한 번.
       recastWindowSec: 8, recastLockSec: 1, endRecastAfterSec: 0.5, abilityLockSec: 0.3,
@@ -6266,7 +6266,7 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
     R: { animationNames: ['Spell4', 'Spell4_Self'], animationPatterns: [/^spell4/i] },
   },
-  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 187차: 게임 데이터(monkeyking.bin 스킬별 mAnimationName)로 확인해 고쳤다 -
+  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 191차: 게임 데이터(monkeyking.bin 스킬별 mAnimationName)로 확인해 고쳤다 -
   // Q 강화 평타 Crit(MonkeyKingQAttack), W Crit(MonkeyKingDecoy), 치명타 평타 Spell3(MonkeyKingCritAttack - action_timing.js),
   // R 끝 Spell2(SpinToWinLeave). R 시전(SpinToWin)도 데이터상 Spell3이지만 시전 시간이 없는 2초 회전이라, 반복 클립(mFlags 2) 중 회전 동작인 Spell4를 반복한다.
   // E(근두운)는 데이터에 동작 이름이 없다 - 반복 클립 Spell1(구름을 탄 듯한 앞으로 숙인 자세)을 돌진 동안 쓴다[추정].
@@ -7060,7 +7060,7 @@ function buildActionData(resolver, abilityResolver) {
     const timing = deriveActionTiming(clip, { fireRatio: 0.5 });
     data.crit = { clips: critNames, timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
   }
-  // 187차: 오공 치명타 평타는 Spell3(게임 데이터 MonkeyKingCritAttack의 애니메이션). 이름이 Crit인 클립은 Q(파쇄격) 강화 평타다.
+  // 191차: 오공 치명타 평타는 Spell3(게임 데이터 MonkeyKingCritAttack의 애니메이션). 이름이 Crit인 클립은 Q(파쇄격) 강화 평타다.
   if (abilityResolver.championId === 'wukong' && resolver.clipByName('Spell3')) {
     const timing = deriveActionTiming(resolver.clipByName('Spell3'), { fireRatio: 0.5 });
     data.crit = { clips: ['Spell3'], timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
@@ -9303,7 +9303,7 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   // Q 부서지는 창(.skn이지만 꼭짓점 7천 개라 넣지 않았다): 원작처럼 Z축으로 길이 4.4·폭 0.6 → 배율 75면 길이 330(Q 창과 같은 텍스처)
   lissandraspearshatter: () => { const g = _lissCrystal([[-2.2, 0.05, 0.05], [-1.2, 0.3, 0.2], [1.2, 0.3, 0.2], [2.2, 0.05, 0.05]], 0.95, 0.15, 0.68, 0.93, true); g.pos = g.pos.map(([x, y, z]) => [x, z + 0.25, y]); return g; },
 });
-// 187차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
+// 191차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
 Object.assign(LOL_VFX_MESH_SHAPES, {
   // 평타 휘두름(배율 1, 회전 Y 180, 발밑 기준): 앞 반원 띠. UV는 u 방향으로 흐른다(particleUVScrollRate -12 → -2.4) - 반경 40 → 220(평타 사거리 175 + 몸), 높이 90
   wukong_base_ba_01_swipe: () => lolMeshBand(40, 220, 80, -80, 24, 90),
@@ -9371,7 +9371,7 @@ function lolVfxCoverage(sys, registry) {
       if (e.uvMode && e.uvMode !== 0 && e.uvMode !== 2) missing.add(`uvMode ${e.uvMode}`); // 183차: 2는 알파 고정[추정]으로 그린다
       if (e.sliceTechniqueRange > 0) missing.add('sliceTechniqueRange(슬라이스 셰이더)');
       if (e.stencilMode) missing.add('stencilMode');
-      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김 - 텍스처 바꾸기는 아직)');
+      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김, transitionTexture가 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
       if (e.uvParallaxScale) missing.add('uvParallaxScale');
       if (e.flexBirthUVOffset || e.flexBirthUVScrollRate || e.flexBirthRotationalVelocity0) missing.add('flex UV/회전 값');
       const c = e.childParticleSetDefinition;
@@ -9582,7 +9582,7 @@ class LolVfxEmitter {
     this.attached = this.primType === 'VfxPrimitiveAttachedMesh' && attModel && typeof LolVfxAttachedOverlay === 'function'
       ? new LolVfxAttachedOverlay(this, attModel) : null;
     this.matOverride = (e.materialOverrideDefinitions || []).length && attModel && typeof LolVfxMaterialOverride === 'function'
-      ? new LolVfxMaterialOverride(attModel) : null;
+      ? new LolVfxMaterialOverride(attModel, e.materialOverrideDefinitions[0], tc) : null;
     this.isDistortion = !!(e.distortionDefinition && (e.distortionDefinition.distortionMode ?? 1) !== 0);
     this.meshShape = null;
     if (this.primType === 'VfxPrimitiveMesh') {
@@ -10294,13 +10294,51 @@ class LolVfxAttachedOverlay {
 // 108차: 재질 덮어쓰기(materialOverrideDefinitions) - 원작은 붙은 챔피언의 재질을 그 텍스처로 바꾼다.
 // 닐라 W의 MatOverride-InvisBody는 완전히 투명한 텍스처(Illaoi_Base_E_SpiritMat, 알파 0)라 원래 몸이 사라지고
 // 몸에 그리는 겹(Base2 무지개 흐름·Edges2 가장자리 빛)만 남는다. 여기서는 입자가 있는 동안 원래 몸을 숨기는 것으로 재현한다
-// (텍스처를 바꾸는 일반 경우는 아직 - 숨기기만). 여러 이펙트가 겹쳐도 마지막 하나가 끝날 때 되살린다(참조 수).
+// (투명 텍스처 = 숨기기). 여러 이펙트가 겹쳐도 마지막 하나가 끝날 때 되살린다(참조 수).
+// 190차: 텍스처 바꾸기 - 덮어쓰기에 transitionTexture(재질 사이 전환 텍스처)가 있으면 투명하게 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
+//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처 renekton_base_w_override). 이때는 몸을 숨기지 않고
+//   입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
+//   전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다). 기준(transitionTexture 유무)은 추정이다.
 class LolVfxMaterialOverride {
-  constructor(model) { this.model = model; this.on = false; }
+  constructor(model, def, textures) {
+    this.model = model; this.on = false;
+    this.swapPath = def && def.transitionTexture && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
+    this.textures = textures;
+    if (this.swapPath) this._swapTex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(1차 녹화)
+  }
+  _swapTex() {
+    const cache = LolVfxMaterialOverride.swapCache || (LolVfxMaterialOverride.swapCache = new Map());
+    const key = this.swapPath.toLowerCase();
+    if (!cache.has(key)) {
+      const url = this.textures.resolve(this.swapPath);
+      let t = null;
+      if (url) { t = new THREE.TextureLoader().load(url, () => { t.userData.lolVfxReady = true; }); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; } // glTF 몸 텍스처와 같은 방식
+      cache.set(key, t);
+    }
+    return cache.get(key);
+  }
   set(on) {
     if (on === this.on) return;
-    this.on = on;
     const m = this.model, ud = m.userData;
+    if (this.swapPath) {
+      const tex = this._swapTex();
+      if (!tex || (on && !tex.userData.lolVfxReady)) return; // 다 읽은 뒤에 바꾼다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+      this.on = on;
+      ud.lolVfxSwapCount = (ud.lolVfxSwapCount || 0) + (on ? 1 : -1);
+      if (on && ud.lolVfxSwapCount === 1) {
+        ud.lolVfxSwapped = new Map();
+        m.traverse((o) => {
+          if (!o.isSkinnedMesh || o.userData.lolVfxOverlay) return;
+          for (const mat of Array.isArray(o.material) ? o.material : [o.material]) if (mat && mat.map && !ud.lolVfxSwapped.has(mat)) { ud.lolVfxSwapped.set(mat, mat.map); mat.map = tex; mat.needsUpdate = true; }
+        });
+      } else if (!on && ud.lolVfxSwapCount <= 0) {
+        ud.lolVfxSwapCount = 0;
+        for (const [mat, map] of ud.lolVfxSwapped || []) { mat.map = map; mat.needsUpdate = true; }
+        ud.lolVfxSwapped = null;
+      }
+      return;
+    }
+    this.on = on;
     ud.lolVfxHideCount = (ud.lolVfxHideCount || 0) + (on ? 1 : -1);
     if (on && ud.lolVfxHideCount === 1) {
       ud.lolVfxHidden = new Set();
@@ -12812,7 +12850,7 @@ class VisionSystem {
     if (team === VISION_TEAM_BLUE && typeof placedAllies !== 'undefined') for (const a of placedAllies) if (a && a.hp > 0) out.push(a);
     if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.team === team && b.hp > 0) out.push(b); // 96차: 아군 봇
     if (typeof minions !== 'undefined') for (const m of minions) if (m && !m.isDead && m.team === team) out.push(m);
-    if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (u.team === team) out.push(u); // 187차: 오공 분신
+    if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (u.team === team) out.push(u); // 191차: 오공 분신
     return out;
   }
 
@@ -17680,13 +17718,13 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'ashe') this._asheOnBasicAttackHit(target, isCritical);
     if (this.championId === 'nautilus') this._nautilusOnBasicAttackHit(target);
     if (this.championId === 'nilah') this._nilahOnBasicAttackHit(target, target._lastDamageTakenAmount || 0, wouldKill);
-    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target);
+    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target, isCritical); // 190차: 적중 이펙트(치명타)
     if (this.championId === 'lux') this._luxOnBasicAttackHit(target); // 47차: 광채 표식 터뜨리기
     if (this.championId === 'shen') this._shenOnBasicAttackHit(target); // 105차: 황혼의 습격 강화 평타
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
     if (this.championId === 'aatrox') this._aatroxOnBasicAttackHit(target, overrideId); // 107차: 사신 태세
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
-    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target); // 185차: E 재사용 대기시간 감소·R 연장
+    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target, isCritical); // 185차: E 재사용 대기시간 감소·R 연장(187차: 적중 이펙트)
     if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
     if (this.championId === 'wukong') this._wukongOnBasicAttackHit(target, overrideId, isCritical); // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
@@ -18298,7 +18336,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     // 버그 수정(원작 규칙): 침묵은 스킬만 막고 기본 공격은 막지 않는다(예전 기획안 8절의
     // "침묵 중 평타 불가"는 원작과 달라 제거).
     if (isCrowdControlled(this)) { this._awaitingAttackTimer = true; return; } // 기절/속박 중에도 마찬가지 - 94차: 풀리면 다시 공격(대기 루프가 재시도)
-    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(187차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
+    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(191차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
     const dirToTarget = new THREE.Vector3().subVectors(target.mesh.position, this.root.position);
     dirToTarget.y = 0; dirToTarget.normalize();
 
@@ -18774,6 +18812,245 @@ const CHAMPION_SLOT_CASTS = {
   },
 };
 
+// 189차: 챔피언별 시전 입력 규칙 - 예전엔 castAbility(_castAbilityImpl)·_approachCanCast·_resumeAfterAction에
+// "if (championId === 'x' && slot === 'Q') ..." 사슬로 흩어져 있던 것을 챔피언별로 모았다(동작 동일).
+// castAbility는 아래 순서로 확인한다. 한 챔피언의 규칙끼리는 같은 칸을 두 번 다루지 않으므로, 단계 안의 순서는 결과에 영향이 없다.
+//  1. bypassAll            기절·속박 확인보다 먼저: 이 칸은 행동 불가 상태·행동 게이트와 상관없이 바로 시전한다.
+//  2. (공용) 기절·속박이면 거부, 속박 중 이동 스킬 거부
+//  3. bypassGate           행동 게이트(canStartNewAction)를 거치지 않고 바로 시전한다. 값이 true면 항상, 함수면 참일 때만.
+//                          시전 시간 없는 자기 강화·재시전처럼 진행 중인 행동을 건드리지 않는 스킬. 실제 사용 가능 여부
+//                          (침묵·쿨다운·마나)는 각 시전 함수가 확인한다.
+//     beforeGate(c, slot, m)  같은 자리의 복잡한 규칙. 처리했으면 true를 돌려준다.
+//  4. basicAttackKeyPrefix 평타 행동 이름이 attack*/crit가 아닌 챔피언(레넥톤 renektonAA1·2)
+//     skillCancelsBasicAttack  평타 중 스킬 입력이 평타를 끊고 바로 시전한다(쓸 수 있을 때만).
+//  5. afterAttackCheck(c, slot, m, isBasicAttackAction)  평타 판정 뒤의 규칙. 처리했으면 true.
+//  6. (공용) 후딜 끊기·선입력·거부
+// 그 밖에 approachCanCast(c, slot)는 "대상까지 걸어가서 시전"을 시작할지(undefined면 공용 판정),
+// clearStaleAction(c)는 선입력을 다시 볼 때 남아 있는 이상 상태를 정리했는지(true면 다시 시전)를 정한다.
+const CHAMPION_CAST_RULES = {
+  // 185차: 올라프 R(라그나로크)은 기절·침묵 중에도 쓸 수 있는 즉시 시전(게임 데이터 canCastWhileDisabled) - 행동을 끊지 않는다.
+  // W(버티기)도 시전 시간 없는 자기 강화라 평타 중에 바로 쓴다(기절 중에는 아님).
+  olaf: { bypassAll: { R: true, W: (c) => !isCrowdControlled(c) } },
+
+  // 벡스 R 재시전은 1차 R 적중 후 쿨다운 중에도 허용된다. 일반적인 쿨다운 게이트보다 먼저 처리한다.
+  vex: { bypassGate: { R: (c) => !c._vex.dashActive && c._vex.recastTarget && performance.now() < c._vex.recastReadyUntil } },
+
+  varus: {
+    // 94차(원작): 바루스 W(오한의 화살통 사용)는 시전 시간이 없어 Q를 충전하는 중에도 바로 쓴다(W → Q 충전 발사 연계).
+    bypassGate: { W: true },
+    // 바루스 Q(꿰뚫는 화살)는 눌러서 충전하고 다시 누르면(또는 최대 충전시간에 자동으로) 발사한다. 이 엔진은 keyup을 스킬에
+    // 전달하지 않으므로 "충전 중 Q 재입력"을 원작의 릴리즈로 취급한다. 이미 비용을 낸 충전이라 쿨다운·마나 게이트보다 먼저 처리한다.
+    beforeGate(c, slot, m) {
+      if (slot !== 'Q' || c.currentActionKey !== 'varusQCharge') return false;
+      // 원작: 충전 중에도 조준을 바꿀 수 있고 놓는 순간의 커서 방향으로 발사한다(예전엔 충전 시작 방향에 고정).
+      if (m && c._varus.qCharge) {
+        const d = new THREE.Vector3(m.x - c.root.position.x, 0, m.z - c.root.position.z);
+        if (d.lengthSq() > 1e-6) { c._varus.qCharge.dir = d.normalize(); c.faceDirectionInstant(d); }
+      }
+      c._varusReleaseQ();
+      return true;
+    },
+  },
+
+  ahri: {
+    bypassGate: {
+      // 94차: 아리 W(여우불)는 시전 동작이 없어 Q·E 시전 중에도 바로 쓴다(원작).
+      W: true,
+      // 아리 R(혼령 질주): 첫 시전에서만 쿨다운·마나를 내고(_ahriCastR), 남은 돌진 횟수가 있고 재시전 창 안이면
+      // 쿨다운이 흐르고 있어도 추가 비용 없이 재시전한다(공식 설명 "기본 3회 사용 가능").
+      R: (c) => c._ahri.rCharges > 0 && performance.now() < c._ahri.rReadyUntil,
+    },
+  },
+
+  masteryi: {
+    // 마스터 이 E(우주류 검술)·R(최후의 전사)은 시전 애니메이션이 없는 순수 버프라, 무엇을 하고 있든(평타, Q 알파 스트라이크
+    // 도중까지) 진행 중인 행동을 끊지 않고 바로 적용된다. 사용 가능 여부는 _masteryiCastE/_masteryiCastR이 확인한다.
+    bypassGate: { E: true, R: true },
+    beforeGate(c, slot, m) {
+      // W(명상) 중 Q: 쓸 수 있으면 명상을 끊고 바로 Q(알파 스트라이크). 마나가 모자라면 명상을 그대로 둔다.
+      if (slot === 'Q' && c.currentActionKey === 'masteryiW') {
+        if (!c._canAffordAbility('Q')) { c._payCost('Q', false); return true; }
+        c._clearActionTimers();
+        c._masteryiEndMeditate('cast');
+        c._dispatchCast('Q', m, false);
+        return true;
+      }
+      if (slot !== 'W') return false;
+      // W(명상)는 평타 중에도 바로 쓴다. 명상 중에 W를 다시 누르면 비용 없이 바로 취소한다(명캔).
+      if (c.currentActionKey === 'masteryiW') {
+        c._clearActionTimers();
+        c._masteryiEndMeditate('cancelled');
+        console.log('[Master Yi W] 명캔 - 명상 즉시 취소');
+        return true;
+      }
+      const inAttack = c.currentActionKey && (c.currentActionKey.startsWith('attack') || c.currentActionKey === 'crit');
+      // 평타가 아직 적중 전(STARTUP)이면 끊지 않고 적중 직후로 W를 예약한다(피해 보장).
+      if (inAttack && c.currentPhase === 'STARTUP') {
+        c._masteryi.pendingWAfterHit = true;
+        console.log('[Master Yi W] 평타 HIT 판정 전 - HIT 이후로 W 예약 (판정 보장)');
+        return true;
+      }
+      // 적중 뒤 후딜이면 W를 쓸 수 있을 때만 평타를 끊고 시전한다.
+      if (inAttack) {
+        if (!c._canAffordAbility('W')) { c._payCost('W', false); return true; }
+        c._clearActionTimers();
+        c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      }
+      c._dispatchCast(slot, m, false);
+      return true;
+    },
+    // 알파 스트라이크가 끝났는데 행동 이름이 남은 경우 정리하고 다시 시전한다.
+    clearStaleAction(c) {
+      if (c.currentActionKey !== 'masteryiQ' || c._masteryi?.alpha) return false;
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c.isUntargetable = false;
+      if (c.model) c.model.visible = true;
+      return true;
+    },
+  },
+
+  garen: {
+    // 가렌 W(용기)는 E 채널링을 포함해 어떤 행동 중에도 바로 쓰는 독립 버프다.
+    // 가렌 Q(결단)도 다음 평타 강화 예약이라 E 회전을 방해하지 않는다(_castQ는 평타일 때만 끊는다).
+    bypassGate: { Q: true, W: true },
+    // 스킬 우선순위: 평타 중 스킬 입력은 평타를 끊고 바로 시전한다.
+    skillCancelsBasicAttack: true,
+    // PC 위키(Judgment): 회전 중 Q/W는 쓸 수 있고, R(데마시아의 정의)은 회전을 끊는다. 회전을 끝낸 뒤 일반 R 경로로 진행한다.
+    afterAttackCheck(c, slot) {
+      if (slot !== 'R' || c.currentActionKey !== 'eChannel') return false;
+      const t = c.currentTarget, rd = c._champData() && c._champData().R;
+      if (t && t.hp > 0 && rd && isInRange(c, t, rd.range) && !isSilenced(c) && c._canAffordAbility('R')) c._endEChannel();
+      return false; // 아래 공용 경로로 계속
+    },
+  },
+
+  // 모데카이저 W(불멸): 보호막·회복 모두 모션이 없는 스킬이라 어떤 행동 중에도 바로 쓴다.
+  // _mordeCastW()는 행동 상태를 건드리지 않으므로 게이트를 건너뛰어도 진행 중인 행동이 망가지지 않는다.
+  mordekaiser: { bypassGate: { W: true } },
+
+  renekton: {
+    // 94차: 레넥톤 Q 직후 0.25초 동안도 W(무자비한 포식자)는 바로 쓴다(원작 Q→W 연계 - 잠기는 것은 평타·E·R뿐).
+    bypassGate: { W: (c) => c.currentActionKey === 'renektonQ' },
+    // 평-W-R: W 피해·기절 판정이 끝난 뒤 남은 후딜만 R 모션으로 끊는다. R을 쓸 수 없으면 W 후딜을 그대로 잇는다.
+    beforeGate(c, slot, m) {
+      if (slot !== 'R' || c.currentActionKey !== 'renektonW') return false;
+      if (!c._canAffordAbility('R')) { c._payCost('R', false); return true; }
+      c._clearActionTimers();
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c._dispatchCast('R', m, false);
+      return true;
+    },
+    // 레넥톤만 평타 행동 이름이 renektonAA1·renektonAA2다(_renektonBeginAttackSwing).
+    basicAttackKeyPrefix: 'renektonAA',
+    skillCancelsBasicAttack: true,
+  },
+
+  // 세트 Q(주먹다짐)는 다음 2회 평타 강화 예약이라 W(강펀치)·E(안면강타) 도중에도 바로 쓴다.
+  sett: { bypassGate: { Q: true } },
+
+  darius: {
+    // 다리우스 W(제압)는 다음 평타 강화라 Q·E·R 도중에도 바로 쓴다(_castW는 평타일 때만 끊는다).
+    bypassGate: { W: true },
+    skillCancelsBasicAttack: true,
+    // R 재시전 창에서는 쿨다운과 상관없이 마나만 보고 걸어간다.
+    approachCanCast(c, slot) {
+      if (slot !== 'R' || !c._rRecastReadyUntil || performance.now() >= c._rRecastReadyUntil) return undefined;
+      const info = c._skillCostFor('R');
+      return c.mp >= (info ? info.mana : 0);
+    },
+    // Q 체인 시퀀스가 끝났는데 행동 이름이 남은 경우 정리하고 다시 시전한다.
+    clearStaleAction(c) {
+      if (c.currentActionKey !== 'qChain' || c.sequencePlayer.isPlaying) return false;
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      return true;
+    },
+  },
+
+  nilah: {
+    // 94차(원작): 닐라 R(환희)은 E(미끄러지기) 돌진 중에도 쓸 수 있다.
+    bypassGate: { R: (c) => c.currentActionKey === 'nilahE' && c._nilah && c._nilah.eDash },
+    afterAttackCheck(c, slot, m, isBasicAttackAction) {
+      // E 돌진 중 Q는 돌진을 끊지 않고 같은 경로에 겹쳐 쓴다.
+      if (slot === 'Q' && c.currentActionKey === 'nilahE' && c.currentPhase === 'ACTIVE') {
+        c._dispatchCast('Q', m, false); return true;
+      }
+      // 평Q평·평E평: 평타 적중 전이면 예약했다가 적중 뒤 쓰고, 적중 뒤 후딜이면 후딜을 건너뛰고 바로 쓴다(쓸 수 있을 때만).
+      if ((slot === 'Q' || slot === 'E') && isBasicAttackAction) {
+        if (c.currentPhase === 'RECOVERY') {
+          if (!c._canAffordAbility(slot)) { c._payCost(slot, false); return true; }
+          c._clearActionTimers(); c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+          c._dispatchCast(slot, m, false);
+          // 시전 함수가 아무 행동도 시작하지 않았으면 그 자리에 멈추지 않게 이동·재교전으로 돌려놓는다.
+          if (c.currentActionKey === null) c._resumeAfterAction();
+          return true;
+        }
+        c.pendingCast = { slot, mouseWorldPoint: m };
+        console.log(`[Nilah ${slot}] 평타 HIT 판정 전 - HIT 이후로 ${slot} 예약 (판정 보장, 평${slot}캔)`);
+        return true;
+      }
+      return false;
+    },
+    // E 충전이 없으면 걸어가지 않는다.
+    approachCanCast(c, slot) {
+      if (slot !== 'E') return undefined;
+      if (c._nilahRestoreECharges) c._nilahRestoreECharges(performance.now());
+      return !!(c._nilah && c._nilah.eCharges > 0) && (c.skillLevels.E || 0) >= 1;
+    },
+  },
+
+  // 애쉬 Q(궁사의 집중)는 시전 모션 없는 상태 스킬이라 무엇을 하고 있든 바로 쓴다. 4중첩·침묵은 _asheCastQ가 확인한다.
+  ashe: { bypassGate: { Q: true } },
+  // 노틸러스 W(타이탄의 분노)는 시전 모션 없는 즉시 보호막이라 평타 중에도 바로 쓴다.
+  nautilus: { bypassGate: { W: true } },
+  // 38차: 람머스 Q(대회전 - 구르기 시작·재사용 종료)와 W(웅크리기)는 시전 모션 없이 상태만 바꾼다 - 평타 중에도 바로.
+  rammus: { bypassGate: { Q: true, W: true } },
+  // 105차: 쉔 Q(검 불러들이기)·W(피난처)는 시전 시간이 없다 - 평타 중에도 바로.
+  shen: { bypassGate: { Q: true, W: true } },
+  // 107차(위키): 그웬 W(시전 시간 없음)·E(다른 스킬 도중에도 쓰고 끊지 않음)·R(시전 중 이동 가능, 재시전),
+  // 아트록스 E(Q·W 도중에도)·R(시전 중 이동 가능)은 행동 게이트를 거치지 않는다.
+  gwen: { bypassGate: { W: true, E: true, R: true } },
+  aatrox: { bypassGate: { E: true, R: true } },
+
+  // 126차: 오른 R 재시전(박치기)은 비용·시전 모션 없이 바로 - 행동 게이트를 거치지 않는다.
+  ornn: {
+    beforeGate(c, slot, m) {
+      if (slot !== 'R' || typeof ornnRRecastable !== 'function' || !ornnRRecastable(c)) return false;
+      // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다.
+      if ((c.currentActionKey && /^ornn[QWE]$/.test(c.currentActionKey)) || c._dashState) { c.pendingCast = { slot, mouseWorldPoint: m, at: performance.now() }; return true; }
+      c._dispatchCast(slot, m, false);
+      return true;
+    },
+  },
+
+  // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
+  lissandra: { bypassGate: { W: true, E: (c) => c._liss && c._liss.claw } },
+  // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+  // 191차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
+  wukong: { bypassGate: { Q: true, R: true, W: (c) => c.currentActionKey === 'wukongW', E: (c) => c.currentActionKey === 'wukongW' } },
+  // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+  blitzcrank: { bypassGate: { W: true, E: true } },
+  // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
+  lux: { bypassGate: { E: (c) => c._lux && c._lux.zone } },
+
+  yasuo: {
+    // PC 위키: 야스오 Q·R은 E(질풍검) 돌진 중에도 쓸 수 있다.
+    afterAttackCheck(c, slot, m) {
+      if ((slot === 'Q' || slot === 'R') && c.currentActionKey === 'yasuoE' && c.currentPhase === 'ACTIVE') { c._dispatchCast(slot, m, false); return true; }
+      return false;
+    },
+    // 27차: 야스오 E는 같은 대상 재사용 대기 중이면 걸어가지 않는다(예전엔 걸어간 뒤 시전이 무시됐다).
+    approachCanCast(c, slot) {
+      if (slot === 'E' && c._yasuoETargetLockLeft && c._yasuoETargetLockLeft(c.currentTarget) > 0) return false;
+      return undefined;
+    },
+  },
+};
+// 규칙 표의 한 칸(true 또는 조건 함수)이 지금 참인가.
+function castRuleMatches(table, slot, c) {
+  const v = table && table[slot];
+  return v === true || (typeof v === 'function' && !!v(c));
+}
+
 /* ---------------- generic ability entry point (추가 수정사항 17) ---------------- */
 // 이동 중 스킬 시전(원작): 시전 시간 동안만 멈추고, 시전이 끝나면 원래 이동 목적지로 계속 간다. 예전엔 이동 명령이
 // 버려져 스킬마다 애니메이션이 끝날 때까지(최대 1.7초) 서 있거나 아예 멈췄다. 돌진·점멸 같은 이동 스킬은 원래 목적지를
@@ -18829,15 +19106,10 @@ CharacterController.prototype._approachRangeLol = function(slot, spec) {
 };
 CharacterController.prototype._approachCanCast = function(slot) {
     if (isSilenced(this) || isCrowdControlled(this) || isRooted(this)) return false;
-    if (this.championId === 'nilah' && slot === 'E') {
-      if (this._nilahRestoreECharges) this._nilahRestoreECharges(performance.now());
-      return !!(this._nilah && this._nilah.eCharges > 0) && (this.skillLevels.E || 0) >= 1;
-    }
-    // 27차: 야스오 E는 같은 대상 재사용 대기 중이면 걸어가지 않는다(예전엔 걸어간 뒤 시전이 무시됐다).
-    if (this.championId === 'yasuo' && slot === 'E' && this._yasuoETargetLockLeft && this._yasuoETargetLockLeft(this.currentTarget) > 0) return false;
-    if (this.championId === 'darius' && slot === 'R' && this._rRecastReadyUntil && performance.now() < this._rRecastReadyUntil) {
-      const info = this._skillCostFor('R');
-      return this.mp >= (info ? info.mana : 0);
+    const rules = CHAMPION_CAST_RULES[this.championId];
+    if (rules && rules.approachCanCast) {
+      const r = rules.approachCanCast(this, slot);
+      if (r !== undefined) return r;
     }
     return typeof this._canAffordAbility !== 'function' || this._canAffordAbility(slot);
 };
@@ -18901,268 +19173,28 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     // 요청(귀환 캔슬): 귀환 중 QWER 입력 -> 귀환 모션부터 중단(Idle로 정리)한
     // 다음, 평소와 동일한 캐스트 가능 여부 판정(canStartNewAction)을 거친다.
     if (this.state === STATE.RECALL) { this.cancelRecall(); this.setState(STATE.IDLE); }
-    // 185차: 올라프 R(라그나로크)은 기절·침묵 중에도 쓸 수 있는 즉시 시전(게임 데이터 canCastWhileDisabled) - 행동을 끊지 않는다.
-    // W(버티기)도 시전 시간 없는 자기 강화라 평타 중에 바로 쓴다.
-    if (this.championId === 'olaf' && (slot === 'R' || (slot === 'W' && !isCrowdControlled(this)))) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
+    const rules = CHAMPION_CAST_RULES[this.championId] || {};
+    // 1단계: 기절·속박과 상관없이 바로 시전하는 칸(올라프 R 등).
+    if (castRuleMatches(rules.bypassAll, slot, this)) { this._dispatchCast(slot, mouseWorldPoint, false); return; }
     if (isCrowdControlled(this)) { const m = `${slot} - 기절/속박 상태`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; } // 기획안 8절: 기절/속박 중에는 스킬을 쓸 수 없다
     // PC 위키(Crowd control - Root): 속박 중에는 이동 스킬(모든 돌진·점멸, 귀환)을 쓸 수 없다. 다른 스킬은 쓸 수 있다.
     // 예전엔 속박이 걷기만 막아 돌진 스킬로 그대로 빠져나갈 수 있었다.
     if (isRooted(this) && this._isMovementAbility(slot)) { const m = `${slot} - 속박 중에는 이동 스킬 불가`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; }
-    // 벡스 R 재시전은 1차 R 적중 후 쿨다운 중에도 허용된다. 일반적인 cooldown 게이트보다 먼저 처리한다.
-    if (this.championId === 'vex' && slot === 'R' && !this._vex.dashActive && this._vex.recastTarget && performance.now() < this._vex.recastReadyUntil) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 바루스 Q(꿰뚫는 화살)는 눌러서 충전하고 다시 누르면(또는 최대
-    // 충전시간 도달 시 자동으로) 발사하는 홀드형 스킬샷이다. 이 엔진은
-    // keyup을 스킬에 전달하지 않으므로(전역 keydown 핸들러만 존재,
-    // global_system_instances.js), "이미 충전 중일 때 Q를 다시 누르는
-    // 입력"을 원작의 릴리즈(keyup)로 취급한다 - 마스터 이 W(명상)를 다시
-    // 누르면 즉시 종료하는 것과 동일한 패턴(재입력 자체가 하나의 의미
-    // 있는 액션). 일반 쿨다운/마나 게이트보다 먼저 처리해야 한다 - 이미
-    // 비용을 지불하고 충전 중인 스킬이므로 재입력은 추가 비용 없이 항상
-    // 통과되어야 한다.
-    if (this.championId === 'varus' && slot === 'Q' && this.currentActionKey === 'varusQCharge') {
-      // 원작: 충전 중에도 조준을 바꿀 수 있고 놓는 순간의 커서 방향으로 발사한다(예전엔 충전 시작 방향에 고정).
-      if (mouseWorldPoint && this._varus.qCharge) {
-        const d = new THREE.Vector3(mouseWorldPoint.x - this.root.position.x, 0, mouseWorldPoint.z - this.root.position.z);
-        if (d.lengthSq() > 1e-6) { this._varus.qCharge.dir = d.normalize(); this.faceDirectionInstant(d); }
-      }
-      this._varusReleaseQ();
-      return;
-    }
-    // 아리 R(혼령 질주)도 벡스 R과 동일한 이유로 일반 쿨다운/마나 게이트보다
-    // 먼저 처리한다 - 첫 시전에서만 실제 쿨다운/마나를 지불하고(_ahriCastR),
-    // 그 뒤 남은 돌진 횟수(rCharges)가 있고 재시전 창(rReadyUntil) 안이면
-    // 실제 쿨다운이 그대로 흐르고 있어도(스킬 슬롯 표시상 "쿨다운 중") 추가
-    // 비용 없이 즉시 재시전을 허용한다(공식 스킬 설명 "기본 3회 사용 가능").
-    if (this.championId === 'ahri' && slot === 'R' && this._ahri.rCharges > 0 && performance.now() < this._ahri.rReadyUntil) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 스킬 우선순위 문서(4) 섹션 4/5/17/18: 마스터 이 E(우주류 검술)/R(최후의
-    // 전사)는 별도 시전 애니메이션이 없는 순수 버프라, 지금 무엇을 하고
-    // 있든(평타 WINDUP/RECOVERY, 심지어 Q Alpha Strike 도중까지) 진행 중인
-    // 행동을 절대 끊지 않고 즉시 적용되어야 한다. 그래서 이 둘만 공용
-    // canStartNewAction() 게이트를 거치지 않는다 - 실제 사용 가능 여부(CC/
-    // 침묵/쿨다운/마나)는 각 _masteryiCastE/_masteryiCastR 내부에서 그대로
-    // 확인한다.
-    if (this.championId === 'masteryi' && (slot === 'E' || slot === 'R')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
+    // 3단계: 행동 게이트(canStartNewAction)를 거치지 않는 칸 - 시전 시간 없는 강화·재시전(CHAMPION_CAST_RULES 설명 참고).
+    if (castRuleMatches(rules.bypassGate, slot, this)) { this._dispatchCast(slot, mouseWorldPoint, false); return; }
+    if (rules.beforeGate && rules.beforeGate(this, slot, mouseWorldPoint)) return;
 
-    // 마스터 이 W(명상) 중 Q 입력: W를 즉시 강제 중지하고 같은 입력의 Q를 바로 실행한다.
-    // Spell2_Loop 애니메이션을 즉시 끊고 E/R 일시정지 시간을 복구한 뒤 Alpha Strike로 전환한다.
-    if (this.championId === 'masteryi' && slot === 'Q' && this.currentActionKey === 'masteryiW') {
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 명상을
-      // 취소하기 전에 실제로 Q를 쓸 수 있는지 먼저 확인한다.
-      if (!this._canAffordAbility('Q')) { this._payCost('Q', false); return; }
-      this._clearActionTimers();
-      this._masteryiEndMeditate('cast');
-      this._dispatchCast('Q', mouseWorldPoint, false);
-      return;
-    }
-
-    // 마스터 이 W(명상)는 평타 진행 중에도 즉시 사용할 수 있다.
-    if (this.championId === 'masteryi' && slot === 'W') {
-      // 버그 수정(요청 4/11 "명캔의 두 번째 절반" - W 취소): 지금까지
-      // 이미 명상 중(currentActionKey==='masteryiW')에 W를 다시 누르면
-      // 그냥 _dispatchCast로 흘러들어가 처음부터 다시 시전(비용 재지불,
-      // 타이머 재시작)하고 있었다 - "즉시 W 취소"가 아니라 "명상 재시작"
-      // 이었다. 이제 이미 명상 중일 때 W를 또 누르면 그 즉시 취소로
-      // 처리한다(비용을 또 지불하지 않음).
-      if (this.currentActionKey === 'masteryiW') {
-        this._clearActionTimers();
-        this._masteryiEndMeditate('cancelled');
-        console.log('[Master Yi W] 명캔 - 명상 즉시 취소');
-        return;
-      }
-      const inAttack = this.currentActionKey && (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit');
-      // 버그 수정(요청 2/3 "공격 판정 이전에는 명캔이 되면 안 된다"):
-      // 예전엔 평타가 아직 WINDUP(적중 전)이어도 무조건 _clearActionTimers()로
-      // 끊어버려서, 데미지가 한 번도 적용되지 않은 채로 공격이 사라졌다.
-      // 이제 STARTUP(적중 전)이면 공격을 끊지 않고 그대로 진행시켜서 HIT가
-      // 반드시 먼저 발생하게 하고, W는 "HIT 직후 예약"으로만 처리한다.
-      if (inAttack && this.currentPhase === 'STARTUP') {
-        this._masteryi.pendingWAfterHit = true;
-        console.log('[Master Yi W] 평타 HIT 판정 전 - HIT 이후로 W 예약 (판정 보장)');
-        return;
-      }
-      // RECOVERY(이미 HIT 끝남) 중이거나 공격 중이 아니면: 바로 취소하고 W 시작.
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 평타를
-      // 취소하기 전에 실제로 W를 쓸 수 있는지 먼저 확인한다.
-      if (inAttack) {
-        if (!this._canAffordAbility('W')) { this._payCost('W', false); return; }
-        this._clearActionTimers();
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-      }
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 가렌 W(용기)는 E 채널링을 포함해 현재 어떤 행동 중이어도 즉시 사용할 수 있는
-    // 독립 버프다. 캐스트 모션/행동 상태를 점유하지 않으므로 공용 canStartNewAction()
-    // 게이트를 우회하고 즉시 디스패치한다.
-    if (this.championId === 'garen' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 버그 수정(모데카이저 W(불멸) 2단계 시스템 명세 1/4/6/11절): W는
-    // 1차(보호막)/2차(회복) 모두 별도 모션이 없는 논애니메이션 스킬이라,
-    // 가렌 W/세트 Q/다리우스 W와 동일한 이유로 평타·Q·E·이동 등 현재 어떤
-    // 행동 중이어도 즉시 통과되어야 한다. 그런데 이 championId==='mordekaiser'
-    // && slot==='W' 예외 분기가 빠져 있어서, 다른 행동 중에는 아래 일반
-    // canStartNewAction() 게이트에 걸려 "다른 행동 중이라 캐스트 불가"로
-    // 씹혔다(_mordeCastW()가 아예 호출되지 않음) - 애니메이션이 전혀 없는
-    // 스킬인데도 마치 모션이 있는 스킬처럼 차단된 것. _mordeCastW()는
-    // currentActionKey/currentPhase/runAction을 전혀 건드리지 않으므로,
-    // 게이트를 우회해도 진행 중이던 다른 행동의 상태를 손상시키지 않는다.
-    if (this.championId === 'mordekaiser' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "가렌 E 시전 중에 Q 시전 가능". 가렌 Q(결단)도 W와 마찬가지로
-    // 캐스트 모션이 없는 순간 발동 버프(다음 평타 강화 예약)라 E 채널링을
-    // 방해하지 않는다 - _castQ 내부의 취소 로직도 이미 "현재 진행 중인 게
-    // 기본 공격일 때만" 끊도록 되어 있어서(코드 확인 완료), E 채널은 그대로
-    // 유지된 채 Q만 얹힌다.
-    // 94차: 레넥톤 Q 직후 0.25초 동안도 W(무자비한 포식자)는 바로 쓴다(원작 Q→W 연계 - 잠기는 것은 평타·E·R뿐).
-    if (this.championId === 'renekton' && slot === 'W' && this.currentActionKey === 'renektonQ') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    if (this.championId === 'renekton' && slot === 'R' && this.currentActionKey === 'renektonW') {
-      // 평-W-R: W 피해/기절 판정은 이미 끝난 뒤 남은 후딜레이만 R 모션으로 캔슬한다.
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): W를 취소하기
-      // 전에 실제로 R을 쓸 수 있는지(마나/쿨다운) 먼저 확인한다 - 못 쓰면
-      // W 후딜 애니메이션을 그대로 이어간다.
-      if (!this._canAffordAbility('R')) { this._payCost('R', false); return; }
-      this._clearActionTimers();
-      this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-      this._dispatchCast('R', mouseWorldPoint, false);
-      return;
-    }
-
-    if (this.championId === 'garen' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "세트 W나 E 시전 중에 Q 시전 가능". 세트 Q(주먹다짐)도 캐스트
-    // 모션이 없는 순수 버프(다음 2회 평타 강화 예약)라 W(강펀치)/E(안면강타)
-    // 진행 중에도 즉시 사용할 수 있어야 한다 - _castQ의 취소 로직 역시
-    // 기본 공격일 때만 끊도록 되어 있어 W/E는 그대로 계속 진행된다.
-    if (this.championId === 'sett' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "다리우스 Q E R 시전 중에 W 시전 가능". 다리우스 W(제압) 역시
-    // 캐스트 모션 없이 다음 평타만 강화하는 순수 버프다. 아래 _castW의
-    // 다리우스 분기에서 "지금 진행 중인 게 기본 공격일 때만" 취소하도록
-    // 별도로 고쳤다(예전엔 무조건 _clearActionTimers()를 불러서 Q 체인/E/R이
-    // 진행 중이었어도 그걸 함께 끊어버렸다).
-    if (this.championId === 'darius' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 애쉬 Q(궁사의 집중)도 동일한 이유로 게이트를 우회한다 - 실제 게임에서
-    // 별도 시전 모션이 없는 순수 상태 스킬(집중 스택 소모 + 공격 속도
-    // 버프 + 다음 평타 강화 예약)이라, 무엇을 하고 있든(평타 WINDUP/
-    // RECOVERY 등) 즉시 사용 가능해야 한다. _asheCastQ는 currentActionKey/
-    // currentPhase를 전혀 건드리지 않으므로, 게이트를 우회해도 진행 중이던
-    // 다른 행동의 상태를 손상시키지 않는다(가렌/모데카이저/다리우스 W와
-    // 동일한 안전성 근거). 실제 사용 가능 여부(4중첩 확보/침묵)는
-    // _asheCastQ 내부에서 그대로 확인한다.
-    // 94차(원작): 바루스 W(오한의 화살통 사용)는 시전 시간이 없어 Q를 충전하는 중에도 바로 쓴다(W → Q 충전 발사 연계).
-    if (this.championId === 'varus' && slot === 'W') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    // 94차: 아리 W(여우불)도 시전 동작이 없어 Q·E 시전 중에도 바로 쓴다(원작).
-    if (this.championId === 'ahri' && slot === 'W') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    // 94차(원작): 닐라 R(환희)은 E(미끄러지기) 돌진 중에도 쓸 수 있다.
-    if (this.championId === 'nilah' && slot === 'R' && this.currentActionKey === 'nilahE' && this._nilah && this._nilah.eDash) { this._dispatchCast('R', mouseWorldPoint, false); return; }
-    if (this.championId === 'ashe' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 노틸러스 W(타이탄의 분노)도 시전 모션 없는 즉시 보호막이라 평타 중에도
-    // 바로 쓸 수 있다(애쉬 Q와 같은 이유 - 진행 중 행동 상태를 건드리지 않음).
-    if (this.championId === 'nautilus' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 38차: 람머스 Q(대회전 - 구르기 시작·재사용 종료)와 W(웅크리기 - 즉시 버프)도 시전 모션 없이 상태만 바꾼다 - 평타 중에도 바로.
-    if (this.championId === 'rammus' && (slot === 'Q' || slot === 'W')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 105차: 쉔 Q(검 불러들이기)·W(피난처)는 시전 시간이 없다 - 평타 중에도 바로.
-    if (this.championId === 'shen' && (slot === 'Q' || slot === 'W')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 107차: 그웬 W(시전 시간 없음)·E(다른 스킬 도중에도 쓰고 그 스킬을 끊지 않는다)·R(시전 중 이동 가능, 재시전), 아트록스 E(Q·W 도중에도)·
-    // R(시전 중 이동 가능)은 행동 게이트를 거치지 않는다(위키). 사용 가능 여부(군중 제어·침묵·비용)는 각 시전 함수가 확인한다.
-    if ((this.championId === 'gwen' && (slot === 'W' || slot === 'E' || slot === 'R')) || (this.championId === 'aatrox' && (slot === 'E' || slot === 'R'))) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 126차: 오른 R 재시전(박치기)은 비용·시전 모션 없이 바로 - 행동 게이트를 거치지 않는다.
-    if (this.championId === 'ornn' && slot === 'R' && typeof ornnRRecastable === 'function' && ornnRRecastable(this)) {
-      // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다(예전엔 E가 취소됐다).
-      if ((this.currentActionKey && /^ornn[QWE]$/.test(this.currentActionKey)) || this._dashState) { this.pendingCast = { slot, mouseWorldPoint, at: performance.now() }; return; }
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
-    // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
-    if (this.championId === 'lissandra' && (slot === 'W' || (slot === 'E' && this._liss && this._liss.claw))) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
-    // 187차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
-    if (this.championId === 'wukong' && (slot === 'Q' || slot === 'R' || this.currentActionKey === 'wukongW')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    if (this.championId === 'blitzcrank' && (slot === 'W' || slot === 'E')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
-    if (this.championId === 'lux' && slot === 'E' && this._lux && this._lux.zone) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 스킬 우선순위: 다리우스/가렌도 기본 공격보다 스킬을 우선한다.
-    // 기본 공격 계열(attack*/crit) 진행 중에 Q/W/E/R 입력이 들어오면
-    // 평타의 남은 타이머/상태를 즉시 정리하고 스킬을 바로 시작한다.
-    // 현재 액션이 스킬 자체라면 이 예외를 적용하지 않아 스킬끼리 취소하지 않는다.
-    // 버그 수정(핵심 - "레넥톤은 평타가 스킬보다 우선시된다"): 다른
-    // 챔피언들의 평타 액션 키는 'attack1'/'attack2'/'crit' 형태인데,
-    // 레넥톤만 _renektonBeginAttackSwing()에서 'renektonAA1'/'renektonAA2'
-    // 같은 별도 이름을 쓴다(위 코드 참고). 그런데 "지금 평타 중인가"를
-    // 판단하는 이 공용 조건은 'attack'으로 시작하는 이름만 인식하고
-    // 있어서, 레넥톤은 실제로 평타 중이어도 항상 isBasicAttackAction이
-    // false로 나왔다 - 그래서 평타 중 스킬을 누르면(아래 큐잉 로직도
-    // isBasicAttackAction에 의존) 큐에 쌓이지도 않고 그냥 "다른 행동 중"
-    // 으로 거부만 당했다(평타가 끝날 때까지 스킬 자체가 씹힘).
+    // 4단계: 지금 평타 중인가. 평타 행동 이름은 보통 attack1~4/crit이고, 레넥톤만 renektonAA1·2다.
+    // (예전엔 레넥톤 평타를 평타로 보지 못해 평타 중 스킬이 큐에 쌓이지도 않고 거부됐다.)
+    const key = this.currentActionKey;
     const isBasicAttackAction = !!(
-      this.currentActionKey &&
-      (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit' ||
-       (this.championId === 'renekton' && this.currentActionKey.startsWith('renektonAA')))
+      key &&
+      (key.startsWith('attack') || key === 'crit' ||
+       (rules.basicAttackKeyPrefix && key.startsWith(rules.basicAttackKeyPrefix)))
     );
-    if ((this.championId === 'darius' || this.championId === 'garen' || this.championId === 'renekton') && isBasicAttackAction) {
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 실제로 쓸 수
-      // 있는 스킬인지(스킬포인트/쿨다운/마나) 먼저 확인하고, 그럴 때만
-      // 평타를 취소한다 - 어차피 못 쓸 스킬 때문에 진행 중인 평타 모션을
-      // 망가뜨리지 않는다. 못 쓰는 경우엔 기존과 동일한 차단 메시지만
-      // 띄우고 평타는 그대로 이어간다.
+    // 스킬 우선순위(다리우스·가렌·레넥톤): 평타 중 스킬 입력은 평타를 끊고 바로 시전한다. 현재 행동이 스킬이면 끊지 않는다.
+    if (rules.skillCancelsBasicAttack && isBasicAttackAction) {
+      // 쓸 수 있는 스킬(스킬 포인트·쿨다운·마나)일 때만 평타를 끊는다 - 못 쓰면 차단 메시지만 띄우고 평타를 잇는다.
       if (!this._canAffordAbility(slot)) { this._payCost(slot, false); return; }
       this._clearActionTimers();
       this.currentActionKey = null;
@@ -19175,50 +19207,8 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
       if (!this.currentActionKey && !this._dashState && this.state === STATE.ATTACK) this._resumeAfterAction();
       return;
     }
-
-    if (this.championId === 'yasuo' && slot === 'Q' && this.currentActionKey === 'yasuoE' && this.currentPhase === 'ACTIVE') { this._dispatchCast(slot, mouseWorldPoint, false); return; }
-    // PC 위키: 야스오 R은 E(질풍검) 돌진 중에도 쓸 수 있다.
-    if (this.championId === 'yasuo' && slot === 'R' && this.currentActionKey === 'yasuoE' && this.currentPhase === 'ACTIVE') { this._dispatchCast(slot, mouseWorldPoint, false); return; }
-    // PC 패치 기록(V1.0.0.97 이후): 가렌은 E(심판) 회전 중에도 모든 스킬을 쓸 수 있고 회전은 계속된다.
-    // Q/W는 원래 허용돼 있었고, R도 회전을 끊지 않는 전용 경로로 처리한다(예전엔 막혀 있었다).
-    // PC 위키(Judgment): 회전 중 Q/W는 쓸 수 있고, R(데마시아의 정의)은 회전을 끊는다. 예전엔 회전을 유지한 채 R 피해만
-    // 따로 넣었다(_garenCastRDuringE). 이제 회전을 끝내고 일반 R 경로(시전 시간·모션 포함)로 진행한다.
-    if (this.championId === 'garen' && slot === 'R' && this.currentActionKey === 'eChannel') {
-      const t = this.currentTarget, rd = this._champData() && this._champData().R;
-      if (t && t.hp > 0 && rd && isInRange(this, t, rd.range) && !isSilenced(this) && this._canAffordAbility('R')) this._endEChannel();
-    }
-    // 닐라 E 돌진 중 Q는 같은 돌진 경로에 Q를 겹쳐서 사용할 수 있다. E의
-    // 돌진 액션을 끊지 않고 Q만 별도로 실행한다.
-    if (this.championId === 'nilah' && slot === 'Q' && this.currentActionKey === 'nilahE' && this.currentPhase === 'ACTIVE') {
-      this._dispatchCast('Q', mouseWorldPoint, false); return;
-    }
-    // 요청("닐라는 평Q평, 평E평 같은 평캔이 작동하게 해줘"): Q/E 둘 다
-    // 같은 규칙으로 다룬다 -
-    //  - STARTUP/ACTIVE(아직 적중 전): 평타 판정을 절대 훼손하면 안 되므로
-    //    취소하지 않고 큐에 저장한다. 적중이 끝나면 자동으로 나간다.
-    //  - RECOVERY(이미 적중 끝남, 후딜만 남음): 후딜을 스킵하고 즉시
-    //    스킬로 넘어간다 - 이게 진짜 "평캔"이다(데미지는 이미 보장된 채
-    //    후딜만 스킵해서 다음 행동을 앞당김).
-    // 두 경우 모두 실제로 스킬을 쓸 수 있는지(마나/쿨다운) 먼저 확인해서,
-    // 못 쓰는 스킬 때문에 평타 모션이 망가지지 않게 한다.
-    if (this.championId === 'nilah' && (slot === 'Q' || slot === 'E') && isBasicAttackAction) {
-      if (this.currentPhase === 'RECOVERY') {
-        if (!this._canAffordAbility(slot)) { this._payCost(slot, false); return; }
-        this._clearActionTimers(); this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this._dispatchCast(slot, mouseWorldPoint, false);
-        // 버그 수정("E 충전이 없으면 아예 멈춘다"와 동일한 원인 방지): 위에서
-        // 평타 Recovery 상태를 이미 지운 뒤 시전을 시도하는데, 시전 함수가
-        // (대상 없음 등 다른 이유로) 아무 상태도 새로 만들지 않고 조용히
-        // return하면 캐릭터가 이동/재교전으로 복귀하지 못하고 그 자리에서
-        // 멈춘 것처럼 보인다. 실제로 스킬이 나갔으면 currentActionKey가
-        // 바뀌어 있으므로 이 조건은 실행되지 않는다.
-        if (this.currentActionKey === null) this._resumeAfterAction();
-        return;
-      }
-      this.pendingCast = { slot, mouseWorldPoint };
-      console.log(`[Nilah ${slot}] 평타 HIT 판정 전 - HIT 이후로 ${slot} 예약 (판정 보장, 평${slot}캔)`);
-      return;
-    }
+    // 5단계: 평타 판정 뒤의 챔피언 규칙(야스오 E 중 Q·R, 가렌 E 중 R, 닐라 평캔 등).
+    if (rules.afterAttackCheck && rules.afterAttackCheck(this, slot, mouseWorldPoint, isBasicAttackAction)) return;
     // 닐라 E는 어떤 평타든 Windup 이전의 타격 판정을 훼손하면 안 되므로,
     // STARTUP 중에는 기존 공통 큐 규칙을 그대로 따른다.
     // 버그 수정("WQ 콤보가 안 된다"): 이즈리얼의 Q/W/E/R 전용 캐스트 함수
@@ -19473,16 +19463,9 @@ CharacterController.prototype._resumeAfterAction = function() {
         if (!nothingHappened) return;
       } else {
       // 특수 Q 상태가 비정상적으로 남아 있는 경우 한 번 더 정리한 뒤
-      // 같은 입력을 재평가한다. 실제 CC/쿨다운/마나 제한은 건드리지 않는다.
-      if (this.currentActionKey === 'qChain' && this.championId === 'darius' && !this.sequencePlayer.isPlaying) {
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this.castAbility(c.slot, c.mouseWorldPoint);
-        return;
-      }
-      if (this.currentActionKey === 'masteryiQ' && this.championId === 'masteryi' && !this._masteryi?.alpha) {
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this.isUntargetable = false;
-        if (this.model) this.model.visible = true;
+      // 같은 입력을 재평가한다. 실제 CC/쿨다운/마나 제한은 건드리지 않는다(다리우스 Q 체인, 마스터 이 Q).
+      const rules = CHAMPION_CAST_RULES[this.championId];
+      if (rules && rules.clearStaleAction && rules.clearStaleAction(this)) {
         this.castAbility(c.slot, c.mouseWorldPoint);
         return;
       }
@@ -23017,6 +23000,12 @@ function settLolStopAll(c) {
 if (typeof window !== 'undefined') { window.settLolVfxActive = settLolVfxActive; window.settLolVfxLoad = settLolVfxLoad; window.settLolFx = settLolFx; window.settLolVfxUpdate = settLolVfxUpdate; window.settGritStrong = settGritStrong; } // 점검 도구용
 
 /* ===== src/champions/renekton.js ===== */
+// 190차: 원작 형식 이펙트(renekton_lol_vfx.js). 데이터를 못 읽으면 false - 예전 단순 이펙트를 쓴다.
+const _renektonLol = (c, name, at, opts) => typeof renektonLolPlay === 'function' && renektonLolPlay(c, name, at, opts);
+const _renektonLolStop = (c, key, hard) => { if (typeof renektonLolStop === 'function') renektonLolStop(c, key, hard); };
+const _renektonFxPos = (u) => (getWorldPosition(u) || new THREE.Vector3()).clone();
+const _renektonFxDir = (c, u) => { const d = new THREE.Vector3().subVectors(_renektonFxPos(u), c.root.position).setY(0); return d.lengthSq() > 1e-8 ? d.normalize() : null; };
+
 // Extracted from CharacterController: _renektonData
 CharacterController.prototype._renektonData = function() {  return CHAMPION_DATA.renekton; 
 };
@@ -23154,6 +23143,9 @@ CharacterController.prototype._renektonCastQ = function(mouseWorldPoint, free=fa
     {
       const radius=q.range + (this._renekton.rActive ? (q.rRangeBonus || 0) : 0);
       const hits=findEnemiesInRadius(this.root.position,radius);
+      // 190차: 회전 베기 고리(반경 400 기준 - 강신 중 480이면 키운다)와 맞은 대상마다 피
+      _renektonLol(this, empowered ? 'Renekton_Base_Q_cas_rage' : 'Renekton_Base_Q_cas', 'unit', { scale: radius / q.range });
+      for (const h of hits) if (h.unit && h.unit.hp > 0) _renektonLol(this, 'Renekton_Base_Q_tar', 'fixed', { position: _renektonFxPos(h.unit), dir: _renektonFxDir(this, h.unit) });
       const tracker={generated:0,champHeal:0};
       for(const h of hits) this._renektonApplyQHit(h.unit,empowered,tracker);
       updateBars(this);
@@ -23171,7 +23163,7 @@ CharacterController.prototype._renektonCastQ = function(mouseWorldPoint, free=fa
 // Extracted from CharacterController: _renektonCastW
 CharacterController.prototype._renektonCastW = function(mouseWorldPoint, free=false) { 
     const w=this._renektonData().W;
-    if (this._renekton.wArmed && !free) { this._renekton.wArmed=false; this._renekton.wEmpowered=false; return; }
+    if (this._renekton.wArmed && !free) { this._renekton.wArmed=false; this._renekton.wEmpowered=false; _renektonLolStop(this, 'wHot', true); return; }
     if (!free && (this.cooldowns.W>0 || this.state===STATE.DEAD || isSilenced(this))) return;
     this.resetAttackTimer(); // 83차: 무자비한 포식자는 평타 초기화(원작)
     if (!free) this.cooldowns.W=abilityHasteCooldown(this, skillVal(w.cooldown,this.skillLevels.W||1));
@@ -23180,6 +23172,8 @@ CharacterController.prototype._renektonCastW = function(mouseWorldPoint, free=fa
     this._renekton.wArmed=true; this._renekton.wEmpowered=empowered;
     // PC 위키: 7초 안의 다음 평타만 강화(예전엔 시간 제한이 없었다).
     this._renekton.wArmedUntil = performance.now() + (w.empowerWindowSec || 7) * 1000;
+    // 190차: 원작 칼 달구기(몸 텍스처를 칼만 주황인 원작 텍스처로 바꾸고 초록 가시 줄) - 'model'로 레넥톤 모델을 넘긴다
+    _renektonLol(this, 'Renekton_Base_W_Weapon_Hot_01', 'model', { key: 'wHot', bone: 'C_BUFFBONE_GLB_CHEST_LOC' });
     updateBars(this);
     // 버그 수정: 평타 도중 W를 쓰면 공용 시전 경로가 평타를 취소하는데, W는 강화만 걸고 공격을
     // 재개하지 않아 레넥톤이 그 자리에 멈춰 있었다. 원작 W는 평타 타이머를 초기화하므로 바로 공격을 이어간다.
@@ -23235,9 +23229,11 @@ CharacterController.prototype._renektonBeginAttackSwing = function() {
 };
 
 // Extracted from CharacterController: _renektonOnBasicAttackHit
-CharacterController.prototype._renektonOnBasicAttackHit = function(target) { 
+CharacterController.prototype._renektonOnBasicAttackHit = function(target, isCritical = false) { 
     if (this.championId!=='renekton' || !target) return;
     this._renektonMarkCombat();
+    if (!this._renekton.wResolving && !target.isTurret && !target.isInhibitor && !target.isNexus) // 190차: 평타 적중 피(W 타격은 _renektonResolveWHit가 낸다)
+      _renektonLol(this, isCritical ? 'Renekton_Base_BA_tar_crit_01' : 'Renekton_Base_BA_tar_01', 'fixed', { position: _renektonFxPos(target), dir: _renektonFxDir(this, target) });
     if (this._renekton.wSeq || this._renekton.wResolving) return; // W sequence owns all its own rage events.
     this._renektonGainRage(5);
     if (target.isTurret || target.isInhibitor || target.isNexus) return;
@@ -23262,6 +23258,7 @@ CharacterController.prototype._renektonResolveWHit = function(seq) {
       if (seq.hitIndex===0 && (target.isChampion || (!target.isMinion&&!target.isTurret&&!target.isNexus&&!target.isInhibitor))) this._renektonGainRage(10);
     }
     // 91차: 타격마다 적중 효과(원작: 강화 평타의 각 타격이 적중 효과 적용). 분노는 W가 직접 관리(_renektonOnBasicAttackHit는 wSeq 중 건너뜀).
+    _renektonLol(this, 'Renekton_Base_BA_tar_01', 'fixed', { position: _renektonFxPos(target), dir: _renektonFxDir(this, target) }); // 190차: 타격마다 피
     this._renekton.wResolving=true; try { this._onBasicAttackHit(target, null, false, null, false); } finally { this._renekton.wResolving=false; }
     this._renektonMarkCombat();
     if (seq.hitIndex===seq.hits-1 && !seq.empowered) applyStatus(target,{id:'renektonWstun',type:'STUN',duration:seq.stun,value:1});
@@ -23297,6 +23294,7 @@ CharacterController.prototype._renektonCastE = function(mouseWorldPoint, free=fa
     this._dashState={from:origin,to:dest,duration:dashSec,elapsed:0,faceDir:dir,onTick:collect};
     const empowered=isSecond&&!free&&this._renekton.rage>=50;
     if(empowered)this._renekton.rage-=50;
+    _renektonLol(this, empowered ? 'Renekton_Base_E_rage' : 'Renekton_Base_E_cas', 'unit', { stopAfter: dashSec }); // 190차: 돌진 궤적·흙먼지
     const timer=this._champTimeout(()=>{
       const lvl=this.skillLevels.E||1, extra=this._renektonExtraAD();
       if (getHorizontalDistance(lastPos, dest) > 1e-3) collect(lastPos, this.root.position.clone()); // 마지막 프레임 구간
@@ -23304,6 +23302,7 @@ CharacterController.prototype._renektonCastE = function(mouseWorldPoint, free=fa
       for(const h of hits){
         const target=h.unit;
         const raw=empowered?(skillVal(e.empoweredDamageByLevel,lvl)+e.empoweredBonusAdRatio*extra):(skillVal(e.damageByLevel,lvl)+e.bonusAdRatio*extra);
+        _renektonLol(this, 'Renekton_Base_E_tar', 'fixed', { position: _renektonFxPos(target), dir: dir.clone() }); // 190차
         applyDamage(target,{rawDamage:raw,damageType:DAMAGE_TYPE.PHYSICAL,isCritical:false,critMultiplier:1});
         if(!empowered){this._renektonGainRage(target.isChampion?e.firstRageChampion:e.firstRageNonChampion);}
         this._renektonMarkCombat();
@@ -23334,7 +23333,12 @@ CharacterController.prototype._renektonCastR = function(free=false) {
       this._renekton.rBonusMaxHp=skillVal(r.bonusMaxHp,lvl);this.bonusMaxHp=this._renekton.rBonusMaxHp;setUnitSizeMod(this,'renektonR',sizeMul);this.recomputeStats(); /* 83차: 공용 크기 효과 */
       this._renektonGainRage(r.immediateRage);this._renektonMarkCombat();
       if (this._renekton.rAuraVfx) vfx.stopRenektonRAura(this._renekton.rAuraVfx);
-      this._renekton.rAuraVfx = vfx.startRenektonRAura(() => this.root.position, lolRangeToWorld(r.range));
+      this._renekton.rAuraVfx = null;
+      // 190차: 원작 형식(변신 고리·연기·소벡 문양, 모래 폭풍·풍뎅이, 칼 청록 빛). 못 읽으면 예전 보라 고리
+      if (_renektonLol(this, 'Renekton_Base_R_cas', 'unit', {})) {
+        _renektonLol(this, 'Renekton_Base_R_buf', 'unit', { key: 'rBuf' });
+        _renektonLol(this, 'Renekton_Base_R_weapon', 'bone', { bone: 'weapon', key: 'rWeap' });
+      } else this._renekton.rAuraVfx = vfx.startRenektonRAura(() => this.root.position, lolRangeToWorld(r.range));
     }
     this._clearActionTimers();this.currentActionKey='renektonR';this.currentPhase='STARTUP';this.setState(STATE.R_CAST);this.phaseCancelable=false;
     this._renektonPlay('Spell4',{loop:THREE.LoopOnce,fade:0.03,clampWhenFinished:true});
@@ -23348,6 +23352,7 @@ CharacterController.prototype._renektonEndR = function() {
     if(!this._renekton.rActive)return;
     this._renekton.rActive=false;this._renekton.rActiveUntil=0;this._renekton.rAuraAccum=0;this._renekton.rRageAccum=0;this._renekton.rBonusMaxHp=0;
     if (this._renekton.rAuraVfx) { vfx.stopRenektonRAura(this._renekton.rAuraVfx); this._renekton.rAuraVfx=null; }
+    if (this._renektonLolKeyed && this._renektonLolKeyed.rBuf) { _renektonLolStop(this, 'rBuf', false); _renektonLolStop(this, 'rWeap', false); _renektonLol(this, 'Renekton_Base_R_end', 'unit', {}); } // 190차
     if(this._renekton.rBaseCollisionRadius){this.collisionRadius=this._renekton.rBaseCollisionRadius;this._renekton.rBaseCollisionRadius=0;}
     this.bonusMaxHp=0;setUnitSizeMod(this,'renektonR',1);this.recomputeStats();this.hp=Math.min(this.hp,this.maxHp);updateBars(this);
   
@@ -23357,6 +23362,7 @@ CharacterController.prototype._renektonEndR = function() {
 CharacterController.prototype._renektonTick = function(dt) { 
     if(this.championId!=='renekton')return;
     const r=this._renekton;
+    if (typeof renektonLolVfxUpdate === 'function') renektonLolVfxUpdate(this); // 190차: 데이터 미리 읽기·애니메이션 이벤트
     // W는 레넥톤이 죽거나 CC에 걸려도 이미 시작한 공격 시퀀스를 끝까지 진행한다.
     if(r.wSeq){
       r.wSeq.elapsed+=dt;
@@ -23398,12 +23404,149 @@ CharacterController.prototype._renektonTick = function(dt) {
       } else if(since<exitSec) r.nextRageDecayAt=0;
     }
     if(r.wArmed && r.wArmedUntil && now>=r.wArmedUntil && !r.wSeq){r.wArmed=false;r.wEmpowered=false;r.wArmedUntil=0;}
+    // 190차: 칼 달구기는 강화 평타를 쓰거나(타격 판정이 끝날 때) 시간이 지나면 끈다(죽어서 강화가 풀려도)
+    if (!r.wArmed && !r.wSeq && this._renektonLolKeyed && this._renektonLolKeyed.wHot) _renektonLolStop(this, 'wHot', true); // 공식 W1 영상: 친 뒤 칼이 바로 원래 색
     // E 2단 재사용 창 만료
     if(r.eSecondReadyUntil && now>=r.eSecondReadyUntil){r.eSecondReadyUntil=0;r.eFirstHit=false;}
     updateBars(this);
   
 };
 
+
+/* ===== src/champions/renekton_lol_vfx.js ===== */
+/* renekton_lol_vfx.js — 190차: 레넥톤 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(올라프·리산드라와 같은 구조)
+ * 데이터: assets/lolvfx/data/renekton_skin0.json (tools/renekton_vfx_authored.py)
+ *   - 원작 정의 1개(W 칼 달구기 - 몸 텍스처를 칼만 주황인 원작 텍스처로 바꾼다)는 그대로, 나머지 17개는 원작 이름표·텍스처로 공식 영상을 보고 손으로 썼다.
+ *   - W 칼 달구기는 몸 재질을 바꾸므로 'model'(레넥톤 모델을 넘김)로 낸다.
+ * 온라인: renektonLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다.
+ * 데이터를 못 읽으면 예전 단순 이펙트(R 보라 고리)가 그대로 나온다.
+ */
+const RENEKTON_LOL_VFX_URL = 'assets/lolvfx/data/renekton_skin0.json';
+const renektonLolVfx = { state: 'idle', promise: null, events: {} };
+function renektonLolVfxActive() { return renektonLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function renektonLolVfxLoad() {
+  if (renektonLolVfx.promise) return renektonLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  renektonLolVfx.state = 'loading';
+  renektonLolVfx.promise = fetch(RENEKTON_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    renektonLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    renektonLolVfx.state = 'ready';
+    console.log('[Renekton VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { renektonLolVfx.state = 'failed'; console.warn('[Renekton VFX] 이펙트 정의를 못 읽어 단순 도형을 쓴다:', err && err.message); return false; });
+  return renektonLolVfx.promise;
+}
+function renektonLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._renektonLolBones || (c._renektonLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _renektonLolZ = new THREE.Vector3(0, 0, 1);
+function _renektonLolDirQuat(dir, fallback, yForward = false) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  const q = d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_renektonLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+  return yForward ? q.multiply(_renektonLolYFwd) : q;
+}
+// 이펙트의 +Y를 앞(진행 방향)으로 눕힌다(Q 부서진 파편: 원작 정의의 속도가 Y 1700·저항 1.7 → 약 1000 거리 = 파편 사거리)
+const _renektonLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 레넥톤을 따라감 - model은 몸에 덧칠·몸 재질 바꾸기, opts.bone이 있으면 입자는 그 뼈에서) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑)
+//   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
+function renektonLolFx(c, name, at = 'unit', opts = {}) {
+  if (!renektonLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._renektonEnd) { sys._renektonEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      const q = opts.dir ? _renektonLolDirQuat(opts.dir) : null;
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+      // model + opts.bone: 몸 재질은 바꾸고 입자는 그 뼈에서 낸다(W 칼 달구기의 초록 가시 줄 - 1차 녹화: 발밑에서 나 몸에 가려 안 보였다)
+      const b = at === 'model' && opts.bone ? renektonLolBone(u, opts.bone) : null;
+      if (b) attach = b;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : renektonLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false;
+    } else if (at === 'proj') { // 투사체(평타)를 따라감 - 투사체가 끝나면 이펙트도 멈춘다
+      const pr = opts.proj, q = _renektonLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      let seen = false;
+      attach = () => {
+        const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
+        if (p) {
+          if (seen) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_renektonLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 탄은 날아가는 쪽을 본다
+          prev.copy(p); last.copy(p); seen = true;
+        } else if (seen) end();
+        return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
+      };
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _renektonLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward), d = new THREE.Vector3(0, 0, 1).applyQuaternion(_renektonLolDirQuat(opts.dir, c.root.quaternion));
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), v = opts.speed || lolRangeToWorld(1500);
+      attach = () => { const s = v * (performance.now() - t0) / 1000; if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _renektonLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+        const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000); // stopHard: 남은 입자까지 바로 지운다
+    if (s && opts.key) { const m = c._renektonLolKeyed || (c._renektonLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Renekton VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const renektonLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!renektonLolVfxActive()) { renektonLolVfxLoad().then((ok) => { if (ok) renektonLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return renektonLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._renektonLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 도형은 건너뛴다)
+function renektonLolPlay(c, name, at, opts) {
+  renektonLolVfxLoad();
+  if (!renektonLolVfxActive()) return false;
+  return !!renektonLolFxNet.play(c, name, at, opts || {});
+}
+function renektonLolStop(c, key, hard) { if (renektonLolVfxActive() && c && c._renektonLolKeyed && c._renektonLolKeyed[key]) renektonLolFxNet.stop(c, key, !!hard); }
+// 애니메이션 이벤트(원작 애니메이션 bin): 평타 휘두르기 1·2·치명타(레이아웃 뼈 = 발밑), W 휘두르기(Spell2·Spell2b), E 손 흰 빛(Spell3).
+//   GLB 클립 Spell2U는 원작 renekton_spell2_raged.anm(애니메이션 bin의 Spell2b)이다[추정 - 이름이 다르다]. 평타는 공격 속도에 맞춰
+//   클립을 빠르게 돌리므로 이벤트 시각도 재생 속도(timeScale)로 나눈다.
+const RENEKTON_LOL_CLIP_ALIAS = { spell2u: 'spell2b' };
+function renektonLolVfxTick(c) {
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  const restarted = clip === c._renektonLolClip && act === c._renektonLolAct && t + 1e-4 < (c._renektonLolT || 0);
+  const changed = clip !== c._renektonLolClip || act !== c._renektonLolAct;
+  c._renektonLolClip = clip; c._renektonLolAct = act; c._renektonLolT = t;
+  if (!changed && !restarted) return;
+  const key = clip.toLowerCase().replace(/\.anm$/, '');
+  const list = renektonLolVfx.events[RENEKTON_LOL_CLIP_ALIAS[key] || key];
+  if (!list) return;
+  const token = (c._renektonLolClipToken = (c._renektonLolClipToken || 0) + 1);
+  const ts = act && act.timeScale > 0 ? act.timeScale : 1;
+  for (const [name, frame, bone] of list) {
+    if (/emote_|taunt|death/i.test(name)) continue;
+    c._champTimeout(() => { if (c._renektonLolClipToken === token) renektonLolFx(c, name, 'bone', { bone }); }, Math.max(0, (frame || 0) - 1) / 30 / ts * 1000);
+  }
+}
+// 매 프레임(renekton.js _renektonTick): 데이터 미리 읽기, 애니메이션 이벤트
+function renektonLolVfxUpdate(c) {
+  if (!c || c.championId !== 'renekton') return;
+  renektonLolVfxLoad();
+  if (!renektonLolVfxActive()) return;
+  renektonLolVfxTick(c);
+}
+if (typeof window !== 'undefined') { window.renektonLolVfxActive = renektonLolVfxActive; window.renektonLolVfxLoad = renektonLolVfxLoad; window.renektonLolFx = renektonLolFx; } // 점검 도구용
 
 /* ===== src/champions/yasuo.js ===== */
 // Extracted from CharacterController: _yasuoLevelValue
@@ -37720,25 +37863,98 @@ function _olafByLevel(start, end, level) {
 const OLAF_AXE = 0xc9d3dc, OLAF_RAGE = 0xff4a2a;
 const _olafLol = (c, name, at, opts) => typeof olafLolPlay === 'function' && olafLolPlay(c, name, at, opts);
 const _olafLolStop = (c, key, hard) => { if (typeof olafLolStop === 'function') olafLolStop(c, key, hard); };
-function _olafAdd(m) {
-  if (typeof scene !== 'undefined' && scene) scene.add(m);
-  if (typeof netMirror === 'function') netMirror(m);
-  return m;
-}
 function _olafDispose(m) {
   if (!m) return;
   if (m.parent) m.parent.remove(m);
   m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
 }
-// 단순 도끼(자루 + 날) - 데이터를 못 읽을 때
-function _olafMakeAxe() {
-  const g = new THREE.Group();
-  const s = BASE_UNIT;
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.9 * s, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 }));
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.32 * s, 0.05 * s), new THREE.MeshStandardMaterial({ color: OLAF_AXE, metalness: 0.7, roughness: 0.3 }));
-  blade.position.set(0.2 * s, 0.32 * s, 0);
-  g.add(handle, blade);
-  return _olafAdd(g);
+// 187차: 도끼 - 올라프 모델에서 오른 도끼(R_weapon 뼈에 묶인 삼각형)를 떼어 내 그린다.
+//   원작 Q 도끼 메시(Olaf_Base_Q_olaf_axe_02.scb)가 공개되지 않아 손에 든 도끼를 그대로 쓴다(같은 텍스처·같은 크기).
+//   모양: 바깥(위치·방향) → 안('spin' - X축으로 돈다) → 도끼(자루가 +Y, 날이 +Y 끝, 날의 넓은 면이 Y-Z 평면 = 세로로 돌며 날아간다).
+//   모델이 없으면 단순 도형(자루 + 날).
+function _olafAxeGeometry(c) {
+  if (c._olafAxeGeo !== undefined) return c._olafAxeGeo;
+  c._olafAxeGeo = null;
+  let sm = null;
+  if (c.model) c.model.traverse((o) => { if (!sm && o.isSkinnedMesh && o.skeleton && o.geometry) sm = o; });
+  if (!sm) return null;
+  const bones = sm.skeleton.bones, bi = bones.findIndex((b) => /^r_weapon$/i.test(b.name || ''));
+  const g = sm.geometry, at = g.attributes, pos = at.position, nor = at.normal, uv = at.uv, si = at.skinIndex, sw = at.skinWeight;
+  if (bi < 0 || !pos || !si || !sw || !sm.skeleton.boneInverses[bi]) return null;
+  const own = (v) => {
+    const w = [sw.getX(v), sw.getY(v), sw.getZ(v), sw.getW(v)], j = [si.getX(v), si.getY(v), si.getZ(v), si.getW(v)];
+    let k = 0; for (let i = 1; i < 4; i++) if (w[i] > w[k]) k = i;
+    return j[k] === bi;
+  };
+  // 묶음 자세(모델 공간) → 무기 뼈 공간
+  const m = new THREE.Matrix4().multiplyMatrices(sm.skeleton.boneInverses[bi], sm.bindMatrix), nm = new THREE.Matrix3().getNormalMatrix(m);
+  const idx = g.index, n = idx ? idx.count : pos.count, P = [], N = [], U = [], v = new THREE.Vector3();
+  for (let t = 0; t + 2 < n; t += 3) {
+    const tri = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k));
+    if (!tri.every(own)) continue;
+    for (const i of tri) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m); P.push(v.x, v.y, v.z);
+      if (nor) { v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); }
+      if (uv) U.push(uv.getX(i), uv.getY(i));
+    }
+  }
+  if (P.length < 9 * 8) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  if (N.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  if (U.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  // 가장 긴 축(자루)을 +Y로, 가장 얇은 축을 X로
+  geo.computeBoundingBox();
+  const sz = geo.boundingBox.getSize(new THREE.Vector3()), ax = ['x', 'y', 'z'].sort((a, b) => sz[b] - sz[a]); // 긴 → 짧은
+  const basis = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+  const r = new THREE.Matrix4().makeBasis(basis[ax[2]], basis[ax[0]], basis[ax[1]]).transpose(); // 긴 축 → Y, 중간 축 → Z, 짧은 축 → X
+  geo.applyMatrix4(r);
+  if (r.determinant() < 0) geo.scale(-1, 1, 1); // 거울상이 되면 면 방향이 뒤집히므로 되돌린다
+  geo.computeBoundingBox();
+  const ctr = geo.boundingBox.getCenter(new THREE.Vector3());
+  geo.translate(-ctr.x, -ctr.y, -ctr.z);
+  // 날(넓은 쪽)이 +Y 끝이 되게: 위·아래 절반 중 Z로 더 넓게 퍼진 쪽이 날
+  const p2 = geo.attributes.position; let upW = 0, dnW = 0;
+  for (let i = 0; i < p2.count; i++) { const w = Math.abs(p2.getZ(i)); if (p2.getY(i) > 0) upW = Math.max(upW, w); else dnW = Math.max(dnW, w); }
+  if (dnW > upW) geo.rotateX(Math.PI);
+  // 뼈 공간 → 월드 크기(모델 크기·skinScale 포함)
+  sm.updateWorldMatrix(true, false);
+  const sc = bones[bi].getWorldScale(new THREE.Vector3());
+  geo.scale(sc.x, sc.y, sc.z);
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  c._olafAxeGeo = { geo, material: sm.material };
+  return c._olafAxeGeo;
+}
+CharacterController.prototype._olafMakeAxe = function() {
+  const outer = new THREE.Group(), spin = new THREE.Group();
+  outer.name = 'olafAxe'; spin.name = 'spin';
+  outer.add(spin);
+  const src = _olafAxeGeometry(this);
+  if (src) {
+    const mat = Array.isArray(src.material) ? src.material[0] : src.material;
+    const mesh = new THREE.Mesh(src.geo.clone(), mat ? mat.clone() : new THREE.MeshStandardMaterial({ color: OLAF_AXE }));
+    mesh.castShadow = true;
+    spin.add(mesh);
+    outer.userData.axeLen = src.geo.boundingBox.max.y - src.geo.boundingBox.min.y;
+  } else {
+    const s = BASE_UNIT;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.9 * s, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 }));
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05 * s, 0.32 * s, 0.42 * s), new THREE.MeshStandardMaterial({ color: OLAF_AXE, metalness: 0.7, roughness: 0.3 }));
+    blade.position.set(0, 0.32 * s, 0.2 * s);
+    spin.add(handle, blade);
+    outer.userData.axeLen = 0.9 * s;
+  }
+  if (typeof scene !== 'undefined' && scene) scene.add(outer);
+  if (typeof netMirror === 'function') netMirror(outer, { via: [this, '_olafMakeAxe'] }); // 참가자 쪽도 같은 메서드로 모델 도끼를 만든다
+  return outer;
+};
+// 날아가는 자세(세로로 돈다)·꽂힌 자세(날이 땅에 박히고 자루가 비스듬히 선다)
+function _olafAxePose(mesh, pos, dir, spinAngle) {
+  if (!mesh) return;
+  mesh.position.copy(pos);
+  mesh.rotation.set(0, Math.atan2(dir.x, dir.z), 0);
+  const spin = mesh.children[0];
+  if (spin) spin.rotation.set(spinAngle, 0, 0);
 }
 function _olafFx(pos, color) {
   if (typeof vfx !== 'undefined' && vfx && pos) vfx.spawn('hit', pos.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0)), undefined, { color });
@@ -37809,8 +38025,11 @@ CharacterController.prototype._olafCastQ = function(mouseWorldPoint, free = fals
       halfWidth: lolRangeToWorld(q.width) * 0.5, lvl, bonusAd: this._getBonusAD(), hit: new Set(), mesh: null, fxKey: 'qMis' + (++s.serial),
     };
     s.missile = m;
-    _olafLol(this, 'Olaf_Base_Q_cas', 'unit', {});
-    if (!_olafLol(this, 'Olaf_Base_Q_mis', 'path', { position: origin.clone().setY(origin.y + BASE_UNIT * 0.7), dir, speed: m.speed, length: m.maxDist, key: m.fxKey, stopAfter: m.maxDist / m.speed + 0.05 })) m.mesh = _olafMakeAxe();
+    // 시전 빛(Olaf_Q_cas)은 원작 애니메이션 이벤트(Spell1)가 낸다. 도끼는 모델에서 떼어 낸 것, 꼬리·반짝이는 원작 형식 이펙트.
+    m.mesh = this._olafMakeAxe();
+    const fxOpts = { position: origin.clone().setY(origin.y + BASE_UNIT * 0.7), dir, speed: m.speed, length: m.maxDist, stopAfter: m.maxDist / m.speed + 0.05 };
+    _olafLol(this, 'Olaf_Base_Q_mis', 'path', Object.assign({ key: m.fxKey }, fxOpts));
+    _olafLol(this, 'Olaf_Base_Q_ChildTrail', 'path', Object.assign({ key: m.fxKey + 'c' }, fxOpts));
   });
 };
 CharacterController.prototype._olafQHit = function(m, u, alongWorld) {
@@ -37844,13 +38063,11 @@ CharacterController.prototype._olafTickMissile = function(dt) {
     m.hit.add(u);
     this._olafQHit(m, u, Math.max(0, Math.min(m.maxDist, along)));
   }
-  if (m.mesh) {
-    m.mesh.position.set(m.origin.x + m.dir.x * m.traveled, m.origin.y + BASE_UNIT * 0.7, m.origin.z + m.dir.z * m.traveled);
-    m.mesh.rotation.set(0, Math.atan2(m.dir.x, m.dir.z), (performance.now() / 1000) * -18); // 빙글빙글 돈다
-  }
+  // 세로로 빙글빙글 돈다(원작 정의 birthRotationalVelocity0 X -1200도/초)
+  if (m.mesh) _olafAxePose(m.mesh, new THREE.Vector3(m.origin.x + m.dir.x * m.traveled, m.origin.y + BASE_UNIT * 0.7, m.origin.z + m.dir.z * m.traveled), m.dir, (m.traveled / m.speed) * (1200 * Math.PI / 180));
   if (m.traveled >= m.maxDist - 1e-6) {
     if (!m.hit.size) debugSkillMiss('Olaf Q(역류)', '맞은 대상 없음');
-    _olafLolStop(this, m.fxKey, true);
+    _olafLolStop(this, m.fxKey, true); _olafLolStop(this, m.fxKey + 'c', false);
     s.missile = null;
     this._olafLandAxe(new THREE.Vector3(m.origin.x + m.dir.x * m.maxDist, 0, m.origin.z + m.dir.z * m.maxDist), m.dir, m.mesh);
   }
@@ -37860,14 +38077,12 @@ CharacterController.prototype._olafLandAxe = function(pos, dir, flyingMesh) {
   const s = this._olaf;
   if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) pos = howlingAbyssMap.clampPosition(pos);
   pos.y = this.root.position.y;
-  let mesh = flyingMesh || null;
-  const lol = _olafLol(this, 'Olaf_Base_Q_Axe_Ally', 'fixed', { position: pos.clone(), dir, key: 'qAxe' });
-  if (lol) { _olafDispose(mesh); mesh = null; _olafLol(this, 'Olaf_Base_Q_Axe_Smoke', 'fixed', { position: pos.clone(), dir }); }
-  else {
-    if (!mesh) mesh = _olafMakeAxe();
-    mesh.position.set(pos.x, pos.y + BASE_UNIT * 0.35, pos.z);
-    mesh.rotation.set(0, Math.atan2(dir.x, dir.z), -2.4); // 날이 땅에 박힌 모습
-  }
+  const mesh = flyingMesh || this._olafMakeAxe();
+  // 꽂힌 자세(공식 Q1 영상 1.5~5초): 날이 땅에 박히고 자루가 던진 쪽으로 비스듬히 누웠다
+  const len = (mesh.userData && mesh.userData.axeLen) || BASE_UNIT;
+  _olafAxePose(mesh, new THREE.Vector3(pos.x, pos.y + len * 0.3, pos.z), dir, Math.PI * 0.72);
+  _olafLol(this, 'Olaf_Base_Q_Axe_Ally', 'fixed', { position: pos.clone(), dir, key: 'qAxe' });
+  _olafLol(this, 'Olaf_Base_Q_Axe_Smoke', 'fixed', { position: pos.clone(), dir });
   s.axe = { pos, dir: dir.clone(), mesh, landedAt: performance.now() };
 };
 CharacterController.prototype._olafRemoveAxe = function(pickedUp) {
@@ -37908,7 +38123,9 @@ CharacterController.prototype._olafCastW = function(mouseWorldPoint, free = fals
   if (typeof this.recomputeStats === 'function') this.recomputeStats();
   if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
   if (_olafLol(this, 'Olaf_Base_W_cas', 'unit', {})) {
-    _olafLol(this, 'Olaf_Base_W_buf_blood', 'unit', { key: 'wBuf', stopAfter: w.durationSec });
+    // 도끼 둘(무기 뼈마다)에 붉은 빛
+    _olafLol(this, 'Olaf_Base_W_buf_blood', 'bone', { bone: 'R_weapon', key: 'wBuf', stopAfter: w.durationSec });
+    _olafLol(this, 'Olaf_Base_W_buf_blood', 'bone', { bone: 'L_weapon', key: 'wBufL', stopAfter: w.durationSec });
     _olafLol(this, 'Olaf_Base_W_shield', 'unit', { key: 'wShield', stopAfter: w.shieldSec });
   } else _olafFx(this.root.position, 0xff6a4a);
   debugSkillHit('Olaf W(버티기)', this, { shield: shield.toFixed(1), as: skillVal(w.attackSpeedPercentByLevel, lvl) });
@@ -37940,7 +38157,7 @@ CharacterController.prototype._olafCastE = function(mouseWorldPoint, free = fals
   if (!this._payCost('E', free)) return;
   const lvl = Math.max(1, this.skillLevels.E || 1);
   const dir = new THREE.Vector3().subVectors(getWorldPosition(target), this.root.position).setY(0);
-  _olafLol(this, 'Olaf_Base_E_cas', 'unit', {});
+  // 시전 손 빛(Olaf_E_cas)은 원작 애니메이션 이벤트(Spell3)가 낸다. 번개(Olaf_E_Swipe)는 피해 순간 아래에서.
   this._olafBeginCast('E', dir.lengthSq() > 1e-8 ? dir.normalize() : null, this._olafECastTime(), ['Spell3'], () => {
     if (!(target.hp > 0) || target.isDead || target.isUntargetable) { debugSkillMiss('Olaf E(무모한 강타)', '대상 없음'); return; }
     const raw = this._olafEDamage(lvl);
@@ -37952,6 +38169,7 @@ CharacterController.prototype._olafCastE = function(mouseWorldPoint, free = fals
     const killed = !floored && hpBefore > 0 && (hpBefore <= dealt || target.hp <= 0);
     if (killed && cost > 0) { this.hp = Math.min(this.maxHp, this.hp + cost); if (typeof updateBars === 'function') updateBars(this); } // 처치하면 돌려받는다
     if (target.isChampion) this._olafExtendR();
+    _olafLol(this, 'Olaf_Base_E_Swipe', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() }); // 대상에 내리꽂히는 번개
     if (!_olafLol(this, 'Olaf_Base_E_tar', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() })) _olafFx(getWorldPosition(target), 0xffe9a8);
     debugSkillHit('Olaf E(무모한 강타)', target, { dmg: raw.toFixed(1), hpCost: cost.toFixed(1), killed });
   });
@@ -37960,8 +38178,9 @@ CharacterController.prototype._olafFacing = function() {
   return new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0).normalize();
 };
 // 평타가 맞을 때(controller_combat.js _onBasicAttackHit): E 재사용 대기시간 1초(몬스터 2초) 감소, 챔피언이면 R 연장
-CharacterController.prototype._olafOnBasicAttackHit = function(target) {
+CharacterController.prototype._olafOnBasicAttackHit = function(target, isCritical = false) {
   if (!target) return;
+  _olafLol(this, isCritical ? 'Olaf_Base_BA_tar_crit_01' : 'Olaf_Base_BA_tar_01', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() });
   const e = this._champData().E;
   if ((this.skillLevels.E || 0) >= 1 && this.cooldowns.E > 0) this.cooldowns.E = Math.max(0, this.cooldowns.E - (target.isMonster ? e.monsterRefreshSec : e.attackRefreshSec));
   if (target.isChampion) this._olafExtendR();
@@ -38002,8 +38221,9 @@ CharacterController.prototype._olafCastR = function(mouseWorldPoint, free = fals
   this.recomputeStats();
   if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell4'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
   if (_olafLol(this, 'Olaf_Base_R_cas', 'unit', {})) {
-    _olafLol(this, 'Olaf_Base_R_buf', 'unit', { key: 'rBuf' });
-    _olafLol(this, 'Olaf_Base_R_buff_weap', 'unit', { key: 'rWeap' });
+    _olafLol(this, 'Olaf_Base_R_buf', 'model', { key: 'rBuf' }); // 몸 전체가 붉게(몸에 덧칠)
+    _olafLol(this, 'Olaf_Base_R_buff_weap', 'bone', { bone: 'R_weapon', key: 'rWeap' });
+    _olafLol(this, 'Olaf_Base_R_buff_weap', 'bone', { bone: 'L_weapon', key: 'rWeapL' });
   } else _olafFx(this.root.position, OLAF_RAGE);
   debugSkillHit('Olaf R(라그나로크)', this, { ad: this._olafRBonusAd(this.stats.attackDamage).toFixed(1) });
 };
@@ -38015,7 +38235,7 @@ CharacterController.prototype._olafEndR = function() {
   const s = this._olaf;
   s.rUntil = 0; s.rHasteUntil = 0;
   clearStatus(this, 'olafR_ms');
-  _olafLolStop(this, 'rBuf', false); _olafLolStop(this, 'rWeap', false);
+  for (const k of ['rBuf', 'rWeap', 'rWeapL']) _olafLolStop(this, k, false);
   this.recomputeStats();
 };
 // _syncDynamicStats(): R 이동 속도는 적 챔피언 쪽으로 갈 때만(세트 Q와 같은 방식)
@@ -38050,9 +38270,9 @@ CharacterController.prototype._olafUpdate = function(dt) {
 CharacterController.prototype._olafReset = function() {
   const s = this._olaf;
   if (s) {
-    if (s.missile) { _olafDispose(s.missile.mesh); _olafLolStop(this, s.missile.fxKey, true); }
+    if (s.missile) { _olafDispose(s.missile.mesh); _olafLolStop(this, s.missile.fxKey, true); _olafLolStop(this, s.missile.fxKey + 'c', true); }
     if (s.axe) { _olafDispose(s.axe.mesh); _olafLolStop(this, 'qAxe', true); }
-    for (const k of ['wBuf', 'wShield', 'rBuf', 'rWeap']) _olafLolStop(this, k, true);
+    for (const k of ['wBuf', 'wBufL', 'wShield', 'rBuf', 'rWeap', 'rWeapL']) _olafLolStop(this, k, true);
   }
   this._olaf = { missile: null, axe: null, qThrownAt: 0, wUntil: 0, rUntil: 0, rHasteUntil: 0, rLvl: 0, rStatLvl: -1, serial: 0 };
 };
@@ -38061,8 +38281,137 @@ CharacterController.prototype._olafOnDeath = function() {
   const s = this._olaf;
   if (!s) return;
   if (s.rUntil) this._olafEndR();
-  for (const k of ['wBuf', 'wShield']) _olafLolStop(this, k, true);
+  for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
+
+/* ===== src/champions/olaf_lol_vfx.js ===== */
+/* olaf_lol_vfx.js — 187차: 올라프 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·블리츠크랭크와 같은 구조)
+ * 데이터: assets/lolvfx/data/olaf_skin0.json (tools/olaf_vfx_authored.py)
+ *   - 원작 정의 2개(E 시전 손 빛, Q 도끼 꼬리)는 그대로, 나머지 21개는 원작 이름표·텍스처로 공식 영상을 보고 손으로 썼다.
+ *   - 날아가는·꽂힌 도끼는 olaf.js가 올라프 모델에서 떼어 낸 도끼로 그린다(원작 도끼 메시 .scb 비공개).
+ * 온라인: olafLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다 - 날아가는 것은 'path'(시작점·방향·속도)로 보낸다.
+ * 데이터를 못 읽으면 olaf.js의 단순 이펙트가 그대로 나온다.
+ */
+const OLAF_LOL_VFX_URL = 'assets/lolvfx/data/olaf_skin0.json';
+const olafLolVfx = { state: 'idle', promise: null, events: {} };
+function olafLolVfxActive() { return olafLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function olafLolVfxLoad() {
+  if (olafLolVfx.promise) return olafLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  olafLolVfx.state = 'loading';
+  olafLolVfx.promise = fetch(OLAF_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    olafLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    olafLolVfx.state = 'ready';
+    console.log('[Olaf VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { olafLolVfx.state = 'failed'; console.warn('[Olaf VFX] 이펙트 정의를 못 읽어 단순 도형을 쓴다:', err && err.message); return false; });
+  return olafLolVfx.promise;
+}
+function olafLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._olafLolBones || (c._olafLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _olafLolZ = new THREE.Vector3(0, 0, 1);
+function _olafLolDirQuat(dir, fallback, yForward = false) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  const q = d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_olafLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+  return yForward ? q.multiply(_olafLolYFwd) : q;
+}
+// 이펙트의 +Y를 앞(진행 방향)으로 눕힌다(Q 부서진 파편: 원작 정의의 속도가 Y 1700·저항 1.7 → 약 1000 거리 = 파편 사거리)
+const _olafLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 올라프를 따라감 - model은 몸에 덧칠) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑)
+//   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
+function olafLolFx(c, name, at = 'unit', opts = {}) {
+  if (!olafLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._olafEnd) { sys._olafEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      const q = opts.dir ? _olafLolDirQuat(opts.dir) : null;
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : olafLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false;
+    } else if (at === 'proj') { // 투사체(평타)를 따라감 - 투사체가 끝나면 이펙트도 멈춘다
+      const pr = opts.proj, q = _olafLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      let seen = false;
+      attach = () => {
+        const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
+        if (p) {
+          if (seen) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_olafLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 탄은 날아가는 쪽을 본다
+          prev.copy(p); last.copy(p); seen = true;
+        } else if (seen) end();
+        return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
+      };
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _olafLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward), d = new THREE.Vector3(0, 0, 1).applyQuaternion(_olafLolDirQuat(opts.dir, c.root.quaternion));
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), v = opts.speed || lolRangeToWorld(1500);
+      attach = () => { const s = v * (performance.now() - t0) / 1000; if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _olafLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    if (!boundObject && at === 'bone') boundObject = { size: 130, height: 130 }; // 원작 E 시전 손 빛(FlexShape 0.003 × 올라프 크기) - 없으면 200 크기 빛 덩이가 된다
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000); // stopHard: 남은 입자까지 바로 지운다
+    if (s && opts.key) { const m = c._olafLolKeyed || (c._olafLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Olaf VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const olafLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!olafLolVfxActive()) { olafLolVfxLoad().then((ok) => { if (ok) olafLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return olafLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._olafLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 도형은 건너뛴다)
+function olafLolPlay(c, name, at, opts) {
+  olafLolVfxLoad();
+  if (!olafLolVfxActive()) return false;
+  return !!olafLolFxNet.play(c, name, at, opts || {});
+}
+function olafLolStop(c, key, hard) { if (olafLolVfxActive() && c && c._olafLolKeyed && c._olafLolKeyed[key]) olafLolFxNet.stop(c, key, !!hard); }
+// 애니메이션 이벤트(원작 애니메이션 bin): 평타 휘두르기 1~3·치명타, Q 시전 빛(무기 뼈), E 손 빛(두 손).
+//   E 휘두르기 번개(Olaf_E_Swipe, 14프레임)는 피해(시전 0.25초)보다 늦어 olaf.js가 피해 순간에 낸다.
+function olafLolVfxTick(c) {
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  const restarted = clip === c._olafLolClip && act === c._olafLolAct && t + 1e-4 < (c._olafLolT || 0);
+  const changed = clip !== c._olafLolClip || act !== c._olafLolAct;
+  c._olafLolClip = clip; c._olafLolAct = act; c._olafLolT = t;
+  if (!changed && !restarted) return;
+  const list = olafLolVfx.events[clip.toLowerCase().replace(/\.anm$/, '')];
+  if (!list) return;
+  const token = (c._olafLolClipToken = (c._olafLolClipToken || 0) + 1);
+  for (const [name, frame, bone] of list) {
+    if (/emote_|taunt|death|E_Swipe/i.test(name)) continue; // 스킬만(죽음 이펙트는 원작 죽음 메시가 공개되지 않았다)
+    c._champTimeout(() => { if (c._olafLolClipToken === token) olafLolFx(c, name, 'bone', { bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
+  }
+}
+// 매 프레임(olaf.js _olafUpdate): 데이터 미리 읽기, 애니메이션 이벤트
+function olafLolVfxUpdate(c) {
+  if (!c || c.championId !== 'olaf') return;
+  olafLolVfxLoad();
+  if (!olafLolVfxActive()) return;
+  olafLolVfxTick(c);
+}
+if (typeof window !== 'undefined') { window.olafLolVfxActive = olafLolVfxActive; window.olafLolVfxLoad = olafLolVfxLoad; window.olafLolFx = olafLolFx; } // 점검 도구용
 
 /* ===== src/champions/lissandra_lol_vfx.js ===== */
 /* lissandra_lol_vfx.js — 183차: 리산드라 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(세트·럭스와 같은 구조)
@@ -38195,9 +38544,9 @@ if (typeof window !== 'undefined') { window.lissLolVfxActive = lissLolVfxActive;
 
 /* ===== src/champions/wukong.js ===== */
 /* ============================================================
-   오공(Wukong) 전투 로직 - 186차, 187차(추정 확인·분신 유닛·원작 형식 이펙트)
+   오공(Wukong) 전투 로직 - 186차, 191차(추정 확인·분신 유닛·원작 형식 이펙트)
    ------------------------------------------------------------
-   수치는 전부 champion_data.js의 wukong 항목(출처는 그쪽 주석). 187차에 위키(wiki.leagueoflegends.com)의 스킬 문서·펫 정보와
+   수치는 전부 champion_data.js의 wukong 항목(출처는 그쪽 주석). 191차에 위키(wiki.leagueoflegends.com)의 스킬 문서·펫 정보와
    게임 데이터로 186차의 추정을 확인해 고쳤다. 이펙트는 원작 형식(wukong_lol_vfx.js) - 못 읽으면 예전 단순 도형.
 
    - 패시브(바위 피부): 추가 방어력(레벨 1~18: 4.5~10)과 5초마다 최대 체력 0.35% 회복. 오공·분신이 평타·스킬로 적 챔피언에게
@@ -38876,7 +39225,7 @@ CharacterController.prototype._wukongOnDeath = function() {
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
 
 /* ===== src/champions/wukong_lol_vfx.js ===== */
-/* wukong_lol_vfx.js — 187차: 오공 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·세트와 같은 구조)
+/* wukong_lol_vfx.js — 191차: 오공 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·세트와 같은 구조)
  * 데이터: assets/lolvfx/data/monkeyking_skin0.json (tools/wukong_vfx_authored.py)
  *   - 기본 스킨 정의는 공개되지 않아(여러 스킨 공용 bin 미공개) 스킨 5번 정의의 구조를 기본 스킨 텍스처로 바꾸고, 없는 것은 손으로 썼다.
  *   - 평타 휘두름·적중·치명타, Q 봉 강화·시전·적중·방어력 감소, W 시전 연기·분신 소멸, E 근두운·적중, R 회전·적중·공중에 뜸, 대기 구름.
@@ -38923,7 +39272,7 @@ const _wukongLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3
 //   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
 function wukongLolFx(c, name, at = 'unit', opts = {}) {
   if (!wukongLolVfxActive() || !c || !c.root) return null;
-  // 187차: 아군용·적용 이펙트가 따로 있는 것(W 시전·분신 사라짐) - 보는 사람 팀으로 고른다(온라인 참가자 쪽도 각자 고른다)
+  // 191차: 아군용·적용 이펙트가 따로 있는 것(W 시전·분신 사라짐) - 보는 사람 팀으로 고른다(온라인 참가자 쪽도 각자 고른다)
   if (opts.enemyName && opts.team && typeof controller !== 'undefined' && controller && controller.team && controller.team !== opts.team) name = opts.enemyName;
   try {
     let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
@@ -39997,7 +40346,7 @@ function getTurretStats(turret, gameTimeSec = getTurretGameTimeSec()) {
 // 시스템이 생기면 이 함수들 내부만 채우면 된다(우선순위 배열 구조/
 // getTurretAttackTarget은 손댈 필요 없음).
 function findShacoBoxesNear(turret) { return []; } // TODO: 샤코 상자 시스템 추가 시 구현
-// 187차: 오공 분신 - 소환물(펫) 칸에 넣는다[추정 - 원작 포탑이 분신을 미니언·챔피언 중 어느 순위로 보는지 확인 못 함]. 포탑 피해에 바로 죽는다(위키).
+// 191차: 오공 분신 - 소환물(펫) 칸에 넣는다[추정 - 원작 포탑이 분신을 미니언·챔피언 중 어느 순위로 보는지 확인 못 함]. 포탑 피해에 바로 죽는다(위키).
 // TODO: 티버/새끼거미/하이머딩거 포탑 등
 function findChampionSummonsNear(turret) {
   if (typeof liveWukongClones !== 'function') return [];
@@ -42123,7 +42472,7 @@ function getMinionEnemyChampions(minion) {
   let n = 0;
   for (let i = 0; i < out.length; i++) { const c = out[i]; if (c && c.team && c.team !== minion.team) out[n++] = c; }
   out.length = n;
-  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 187차: 오공 분신도 챔피언처럼 노린다
+  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 191차: 오공 분신도 챔피언처럼 노린다
   return out;
 }
 function closestAcquirable(minion, candidates) {
@@ -47376,7 +47725,7 @@ function findEntityById(id) {
   if (typeof turrets !== 'undefined' && (u = _findIn(turrets, id))) return u;
   if (typeof inhibitorBuildings !== 'undefined' && (u = _findIn(inhibitorBuildings, id))) return u;
   if (typeof nexusBuildings !== 'undefined' && (u = _findIn(nexusBuildings, id))) return u;
-  if (typeof wukongCloneUnits !== 'undefined' && (u = _findIn(wukongCloneUnits, id))) return u; // 187차: 오공 분신
+  if (typeof wukongCloneUnits !== 'undefined' && (u = _findIn(wukongCloneUnits, id))) return u; // 191차: 오공 분신
   if (typeof wardSystem !== 'undefined' && wardSystem && wardSystem.wards) for (const w of wardSystem.wards) if (!w.destroyed && entityId(w) === id) return w;
   return null;
 }
@@ -49884,7 +50233,7 @@ function getSkillRecastState(c, key) {
       return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
     }
     case 'wukong': { // 186차: R 두 번째 사용 창(8초)
-      const r = key === 'R' && c._wukong && c._wukong.rCdSec > 0 && c._wukong.rWindowUntil > performance.now() ? c._wukong : null; // 187차: 첫 사용 뒤 8초 창
+      const r = key === 'R' && c._wukong && c._wukong.rCdSec > 0 && c._wukong.rWindowUntil > performance.now() ? c._wukong : null; // 191차: 첫 사용 뒤 8초 창
       return r ? win(r.rWindowUntil, (c._champData().R.recastWindowSec) || 8) : null;
     }
     case 'vex':
@@ -53097,7 +53446,7 @@ function botCanSee(bot, unit) {
 }
 // 상대 팀 챔피언(살아 있고 대상 지정 가능, 봇 팀에게 보임) - 가까운 순.
 function botEnemyChampions(bot) {
-  // 187차: 오공 분신도 챔피언으로 본다(봇은 진짜와 분신을 가려내지 못한다 - 원작에서 사람이 속는 것과 같은 효과).
+  // 191차: 오공 분신도 챔피언으로 본다(봇은 진짜와 분신을 가려내지 못한다 - 원작에서 사람이 속는 것과 같은 효과).
   const clones = typeof liveWukongClones === 'function' ? liveWukongClones() : [];
   return listChampionUnits().concat(clones)
     .filter((c) => c && c !== bot && c.team !== bot.team && isChampionAlive(c) && !c.isUntargetable && !(typeof gwenMistHides === 'function' && gwenMistHides(c, bot)) && botCanSee(bot, c)
@@ -54080,7 +54429,7 @@ function netApplyControlLock() {
 
 // ---------------- 연출 복제(방장 → 참가자) ----------------
 function _netIsUnit(v) {
-  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 187차: 오공 분신
+  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 191차: 오공 분신
 }
 function _netUnitByObject(o) {
   const champs = [typeof controller !== 'undefined' ? controller : null, ...(typeof enemyBots !== 'undefined' ? enemyBots : [])];
@@ -54117,8 +54466,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();
@@ -55685,7 +56034,7 @@ function _netPointVisibleForTeam(team, p) {
   for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;
   return false;
 }
-function _netMirrorNodes(obj, rootOnly = false) { if (rootOnly) return [obj]; const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; } // 187차: rootOnly - 자기 애니메이션을 따로 트는 몸(오공 분신)은 맨 위 물체(위치·방향·보이기)만 맞춘다
+function _netMirrorNodes(obj, rootOnly = false) { if (rootOnly) return [obj]; const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; } // 191차: rootOnly - 자기 애니메이션을 따로 트는 몸(오공 분신)은 맨 위 물체(위치·방향·보이기)만 맞춘다
 function _netMirrorJson(v, obj, opts) {
   if (opts && opts.via) { const [unit, method, ...args] = opts.via; return { via: [entityId(unit), method, ...args.map((a) => _netSer(a))], ro: opts.rootOnly ? 1 : 0 }; }
   let skinned = false; obj.traverse((o) => { if (o.isSkinnedMesh) skinned = true; });
@@ -55766,7 +56115,7 @@ function _netMirrorApply(st, mi) {
 function _netMirrorTick(st, dt) {
   if (!st.mirrors) return;
   for (const rec of st.mirrors.values()) { const mx = rec.obj && rec.obj.userData && rec.obj.userData.netMixer; if (mx && !mx._netFrozen) { mx.update(0); mx._netFrozen = true; } }
-  if (typeof wukongCloneNetTick === 'function') wukongCloneNetTick(dt); // 187차: 참가자 화면의 오공 분신 동작
+  if (typeof wukongCloneNetTick === 'function') wukongCloneNetTick(dt); // 191차: 참가자 화면의 오공 분신 동작
 }
 if (typeof window !== 'undefined') window.netMirror = netMirror;
 
