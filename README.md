@@ -4427,3 +4427,18 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - 폴더 표: GLB 27개·약 97MB(182차 압축), `src/vfx/`, 맵 텍스처 저장소 사본, GLB 압축 도구
   - 제작 과정 9번(149~187차 요약), 새 챔피언 절차에 GLB 압축·테스트 파일·KNOWN_LIMITATIONS 기록 단계
   - 테스트 기준선(79개 파일·4,194개 검사, 이번에 직접 실행), 점검 도구 메모, 알려진 한계(근사 이펙트, 보류된 분기 정리, 원인 미확인 항목, 실기기 미측정)
+
+## 189차: 코드 정리 1단계 - 스킬 시전 입력 규칙을 챔피언별 표로(controller_casting.js)
+
+149차 점검에서 보류했던 "공용 core 파일 속 챔피언별 분기" 정리를 시작했다. 첫 대상은 분기가 가장 많던 `src/core/controller_casting.js`(87곳)다. 게임 동작은 바꾸지 않았다.
+
+- **바꾼 것**: 스킬 입력을 받을지 정하는 규칙(“평타 중에도 바로 쓴다”, “재시전은 쿨다운 중에도 허용” 등)이 `castAbility`(`_castAbilityImpl`)·`_approachCanCast`·`_resumeAfterAction`에 `if (championId === 'x' && slot === 'Q')` 사슬로 흩어져 있었다. 이것을 챔피언별 표 `CHAMPION_CAST_RULES` 하나로 모았다.
+  - 칸 종류: `bypassAll`(기절 중에도), `bypassGate`(행동 게이트 없이), `beforeGate`·`afterAttackCheck`(복잡한 규칙), `basicAttackKeyPrefix`·`skillCancelsBasicAttack`(평타 판정·평타 끊기), `approachCanCast`(걸어가서 시전), `clearStaleAction`(선입력 재평가).
+  - `castAbility`는 이제 표를 정해진 순서(기절 확인 전 → 기절·속박 확인 → 게이트 우회 → 평타 판정 → 평타 뒤 규칙 → 공용 규칙)로 본다. 예전 순서를 그대로 지켰다.
+  - 이 파일의 챔피언 분기는 87곳 → 48곳(주석 1줄 포함)이다. 남은 47곳은 가렌·다리우스·세트·모데카이저·마스터 이의 실제 스킬 동작이 공용 `_castQ/W/E/R` 안에 들어 있는 부분이다. 그 코드를 챔피언 파일로 옮기는 것은 다음 단계다.
+- **같은 동작인지 확인**:
+  - 정리 전·후 파일에 같은 입력을 넣어 결과(시전·비용 차단·평타 끊기·선입력·걸어가기 판정·호출 순서)를 비교했다. 27명 × Q/W/E/R × 행동 21가지 × 기절·속박·재시전 창·마나·게이트 조합, 326,592가지에서 차이 0건이다. 규칙 하나를 일부러 빼면 수백 건의 차이가 잡히는 것도 확인했다(일회성 점검이라 저장소에는 넣지 않았다).
+  - 새 `tests/cast_rules_test.js`(57개 assert): 표의 규칙마다 실제 입력 경로에서 확인한다. 표 칸 이름 오타도 잡는다.
+  - `tests/olaf_test.js`의 “R은 기절 중에도” 검사는 소스 문장을 찾던 것을 실제 입력으로 확인하게 바꿨다.
+  - 전체 단위 테스트 80개 파일 통과.
+- **문서**: `docs/ADDING_A_CHAMPION.md` 4-4절과 `_TEMPLATE.js` - 새 챔피언은 `castAbility`에 분기를 넣지 않고 `CHAMPION_CAST_RULES`에 칸을 더한다.
