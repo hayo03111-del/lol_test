@@ -60,6 +60,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._lissCastQ(m, f), W: (c, m, f) => c._lissCastW(m, f),
     E: (c, m, f) => c._lissCastE(m, f), R: (c, m, f) => c._lissCastR(m, f),
   },
+  wukong: { // 186차
+    Q: (c, m, f) => c._wukongCastQ(m, f), W: (c, m, f) => c._wukongCastW(m, f),
+    E: (c, m, f) => c._wukongCastE(m, f), R: (c, m, f) => c._wukongCastR(m, f),
+  },
   blitzcrank: { // 175차
     Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
     E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
@@ -447,6 +451,11 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
     // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
     if (this.championId === 'lissandra' && (slot === 'W' || (slot === 'E' && this._liss && this._liss.claw))) {
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
+    // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+    if (this.championId === 'wukong' && (slot === 'Q' || slot === 'R')) {
       this._dispatchCast(slot, mouseWorldPoint, false);
       return;
     }
@@ -2083,6 +2092,7 @@ CharacterController.prototype._isMovementAbility = function(slot) {
       if (slot === 'R') return true;
       return false;
     case 'lissandra': return slot === 'E' && !!(this._liss && this._liss.claw); // 181차: E 재사용(갈퀴 자리로 순간이동)
+    case 'wukong': return slot === 'W' || slot === 'E'; // 186차: W 돌진(분신)·E 근두운 급습
     case 'vex': return slot === 'R' && !!(this._vex && this._vex.recastTarget && now < this._vex.recastReadyUntil); // 재시전 돌진
     default: return false;
   }

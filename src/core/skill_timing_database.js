@@ -92,6 +92,10 @@ const SKILL_TIMING_DATABASE = {
   lissandra: {
     R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
   },
+  // 186차: 오공 GLB에도 Channel 클립이 있지만 R(회전격)은 채널형이 아니다(실제 시전은 wukong.js).
+  wukong: {
+    R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: false, lockAbility: false },
+  },
   // 105차: 쉔 R은 3초 정신 집중 뒤 순간 이동 - shen.js가 직접 처리(GLB Channel 클립으로 채널을 추정하지 않게 등록).
   shen: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -164,6 +168,7 @@ const CHAMPION_ALIASES = {
   'blitzcrank':'blitzcrank', '블리츠크랭크':'blitzcrank',
   'lissandra':'lissandra', '리산드라':'lissandra',
   'olaf':'olaf', '올라프':'olaf', // 185차 // 181차
+  'wukong':'wukong', '오공':'wukong', 'monkeyking':'wukong', // 186차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',

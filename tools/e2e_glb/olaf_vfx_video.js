@@ -1,4 +1,4 @@
-// 186차: 올라프 이펙트 녹화(blitzcrank_vfx_video.js와 같은 방식) - 공식 스킬 영상(ability_0002_*.webm)과 같은 크기(1056×720).
+// 187차: 올라프 이펙트 녹화(blitzcrank_vfx_video.js와 같은 방식) - 공식 스킬 영상(ability_0002_*.webm)과 같은 크기(1056×720).
 // 올라프는 화면 가운데 위, 대상은 아래(이 카메라에서 +z 쪽)에 둔다.
 // 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/olaf_vfx_video.js <폴더> [Q,W,E,R,BA]
 //   Q: 900 쪽으로 던지고(대상 600) 1.6초 뒤 도끼를 주우러 간다. W·R: 켠 뒤 대상을 때린다. BA: 치명타 한 번 + 보통 평타.

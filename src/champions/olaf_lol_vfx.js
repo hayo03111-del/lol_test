@@ -1,4 +1,4 @@
-/* olaf_lol_vfx.js — 186차: 올라프 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·블리츠크랭크와 같은 구조)
+/* olaf_lol_vfx.js — 187차: 올라프 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·블리츠크랭크와 같은 구조)
  * 데이터: assets/lolvfx/data/olaf_skin0.json (tools/olaf_vfx_authored.py)
  *   - 원작 정의 2개(E 시전 손 빛, Q 도끼 꼬리)는 그대로, 나머지 21개는 원작 이름표·텍스처로 공식 영상을 보고 손으로 썼다.
  *   - 날아가는·꽂힌 도끼는 olaf.js가 올라프 모델에서 떼어 낸 도끼로 그린다(원작 도끼 메시 .scb 비공개).

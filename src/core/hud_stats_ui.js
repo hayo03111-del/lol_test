@@ -240,6 +240,10 @@ function getSkillRecastState(c, key) {
       const m = key === 'E' && c._liss && c._liss.claw;
       return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
     }
+    case 'wukong': { // 186차: R 두 번째 사용 창(8초)
+      const r = key === 'R' && c._wukong && c._wukong.rRecastUntil > performance.now() ? c._wukong : null;
+      return r ? win(r.rRecastUntil, (c._champData().R.recastWindowSec) || 8) : null;
+    }
     case 'vex':
       return key === 'R' && c._vex && c._vex.recastTarget ? win(c._vex.recastReadyUntil, 4) : null;
     case 'rammus': {

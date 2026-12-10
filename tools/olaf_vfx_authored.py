@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""186차: 올라프 이펙트 데이터 만들기 - 원작 정의 2개 + 원작 이름표·텍스처로 손으로 쓴 정의.
+"""187차: 올라프 이펙트 데이터 만들기 - 원작 정의 2개 + 원작 이름표·텍스처로 손으로 쓴 정의.
 
 올라프 skin0.bin에 공개된 원작 정의(VfxSystemDefinitionData)는 E 시전(Olaf_Base_E_cas)·Q 도끼(Olaf_Base_Q_mis)뿐이다
 (나머지 정의는 여러 스킨 공용 bin(Olaf_Multi_Skins)에 있는데 CommunityDragon에 없다 - 블리츠크랭크·럭스와 같다).

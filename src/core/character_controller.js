@@ -310,6 +310,7 @@ class CharacterController {
     if (typeof this._ornnReset === 'function') this._ornnReset(); else this._ornn = null; // 126차 오른(ornn.js) - 기둥·정령 메시 정리
     if (typeof this._olafReset === 'function') this._olafReset(); else this._olaf = null; // 185차 올라프(olaf.js) - 도끼 메시 정리
     if (typeof this._lissReset === 'function') this._lissReset(); else this._liss = null; // 181차 리산드라(lissandra.js) - 창·갈퀴·얼음 지대·노예 메시 정리
+    if (typeof this._wukongReset === 'function') this._wukongReset(); else this._wukong = null; // 186차 오공(wukong.js) - 분신·투명 정리
     if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
       passiveReadyAt: new Map(),
@@ -379,6 +380,7 @@ class CharacterController {
     }
     if (typeof this._olafReset === 'function' && this._olaf) this._olafReset(); // 185차: 올라프 도끼
     if (typeof this._lissReset === 'function' && this._liss) this._lissReset(); // 181차: 리산드라 메시
+    if (typeof this._wukongReset === 'function' && this._wukong) this._wukongReset(); // 186차: 오공 분신
     if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
     // 챔피언 교체/재선택 중 이전 레넥톤의 지속 R 오라가 남지 않도록 정리한다.
@@ -555,6 +557,7 @@ class CharacterController {
       this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + gwenRes + olafRes;
       this.stats.baseArmor = base.armor;
       this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + gwenRes + olafRes;
+      if (this.championId === 'wukong' && typeof this._wukongPassiveArmor === 'function') this.stats.armor += this._wukongPassiveArmor(); // 186차: 오공 패시브(바위 피부)
       if (this.championId === 'ornn' && typeof ornnPassiveResistBonus === 'function') { // 126차: 오른 패시브 - 추가 방어력·마법 저항력 10% 증가
         const ob = ornnPassiveResistBonus(this, this.stats.armor, base.armor, this.stats.magicResist, base.magicResist);
         this.stats.armor += ob.armor; this.stats.magicResist += ob.mr;
@@ -1392,7 +1395,8 @@ class CharacterController {
     const shenRange = (this.championId === 'shen' && typeof this._shenQRangeBonusLol === 'function') ? this._shenQRangeBonusLol() : 0; // 105차: 황혼의 습격 강화 평타 사거리 +75
     const gwenRange = (this.championId === 'gwen' && typeof this._gwenRangeBonusLol === 'function') ? this._gwenRangeBonusLol() : 0; // 107차: 그웬 E 강화 평타 사거리 +75
     const aatroxRange = (this.championId === 'aatrox' && typeof this._aatroxRangeBonusLol === 'function') ? this._aatroxRangeBonusLol() : 0; // 107차: 아트록스 패시브 강화 평타 사거리 +50
-    this.stats.attackRange = (this._attackRangeBaseWorld || this.stats.attackRange) + lolRangeToWorld((this._itemTempAttackRangeBonusLol || 0) + renektonRRange + chogathRange + shenRange + gwenRange + aatroxRange);
+    const wukongRange = (this.championId === 'wukong' && typeof this._wukongRangeBonusLol === 'function') ? this._wukongRangeBonusLol() : 0; // 186차: 오공 Q 강화 평타 사거리 +135~175
+    this.stats.attackRange = (this._attackRangeBaseWorld || this.stats.attackRange) + lolRangeToWorld((this._itemTempAttackRangeBonusLol || 0) + renektonRRange + chogathRange + shenRange + gwenRange + aatroxRange + wukongRange);
     // 83차: 공격 속도 감소(얼어붙은 심장 등)는 "총 공격 속도"에 곱한다(출처끼리 곱연산) - 예전엔 추가 공속에서 뺐다.
     this.stats.attackSpeedMultiplier = typeof getAttackSpeedReductionMultiplier === 'function' ? getAttackSpeedReductionMultiplier(this) : 1;
     // 바루스 패시브(살아있는 복수) 중에는 공격 속도 상한 3.33(원작).
@@ -1545,6 +1549,7 @@ class CharacterController {
     if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
     if (typeof this._olafUpdate === 'function') this._olafUpdate(dt); // 185차
     if (typeof this._lissUpdate === 'function') this._lissUpdate(dt); // 181차
+    if (typeof this._wukongUpdate === 'function') this._wukongUpdate(dt); // 186차
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }
 }

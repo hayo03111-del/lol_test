@@ -189,7 +189,7 @@ class VisionSystem {
     }
     if (typeof turrets !== 'undefined') for (const t of turrets) {
       if (!t || t.destroyed || !t.mesh) continue;
-      (t.team === VISION_TEAM_BLUE ? blue : red).push({ position: t.mesh.position, lolRadius: VISION_CONFIG.turretSightRange });
+      (t.team === VISION_TEAM_BLUE ? blue : red).push({ position: t.mesh.position, lolRadius: VISION_CONFIG.turretSightRange, trueSightLol: typeof TURRET_ATTACK_RANGE_LOL !== 'undefined' ? TURRET_ATTACK_RANGE_LOL : 775 }); // 186차: 포탑은 공격 사거리 안의 투명 유닛을 드러낸다[추정 - 범위]
     }
     for (const s of this.temporarySources) if (s.expiresAt > now) ((s.team || VISION_TEAM_BLUE) === VISION_TEAM_RED ? red : blue).push(s);
     // 와드(ward_system.js): 살아 있고 무력화되지 않은 와드가 시야 900을 준다(부쉬 안에 놓이면 그 부쉬 안만).
@@ -205,7 +205,10 @@ class VisionSystem {
       let visible = false;
       const up = typeof getWorldPosition === 'function' ? getWorldPosition(u) : null;
       const ub = this._brushAt(up);
-      for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub)) { visible = true; break; } }
+      // 186차: 투명(오공 W 등 - unitIsInvisible) - 포탑(trueSightLol) 범위 안이거나 드러내기(reveals)로만 보인다
+      const invisible = typeof unitIsInvisible === 'function' && unitIsInvisible(u);
+      if (invisible) { for (const s of sources) { if (s.trueSightLol && isInCircle(u, s.position, lolRangeToWorld(s.trueSightLol))) { visible = true; break; } } }
+      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub)) { visible = true; break; } }
       if (!visible) visible = this.reveals.some((r) => r.unit === u && r.team === team && r.expiresAt > now);
       if (visible) out.add(u);
     }

@@ -39,7 +39,7 @@ function _olafDispose(m) {
   if (m.parent) m.parent.remove(m);
   m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
 }
-// 186차: 도끼 - 올라프 모델에서 오른 도끼(R_weapon 뼈에 묶인 삼각형)를 떼어 내 그린다.
+// 187차: 도끼 - 올라프 모델에서 오른 도끼(R_weapon 뼈에 묶인 삼각형)를 떼어 내 그린다.
 //   원작 Q 도끼 메시(Olaf_Base_Q_olaf_axe_02.scb)가 공개되지 않아 손에 든 도끼를 그대로 쓴다(같은 텍스처·같은 크기).
 //   모양: 바깥(위치·방향) → 안('spin' - X축으로 돈다) → 도끼(자루가 +Y, 날이 +Y 끝, 날의 넓은 면이 Y-Z 평면 = 세로로 돌며 날아간다).
 //   모델이 없으면 단순 도형(자루 + 날).

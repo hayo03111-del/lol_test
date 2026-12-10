@@ -339,6 +339,17 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
     R: { animationNames: ['Spell4', 'Spell4_Self'], animationPatterns: [/^spell4/i] },
   },
+  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 클립 이름(Spell1~4)만으로는 스킬을 알 수 없어 동작을 그려 보고 골랐다[추정]:
+  // Q 강화 평타 Spell1(여의봉 찌르기), W Spell2(제자리 회전), E Spell3(여의봉을 짚고 뛰어오름), R Spell4(여의봉을 옆으로 뻗고 도는 0.3초 반복).
+  wukong: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run'],
+    attackAnimationNames: ['Attack1', 'Attack2'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i], empoweredAttackClips: ['Spell1'] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+    R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i], substateLocomotion: { moveClips: ['Spell4'], idleClips: ['Spell4'] } },
+  },
   rammus: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],

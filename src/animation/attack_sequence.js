@@ -65,6 +65,7 @@ const ATTACK_SEQUENCE_OVERRIDES = {
   blitzcrank: ['attack1', 'attack2'], // 175차: 게임 데이터 평타 2개(각 50%)+Crit
   olaf: ['attack1', 'attack2', 'attack3'], // 185차: 게임 데이터 평타 3개(Attack1·2·3)+Crit
   lissandra: ['attack1', 'attack2'], // 181차: 게임 데이터 평타 2개(각 50%)+Crit
+  wukong: ['attack1', 'attack2'], // 186차: 게임 데이터 평타 2개(각 50%)+Crit
 };
 // 시퀀스 배열에서의 위치를 챔피언 고유의 "손/방향" 의미로 변환한다.
 // 새 챔피언이 추가되면 이 매핑만 확장하면 된다 - 애니메이션 선택 로직
