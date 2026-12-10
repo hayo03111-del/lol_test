@@ -53,7 +53,7 @@ function lolVfxCoverage(sys, registry) {
       if (e.uvMode && e.uvMode !== 0 && e.uvMode !== 2) missing.add(`uvMode ${e.uvMode}`); // 183차: 2는 알파 고정[추정]으로 그린다
       if (e.sliceTechniqueRange > 0) missing.add('sliceTechniqueRange(슬라이스 셰이더)');
       if (e.stencilMode) missing.add('stencilMode');
-      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김, transitionTexture가 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
+      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 덮어쓰기 텍스처가 투명하면 원래 몸을 숨기고, 내용이 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
       if (e.uvParallaxScale) missing.add('uvParallaxScale');
       if (e.flexBirthUVOffset || e.flexBirthUVScrollRate || e.flexBirthRotationalVelocity0) missing.add('flex UV/회전 값');
       const c = e.childParticleSetDefinition;

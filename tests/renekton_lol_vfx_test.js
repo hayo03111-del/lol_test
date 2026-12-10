@@ -49,14 +49,16 @@ const rt = read('src/champions/renekton_lol_vfx.js');
 assert(/assets\/lolvfx\/data\/renekton_skin0\.json/.test(rt) && /championId !== 'renekton'/.test(rt) && !/olaf|liss/i.test(rt), '재생 모듈: 레넥톤 데이터·이름만 쓴다');
 assert(/spell2u: 'spell2b'/.test(rt), '재생 모듈: GLB 클립 Spell2U를 원작 이벤트 Spell2b로 잇는다');
 
-// 엔진: 재질 덮어쓰기 - transitionTexture가 있으면 몸 텍스처를 바꾸고(읽은 뒤에만), 없으면 예전처럼 숨긴다
+// 엔진: 재질 덮어쓰기 - 덮어쓰기 텍스처에 내용이 있으면 몸 텍스처를 바꾸고(읽은 뒤에만), 완전히 투명하면 예전처럼 숨긴다(194차)
 {
   const code = read('src/vfx/lol_vfx_attached.js');
   const start = code.indexOf('class LolVfxMaterialOverride');
   const body = code.slice(start, code.indexOf('\n}\n', start) + 2);
-  let loaded = null;
-  const THREE = { SRGBColorSpace: 'srgb', TextureLoader: class { load(url, onLoad) { const t = { url, userData: {} }; loaded = () => onLoad && onLoad(t); return t; } } };
-  const ctx = { THREE }; vm.createContext(ctx);
+  let loaded = null; const loads = {};
+  // 그림 흉내: 주소에 empty가 들어가면 알파 0, 아니면 알파 255
+  const THREE = { SRGBColorSpace: 'srgb', TextureLoader: class { load(url, onLoad, _p, onErr) { const t = { url, userData: {}, image: { alpha: /empty/.test(url) ? 0 : 255 } }; loaded = loads[url] = () => onLoad && onLoad(t); loads[url + ':err'] = () => onErr && onErr(); return t; } } };
+  const document = { createElement: () => { let img = null; return { getContext: () => ({ drawImage: (i) => { img = i; }, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(img.alpha) }) }) }; } };
+  const ctx = { THREE, document, Uint8ClampedArray }; vm.createContext(ctx);
   vm.runInContext(body + '\nthis.LolVfxMaterialOverride = LolVfxMaterialOverride;', ctx);
   const C = ctx.LolVfxMaterialOverride;
   const mkModel = () => { const mat = { map: 'orig' }; const mesh = { isSkinnedMesh: true, visible: true, userData: {}, material: mat }; return { mat, mesh, model: { userData: {}, traverse: (f) => f(mesh) } }; };
@@ -72,9 +74,19 @@ assert(/spell2u: 'spell2b'/.test(rt), '재생 모듈: GLB 클립 Spell2U를 원�
   ov2.set(false);
   assert(a.mat.map === 'orig', '텍스처 바꾸기: 마지막 하나가 끝나면 원래 텍스처');
   const b = mkModel();
-  const hide = new C(b.model, { baseTexture: 'x/empty.tex' }, textures); hide.set(true);
-  assert(!b.mesh.visible && b.mat.map === 'orig', '전환 텍스처가 없으면 예전처럼 몸을 숨긴다(모데카이저·닐라)');
+  const hide = new C(b.model, { baseTexture: 'x/empty.tex' }, textures); loads['url:x/empty.tex'](); hide.set(true);
+  assert(!b.mesh.visible && b.mat.map === 'orig', '완전히 투명한 텍스처면 예전처럼 몸을 숨긴다(모데카이저·닐라)');
   hide.set(false);
   assert(b.mesh.visible, '숨긴 몸은 끝나면 되살린다');
+  const c = mkModel();
+  const copy = new C(c.model, { baseTexture: 'x/tx_cm_copy.tex' }, textures); loads['url:x/tx_cm_copy.tex'](); copy.set(true);
+  assert(c.mesh.visible && c.mat.map.url === 'url:x/tx_cm_copy.tex', '전환 텍스처가 없어도 내용이 있으면 바꾼다(오공 W 분신)');
+  copy.set(false);
+  const d = mkModel();
+  const bad = new C(d.model, { baseTexture: 'x/missing.tex' }, textures); loads['url:x/missing.tex:err'](); bad.set(true);
+  assert(!d.mesh.visible, '텍스처를 못 읽으면 예전처럼 숨긴다');
+  bad.set(false);
+  const e = mkModel(); new C(e.model, {}, textures).set(true);
+  assert(!e.mesh.visible, '덮어쓰기 텍스처가 없으면 숨긴다(세트)');
 }
 console.log(`\n${pass}개 통과`);

@@ -220,6 +220,13 @@ CharacterController.prototype._wukongCloneBody = function(pos, dir, mirror = tru
     return outer;
   } catch (err) { console.error('[Wukong] 분신 몸 오류(무시):', err); return null; }
 };
+// 194차: 분신 몸 재질(원작 MonkeyKing_Base_W_copy_01 - 몸 텍스처를 빨간 곳이 초록인 tx_cm_copy로 바꾼다. 공식 W 영상에서 남는 분신이 초록빛).
+// 아군 쪽에서만 바꾼다[추정] - 적에게는 진짜 오공과 구별되지 않아야 한다(체력바와 같은 이유). 보는 사람마다 따로 정하므로 네트워크로 보내지 않는다.
+// W 분신에만 쓰고 E 잔상(같은 몸)에는 쓰지 않는다.
+CharacterController.prototype._wukongCloneCopyFx = function(body) {
+  if (!body || !body.userData.wkModel || (this.team || PLAYER_TEAM) !== _wukongViewTeam() || typeof wukongLolFx !== 'function') return;
+  body.userData.wkCopyFx = wukongLolFx(this, 'MonkeyKing_Base_W_copy_01', 'model', { unit: { root: body, model: body.userData.wkModel }, untilDetached: true });
+};
 // 분신 체력바: 오공 체력바와 같은 모양(색·이름) - 적에게는 진짜 오공과 구별되지 않는다. 내 분신은 아군 색.
 CharacterController.prototype._wukongCloneBar = function() {
   const ref = this.healthBarLabelDiv, cls = (ref && ref.className) || '';
@@ -260,6 +267,7 @@ CharacterController.prototype._wukongMakeCloneUnit = function(body, hp, maxHp) {
 CharacterController.prototype._wukongCloneNetBody = function(pos, dir, id, hp, maxHp) {
   const body = this._wukongCloneBody(pos, dir, false);
   if (!body) return null;
+  this._wukongCloneCopyFx(body);
   const u = this._wukongMakeCloneUnit(body, hp, maxHp);
   u.remote = true;
   if (typeof assignEntityId === 'function' && id != null) assignEntityId(u, id);
@@ -335,6 +343,7 @@ CharacterController.prototype._wukongCastW = function(mouseWorldPoint, free = fa
   const cl = { pos: from.clone(), dir: dir.clone(), until: now + w.cloneSec * 1000, lvl, mult: skillVal(w.cloneDamageByLevel, lvl) / 100, body, unit: null,
     nextAttackAt: now + 250, pendingHit: null, qArmed: false, spin: null, ring: null };
   if (body) {
+    this._wukongCloneCopyFx(body);
     cl.unit = this._wukongMakeCloneUnit(body, Math.max(1, this.hp), Math.max(1, this.maxHp));
     if (typeof netMirror === 'function') netMirror(body, { via: [this, '_wukongCloneNetBody', from, dir, entityId(cl.unit), cl.unit.hp, cl.unit.maxHp], rootOnly: true });
   }
@@ -367,6 +376,7 @@ CharacterController.prototype._wukongRemoveClone = function() {
   _wkFxStop(this, 'rClone', true);
   if (cl.body) {
     if (!_wkFx(this, 'W_death_ally_01', 'fixed', { position: cl.body.position.clone(), enemyName: 'MonkeyKing_Base_W_death_enemy_01', team: this.team })) _wukongFx(cl.body.position, 0xfff2c0);
+    if (cl.body.userData.wkCopyFx) { cl.body.userData.wkCopyFx.stop(true); cl.body.userData.wkCopyFx = null; }
     if (cl.body.parent) cl.body.parent.remove(cl.body);
     cl.body.traverse((x) => { if (x.isMesh && x.material) for (const m of (Array.isArray(x.material) ? x.material : [x.material])) m.dispose(); });
   }
