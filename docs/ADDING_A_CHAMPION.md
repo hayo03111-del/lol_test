@@ -161,6 +161,22 @@ myChamp: { bypassGate: { Q: true, R: (c) => c._myChamp && c._myChamp.recastReady
 시전 모션이 있는 평범한 스킬이면 이 단계는 건너뛴다(공용 게이트 로직을
 그대로 탄다).
 
+### 4-4-1. 공용 Q/W/E/R 흐름에 끼어드는 동작 `CHAMPION_SKILL_HOOKS` (선택, 190차부터)
+
+강화 평타형 Q(`attackOverrideAnimationNames`), 방향 채널링 E(`directionalChannel`), 대상 지정 R(공용 `rCast`)처럼
+여러 챔피언이 같이 쓰는 공용 흐름을 타면서 "이 챔피언이면 이것도 한다"가 필요하면, 공용 `_castQ/W/E/R`에
+`if (championId === ...)`를 넣지 말고 챔피언 파일에서 칸을 채운다(가렌 예: `src/champions/garen.js` 끝).
+
+```js
+CHAMPION_SKILL_HOOKS.myChamp = {
+  empowerQCast(c) { c._myChampQOnCast(); },   // 강화 평타 Q 시전 직후
+  rOnHit(c, target) { c._myChampROnHit(target); }, // 대상 지정 R 판정
+};
+```
+
+칸 목록과 부르는 자리는 `controller_casting.js`의 `CHAMPION_SKILL_HOOKS` 위 설명에 있다.
+스킬 하나를 통째로 직접 처리하면 아래 4-5의 라우팅 표를 쓴다.
+
 ### 4-5. 시전 라우팅 표에 등록 (controller_casting.js)
 
 챔피언 전용 시전 함수로 4슬롯을 전부 처리하면 `CHAMPION_DIRECT_CASTS`에

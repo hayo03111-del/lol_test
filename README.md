@@ -4442,3 +4442,19 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - `tests/olaf_test.js`의 “R은 기절 중에도” 검사는 소스 문장을 찾던 것을 실제 입력으로 확인하게 바꿨다.
   - 전체 단위 테스트 80개 파일 통과.
 - **문서**: `docs/ADDING_A_CHAMPION.md` 4-4절과 `_TEMPLATE.js` - 새 챔피언은 `castAbility`에 분기를 넣지 않고 `CHAMPION_CAST_RULES`에 칸을 더한다.
+
+## 190차: 코드 정리 2단계 - 가렌 스킬 코드를 공용 시전 파일에서 garen.js로
+
+189차에 이어 `src/core/controller_casting.js`에 남은 챔피언 분기 중 가렌 몫(13곳)을 정리했다. 게임 동작은 바꾸지 않았다.
+
+- **W(용기)**: 공용 `_castW` 안의 가렌 블록을 `garen.js`의 `_garenCastW`로 옮기고, 시전 라우팅 표(`CHAMPION_SLOT_CASTS.W`)에 등록했다. 공용 W 경로 아래쪽의 `if (championId === 'garen') this._garenWOnCast()`는 가렌이 그 줄까지 오지 않아 실행될 수 없는 줄이라 지웠다.
+- **Q·E·R**: 강화 평타 Q, E 회전(심판), 대상 지정 R은 공용 흐름을 그대로 두고, 그 안의 “가렌이면 이것도 한다” 부분만 새 연결 지점 표 `CHAMPION_SKILL_HOOKS`로 바꿨다. 가렌 칸은 `garen.js`가 채운다.
+  - Q: 이동 속도 버프·이펙트(`empowerQCast`), 강화 평타 4.5초(`empowerQUsesDataWindow`), 평타를 끊고 Q를 쓴 뒤 바로 재교전(`empowerQResumeIfIdle`)
+  - E: 회전 시작의 고리 이펙트·유령화(`eChannelStart`), 회전 타격(`eChannelTick` → `garen.js`의 `_garenETick`)
+  - R: 대상 드러내기·손 섬광(`rCastStart`), 공용 이펙트 생략(`rOwnVfx`), 판정(`rOnHit`)
+- 이 파일 코드에서 `championId === 'garen'`은 없어졌다(설명 주석 1곳만 남음). 파일 전체에서 챔피언 이름을 비교하는 줄은 48줄 → 38줄(설명 주석 2줄 포함, 가렌과 다른 챔피언을 함께 보던 2줄은 남은 챔피언 몫으로 남음).
+- 세트가 같이 쓰는 강화 평타 유효 시간 조건(`|| this.championId === 'sett'`)은 세트 정리 때 바꾼다. `tests/sett_lol_vfx_test.js`의 소스 문장 검사를 새 문장에 맞췄다.
+- **같은 동작인지 확인**:
+  - 정리 전(189차)과 후의 실제 소스를 VM에 올려 가렌 Q·W·E·R(각 3가지 상황)과 E 회전 중 R을 써 보고 상태·피해·상태 효과·보호막·이펙트 호출 순서를 비교했다. 두 번씩 돌려 네 결과가 모두 같았다. 연결 지점 하나를 일부러 빼면 차이가 잡히는 것도 확인했다.
+  - 새 `tests/garen_skill_hooks_test.js`(20개 assert): 연결 지점 표, 공용 파일에 가렌 분기가 남지 않음, Q·W·E·R과 E 중 R의 동작.
+- **문서**: `docs/ADDING_A_CHAMPION.md` 4-4-1절(`CHAMPION_SKILL_HOOKS` 쓰는 법).

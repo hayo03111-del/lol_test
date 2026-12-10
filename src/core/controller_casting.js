@@ -91,6 +91,7 @@ const CHAMPION_SLOT_CASTS = {
     ahri: (c, m, f) => c._ahriCastW(m, f), yasuo: (c, m, f) => c._yasuoCastW(m, f), yone: (c, m, f) => c._yoneCastW(m, f),
     chogath: (c, m, f) => c._chogathCastW(f, m), leesin: (c, m, f) => c._leesinCastW(f, m), mordekaiser: (c, m, f) => c._mordeCastW(f),
     ezreal: (c, m, f) => c._ezrealCastW(m, f), varus: (c, m, f) => c._varusCastW(m, f),
+    garen: (c, m, f) => c._garenCastW(f), // 190차: 공용 _castW 안에 있던 가렌 W를 garen.js로
   },
   E: {
     ahri: (c, m, f) => c._ahriCastE(m, f), yasuo: (c, m, f) => c._yasuoCastE(m, f), yone: (c, m, f) => c._yoneCastE(m, f),
@@ -337,6 +338,22 @@ const CHAMPION_CAST_RULES = {
     },
   },
 };
+// 190차: 챔피언별 스킬 동작 연결 지점 - 공용 _castQ/W/E/R 흐름(강화 평타 Q, E 회전, 대상 지정 R)은 여러 챔피언이 같이 쓰고,
+// 그 안에서 "이 챔피언이면 이것도 한다"는 부분만 챔피언 파일(src/champions/<id>.js)이 이 표에 자기 칸으로 채운다.
+// 예전엔 공용 함수 안에 if (championId === 'garen') ... 분기로 들어 있었다. 칸 이름:
+//  empowerQCast(c)            강화 평타 Q(attackOverrideAnimationNames) 시전 직후 - 이동 속도 버프·이펙트 등
+//  empowerQUsesDataWindow     강화 평타 유효 시간을 CHAMPION_DATA.<id>.Q.enhancedWindow로(없으면 6초)
+//  empowerQResumeIfIdle       평타를 끊고 Q를 쓴 뒤 행동이 없으면 바로 재교전(강화 평타가 곧바로 나가게)
+//  eChannelStart(c)           E 회전(directionalChannel) 시작 - 지속시간·타격 수가 정해진 뒤
+//  eChannelTick(c, eData)     E 회전 타격 한 번(없으면 공용 임시 피해)
+//  rCastStart(c, target)      대상 지정 R(공용 rCast 경로) 시작 - 대상 고정 직후
+//  rOwnVfx                    R 판정 때 공용 'r' 이펙트를 내지 않는다(챔피언 이펙트를 따로 씀)
+//  rOnHit(c, target)          R 판정 - 대상이 살아 있을 때(없으면 공용 임시 피해)
+const CHAMPION_SKILL_HOOKS = {};
+CharacterController.prototype._skillHooks = function() {
+    return CHAMPION_SKILL_HOOKS[this.championId] || NO_SKILL_HOOKS;
+};
+const NO_SKILL_HOOKS = Object.freeze({});
 // 규칙 표의 한 칸(true 또는 조건 함수)이 지금 참인가.
 function castRuleMatches(table, slot, c) {
   const v = table && table[slot];
@@ -973,14 +990,14 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
       // 버전에서 남은 낡은 메모라 실제 동작과 어긋나 있었으므로 정리한다.
       if (isSilenced(this)) return;
       if (!this._payCost('Q', free)) return;
-      if (this.championId === 'garen') { this._garenQOnCast(); if (typeof this._garenFxPlay === 'function') { this._garenFxPlay('qCast'); this._garenFxPlay('qSword'); } } // 115차: 원작 이펙트
+      const hooks = this._skillHooks();
+      if (hooks.empowerQCast) hooks.empowerQCast(this);
       if (this.championId === 'sett') {
         console.log('[SETT Q] Q INPUT');
         this._settQOnCast();
       }
-      // 가렌 Q 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
-      // 예전엔 세트와 같은 임시 상한 6.0초를 그대로 썼다.
-      const qWindow = ((this.championId === 'garen' || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 180차: 세트도 원작 4초
+      // 강화 평타 유효 시간: 가렌 원작 4.5초, 세트 4초(CHAMPION_DATA.<id>.Q.enhancedWindow). 예전엔 임시 상한 6.0초였다.
+      const qWindow = ((hooks.empowerQUsesDataWindow || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 180차: 세트도 원작 4초
       this._activateAttackOverrideFromDb('Q', qWindow);
       if (this.championId === 'sett') {
         // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한
@@ -1031,7 +1048,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
         this._clearActionTimers();
         this.currentActionKey = null; this.currentPhase = null;
         if (this.currentTarget && this.currentTarget.hp > 0) this._tryEngageTarget();
-      } else if (this.championId === 'garen' && !this.currentActionKey && this.currentTarget && this.currentTarget.hp > 0) {
+      } else if (hooks.empowerQResumeIfIdle && !this.currentActionKey && this.currentTarget && this.currentTarget.hp > 0) {
         // 버그 수정: 평타 도중 Q를 누르면 _requestCast()의 "스킬이 평타보다 우선"
         // 분기가 평타를 먼저 끊고(currentActionKey=null) 여기로 들어온다 - 위
         // RECOVERY 분기는 해당되지 않아 상태가 ATTACK인 채로 멈춰 강화 평타가
@@ -1177,17 +1194,6 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
 CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     const slotCast = CHAMPION_SLOT_CASTS.W[this.championId];
     if (slotCast) { slotCast(this, mouseWorldPoint, free); return; }
-
-    // 가렌 W(용기): 독립 Timed Buff. E 채널링/평타/이동/기타 행동 중에도
-    // 현재 ACTION_STATE와 currentClip을 절대 바꾸지 않고 즉시 효과만 적용한다.
-    // W 자체 애니메이션은 없으므로 runAction()을 호출하지 않는다.
-    if (this.championId === 'garen') {
-      if (isSilenced(this)) return;
-      if (!this._payCost('W', free)) return;
-      this._garenWOnCast();
-      if (typeof this._garenFxPlay === 'function') this._garenFxPlay('wCast'); else vfx.spawn('w', this.root.position.clone()); // 115차: 원작 금빛 빛기둥·발밑 빛
-      return;
-    }
 
     const db = this._championAbilityDbEntry();
     const recastClips = db && db.W && db.W.recastClips;
@@ -1412,9 +1418,6 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     if (db && db.W && db.W.animationNames && db.W.animationNames.length) {
       if (!(this.championId === 'sett' && typeof settLolVfxActive === 'function' && settLolVfxActive())) vfx.spawn('w', this.root.position.clone()); // 177차: 세트는 원작 형식 충전 이펙트(sett.js)
     }
-    // 기획안 반영(가렌 W "용기"): Cast Time 0초 스킬이므로 보호막/피해감소는
-    // runAction() 애니메이션 타이밍과 무관하게 여기서 즉시 적용한다.
-    if (this.championId === 'garen') this._garenWOnCast();
     if (this.championId === 'masteryi') this._masteryiWOnCast();
     // 버그 수정(QA - "세트 W 보호막 적용 타이밍"): 위 문서 4/5/8절 주석이
     // 요구하던 "Shield는 0.000초 즉시" 부분이 실제로는 구현되지 않고 VFX만
@@ -1532,7 +1535,6 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
       // 갱신하게 한다. 정지 중이었다면 기존처럼 E_CAST.
       this.setState(this.targetPos ? STATE.MOVE : STATE.E_CAST);
       this.currentActionKey = 'eChannel';
-      if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('eSpin'); // 115차: 회전 고리
       this.currentPhase = 'ACTIVE';
       this.phaseCancelable = false;
       this._eChannelCfg = channelCfg;
@@ -1552,8 +1554,9 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
       this._eHitsDone = 0;
       this._eHitsPerTarget = new Map(); // 방어력 감소는 "대상별" 적중 횟수로 판정
       this._eHitInterval = this._eHitsTotal > 0 ? this._eChannelDuration / this._eHitsTotal : 0.5;
-      // 원작: 심판 회전 중에는 유닛을 통과해 이동(유령화).
-      if (this.championId === 'garen') applyStatus(this, { id: 'garenE_ghost', type: 'GHOST', duration: this._eChannelDuration, value: 1 });
+      // 회전 시작 처리(가렌: 회전 고리 이펙트, 회전 중 유닛 통과 - garen.js).
+      const eStart = this._skillHooks().eChannelStart;
+      if (eStart) eStart(this);
       const allClips = Object.values(channelCfg.clips);
       this.playFirstAvailable([channelCfg.clips.front, ...allClips], { loop: THREE.LoopRepeat, fade: 0.1 });
       vfx.spawn('e', this.root.position.clone());
@@ -1777,46 +1780,9 @@ CharacterController.prototype.updateEChannel = function(dt) {
       this._eChannelDamageAccum -= interval;
       this._eHitsDone = (this._eHitsDone || 0) + 1;
       const eData = this._champData() && this._champData().E;
-      if (this.championId === 'garen' && eData) {
-        // 버그 수정(논타겟 스킬 Hit Detection, 원래 있던 TODO): 매 틱마다
-        // this.currentTarget 하나만 보지 않고, 실제로 지금 이 순간
-        // this.root.position을 중심으로 한 반경(E.range) 안에 있는 모든
-        // 적을 다시 찾아서(findEnemiesInRadius) 각각에게 DamageSystem을
-        // 부른다 - "가장 가까운 적"만 25% 추가 피해를 받는다.
-        const hits = findEnemiesInRadius(this.root.position, eData.range);
-        if (hits.length) {
-          let nearest = hits[0];
-          for (const h of hits) if (h.distance < nearest.distance) nearest = h;
-          const lvl = Math.max(1, this.skillLevels.E || 1);
-          for (const h of hits) {
-            let dmg = skillVal(eData.perHitDamageByLevel, lvl) + skillVal(eData.adRatioByLevel, lvl) * this.stats.attackDamage;
-            if (h.unit === nearest.unit) dmg *= 1 + eData.nearestBonusPercent / 100;
-            // PC 위키: 미니언·몬스터에게는 75% 피해(예전엔 챔피언과 같은 피해).
-            if (!h.unit.isChampion) dmg *= (eData.nonChampionDamagePercent ?? 75) / 100;
-            const willCrit = Math.random() < this.stats.critChance;
-            // 치명타(PC 위키): 회전당 피해 130%, 무한의 대검 등 추가 치명타 피해는 30% 효율로만
-            // 반영. 예전엔 무한의 대검 보너스가 100% 그대로 더해졌다.
-            if (willCrit) dmg *= eData.critMultiplier + 0.3 * (this.itemBonusCritDamagePercent || 0);
-            applyDamage(h.unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isAbility: true });
-            if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('eHit', getWorldPosition(h.unit).clone()); // 115차
-            // 버그 수정(원작 대조): 예전엔 전체 회전 횟수(_eHitsDone)가 6을 넘으면
-            // 그 뒤로 범위에 "처음 들어온" 적에게까지 즉시 방어력 감소가 걸렸고,
-            // 미니언에도 걸렸다. 원작은 "적 챔피언이 6번 맞으면" 25% 감소(6초),
-            // 7번째 적중과 그 뒤 6타마다 지속시간 갱신이다.
-            if (!this._eHitsPerTarget) this._eHitsPerTarget = new Map();
-            const n = (this._eHitsPerTarget.get(h.unit) || 0) + 1;
-            this._eHitsPerTarget.set(h.unit, n);
-            const need = eData.armorShredHitsNeeded;
-            const shredNow = n === need || (n > need && (n - need - 1) % need === 0);
-            if (h.unit.isChampion && shredNow) {
-              applyStatus(h.unit, { id: 'garenE_shred', type: 'ARMOR_SHRED', duration: eData.armorShredDuration, value: eData.armorShredPercent / 100 });
-              if (typeof this._garenFxPlay === 'function') this._garenFxPlay('eShred', h.unit); // 115차: 방패 깨짐 표식
-            }
-          }
-          debugSkillHit('Garen E tick', nearest.unit, { hitCount: hits.length, tick: this._eHitsDone });
-        } else {
-          debugSkillMiss('Garen E tick', 'no target in range');
-        }
+      const eTick = this._skillHooks().eChannelTick;
+      if (eTick && eData) {
+        eTick(this, eData); // 가렌: 범위 안 모든 적에게 회전 피해(garen.js _garenETick)
       } else if (this.currentTarget && this.currentTarget.hp > 0) {
         // 기획안 데이터가 없는 챔피언은 기존 임시 수치(애니메이션 타이밍 확인용)를 그대로 유지한다.
         applyDamage(this.currentTarget, { rawDamage: 6, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
@@ -1978,20 +1944,20 @@ CharacterController.prototype._castR = function(free = false) {
       // 시전이 실제로 시작되는 이 시점에 대상을 한 번만 캡처해서 onFire가
       // 항상 그 스냅샷만 참조하게 한다.
       const lockedRTarget = this.currentTarget;
-      // 가렌 R(PC 위키 Template:Data Garen/Demacian Justice): 시전 시작 시 대상을 1초 동안 드러낸다(True Sight).
-      if (this.championId === 'garen' && lockedRTarget && typeof visionSystem !== 'undefined' && visionSystem.revealUnit) visionSystem.revealUnit(lockedRTarget, 1, this.team);
+      // R 시작 처리(가렌: 대상 드러내기·손 섬광 - garen.js).
+      const rHooks = this._skillHooks();
+      if (rHooks.rCastStart) rHooks.rCastStart(this, lockedRTarget);
       // 다리우스 R(녹서스의 단두대)은 원작에서 대상에게 "도약"해 내리찍는다 - 예전엔
       // 제자리에서 Spell4만 재생했다. 판정 시점(eventTime)까지 대상 바로 앞으로
       // 공용 돌진 트윈(_dashState - 리 신 Q2/노틸러스 Q와 같은 경로)으로 이동한다.
       if (this.championId === 'darius' && lockedRTarget && lockedRTarget.mesh) {
         this._dariusStartRLeap(lockedRTarget);
       }
-      if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('rCast'); // 115차: 손 금빛 섬광
       this.runAction('rCast', STATE.R_CAST, {
         onFire: () => {
-          if (this.championId !== 'darius' && this.championId !== 'garen' && !(this.championId === 'mordekaiser' && typeof mordeLolVfxActive === 'function' && mordeLolVfxActive())) vfx.spawn('r', this.root.position.clone()); // 164차: 모데카이저는 _mordeROnHit // 114차: 다리우스는 _dariusROnHit에서 원작 이펙트(115차: 가렌도 _garenROnHit)
+          if (this.championId !== 'darius' && !rHooks.rOwnVfx && !(this.championId === 'mordekaiser' && typeof mordeLolVfxActive === 'function' && mordeLolVfxActive())) vfx.spawn('r', this.root.position.clone()); // 164차: 모데카이저는 _mordeROnHit // 114차: 다리우스는 _dariusROnHit에서 원작 이펙트(115차: 가렌도 _garenROnHit)
           if (lockedRTarget && lockedRTarget.hp > 0) {
-            if (this.championId === 'garen') { this._garenROnHit(lockedRTarget); debugSkillHit('Garen R', lockedRTarget); }
+            if (rHooks.rOnHit) rHooks.rOnHit(this, lockedRTarget);
             else if (this.championId === 'darius') { this._dariusROnHit(lockedRTarget); debugSkillHit('Darius R', lockedRTarget); this._dariusRQeLockUntil = performance.now() + 250; }
             else if (this.championId === 'mordekaiser') {
               // 버그 수정(명세 2/3절 "R 유효 대상은 적 챔피언만 - 미니언/

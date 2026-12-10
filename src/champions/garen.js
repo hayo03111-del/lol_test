@@ -125,3 +125,81 @@ CharacterController.prototype._garenCastRDuringE = function() {
     }, delay * 1000);
     void t; // 회전이 끝나거나 다른 행동을 해도 이미 시전한 R은 취소되지 않는다
 };
+
+// 190차: W(용기) 시전 - 예전엔 공용 _castW 안의 가렌 분기였다(controller_casting.js CHAMPION_SLOT_CASTS.W에서 부른다).
+// 독립 Timed Buff: E 회전·평타·이동 등 무엇을 하고 있든 행동 상태와 재생 중인 클립을 바꾸지 않고 효과만 즉시 적용한다.
+// W 자체 애니메이션은 없으므로 runAction()을 부르지 않는다.
+CharacterController.prototype._garenCastW = function(free = false) {
+    if (isSilenced(this)) return;
+    if (!this._payCost('W', free)) return;
+    this._garenWOnCast();
+    if (typeof this._garenFxPlay === 'function') this._garenFxPlay('wCast'); else vfx.spawn('w', this.root.position.clone()); // 115차: 원작 금빛 빛기둥·발밑 빛
+};
+
+// 190차: E(심판) 회전 타격 한 번 - 예전엔 공용 updateEChannel 안의 가렌 분기였다.
+CharacterController.prototype._garenETick = function(eData) {
+    // 버그 수정(논타겟 스킬 Hit Detection, 원래 있던 TODO): 매 틱마다
+    // this.currentTarget 하나만 보지 않고, 실제로 지금 이 순간
+    // this.root.position을 중심으로 한 반경(E.range) 안에 있는 모든
+    // 적을 다시 찾아서(findEnemiesInRadius) 각각에게 DamageSystem을
+    // 부른다 - "가장 가까운 적"만 25% 추가 피해를 받는다.
+    const hits = findEnemiesInRadius(this.root.position, eData.range);
+    if (hits.length) {
+      let nearest = hits[0];
+      for (const h of hits) if (h.distance < nearest.distance) nearest = h;
+      const lvl = Math.max(1, this.skillLevels.E || 1);
+      for (const h of hits) {
+        let dmg = skillVal(eData.perHitDamageByLevel, lvl) + skillVal(eData.adRatioByLevel, lvl) * this.stats.attackDamage;
+        if (h.unit === nearest.unit) dmg *= 1 + eData.nearestBonusPercent / 100;
+        // PC 위키: 미니언·몬스터에게는 75% 피해(예전엔 챔피언과 같은 피해).
+        if (!h.unit.isChampion) dmg *= (eData.nonChampionDamagePercent ?? 75) / 100;
+        const willCrit = Math.random() < this.stats.critChance;
+        // 치명타(PC 위키): 회전당 피해 130%, 무한의 대검 등 추가 치명타 피해는 30% 효율로만
+        // 반영. 예전엔 무한의 대검 보너스가 100% 그대로 더해졌다.
+        if (willCrit) dmg *= eData.critMultiplier + 0.3 * (this.itemBonusCritDamagePercent || 0);
+        applyDamage(h.unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isAbility: true });
+        if (typeof this._garenFxPlay === 'function') this._garenFxPlay('eHit', getWorldPosition(h.unit).clone()); // 115차
+        // 버그 수정(원작 대조): 예전엔 전체 회전 횟수(_eHitsDone)가 6을 넘으면
+        // 그 뒤로 범위에 "처음 들어온" 적에게까지 즉시 방어력 감소가 걸렸고,
+        // 미니언에도 걸렸다. 원작은 "적 챔피언이 6번 맞으면" 25% 감소(6초),
+        // 7번째 적중과 그 뒤 6타마다 지속시간 갱신이다.
+        if (!this._eHitsPerTarget) this._eHitsPerTarget = new Map();
+        const n = (this._eHitsPerTarget.get(h.unit) || 0) + 1;
+        this._eHitsPerTarget.set(h.unit, n);
+        const need = eData.armorShredHitsNeeded;
+        const shredNow = n === need || (n > need && (n - need - 1) % need === 0);
+        if (h.unit.isChampion && shredNow) {
+          applyStatus(h.unit, { id: 'garenE_shred', type: 'ARMOR_SHRED', duration: eData.armorShredDuration, value: eData.armorShredPercent / 100 });
+          if (typeof this._garenFxPlay === 'function') this._garenFxPlay('eShred', h.unit); // 115차: 방패 깨짐 표식
+        }
+      }
+      debugSkillHit('Garen E tick', nearest.unit, { hitCount: hits.length, tick: this._eHitsDone });
+    } else {
+      debugSkillMiss('Garen E tick', 'no target in range');
+    }
+};
+
+// 190차: 공용 Q/E/R 흐름 안의 가렌 동작(controller_casting.js CHAMPION_SKILL_HOOKS 설명 참고).
+CHAMPION_SKILL_HOOKS.garen = {
+  // Q(결단): 이동 속도·둔화 제거, 원작 이펙트. 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
+  empowerQCast(c) {
+    c._garenQOnCast();
+    if (typeof c._garenFxPlay === 'function') { c._garenFxPlay('qCast'); c._garenFxPlay('qSword'); } // 115차: 원작 이펙트
+  },
+  empowerQUsesDataWindow: true,
+  // 평타 도중 Q를 누르면 평타가 먼저 끊겨(스킬이 평타보다 우선) 상태가 ATTACK인 채로 멈춰 강화 평타가 나가지 않았다 - 대상이 살아 있으면 바로 재교전.
+  empowerQResumeIfIdle: true,
+  // E(심판) 회전 시작: 회전 고리 이펙트, 원작대로 회전 중에는 유닛을 통과해 이동(유령화).
+  eChannelStart(c) {
+    if (typeof c._garenFxPlay === 'function') c._garenFxPlay('eSpin'); // 115차: 회전 고리
+    applyStatus(c, { id: 'garenE_ghost', type: 'GHOST', duration: c._eChannelDuration, value: 1 });
+  },
+  eChannelTick(c, eData) { c._garenETick(eData); },
+  // R(데마시아의 정의): PC 위키(Template:Data Garen/Demacian Justice) - 시전 시작 시 대상을 1초 동안 드러낸다(True Sight).
+  rCastStart(c, target) {
+    if (target && typeof visionSystem !== 'undefined' && visionSystem.revealUnit) visionSystem.revealUnit(target, 1, c.team);
+    if (typeof c._garenFxPlay === 'function') c._garenFxPlay('rCast'); // 115차: 손 금빛 섬광
+  },
+  rOwnVfx: true, // 115차: 하늘에서 꽂히는 검은 _garenROnHit의 원작 이펙트
+  rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
+};
