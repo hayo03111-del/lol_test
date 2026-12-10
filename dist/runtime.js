@@ -17578,7 +17578,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
     if (this.championId === 'aatrox') this._aatroxOnBasicAttackHit(target, overrideId); // 107차: 사신 태세
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
-    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target); // 185차: E 재사용 대기시간 감소·R 연장
+    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target, isCritical); // 185차: E 재사용 대기시간 감소·R 연장(186차: 적중 이펙트)
     if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
     // 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상"과 동일).
@@ -37596,25 +37596,98 @@ function _olafByLevel(start, end, level) {
 const OLAF_AXE = 0xc9d3dc, OLAF_RAGE = 0xff4a2a;
 const _olafLol = (c, name, at, opts) => typeof olafLolPlay === 'function' && olafLolPlay(c, name, at, opts);
 const _olafLolStop = (c, key, hard) => { if (typeof olafLolStop === 'function') olafLolStop(c, key, hard); };
-function _olafAdd(m) {
-  if (typeof scene !== 'undefined' && scene) scene.add(m);
-  if (typeof netMirror === 'function') netMirror(m);
-  return m;
-}
 function _olafDispose(m) {
   if (!m) return;
   if (m.parent) m.parent.remove(m);
   m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
 }
-// 단순 도끼(자루 + 날) - 데이터를 못 읽을 때
-function _olafMakeAxe() {
-  const g = new THREE.Group();
-  const s = BASE_UNIT;
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.9 * s, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 }));
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.32 * s, 0.05 * s), new THREE.MeshStandardMaterial({ color: OLAF_AXE, metalness: 0.7, roughness: 0.3 }));
-  blade.position.set(0.2 * s, 0.32 * s, 0);
-  g.add(handle, blade);
-  return _olafAdd(g);
+// 186차: 도끼 - 올라프 모델에서 오른 도끼(R_weapon 뼈에 묶인 삼각형)를 떼어 내 그린다.
+//   원작 Q 도끼 메시(Olaf_Base_Q_olaf_axe_02.scb)가 공개되지 않아 손에 든 도끼를 그대로 쓴다(같은 텍스처·같은 크기).
+//   모양: 바깥(위치·방향) → 안('spin' - X축으로 돈다) → 도끼(자루가 +Y, 날이 +Y 끝, 날의 넓은 면이 Y-Z 평면 = 세로로 돌며 날아간다).
+//   모델이 없으면 단순 도형(자루 + 날).
+function _olafAxeGeometry(c) {
+  if (c._olafAxeGeo !== undefined) return c._olafAxeGeo;
+  c._olafAxeGeo = null;
+  let sm = null;
+  if (c.model) c.model.traverse((o) => { if (!sm && o.isSkinnedMesh && o.skeleton && o.geometry) sm = o; });
+  if (!sm) return null;
+  const bones = sm.skeleton.bones, bi = bones.findIndex((b) => /^r_weapon$/i.test(b.name || ''));
+  const g = sm.geometry, at = g.attributes, pos = at.position, nor = at.normal, uv = at.uv, si = at.skinIndex, sw = at.skinWeight;
+  if (bi < 0 || !pos || !si || !sw || !sm.skeleton.boneInverses[bi]) return null;
+  const own = (v) => {
+    const w = [sw.getX(v), sw.getY(v), sw.getZ(v), sw.getW(v)], j = [si.getX(v), si.getY(v), si.getZ(v), si.getW(v)];
+    let k = 0; for (let i = 1; i < 4; i++) if (w[i] > w[k]) k = i;
+    return j[k] === bi;
+  };
+  // 묶음 자세(모델 공간) → 무기 뼈 공간
+  const m = new THREE.Matrix4().multiplyMatrices(sm.skeleton.boneInverses[bi], sm.bindMatrix), nm = new THREE.Matrix3().getNormalMatrix(m);
+  const idx = g.index, n = idx ? idx.count : pos.count, P = [], N = [], U = [], v = new THREE.Vector3();
+  for (let t = 0; t + 2 < n; t += 3) {
+    const tri = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k));
+    if (!tri.every(own)) continue;
+    for (const i of tri) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m); P.push(v.x, v.y, v.z);
+      if (nor) { v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); }
+      if (uv) U.push(uv.getX(i), uv.getY(i));
+    }
+  }
+  if (P.length < 9 * 8) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  if (N.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  if (U.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  // 가장 긴 축(자루)을 +Y로, 가장 얇은 축을 X로
+  geo.computeBoundingBox();
+  const sz = geo.boundingBox.getSize(new THREE.Vector3()), ax = ['x', 'y', 'z'].sort((a, b) => sz[b] - sz[a]); // 긴 → 짧은
+  const basis = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+  const r = new THREE.Matrix4().makeBasis(basis[ax[2]], basis[ax[0]], basis[ax[1]]).transpose(); // 긴 축 → Y, 중간 축 → Z, 짧은 축 → X
+  geo.applyMatrix4(r);
+  if (r.determinant() < 0) geo.scale(-1, 1, 1); // 거울상이 되면 면 방향이 뒤집히므로 되돌린다
+  geo.computeBoundingBox();
+  const ctr = geo.boundingBox.getCenter(new THREE.Vector3());
+  geo.translate(-ctr.x, -ctr.y, -ctr.z);
+  // 날(넓은 쪽)이 +Y 끝이 되게: 위·아래 절반 중 Z로 더 넓게 퍼진 쪽이 날
+  const p2 = geo.attributes.position; let upW = 0, dnW = 0;
+  for (let i = 0; i < p2.count; i++) { const w = Math.abs(p2.getZ(i)); if (p2.getY(i) > 0) upW = Math.max(upW, w); else dnW = Math.max(dnW, w); }
+  if (dnW > upW) geo.rotateX(Math.PI);
+  // 뼈 공간 → 월드 크기(모델 크기·skinScale 포함)
+  sm.updateWorldMatrix(true, false);
+  const sc = bones[bi].getWorldScale(new THREE.Vector3());
+  geo.scale(sc.x, sc.y, sc.z);
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+  c._olafAxeGeo = { geo, material: sm.material };
+  return c._olafAxeGeo;
+}
+CharacterController.prototype._olafMakeAxe = function() {
+  const outer = new THREE.Group(), spin = new THREE.Group();
+  outer.name = 'olafAxe'; spin.name = 'spin';
+  outer.add(spin);
+  const src = _olafAxeGeometry(this);
+  if (src) {
+    const mat = Array.isArray(src.material) ? src.material[0] : src.material;
+    const mesh = new THREE.Mesh(src.geo.clone(), mat ? mat.clone() : new THREE.MeshStandardMaterial({ color: OLAF_AXE }));
+    mesh.castShadow = true;
+    spin.add(mesh);
+    outer.userData.axeLen = src.geo.boundingBox.max.y - src.geo.boundingBox.min.y;
+  } else {
+    const s = BASE_UNIT;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.9 * s, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 }));
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05 * s, 0.32 * s, 0.42 * s), new THREE.MeshStandardMaterial({ color: OLAF_AXE, metalness: 0.7, roughness: 0.3 }));
+    blade.position.set(0, 0.32 * s, 0.2 * s);
+    spin.add(handle, blade);
+    outer.userData.axeLen = 0.9 * s;
+  }
+  if (typeof scene !== 'undefined' && scene) scene.add(outer);
+  if (typeof netMirror === 'function') netMirror(outer, { via: [this, '_olafMakeAxe'] }); // 참가자 쪽도 같은 메서드로 모델 도끼를 만든다
+  return outer;
+};
+// 날아가는 자세(세로로 돈다)·꽂힌 자세(날이 땅에 박히고 자루가 비스듬히 선다)
+function _olafAxePose(mesh, pos, dir, spinAngle) {
+  if (!mesh) return;
+  mesh.position.copy(pos);
+  mesh.rotation.set(0, Math.atan2(dir.x, dir.z), 0);
+  const spin = mesh.children[0];
+  if (spin) spin.rotation.set(spinAngle, 0, 0);
 }
 function _olafFx(pos, color) {
   if (typeof vfx !== 'undefined' && vfx && pos) vfx.spawn('hit', pos.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0)), undefined, { color });
@@ -37685,8 +37758,11 @@ CharacterController.prototype._olafCastQ = function(mouseWorldPoint, free = fals
       halfWidth: lolRangeToWorld(q.width) * 0.5, lvl, bonusAd: this._getBonusAD(), hit: new Set(), mesh: null, fxKey: 'qMis' + (++s.serial),
     };
     s.missile = m;
-    _olafLol(this, 'Olaf_Base_Q_cas', 'unit', {});
-    if (!_olafLol(this, 'Olaf_Base_Q_mis', 'path', { position: origin.clone().setY(origin.y + BASE_UNIT * 0.7), dir, speed: m.speed, length: m.maxDist, key: m.fxKey, stopAfter: m.maxDist / m.speed + 0.05 })) m.mesh = _olafMakeAxe();
+    // 시전 빛(Olaf_Q_cas)은 원작 애니메이션 이벤트(Spell1)가 낸다. 도끼는 모델에서 떼어 낸 것, 꼬리·반짝이는 원작 형식 이펙트.
+    m.mesh = this._olafMakeAxe();
+    const fxOpts = { position: origin.clone().setY(origin.y + BASE_UNIT * 0.7), dir, speed: m.speed, length: m.maxDist, stopAfter: m.maxDist / m.speed + 0.05 };
+    _olafLol(this, 'Olaf_Base_Q_mis', 'path', Object.assign({ key: m.fxKey }, fxOpts));
+    _olafLol(this, 'Olaf_Base_Q_ChildTrail', 'path', Object.assign({ key: m.fxKey + 'c' }, fxOpts));
   });
 };
 CharacterController.prototype._olafQHit = function(m, u, alongWorld) {
@@ -37720,13 +37796,11 @@ CharacterController.prototype._olafTickMissile = function(dt) {
     m.hit.add(u);
     this._olafQHit(m, u, Math.max(0, Math.min(m.maxDist, along)));
   }
-  if (m.mesh) {
-    m.mesh.position.set(m.origin.x + m.dir.x * m.traveled, m.origin.y + BASE_UNIT * 0.7, m.origin.z + m.dir.z * m.traveled);
-    m.mesh.rotation.set(0, Math.atan2(m.dir.x, m.dir.z), (performance.now() / 1000) * -18); // 빙글빙글 돈다
-  }
+  // 세로로 빙글빙글 돈다(원작 정의 birthRotationalVelocity0 X -1200도/초)
+  if (m.mesh) _olafAxePose(m.mesh, new THREE.Vector3(m.origin.x + m.dir.x * m.traveled, m.origin.y + BASE_UNIT * 0.7, m.origin.z + m.dir.z * m.traveled), m.dir, (m.traveled / m.speed) * (1200 * Math.PI / 180));
   if (m.traveled >= m.maxDist - 1e-6) {
     if (!m.hit.size) debugSkillMiss('Olaf Q(역류)', '맞은 대상 없음');
-    _olafLolStop(this, m.fxKey, true);
+    _olafLolStop(this, m.fxKey, true); _olafLolStop(this, m.fxKey + 'c', false);
     s.missile = null;
     this._olafLandAxe(new THREE.Vector3(m.origin.x + m.dir.x * m.maxDist, 0, m.origin.z + m.dir.z * m.maxDist), m.dir, m.mesh);
   }
@@ -37736,14 +37810,12 @@ CharacterController.prototype._olafLandAxe = function(pos, dir, flyingMesh) {
   const s = this._olaf;
   if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) pos = howlingAbyssMap.clampPosition(pos);
   pos.y = this.root.position.y;
-  let mesh = flyingMesh || null;
-  const lol = _olafLol(this, 'Olaf_Base_Q_Axe_Ally', 'fixed', { position: pos.clone(), dir, key: 'qAxe' });
-  if (lol) { _olafDispose(mesh); mesh = null; _olafLol(this, 'Olaf_Base_Q_Axe_Smoke', 'fixed', { position: pos.clone(), dir }); }
-  else {
-    if (!mesh) mesh = _olafMakeAxe();
-    mesh.position.set(pos.x, pos.y + BASE_UNIT * 0.35, pos.z);
-    mesh.rotation.set(0, Math.atan2(dir.x, dir.z), -2.4); // 날이 땅에 박힌 모습
-  }
+  const mesh = flyingMesh || this._olafMakeAxe();
+  // 꽂힌 자세(공식 Q1 영상 1.5~5초): 날이 땅에 박히고 자루가 던진 쪽으로 비스듬히 누웠다
+  const len = (mesh.userData && mesh.userData.axeLen) || BASE_UNIT;
+  _olafAxePose(mesh, new THREE.Vector3(pos.x, pos.y + len * 0.3, pos.z), dir, Math.PI * 0.72);
+  _olafLol(this, 'Olaf_Base_Q_Axe_Ally', 'fixed', { position: pos.clone(), dir, key: 'qAxe' });
+  _olafLol(this, 'Olaf_Base_Q_Axe_Smoke', 'fixed', { position: pos.clone(), dir });
   s.axe = { pos, dir: dir.clone(), mesh, landedAt: performance.now() };
 };
 CharacterController.prototype._olafRemoveAxe = function(pickedUp) {
@@ -37784,7 +37856,9 @@ CharacterController.prototype._olafCastW = function(mouseWorldPoint, free = fals
   if (typeof this.recomputeStats === 'function') this.recomputeStats();
   if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
   if (_olafLol(this, 'Olaf_Base_W_cas', 'unit', {})) {
-    _olafLol(this, 'Olaf_Base_W_buf_blood', 'unit', { key: 'wBuf', stopAfter: w.durationSec });
+    // 도끼 둘(무기 뼈마다)에 붉은 빛
+    _olafLol(this, 'Olaf_Base_W_buf_blood', 'bone', { bone: 'R_weapon', key: 'wBuf', stopAfter: w.durationSec });
+    _olafLol(this, 'Olaf_Base_W_buf_blood', 'bone', { bone: 'L_weapon', key: 'wBufL', stopAfter: w.durationSec });
     _olafLol(this, 'Olaf_Base_W_shield', 'unit', { key: 'wShield', stopAfter: w.shieldSec });
   } else _olafFx(this.root.position, 0xff6a4a);
   debugSkillHit('Olaf W(버티기)', this, { shield: shield.toFixed(1), as: skillVal(w.attackSpeedPercentByLevel, lvl) });
@@ -37816,7 +37890,7 @@ CharacterController.prototype._olafCastE = function(mouseWorldPoint, free = fals
   if (!this._payCost('E', free)) return;
   const lvl = Math.max(1, this.skillLevels.E || 1);
   const dir = new THREE.Vector3().subVectors(getWorldPosition(target), this.root.position).setY(0);
-  _olafLol(this, 'Olaf_Base_E_cas', 'unit', {});
+  // 시전 손 빛(Olaf_E_cas)은 원작 애니메이션 이벤트(Spell3)가 낸다. 번개(Olaf_E_Swipe)는 피해 순간 아래에서.
   this._olafBeginCast('E', dir.lengthSq() > 1e-8 ? dir.normalize() : null, this._olafECastTime(), ['Spell3'], () => {
     if (!(target.hp > 0) || target.isDead || target.isUntargetable) { debugSkillMiss('Olaf E(무모한 강타)', '대상 없음'); return; }
     const raw = this._olafEDamage(lvl);
@@ -37828,6 +37902,7 @@ CharacterController.prototype._olafCastE = function(mouseWorldPoint, free = fals
     const killed = !floored && hpBefore > 0 && (hpBefore <= dealt || target.hp <= 0);
     if (killed && cost > 0) { this.hp = Math.min(this.maxHp, this.hp + cost); if (typeof updateBars === 'function') updateBars(this); } // 처치하면 돌려받는다
     if (target.isChampion) this._olafExtendR();
+    _olafLol(this, 'Olaf_Base_E_Swipe', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() }); // 대상에 내리꽂히는 번개
     if (!_olafLol(this, 'Olaf_Base_E_tar', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() })) _olafFx(getWorldPosition(target), 0xffe9a8);
     debugSkillHit('Olaf E(무모한 강타)', target, { dmg: raw.toFixed(1), hpCost: cost.toFixed(1), killed });
   });
@@ -37836,8 +37911,9 @@ CharacterController.prototype._olafFacing = function() {
   return new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0).normalize();
 };
 // 평타가 맞을 때(controller_combat.js _onBasicAttackHit): E 재사용 대기시간 1초(몬스터 2초) 감소, 챔피언이면 R 연장
-CharacterController.prototype._olafOnBasicAttackHit = function(target) {
+CharacterController.prototype._olafOnBasicAttackHit = function(target, isCritical = false) {
   if (!target) return;
+  _olafLol(this, isCritical ? 'Olaf_Base_BA_tar_crit_01' : 'Olaf_Base_BA_tar_01', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() });
   const e = this._champData().E;
   if ((this.skillLevels.E || 0) >= 1 && this.cooldowns.E > 0) this.cooldowns.E = Math.max(0, this.cooldowns.E - (target.isMonster ? e.monsterRefreshSec : e.attackRefreshSec));
   if (target.isChampion) this._olafExtendR();
@@ -37878,8 +37954,9 @@ CharacterController.prototype._olafCastR = function(mouseWorldPoint, free = fals
   this.recomputeStats();
   if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell4'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
   if (_olafLol(this, 'Olaf_Base_R_cas', 'unit', {})) {
-    _olafLol(this, 'Olaf_Base_R_buf', 'unit', { key: 'rBuf' });
-    _olafLol(this, 'Olaf_Base_R_buff_weap', 'unit', { key: 'rWeap' });
+    _olafLol(this, 'Olaf_Base_R_buf', 'model', { key: 'rBuf' }); // 몸 전체가 붉게(몸에 덧칠)
+    _olafLol(this, 'Olaf_Base_R_buff_weap', 'bone', { bone: 'R_weapon', key: 'rWeap' });
+    _olafLol(this, 'Olaf_Base_R_buff_weap', 'bone', { bone: 'L_weapon', key: 'rWeapL' });
   } else _olafFx(this.root.position, OLAF_RAGE);
   debugSkillHit('Olaf R(라그나로크)', this, { ad: this._olafRBonusAd(this.stats.attackDamage).toFixed(1) });
 };
@@ -37891,7 +37968,7 @@ CharacterController.prototype._olafEndR = function() {
   const s = this._olaf;
   s.rUntil = 0; s.rHasteUntil = 0;
   clearStatus(this, 'olafR_ms');
-  _olafLolStop(this, 'rBuf', false); _olafLolStop(this, 'rWeap', false);
+  for (const k of ['rBuf', 'rWeap', 'rWeapL']) _olafLolStop(this, k, false);
   this.recomputeStats();
 };
 // _syncDynamicStats(): R 이동 속도는 적 챔피언 쪽으로 갈 때만(세트 Q와 같은 방식)
@@ -37926,9 +38003,9 @@ CharacterController.prototype._olafUpdate = function(dt) {
 CharacterController.prototype._olafReset = function() {
   const s = this._olaf;
   if (s) {
-    if (s.missile) { _olafDispose(s.missile.mesh); _olafLolStop(this, s.missile.fxKey, true); }
+    if (s.missile) { _olafDispose(s.missile.mesh); _olafLolStop(this, s.missile.fxKey, true); _olafLolStop(this, s.missile.fxKey + 'c', true); }
     if (s.axe) { _olafDispose(s.axe.mesh); _olafLolStop(this, 'qAxe', true); }
-    for (const k of ['wBuf', 'wShield', 'rBuf', 'rWeap']) _olafLolStop(this, k, true);
+    for (const k of ['wBuf', 'wBufL', 'wShield', 'rBuf', 'rWeap', 'rWeapL']) _olafLolStop(this, k, true);
   }
   this._olaf = { missile: null, axe: null, qThrownAt: 0, wUntil: 0, rUntil: 0, rHasteUntil: 0, rLvl: 0, rStatLvl: -1, serial: 0 };
 };
@@ -37937,8 +38014,137 @@ CharacterController.prototype._olafOnDeath = function() {
   const s = this._olaf;
   if (!s) return;
   if (s.rUntil) this._olafEndR();
-  for (const k of ['wBuf', 'wShield']) _olafLolStop(this, k, true);
+  for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
+
+/* ===== src/champions/olaf_lol_vfx.js ===== */
+/* olaf_lol_vfx.js — 186차: 올라프 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·블리츠크랭크와 같은 구조)
+ * 데이터: assets/lolvfx/data/olaf_skin0.json (tools/olaf_vfx_authored.py)
+ *   - 원작 정의 2개(E 시전 손 빛, Q 도끼 꼬리)는 그대로, 나머지 21개는 원작 이름표·텍스처로 공식 영상을 보고 손으로 썼다.
+ *   - 날아가는·꽂힌 도끼는 olaf.js가 올라프 모델에서 떼어 낸 도끼로 그린다(원작 도끼 메시 .scb 비공개).
+ * 온라인: olafLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다 - 날아가는 것은 'path'(시작점·방향·속도)로 보낸다.
+ * 데이터를 못 읽으면 olaf.js의 단순 이펙트가 그대로 나온다.
+ */
+const OLAF_LOL_VFX_URL = 'assets/lolvfx/data/olaf_skin0.json';
+const olafLolVfx = { state: 'idle', promise: null, events: {} };
+function olafLolVfxActive() { return olafLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function olafLolVfxLoad() {
+  if (olafLolVfx.promise) return olafLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  olafLolVfx.state = 'loading';
+  olafLolVfx.promise = fetch(OLAF_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    olafLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    olafLolVfx.state = 'ready';
+    console.log('[Olaf VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { olafLolVfx.state = 'failed'; console.warn('[Olaf VFX] 이펙트 정의를 못 읽어 단순 도형을 쓴다:', err && err.message); return false; });
+  return olafLolVfx.promise;
+}
+function olafLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._olafLolBones || (c._olafLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _olafLolZ = new THREE.Vector3(0, 0, 1);
+function _olafLolDirQuat(dir, fallback, yForward = false) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  const q = d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_olafLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+  return yForward ? q.multiply(_olafLolYFwd) : q;
+}
+// 이펙트의 +Y를 앞(진행 방향)으로 눕힌다(Q 부서진 파편: 원작 정의의 속도가 Y 1700·저항 1.7 → 약 1000 거리 = 파편 사거리)
+const _olafLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 올라프를 따라감 - model은 몸에 덧칠) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑)
+//   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
+function olafLolFx(c, name, at = 'unit', opts = {}) {
+  if (!olafLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._olafEnd) { sys._olafEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      const q = opts.dir ? _olafLolDirQuat(opts.dir) : null;
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : olafLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false;
+    } else if (at === 'proj') { // 투사체(평타)를 따라감 - 투사체가 끝나면 이펙트도 멈춘다
+      const pr = opts.proj, q = _olafLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      let seen = false;
+      attach = () => {
+        const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
+        if (p) {
+          if (seen) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_olafLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 탄은 날아가는 쪽을 본다
+          prev.copy(p); last.copy(p); seen = true;
+        } else if (seen) end();
+        return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
+      };
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _olafLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward), d = new THREE.Vector3(0, 0, 1).applyQuaternion(_olafLolDirQuat(opts.dir, c.root.quaternion));
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), v = opts.speed || lolRangeToWorld(1500);
+      attach = () => { const s = v * (performance.now() - t0) / 1000; if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _olafLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    if (!boundObject && at === 'bone') boundObject = { size: 130, height: 130 }; // 원작 E 시전 손 빛(FlexShape 0.003 × 올라프 크기) - 없으면 200 크기 빛 덩이가 된다
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000); // stopHard: 남은 입자까지 바로 지운다
+    if (s && opts.key) { const m = c._olafLolKeyed || (c._olafLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Olaf VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const olafLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!olafLolVfxActive()) { olafLolVfxLoad().then((ok) => { if (ok) olafLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return olafLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._olafLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 도형은 건너뛴다)
+function olafLolPlay(c, name, at, opts) {
+  olafLolVfxLoad();
+  if (!olafLolVfxActive()) return false;
+  return !!olafLolFxNet.play(c, name, at, opts || {});
+}
+function olafLolStop(c, key, hard) { if (olafLolVfxActive() && c && c._olafLolKeyed && c._olafLolKeyed[key]) olafLolFxNet.stop(c, key, !!hard); }
+// 애니메이션 이벤트(원작 애니메이션 bin): 평타 휘두르기 1~3·치명타, Q 시전 빛(무기 뼈), E 손 빛(두 손).
+//   E 휘두르기 번개(Olaf_E_Swipe, 14프레임)는 피해(시전 0.25초)보다 늦어 olaf.js가 피해 순간에 낸다.
+function olafLolVfxTick(c) {
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  const restarted = clip === c._olafLolClip && act === c._olafLolAct && t + 1e-4 < (c._olafLolT || 0);
+  const changed = clip !== c._olafLolClip || act !== c._olafLolAct;
+  c._olafLolClip = clip; c._olafLolAct = act; c._olafLolT = t;
+  if (!changed && !restarted) return;
+  const list = olafLolVfx.events[clip.toLowerCase().replace(/\.anm$/, '')];
+  if (!list) return;
+  const token = (c._olafLolClipToken = (c._olafLolClipToken || 0) + 1);
+  for (const [name, frame, bone] of list) {
+    if (/emote_|taunt|death|E_Swipe/i.test(name)) continue; // 스킬만(죽음 이펙트는 원작 죽음 메시가 공개되지 않았다)
+    c._champTimeout(() => { if (c._olafLolClipToken === token) olafLolFx(c, name, 'bone', { bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
+  }
+}
+// 매 프레임(olaf.js _olafUpdate): 데이터 미리 읽기, 애니메이션 이벤트
+function olafLolVfxUpdate(c) {
+  if (!c || c.championId !== 'olaf') return;
+  olafLolVfxLoad();
+  if (!olafLolVfxActive()) return;
+  olafLolVfxTick(c);
+}
+if (typeof window !== 'undefined') { window.olafLolVfxActive = olafLolVfxActive; window.olafLolVfxLoad = olafLolVfxLoad; window.olafLolFx = olafLolFx; } // 점검 도구용
 
 /* ===== src/champions/lissandra_lol_vfx.js ===== */
 /* lissandra_lol_vfx.js — 183차: 리산드라 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(세트·럭스와 같은 구조)
@@ -53156,8 +53362,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();

@@ -148,6 +148,7 @@ function makeChamp(championId, clipNames = [], overrides = {}) {
     _getBonusAD() { return (this.itemBonusAD || 0) + (this.bonusAD || 0); },
   }, overrides);
   c._freshChampionStates();
+  c._olafMakeAxe = () => fakeObj(); // 186차: 모델에서 떼어 낸 도끼(브라우저 점검에서 본다)
   setController(c);
   return c;
 }
@@ -160,8 +161,7 @@ stubs.scene = { add() {}, remove() {} };
 stubs.abilityHasteCooldown = (c, cd) => cd; // item_system.js(무거움)는 로드하지 않는다
 const taken = (t, fn) => { const b = t.hp; fn(); return b - t.hp; };
 const L = lolRangeToWorld;
-const fakeObj = () => ({ position: new Vector3(), scale: { x: 1, y: 1, z: 1, set() {}, setScalar() {} }, rotation: { set() {} }, lookAt() {}, traverse() {}, parent: null });
-context._olafMakeAxe = () => fakeObj();
+const fakeObj = () => ({ position: new Vector3(), scale: { x: 1, y: 1, z: 1, set() {}, setScalar() {} }, rotation: { set() {} }, lookAt() {}, traverse() {}, parent: null, userData: {}, children: [{ rotation: { set() {} } }] });
 const OLAF_CLIPS = ['Spell1', 'Spell2', 'Spell3', 'Spell4', 'Attack1', 'Attack2', 'Attack3', 'Crit'];
 function setEnemies(...us) { stubs.placedDummies.length = 0; stubs.placedDummies.push(...us); }
 const step = (c, sec, dt = 1 / 60) => { for (let t = 0; t < sec - 1e-9; t += dt) { advance(dt * 1000); c._olafUpdate(dt); } };
