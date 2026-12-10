@@ -161,7 +161,7 @@ myChamp: { bypassGate: { Q: true, R: (c) => c._myChamp && c._myChamp.recastReady
 시전 모션이 있는 평범한 스킬이면 이 단계는 건너뛴다(공용 게이트 로직을
 그대로 탄다).
 
-### 4-4-1. 공용 Q/W/E/R 흐름에 끼어드는 동작 `CHAMPION_SKILL_HOOKS` (선택, 190차부터)
+### 4-4-1. 공용 Q/W/E/R 흐름에 끼어드는 동작 `CHAMPION_SKILL_HOOKS` (선택, 191차부터)
 
 강화 평타형 Q(`attackOverrideAnimationNames`), 방향 채널링 E(`directionalChannel`), 대상 지정 R(공용 `rCast`)처럼
 여러 챔피언이 같이 쓰는 공용 흐름을 타면서 "이 챔피언이면 이것도 한다"가 필요하면, 공용 `_castQ/W/E/R`에

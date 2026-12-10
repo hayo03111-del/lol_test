@@ -91,7 +91,7 @@ const CHAMPION_SLOT_CASTS = {
     ahri: (c, m, f) => c._ahriCastW(m, f), yasuo: (c, m, f) => c._yasuoCastW(m, f), yone: (c, m, f) => c._yoneCastW(m, f),
     chogath: (c, m, f) => c._chogathCastW(f, m), leesin: (c, m, f) => c._leesinCastW(f, m), mordekaiser: (c, m, f) => c._mordeCastW(f),
     ezreal: (c, m, f) => c._ezrealCastW(m, f), varus: (c, m, f) => c._varusCastW(m, f),
-    garen: (c, m, f) => c._garenCastW(f), // 190차: 공용 _castW 안에 있던 가렌 W를 garen.js로
+    garen: (c, m, f) => c._garenCastW(f), // 191차: 공용 _castW 안에 있던 가렌 W를 garen.js로
   },
   E: {
     ahri: (c, m, f) => c._ahriCastE(m, f), yasuo: (c, m, f) => c._yasuoCastE(m, f), yone: (c, m, f) => c._yoneCastE(m, f),
@@ -338,7 +338,7 @@ const CHAMPION_CAST_RULES = {
     },
   },
 };
-// 190차: 챔피언별 스킬 동작 연결 지점 - 공용 _castQ/W/E/R 흐름(강화 평타 Q, E 회전, 대상 지정 R)은 여러 챔피언이 같이 쓰고,
+// 191차: 챔피언별 스킬 동작 연결 지점 - 공용 _castQ/W/E/R 흐름(강화 평타 Q, E 회전, 대상 지정 R)은 여러 챔피언이 같이 쓰고,
 // 그 안에서 "이 챔피언이면 이것도 한다"는 부분만 챔피언 파일(src/champions/<id>.js)이 이 표에 자기 칸으로 채운다.
 // 예전엔 공용 함수 안에 if (championId === 'garen') ... 분기로 들어 있었다. 칸 이름:
 //  empowerQCast(c)            강화 평타 Q(attackOverrideAnimationNames) 시전 직후 - 이동 속도 버프·이펙트 등

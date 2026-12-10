@@ -1,4 +1,4 @@
-// 190차: 가렌 스킬 연결 지점(CHAMPION_SKILL_HOOKS.garen, garen.js) 테스트.
+// 191차: 가렌 스킬 연결 지점(CHAMPION_SKILL_HOOKS.garen, garen.js) 테스트.
 // 예전엔 공용 _castQ/W/E/R(controller_casting.js) 안의 if (championId === 'garen') 분기였던 동작을 garen.js로 옮겼다.
 // 실제 소스를 VM에 올려(하네스는 olaf_test.js와 같다) 가렌 Q·W·E·R을 입력 경로(castAbility)로 써 보고 결과를 확인한다.
 const fs = require('fs');

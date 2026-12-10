@@ -126,7 +126,7 @@ CharacterController.prototype._garenCastRDuringE = function() {
     void t; // 회전이 끝나거나 다른 행동을 해도 이미 시전한 R은 취소되지 않는다
 };
 
-// 190차: W(용기) 시전 - 예전엔 공용 _castW 안의 가렌 분기였다(controller_casting.js CHAMPION_SLOT_CASTS.W에서 부른다).
+// 191차: W(용기) 시전 - 예전엔 공용 _castW 안의 가렌 분기였다(controller_casting.js CHAMPION_SLOT_CASTS.W에서 부른다).
 // 독립 Timed Buff: E 회전·평타·이동 등 무엇을 하고 있든 행동 상태와 재생 중인 클립을 바꾸지 않고 효과만 즉시 적용한다.
 // W 자체 애니메이션은 없으므로 runAction()을 부르지 않는다.
 CharacterController.prototype._garenCastW = function(free = false) {
@@ -136,7 +136,7 @@ CharacterController.prototype._garenCastW = function(free = false) {
     if (typeof this._garenFxPlay === 'function') this._garenFxPlay('wCast'); else vfx.spawn('w', this.root.position.clone()); // 115차: 원작 금빛 빛기둥·발밑 빛
 };
 
-// 190차: E(심판) 회전 타격 한 번 - 예전엔 공용 updateEChannel 안의 가렌 분기였다.
+// 191차: E(심판) 회전 타격 한 번 - 예전엔 공용 updateEChannel 안의 가렌 분기였다.
 CharacterController.prototype._garenETick = function(eData) {
     // 버그 수정(논타겟 스킬 Hit Detection, 원래 있던 TODO): 매 틱마다
     // this.currentTarget 하나만 보지 않고, 실제로 지금 이 순간
@@ -179,7 +179,7 @@ CharacterController.prototype._garenETick = function(eData) {
     }
 };
 
-// 190차: 공용 Q/E/R 흐름 안의 가렌 동작(controller_casting.js CHAMPION_SKILL_HOOKS 설명 참고).
+// 191차: 공용 Q/E/R 흐름 안의 가렌 동작(controller_casting.js CHAMPION_SKILL_HOOKS 설명 참고).
 CHAMPION_SKILL_HOOKS.garen = {
   // Q(결단): 이동 속도·둔화 제거, 원작 이펙트. 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
   empowerQCast(c) {
