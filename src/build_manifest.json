@@ -99,6 +99,7 @@
     "src/champions/lissandra.js",
     "src/champions/olaf.js",
     "src/champions/lissandra_lol_vfx.js",
+    "src/champions/wukong.js",
     "src/champions/vex_lol_vfx.js",
     "src/champions/aatrox_lol_vfx.js",
     "src/core/controller_post_class_helpers.js",

@@ -186,6 +186,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
     if (this.championId === 'olaf') this._olafOnBasicAttackHit(target); // 185차: E 재사용 대기시간 감소·R 연장
     if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
+    if (this.championId === 'wukong') this._wukongOnBasicAttackHit(target, overrideId); // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
     // 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상"과 동일).
     if (this.championId === 'ahri' && this._ahri) { this._ahri.lastAttackTarget = target; this._ahri.lastAttackAt = performance.now(); }
@@ -726,7 +727,8 @@ CharacterController.prototype._consumeAttackOverride = function(override, handHi
     // (_consumeAttackOverrideOnConfirmedHit, 아래)으로 미룬다.
     const deferToConfirmedHit = (this.championId === 'garen' && overrideId === 'Q')
       || (this.championId === 'darius' && overrideId === 'W')
-      || (this.championId === 'blitzcrank' && overrideId === 'blitzE'); // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
+      || (this.championId === 'blitzcrank' && overrideId === 'blitzE') // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
+      || (this.championId === 'wukong' && overrideId === 'wukongQ'); // 186차: 파쇄격도 실제로 맞힐 때 소모(_wukongConsumeQ)
     if (override.oneShot && !deferToConfirmedHit) {
       override.usesRemaining -= 1;
       if (override.usesRemaining <= 0) {
@@ -768,6 +770,7 @@ CharacterController.prototype._onStructureBasicAttackHit = function(target, over
     if (this.championId === 'masteryi' && hasStatus(this, 'MASTERYI_E') && typeof this._masteryiApplyWujuTrueDamage === 'function') this._masteryiApplyWujuTrueDamage(target, applyFn);
     if (this.championId === 'ezreal') this._ezrealDetonateMark(target, 'attack'); // 91차: 구조물의 W 표식도 평타로 터진다
     if (this.championId === 'blitzcrank') this._blitzOnStructureHit(target, applyFn); // 175차: 강철 주먹은 구조물에도 추가 피해
+    if (this.championId === 'wukong' && typeof this._wukongOnStructureHit === 'function') this._wukongOnStructureHit(target, applyFn); // 186차: 파쇄격 추가 피해는 구조물에도
     if (!overrideId) return;
     const cd = this._champData(); if (!cd) return;
     let bonus = 0;
@@ -793,6 +796,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     // 버그 수정(원작 규칙): 침묵은 스킬만 막고 기본 공격은 막지 않는다(예전 기획안 8절의
     // "침묵 중 평타 불가"는 원작과 달라 제거).
     if (isCrowdControlled(this)) { this._awaitingAttackTimer = true; return; } // 기절/속박 중에도 마찬가지 - 94차: 풀리면 다시 공격(대기 루프가 재시도)
+    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음, 평타는 투명을 깬다
     const dirToTarget = new THREE.Vector3().subVectors(target.mesh.position, this.root.position);
     dirToTarget.y = 0; dirToTarget.normalize();
 

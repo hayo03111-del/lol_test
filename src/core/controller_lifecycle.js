@@ -197,6 +197,7 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'olaf' && typeof this._olafOnDeath === 'function') this._olafOnDeath(); // 185차: 라그나로크 끝
     if (this.championId === 'lissandra' && typeof this._lissOnDeath === 'function') this._lissOnDeath(); // 181차: 갈퀴·자기 얼음 무덤 정리
     if (typeof lissandraOnChampionDeath === 'function') lissandraOnChampionDeath(this); // 181차: 근처 적 리산드라의 얼음 노예
+    if (this.championId === 'wukong' && typeof this._wukongOnDeath === 'function') this._wukongOnDeath(); // 186차: 투명·회전·분신 정리
     if (this.championId === 'blitzcrank' && typeof this._blitzOnDeath === 'function') this._blitzOnDeath(); // 175차: 손·사슬·강화 평타·감전 표식 정리
     // 세트 R 도중 사망: 위 _clearActionTimers()가 시퀀스를 끊으면 잡힌 대상의 제압(isGrabbedBySett)이
     // 풀리지 않고 영구히 남았다 - 정상 종료 함수로 대상을 먼저 풀어준다.

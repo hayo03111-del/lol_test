@@ -1196,6 +1196,50 @@ const CHAMPION_DATA = {
       // 시전 시 이동 불가·방해 효과(기절·속박·침묵·매혹·공포·도발·공중에 뜸·제압)를 지우고 지속 동안 면역. 둔화는 막지 않는다[추정 - 설명의 분류를 따름].
     },
   },
+  wukong: {
+    displayName: '오공',
+    // 186차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/monkeyking/monkeyking.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리)와 Data Dragon ko_KR(이름), 영어 설명(lol.stringtable). 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을
+    // 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 610, hpGrowth: 99, hpRegen: 5.5, hpRegenGrowth: 0.65, // 게임 데이터 초당 1.1·0.13 = 5초당 5.5·0.65
+      ad: 66, adGrowth: 3.5, attackSpeed: 0.69, attackSpeedRatio: 0.658, attackSpeedGrowthPercent: 3, // 공격력 성장 3.5는 게임 데이터(Data Dragon은 0)
+      armor: 31, armorGrowth: 4.7, mr: 28, mrGrowth: 2.05,
+      range: 175, moveSpeed: 340, mana: 330, manaGrowth: 65, manaRegen: 8, manaRegenGrowth: 0.8, // 마나 재생 초당 1.6·0.16
+      windupPercent: 0.2083, // 게임 데이터 mAttackDelayCastOffsetPercent -0.0917 → 0.3 - 0.0917
+    },
+    passive: {
+      name: '바위 피부',
+      desc: '방어력이 늘고 5초마다 최대 체력의 일부를 회복한다. 오공이나 분신이 평타·스킬로 적 챔피언을 맞힐 때마다 5초 동안 효과가 100%씩 커진다(최대 5중첩).',
+      armorLevel1: 4.5, armorLevel18: 10, // 게임 데이터 BonusArmor(레벨 1~18 사이 보간)
+      hpPercentPer5: 0.0035, stackMultiplier: 1, maxStacks: 5, stackDurationSec: 5, // HealthPercentPer5·StackMultiplier·MaxStacks·StackDuration
+      // [추정] 중첩이 끝날 때 한꺼번에 사라진다(FallOffRate 1의 뜻은 확인 못 함). 같은 적에게 R이 여러 번 맞아도 한 번 시전에 1중첩만 쌓는다.
+    },
+    Q: {
+      name: '파쇄격', cooldown: [8, 7.5, 7, 6.5, 6], mana: 20,
+      bonusDamageByLevel: [20, 45, 70, 95, 120], bonusAdRatio: 0.5, damageType: 'PHYSICAL', // 추가 공격력 50%(계산식 mStatFormula 2 = 추가)
+      rangeBonusByLevel: [135, 145, 155, 165, 175], armorShredByLevel: [10, 15, 20, 25, 30], shredSec: 3,
+      buffDurationSec: 6, cdReducePerHitSec: 0.5, // 오공·분신이 평타·스킬로 적을 맞힐 때마다 재사용 대기시간 0.5초 감소
+    },
+    W: {
+      name: '분신 전사', cooldown: [22, 21, 20, 19, 18], mana: [60, 55, 50, 45, 40],
+      range: 300, minRange: 100, dashSpeed: 900, stealthSec: 1, cloneSec: 4, // RangeClamp 300·MinRange 100·DashSpeed 900·StealthDuration·CloneDuration
+      cloneDamageByLevel: [35, 40, 45, 50, 55], // 분신의 피해(오공 피해의 %)
+      cloneRecentSec: 3, // [추정] 분신은 오공이 최근(3초 안)에 피해를 준 적만 공격한다 - "최근"의 길이는 데이터에 없다
+    },
+    E: {
+      name: '근두운 급습', cooldown: [10, 9.25, 8.5, 7.75, 7], mana: [30, 35, 40, 45, 50],
+      range: 650, dashSpeed: 1050, endOffset: 75, extraTargets: 2, extraTargetRange: 700,
+      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음 = 주문력으로 보았다[추정])
+      attackSpeedByLevel: [40, 45, 50, 55, 60], attackSpeedSec: 5,
+    },
+    R: {
+      name: '회전격', cooldown: [130, 110, 90], mana: 100, // 게임 데이터(Data Dragon 130/120/110과 다르다 - 최신 게임 데이터를 따랐다)
+      radius: 315, spinSec: 2, tickSec: 0.25, knockupSec: 0.6, moveSpeedPercent: 20, // 반경 = 게임 데이터 표시 사거리 315
+      adRatioPerSec: 1.375, maxHpPercentPerSecByLevel: [4, 6, 8], damageType: 'PHYSICAL', // 2초 동안 총 공격력 275% + 대상 최대 체력 8/12/16%
+      recastWindowSec: 8, recastLockSec: 1, // 8초 안에 한 번 더 쓸 수 있다(1초 간격). 두 번째는 비용 없음[추정]
+    },
+  },
   leesin: {
     displayName: '리 신',
     stats: {

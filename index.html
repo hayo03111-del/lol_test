@@ -2117,6 +2117,7 @@ const CHAMPION_UNIT_SIZE_LOL = {
   gwen:        { gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
   olaf:        { pathing: 35, selection: 111.1, skinScale: 1.2, verified: true }, // 185차: CommunityDragon olaf.bin(이동 35·선택 111 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
   lissandra:   { pathing: 35, selection: 120, skinScale: 1.12, verified: true }, // 181차: CommunityDragon lissandra.bin(이동 35·선택 120 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.12)
+  wukong:      { pathing: 35, selection: 100, skinScale: 1.2, verified: true }, // 186차: CommunityDragon monkeyking.bin(이동 35·선택 100 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
   blitzcrank:  { gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
   ornn:        { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
   aatrox:      { gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
@@ -4975,6 +4976,50 @@ const CHAMPION_DATA = {
       flatAdByLevel: [10, 20, 30], totalAdRatio: 0.25, // 활성 중 공격력 = 10/20/30 + 총 공격력 25%
       hasteSec: 1, hastePercentByLevel: [20, 45, 70], // 처음 1초 동안 적 챔피언 쪽으로 이동할 때 이동 속도
       // 시전 시 이동 불가·방해 효과(기절·속박·침묵·매혹·공포·도발·공중에 뜸·제압)를 지우고 지속 동안 면역. 둔화는 막지 않는다[추정 - 설명의 분류를 따름].
+    },
+  },
+  wukong: {
+    displayName: '오공',
+    // 186차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/monkeyking/monkeyking.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리)와 Data Dragon ko_KR(이름), 영어 설명(lol.stringtable). 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을
+    // 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 610, hpGrowth: 99, hpRegen: 5.5, hpRegenGrowth: 0.65, // 게임 데이터 초당 1.1·0.13 = 5초당 5.5·0.65
+      ad: 66, adGrowth: 3.5, attackSpeed: 0.69, attackSpeedRatio: 0.658, attackSpeedGrowthPercent: 3, // 공격력 성장 3.5는 게임 데이터(Data Dragon은 0)
+      armor: 31, armorGrowth: 4.7, mr: 28, mrGrowth: 2.05,
+      range: 175, moveSpeed: 340, mana: 330, manaGrowth: 65, manaRegen: 8, manaRegenGrowth: 0.8, // 마나 재생 초당 1.6·0.16
+      windupPercent: 0.2083, // 게임 데이터 mAttackDelayCastOffsetPercent -0.0917 → 0.3 - 0.0917
+    },
+    passive: {
+      name: '바위 피부',
+      desc: '방어력이 늘고 5초마다 최대 체력의 일부를 회복한다. 오공이나 분신이 평타·스킬로 적 챔피언을 맞힐 때마다 5초 동안 효과가 100%씩 커진다(최대 5중첩).',
+      armorLevel1: 4.5, armorLevel18: 10, // 게임 데이터 BonusArmor(레벨 1~18 사이 보간)
+      hpPercentPer5: 0.0035, stackMultiplier: 1, maxStacks: 5, stackDurationSec: 5, // HealthPercentPer5·StackMultiplier·MaxStacks·StackDuration
+      // [추정] 중첩이 끝날 때 한꺼번에 사라진다(FallOffRate 1의 뜻은 확인 못 함). 같은 적에게 R이 여러 번 맞아도 한 번 시전에 1중첩만 쌓는다.
+    },
+    Q: {
+      name: '파쇄격', cooldown: [8, 7.5, 7, 6.5, 6], mana: 20,
+      bonusDamageByLevel: [20, 45, 70, 95, 120], bonusAdRatio: 0.5, damageType: 'PHYSICAL', // 추가 공격력 50%(계산식 mStatFormula 2 = 추가)
+      rangeBonusByLevel: [135, 145, 155, 165, 175], armorShredByLevel: [10, 15, 20, 25, 30], shredSec: 3,
+      buffDurationSec: 6, cdReducePerHitSec: 0.5, // 오공·분신이 평타·스킬로 적을 맞힐 때마다 재사용 대기시간 0.5초 감소
+    },
+    W: {
+      name: '분신 전사', cooldown: [22, 21, 20, 19, 18], mana: [60, 55, 50, 45, 40],
+      range: 300, minRange: 100, dashSpeed: 900, stealthSec: 1, cloneSec: 4, // RangeClamp 300·MinRange 100·DashSpeed 900·StealthDuration·CloneDuration
+      cloneDamageByLevel: [35, 40, 45, 50, 55], // 분신의 피해(오공 피해의 %)
+      cloneRecentSec: 3, // [추정] 분신은 오공이 최근(3초 안)에 피해를 준 적만 공격한다 - "최근"의 길이는 데이터에 없다
+    },
+    E: {
+      name: '근두운 급습', cooldown: [10, 9.25, 8.5, 7.75, 7], mana: [30, 35, 40, 45, 50],
+      range: 650, dashSpeed: 1050, endOffset: 75, extraTargets: 2, extraTargetRange: 700,
+      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음 = 주문력으로 보았다[추정])
+      attackSpeedByLevel: [40, 45, 50, 55, 60], attackSpeedSec: 5,
+    },
+    R: {
+      name: '회전격', cooldown: [130, 110, 90], mana: 100, // 게임 데이터(Data Dragon 130/120/110과 다르다 - 최신 게임 데이터를 따랐다)
+      radius: 315, spinSec: 2, tickSec: 0.25, knockupSec: 0.6, moveSpeedPercent: 20, // 반경 = 게임 데이터 표시 사거리 315
+      adRatioPerSec: 1.375, maxHpPercentPerSecByLevel: [4, 6, 8], damageType: 'PHYSICAL', // 2초 동안 총 공격력 275% + 대상 최대 체력 8/12/16%
+      recastWindowSec: 8, recastLockSec: 1, // 8초 안에 한 번 더 쓸 수 있다(1초 간격). 두 번째는 비용 없음[추정]
     },
   },
   leesin: {
@@ -7902,6 +7947,17 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
     R: { animationNames: ['Spell4', 'Spell4_Self'], animationPatterns: [/^spell4/i] },
   },
+  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 클립 이름(Spell1~4)만으로는 스킬을 알 수 없어 동작을 그려 보고 골랐다[추정]:
+  // Q 강화 평타 Spell1(여의봉 찌르기), W Spell2(제자리 회전), E Spell3(여의봉을 짚고 뛰어오름), R Spell4(여의봉을 옆으로 뻗고 도는 0.3초 반복).
+  wukong: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run'],
+    attackAnimationNames: ['Attack1', 'Attack2'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i], empoweredAttackClips: ['Spell1'] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+    R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i], substateLocomotion: { moveClips: ['Spell4'], idleClips: ['Spell4'] } },
+  },
   rammus: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],
@@ -8206,6 +8262,10 @@ const SKILL_TIMING_DATABASE = {
   lissandra: {
     R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
   },
+  // 186차: 오공 GLB에도 Channel 클립이 있지만 R(회전격)은 채널형이 아니다(실제 시전은 wukong.js).
+  wukong: {
+    R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: false, lockAbility: false },
+  },
   // 105차: 쉔 R은 3초 정신 집중 뒤 순간 이동 - shen.js가 직접 처리(GLB Channel 클립으로 채널을 추정하지 않게 등록).
   shen: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -8278,6 +8338,7 @@ const CHAMPION_ALIASES = {
   'blitzcrank':'blitzcrank', '블리츠크랭크':'blitzcrank',
   'lissandra':'lissandra', '리산드라':'lissandra',
   'olaf':'olaf', '올라프':'olaf', // 185차 // 181차
+  'wukong':'wukong', '오공':'wukong', 'monkeyking':'wukong', // 186차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',
@@ -14433,7 +14494,7 @@ class VisionSystem {
     }
     if (typeof turrets !== 'undefined') for (const t of turrets) {
       if (!t || t.destroyed || !t.mesh) continue;
-      (t.team === VISION_TEAM_BLUE ? blue : red).push({ position: t.mesh.position, lolRadius: VISION_CONFIG.turretSightRange });
+      (t.team === VISION_TEAM_BLUE ? blue : red).push({ position: t.mesh.position, lolRadius: VISION_CONFIG.turretSightRange, trueSightLol: typeof TURRET_ATTACK_RANGE_LOL !== 'undefined' ? TURRET_ATTACK_RANGE_LOL : 775 }); // 186차: 포탑은 공격 사거리 안의 투명 유닛을 드러낸다[추정 - 범위]
     }
     for (const s of this.temporarySources) if (s.expiresAt > now) ((s.team || VISION_TEAM_BLUE) === VISION_TEAM_RED ? red : blue).push(s);
     // 와드(ward_system.js): 살아 있고 무력화되지 않은 와드가 시야 900을 준다(부쉬 안에 놓이면 그 부쉬 안만).
@@ -14449,7 +14510,10 @@ class VisionSystem {
       let visible = false;
       const up = typeof getWorldPosition === 'function' ? getWorldPosition(u) : null;
       const ub = this._brushAt(up);
-      for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub)) { visible = true; break; } }
+      // 186차: 투명(오공 W 등 - unitIsInvisible) - 포탑(trueSightLol) 범위 안이거나 드러내기(reveals)로만 보인다
+      const invisible = typeof unitIsInvisible === 'function' && unitIsInvisible(u);
+      if (invisible) { for (const s of sources) { if (s.trueSightLol && isInCircle(u, s.position, lolRangeToWorld(s.trueSightLol))) { visible = true; break; } } }
+      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub)) { visible = true; break; } }
       if (!visible) visible = this.reveals.some((r) => r.unit === u && r.team === team && r.expiresAt > now);
       if (visible) out.add(u);
     }
@@ -15263,6 +15327,12 @@ const SKILL_AIM = {
     E: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width, instantIf: (c) => !!(c._liss && c._liss.claw) },
     R: { type: 'unit', range: (c, d) => d.range, approach: false }, // 커서 근처 적이 없으면 자신에게(lissandra.js _lissPickRTarget)
   },
+  wukong: { // 186차 - Q 즉시(다음 평타 강화), W 커서 방향 돌진 300, E 적 대상(650 - 걸어가서 쓴다), R 즉시(자기 주변 315)
+    Q: { type: 'instant' },
+    W: { type: 'line', range: (c, d) => d.range, width: () => 60 },
+    E: { type: 'unit', range: (c, d) => d.range },
+    R: { type: 'instant' },
+  },
   blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' },
@@ -16075,6 +16145,7 @@ const ATTACK_SEQUENCE_OVERRIDES = {
   blitzcrank: ['attack1', 'attack2'], // 175차: 게임 데이터 평타 2개(각 50%)+Crit
   olaf: ['attack1', 'attack2', 'attack3'], // 185차: 게임 데이터 평타 3개(Attack1·2·3)+Crit
   lissandra: ['attack1', 'attack2'], // 181차: 게임 데이터 평타 2개(각 50%)+Crit
+  wukong: ['attack1', 'attack2'], // 186차: 게임 데이터 평타 2개(각 50%)+Crit
 };
 // 시퀀스 배열에서의 위치를 챔피언 고유의 "손/방향" 의미로 변환한다.
 // 새 챔피언이 추가되면 이 매핑만 확장하면 된다 - 애니메이션 선택 로직
@@ -17002,6 +17073,7 @@ class CharacterController {
     if (typeof this._ornnReset === 'function') this._ornnReset(); else this._ornn = null; // 126차 오른(ornn.js) - 기둥·정령 메시 정리
     if (typeof this._olafReset === 'function') this._olafReset(); else this._olaf = null; // 185차 올라프(olaf.js) - 도끼 메시 정리
     if (typeof this._lissReset === 'function') this._lissReset(); else this._liss = null; // 181차 리산드라(lissandra.js) - 창·갈퀴·얼음 지대·노예 메시 정리
+    if (typeof this._wukongReset === 'function') this._wukongReset(); else this._wukong = null; // 186차 오공(wukong.js) - 분신·투명 정리
     if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
       passiveReadyAt: new Map(),
@@ -17071,6 +17143,7 @@ class CharacterController {
     }
     if (typeof this._olafReset === 'function' && this._olaf) this._olafReset(); // 185차: 올라프 도끼
     if (typeof this._lissReset === 'function' && this._liss) this._lissReset(); // 181차: 리산드라 메시
+    if (typeof this._wukongReset === 'function' && this._wukong) this._wukongReset(); // 186차: 오공 분신
     if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
     // 챔피언 교체/재선택 중 이전 레넥톤의 지속 R 오라가 남지 않도록 정리한다.
@@ -17247,6 +17320,7 @@ class CharacterController {
       this.stats.armor = base.armor + (this.bonusArmor || 0) + (this.itemBonusArmor || 0) + (this.itemTempArmorBonus || 0) + (this.runeArmor || 0) + gwenRes + olafRes;
       this.stats.baseArmor = base.armor;
       this.stats.magicResist = base.magicResist + (this.bonusMr || 0) + (this.itemBonusMr || 0) + (this.itemTempMrBonus || 0) + (this.runeMr || 0) + gwenRes + olafRes;
+      if (this.championId === 'wukong' && typeof this._wukongPassiveArmor === 'function') this.stats.armor += this._wukongPassiveArmor(); // 186차: 오공 패시브(바위 피부)
       if (this.championId === 'ornn' && typeof ornnPassiveResistBonus === 'function') { // 126차: 오른 패시브 - 추가 방어력·마법 저항력 10% 증가
         const ob = ornnPassiveResistBonus(this, this.stats.armor, base.armor, this.stats.magicResist, base.magicResist);
         this.stats.armor += ob.armor; this.stats.magicResist += ob.mr;
@@ -18084,7 +18158,8 @@ class CharacterController {
     const shenRange = (this.championId === 'shen' && typeof this._shenQRangeBonusLol === 'function') ? this._shenQRangeBonusLol() : 0; // 105차: 황혼의 습격 강화 평타 사거리 +75
     const gwenRange = (this.championId === 'gwen' && typeof this._gwenRangeBonusLol === 'function') ? this._gwenRangeBonusLol() : 0; // 107차: 그웬 E 강화 평타 사거리 +75
     const aatroxRange = (this.championId === 'aatrox' && typeof this._aatroxRangeBonusLol === 'function') ? this._aatroxRangeBonusLol() : 0; // 107차: 아트록스 패시브 강화 평타 사거리 +50
-    this.stats.attackRange = (this._attackRangeBaseWorld || this.stats.attackRange) + lolRangeToWorld((this._itemTempAttackRangeBonusLol || 0) + renektonRRange + chogathRange + shenRange + gwenRange + aatroxRange);
+    const wukongRange = (this.championId === 'wukong' && typeof this._wukongRangeBonusLol === 'function') ? this._wukongRangeBonusLol() : 0; // 186차: 오공 Q 강화 평타 사거리 +135~175
+    this.stats.attackRange = (this._attackRangeBaseWorld || this.stats.attackRange) + lolRangeToWorld((this._itemTempAttackRangeBonusLol || 0) + renektonRRange + chogathRange + shenRange + gwenRange + aatroxRange + wukongRange);
     // 83차: 공격 속도 감소(얼어붙은 심장 등)는 "총 공격 속도"에 곱한다(출처끼리 곱연산) - 예전엔 추가 공속에서 뺐다.
     this.stats.attackSpeedMultiplier = typeof getAttackSpeedReductionMultiplier === 'function' ? getAttackSpeedReductionMultiplier(this) : 1;
     // 바루스 패시브(살아있는 복수) 중에는 공격 속도 상한 3.33(원작).
@@ -18237,6 +18312,7 @@ class CharacterController {
     if (typeof this._blitzUpdate === 'function') this._blitzUpdate(dt); // 175차
     if (typeof this._olafUpdate === 'function') this._olafUpdate(dt); // 185차
     if (typeof this._lissUpdate === 'function') this._lissUpdate(dt); // 181차
+    if (typeof this._wukongUpdate === 'function') this._wukongUpdate(dt); // 186차
     if (typeof itemSystemTick === 'function') itemSystemTick(this, dt);
   }
 }
@@ -19274,6 +19350,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
     if (this.championId === 'olaf') this._olafOnBasicAttackHit(target); // 185차: E 재사용 대기시간 감소·R 연장
     if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
+    if (this.championId === 'wukong') this._wukongOnBasicAttackHit(target, overrideId); // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
     // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
     // 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상"과 동일).
     if (this.championId === 'ahri' && this._ahri) { this._ahri.lastAttackTarget = target; this._ahri.lastAttackAt = performance.now(); }
@@ -19814,7 +19891,8 @@ CharacterController.prototype._consumeAttackOverride = function(override, handHi
     // (_consumeAttackOverrideOnConfirmedHit, 아래)으로 미룬다.
     const deferToConfirmedHit = (this.championId === 'garen' && overrideId === 'Q')
       || (this.championId === 'darius' && overrideId === 'W')
-      || (this.championId === 'blitzcrank' && overrideId === 'blitzE'); // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
+      || (this.championId === 'blitzcrank' && overrideId === 'blitzE') // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
+      || (this.championId === 'wukong' && overrideId === 'wukongQ'); // 186차: 파쇄격도 실제로 맞힐 때 소모(_wukongConsumeQ)
     if (override.oneShot && !deferToConfirmedHit) {
       override.usesRemaining -= 1;
       if (override.usesRemaining <= 0) {
@@ -19856,6 +19934,7 @@ CharacterController.prototype._onStructureBasicAttackHit = function(target, over
     if (this.championId === 'masteryi' && hasStatus(this, 'MASTERYI_E') && typeof this._masteryiApplyWujuTrueDamage === 'function') this._masteryiApplyWujuTrueDamage(target, applyFn);
     if (this.championId === 'ezreal') this._ezrealDetonateMark(target, 'attack'); // 91차: 구조물의 W 표식도 평타로 터진다
     if (this.championId === 'blitzcrank') this._blitzOnStructureHit(target, applyFn); // 175차: 강철 주먹은 구조물에도 추가 피해
+    if (this.championId === 'wukong' && typeof this._wukongOnStructureHit === 'function') this._wukongOnStructureHit(target, applyFn); // 186차: 파쇄격 추가 피해는 구조물에도
     if (!overrideId) return;
     const cd = this._champData(); if (!cd) return;
     let bonus = 0;
@@ -19881,6 +19960,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     // 버그 수정(원작 규칙): 침묵은 스킬만 막고 기본 공격은 막지 않는다(예전 기획안 8절의
     // "침묵 중 평타 불가"는 원작과 달라 제거).
     if (isCrowdControlled(this)) { this._awaitingAttackTimer = true; return; } // 기절/속박 중에도 마찬가지 - 94차: 풀리면 다시 공격(대기 루프가 재시도)
+    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음, 평타는 투명을 깬다
     const dirToTarget = new THREE.Vector3().subVectors(target.mesh.position, this.root.position);
     dirToTarget.y = 0; dirToTarget.normalize();
 
@@ -20311,6 +20391,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._lissCastQ(m, f), W: (c, m, f) => c._lissCastW(m, f),
     E: (c, m, f) => c._lissCastE(m, f), R: (c, m, f) => c._lissCastR(m, f),
   },
+  wukong: { // 186차
+    Q: (c, m, f) => c._wukongCastQ(m, f), W: (c, m, f) => c._wukongCastW(m, f),
+    E: (c, m, f) => c._wukongCastE(m, f), R: (c, m, f) => c._wukongCastR(m, f),
+  },
   blitzcrank: { // 175차
     Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
     E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
@@ -20698,6 +20782,11 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
     // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
     if (this.championId === 'lissandra' && (slot === 'W' || (slot === 'E' && this._liss && this._liss.claw))) {
+      this._dispatchCast(slot, mouseWorldPoint, false);
+      return;
+    }
+    // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+    if (this.championId === 'wukong' && (slot === 'Q' || slot === 'R')) {
       this._dispatchCast(slot, mouseWorldPoint, false);
       return;
     }
@@ -22334,6 +22423,7 @@ CharacterController.prototype._isMovementAbility = function(slot) {
       if (slot === 'R') return true;
       return false;
     case 'lissandra': return slot === 'E' && !!(this._liss && this._liss.claw); // 181차: E 재사용(갈퀴 자리로 순간이동)
+    case 'wukong': return slot === 'W' || slot === 'E'; // 186차: W 돌진(분신)·E 근두운 급습
     case 'vex': return slot === 'R' && !!(this._vex && this._vex.recastTarget && now < this._vex.recastReadyUntil); // 재시전 돌진
     default: return false;
   }
@@ -22539,6 +22629,7 @@ CharacterController.prototype._die = function() {
     if (this.championId === 'olaf' && typeof this._olafOnDeath === 'function') this._olafOnDeath(); // 185차: 라그나로크 끝
     if (this.championId === 'lissandra' && typeof this._lissOnDeath === 'function') this._lissOnDeath(); // 181차: 갈퀴·자기 얼음 무덤 정리
     if (typeof lissandraOnChampionDeath === 'function') lissandraOnChampionDeath(this); // 181차: 근처 적 리산드라의 얼음 노예
+    if (this.championId === 'wukong' && typeof this._wukongOnDeath === 'function') this._wukongOnDeath(); // 186차: 투명·회전·분신 정리
     if (this.championId === 'blitzcrank' && typeof this._blitzOnDeath === 'function') this._blitzOnDeath(); // 175차: 손·사슬·강화 평타·감전 표식 정리
     // 세트 R 도중 사망: 위 _clearActionTimers()가 시퀀스를 끊으면 잡힌 대상의 제압(isGrabbedBySett)이
     // 풀리지 않고 영구히 남았다 - 정상 종료 함수로 대상을 먼저 풀어준다.
@@ -39763,6 +39854,477 @@ function lissLolVfxUpdate(c) {
 }
 if (typeof window !== 'undefined') { window.lissLolVfxActive = lissLolVfxActive; window.lissLolVfxLoad = lissLolVfxLoad; window.lissLolFx = lissLolFx; } // 점검 도구용
 
+/* ===== src/champions/wukong.js ===== */
+/* ============================================================
+   오공(Wukong) 전투 로직 - 186차
+   ------------------------------------------------------------
+   수치는 전부 champion_data.js의 wukong 항목(출처·추정 표시도 그쪽 주석).
+   원작 형식 이펙트는 아직 없다 - 금빛 섬광·회전 고리 같은 단순 도형으로 보여 준다.
+
+   - 패시브(바위 피부): 추가 방어력(레벨 1~18: 4.5~10)과 5초마다 최대 체력 0.35% 회복.
+     오공·분신이 평타·스킬로 적 챔피언을 맞힐 때마다 5초 동안 효과 +100%(최대 5중첩 = 6배).
+   - Q(파쇄격): 즉시. 다음 평타(6초 안)의 사거리 +135~175, 추가 물리 피해(20~120 + 추가 공격력 50%), 맞은 적 방어력 10~30% 감소 3초.
+     평타 초기화. 오공·분신이 평타·스킬로 적을 맞힐 때마다 Q 재사용 대기시간 0.5초 감소.
+   - W(분신 전사): 커서 방향으로 100~300 돌진(속도 900)하며 1초 투명. 제자리에 4초 동안 움직이지 않는 분신을 남긴다.
+     분신은 오공이 최근 피해를 준 가까운 적을 평타로 치고(피해 35~55%), 오공의 R을 따라 한다. Q 강화·E 공격 속도도 함께 받는다.
+   - E(근두운 급습): 적(650)에게 돌진(속도 1050). 대상 주변(700) 적 최대 2명에게 분신이 함께 날아간다.
+     맞은 적마다 마법 피해 80~240(+주문력 100%). 오공은 5초 동안 공격 속도 +40~60%.
+   - R(회전격): 즉시. 2초 동안 여의봉을 휘둘러 반경 315 적에게 0.25초마다 피해(초당 총 공격력 137.5% + 대상 최대 체력 4/6/8%),
+     처음 맞은 적은 0.6초 공중에 뜬다. 이동 속도 +20%. 도는 동안 평타·다른 스킬을 쓸 수 없다[추정].
+     8초 안에 한 번 더 쓸 수 있다(첫 사용 1초 뒤부터). 재사용 대기시간은 두 번째를 쓰거나 8초가 지나면 시작한다.
+   ============================================================ */
+
+const WUKONG_GOLD = 0xffcf4a;
+// 투명(오공 W): 시야 계산(vision_system.js)이 이 함수로 투명한 유닛을 가린다 - 적 포탑 범위 안이거나 드러내기 효과로만 보인다.
+function unitIsInvisible(u) {
+  return !!(u && u._wukong && u._wukong.stealthUntil > performance.now() && u.hp > 0);
+}
+CharacterController.prototype._wukongIsAlive = function() {
+  return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
+};
+CharacterController.prototype._wukongCastGate = function() {
+  return this._wukongIsAlive() && !isSilenced(this) && !isCrowdControlled(this);
+};
+CharacterController.prototype._wukongSpinning = function() {
+  return !!(this._wukong && this._wukong.spin && this._wukong.spin.until > performance.now());
+};
+function _wukongHittable(c, u) {
+  if (!u || u.hp <= 0 || u.isStructure || u.isWard || u.isUntargetable || u.isDead) return false;
+  return !(typeof canRealmInteract === 'function' && !canRealmInteract(c, u));
+}
+function _wukongAdd(m) {
+  if (typeof scene !== 'undefined' && scene) scene.add(m);
+  if (typeof netMirror === 'function') netMirror(m);
+  return m;
+}
+function _wukongDispose(m) {
+  if (!m) return;
+  if (m.parent) m.parent.remove(m);
+  m.traverse((o) => { if (o.geometry && !o.isSkinnedMesh) o.geometry.dispose(); if (o.material) for (const x of (Array.isArray(o.material) ? o.material : [o.material])) x.dispose(); });
+}
+function _wukongFx(pos, color = WUKONG_GOLD) {
+  if (typeof vfx !== 'undefined' && vfx && pos) vfx.spawn('hit', pos.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0)), undefined, { color });
+}
+// R 회전 표시 - 반경 315 금빛 고리(유닛을 따라간다)
+function _wukongMakeSpinRing(radiusLol) {
+  const r = lolRangeToWorld(radiusLol);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r, 48), new THREE.MeshBasicMaterial({ color: WUKONG_GOLD, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  const g = new THREE.Group(); g.add(ring);
+  return _wukongAdd(g);
+}
+
+/* ---------------- 패시브 - 바위 피부 ---------------- */
+CharacterController.prototype._wukongStackMult = function() {
+  const s = this._wukong, p = this._champData().passive;
+  const stacks = s && s.stackUntil > performance.now() ? s.stacks : 0;
+  return 1 + stacks * p.stackMultiplier;
+};
+CharacterController.prototype._wukongPassiveArmor = function() {
+  if (!this._wukong) return 0;
+  const p = this._champData().passive;
+  const lvl = Math.max(1, Math.min(18, this.champLevel || 1));
+  return (p.armorLevel1 + (p.armorLevel18 - p.armorLevel1) * (lvl - 1) / 17) * this._wukongStackMult();
+};
+// 오공·분신이 평타·스킬로 적을 맞혔을 때: 챔피언이면 패시브 중첩, 어떤 적이든 Q 재사용 대기시간 0.5초 감소.
+CharacterController.prototype._wukongOnHitEnemy = function(target, fromClone = false) {
+  const s = this._wukong; if (!s || !target) return;
+  const now = performance.now();
+  if (!fromClone && !target.isStructure) s.recent.set(target, now);
+  if (target.isChampion || typeof target.championId === 'string') {
+    const p = this._champData().passive;
+    s.stacks = Math.min(p.maxStacks, (s.stackUntil > now ? s.stacks : 0) + 1);
+    s.stackUntil = now + p.stackDurationSec * 1000;
+    this.recomputeStats();
+  }
+  const q = this._champData().Q;
+  if (this.cooldowns.Q > 0) this.cooldowns.Q = Math.max(0, this.cooldowns.Q - q.cdReducePerHitSec);
+};
+
+/* ---------------- Q - 파쇄격 ---------------- */
+CharacterController.prototype._wukongQArmed = function() {
+  return !!(this._wukong && this._wukong.qUntil > performance.now());
+};
+CharacterController.prototype._wukongRangeBonusLol = function() {
+  return this._wukongQArmed() ? skillVal(this._champData().Q.rangeBonusByLevel, this._wukong.qLvl) : 0;
+};
+CharacterController.prototype._wukongQBonus = function(lvl) {
+  const q = this._champData().Q;
+  return skillVal(q.bonusDamageByLevel, lvl) + q.bonusAdRatio * this._getBonusAD();
+};
+CharacterController.prototype._wukongCastQ = function(mouseWorldPoint, free = false) {
+  if (!this._wukongCastGate()) return;
+  if (!this._payCost('Q', free)) return;
+  const q = this._champData().Q, s = this._wukong;
+  s.qLvl = Math.max(1, this.skillLevels.Q || 1);
+  s.qUntil = performance.now() + q.buffDurationSec * 1000;
+  if (s.clone) s.clone.qArmed = true; // 분신의 다음 평타도 강화
+  if (typeof this.resetAttackTimer === 'function') this.resetAttackTimer(); // 평타 초기화
+  const clips = ['Spell1'].filter((c) => this.findAnimation && this.findAnimation(c));
+  if (clips.length) this.registerAttackOverride({ id: 'wukongQ', clips, priority: 10, oneShot: true, uses: 1, durationSec: q.buffDurationSec, beatsCrit: true });
+  _wukongFx(this.root.position);
+  debugSkillHit('Wukong Q(파쇄격) 준비', this);
+};
+CharacterController.prototype._wukongConsumeQ = function() {
+  if (!this._wukong) return;
+  this._wukong.qUntil = 0;
+  this.clearAttackOverride('wukongQ');
+};
+CharacterController.prototype._wukongQOnHit = function(target, mult = 1, src = this) {
+  const q = this._champData().Q, lvl = (this._wukong && this._wukong.qLvl) || Math.max(1, this.skillLevels.Q || 1);
+  const bonus = this._wukongQBonus(lvl) * mult;
+  if (bonus > 0) applyDamage(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this });
+  if (target.hp > 0 && !target.isStructure) applyStatus(target, { id: 'wukongQ_shred', type: 'ARMOR_SHRED', duration: q.shredSec, value: skillVal(q.armorShredByLevel, lvl) / 100, source: this });
+  _wukongFx(getWorldPosition(target));
+  return bonus;
+};
+// controller_combat.js _onBasicAttackHit()에서
+CharacterController.prototype._wukongOnBasicAttackHit = function(target, overrideId) {
+  if (!target || !this._wukong) return;
+  if (overrideId === 'wukongQ' || this._wukongQArmed()) {
+    const bonus = this._wukongQOnHit(target);
+    this._wukongConsumeQ();
+    debugSkillHit('Wukong Q(파쇄격)', target, { bonus: bonus.toFixed(1) });
+  }
+  this._wukongOnHitEnemy(target);
+};
+// 구조물을 친 강화 평타 - 추가 물리 피해만
+CharacterController.prototype._wukongOnStructureHit = function(target, applyFn) {
+  if (!this._wukongQArmed()) return;
+  const bonus = this._wukongQBonus(this._wukong.qLvl);
+  this._wukongConsumeQ();
+  if (bonus > 0 && applyFn) applyFn(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, source: this });
+};
+
+/* ---------------- 투명 ---------------- */
+CharacterController.prototype._wukongBreakStealth = function() {
+  const s = this._wukong;
+  if (s && s.stealthUntil > performance.now()) s.stealthUntil = 0;
+};
+// 평타를 시작하기 직전(controller_combat.js _beginAttackSwing): 도는 동안은 평타를 못 한다. 투명 중 평타는 투명을 깬다.
+CharacterController.prototype._wukongBeforeAttack = function() {
+  if (this._wukongSpinning()) return false;
+  this._wukongBreakStealth();
+  return true;
+};
+// 자기 팀 화면에서는 투명한 오공을 반투명하게 보여 준다(적 화면에서는 시야 계산이 숨긴다).
+CharacterController.prototype._wukongApplyTranslucent = function(on) {
+  const s = this._wukong; if (!s || !this.model || s.translucent === on) return;
+  s.translucent = on;
+  this.model.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (on) { m.userData.wkPrev = { t: m.transparent, o: m.opacity, d: m.depthWrite }; m.transparent = true; m.opacity = 0.35; m.depthWrite = false; }
+      else if (m.userData.wkPrev) { m.transparent = m.userData.wkPrev.t; m.opacity = m.userData.wkPrev.o; m.depthWrite = m.userData.wkPrev.d; delete m.userData.wkPrev; }
+      m.needsUpdate = true;
+    }
+  });
+};
+
+/* ---------------- W - 분신 전사 ---------------- */
+// 분신 몸: 오공 모델을 지금 자세로 복제(재질도 복제 - 오공이 반투명해져도 분신은 그대로)하고 자기 애니메이션 믹서를 단다.
+// 온라인: 참가자 쪽은 같은 유닛에서 이 함수를 불러 만든다(netMirror via - 참가자 화면의 분신은 움직이지 않는다).
+CharacterController.prototype._wukongCloneBody = function(pos, dir) {
+  if (!this.model || typeof cloneSkeleton !== 'function' || typeof scene === 'undefined' || !scene) return null;
+  try {
+    const clone = cloneSkeleton(this.model);
+    clone.traverse((o) => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); });
+    if (this._wukong && this._wukong.translucent) clone.traverse((o) => { if (o.isMesh && o.material) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m.userData.wkPrev) { m.transparent = m.userData.wkPrev.t; m.opacity = m.userData.wkPrev.o; m.depthWrite = m.userData.wkPrev.d; delete m.userData.wkPrev; } });
+    const wrap = new THREE.Group();
+    wrap.scale.copy((this.model.parent && this.model.parent.scale) || new THREE.Vector3(1, 1, 1));
+    wrap.add(clone);
+    const outer = new THREE.Group();
+    outer.add(wrap);
+    outer.position.set(pos.x, this.root.position.y, pos.z);
+    if (dir && dir.lengthSq() > 1e-8) outer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().setY(0).normalize());
+    else outer.quaternion.copy(this.root.quaternion);
+    scene.add(outer);
+    if (typeof netMirror === 'function') netMirror(outer, { via: [this, '_wukongCloneBody', pos, dir] });
+    outer.userData.wkModel = clone;
+    return outer;
+  } catch (err) { console.error('[Wukong] 분신 몸 오류(무시):', err); return null; }
+};
+CharacterController.prototype._wukongClonePlay = function(cl, name, loop = false) {
+  if (!cl || !cl.mixer) return;
+  const clip = this.findAnimation && this.findAnimation(name); if (!clip) return;
+  const a = cl.mixer.clipAction(clip);
+  if (cl.action && cl.action !== a) cl.action.fadeOut(0.08);
+  a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = !loop; a.fadeIn(0.08).play();
+  cl.action = a; cl.actionName = name;
+};
+CharacterController.prototype._wukongCastW = function(mouseWorldPoint, free = false) {
+  if (!this._wukongCastGate() || (typeof isRooted === 'function' && isRooted(this))) return;
+  if (this._wukongSpinning()) return; // [추정] 도는 동안은 다른 스킬을 못 쓴다
+  const w = this._champData().W;
+  const from = this.root.position.clone();
+  const dir = mouseWorldPoint ? new THREE.Vector3().subVectors(mouseWorldPoint, from).setY(0) : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
+  const want = dir.length();
+  if (want < 1e-6) dir.set(0, 0, 1).applyQuaternion(this.root.quaternion); else dir.normalize();
+  if (!this._payCost('W', free)) return;
+  const lvl = Math.max(1, this.skillLevels.W || 1);
+  const distLol = Math.max(w.minRange, Math.min(w.range, worldDistanceToLol(want)));
+  let to = from.clone().addScaledVector(dir, lolRangeToWorld(distLol));
+  if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) to = howlingAbyssMap.clampPosition(to);
+  if (typeof constrainUnitPosition === 'function') constrainUnitPosition(this, to);
+  to.y = from.y;
+  const s = this._wukong, now = performance.now();
+  // 분신(남은 분신은 사라진다)
+  this._wukongRemoveClone();
+  const body = this._wukongCloneBody(from, dir);
+  const cl = { pos: from.clone(), dir: dir.clone(), until: now + w.cloneSec * 1000, lvl, mult: skillVal(w.cloneDamageByLevel, lvl) / 100, body, mixer: null, action: null,
+    nextAttackAt: now + 250, pendingHit: null, qArmed: false, spin: null, ring: null };
+  if (body && body.userData.wkModel) { cl.mixer = new THREE.AnimationMixer(body.userData.wkModel); this._wukongClonePlay(cl, 'Idle1', true); }
+  s.clone = cl;
+  // 투명 + 돌진
+  s.stealthUntil = now + w.stealthSec * 1000;
+  this._clearActionTimers();
+  this.targetPos = null; this.isChasing = false;
+  this.currentActionKey = 'wukongW'; this.currentPhase = 'ACTIVE'; this.phaseCancelable = false;
+  this.setState(STATE.W_CAST);
+  this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.05, clampWhenFinished: false });
+  const duration = Math.max(0.05, worldDistanceToLol(getHorizontalDistance(from, to)) / w.dashSpeed);
+  this._dashState = { from, to, duration, elapsed: 0, faceDir: dir.clone(),
+    onArrive: () => { if (this.currentActionKey === 'wukongW') { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); } } };
+  _wukongFx(from, 0xfff2c0);
+  debugSkillHit('Wukong W(분신 전사)', this, { dist: distLol.toFixed(0) });
+};
+CharacterController.prototype._wukongRemoveClone = function() {
+  const s = this._wukong; if (!s || !s.clone) return;
+  const cl = s.clone; s.clone = null;
+  if (cl.mixer) cl.mixer.stopAllAction();
+  if (cl.body) { _wukongFx(cl.body.position, 0xfff2c0); if (cl.body.parent) cl.body.parent.remove(cl.body); cl.body.traverse((x) => { if (x.isMesh && x.material) for (const m of (Array.isArray(x.material) ? x.material : [x.material])) m.dispose(); }); }
+  _wukongDispose(cl.ring);
+};
+// 분신 평타 대상: 오공이 최근(cloneRecentSec) 피해를 준 적 중 사거리 안에서 가장 가까운 것
+CharacterController.prototype._wukongClonePickTarget = function(cl) {
+  const s = this._wukong, w = this._champData().W, now = performance.now();
+  const rangeLol = (this._champData().stats.range || 175) + (cl.qArmed ? skillVal(this._champData().Q.rangeBonusByLevel, s.qLvl || Math.max(1, this.skillLevels.Q || 1)) : 0);
+  let best = null, bestD = Infinity;
+  for (const [u, at] of s.recent) {
+    if (now - at > w.cloneRecentSec * 1000 || !_wukongHittable(this, u)) continue;
+    const up = getWorldPosition(u); if (!up) continue;
+    const d = getHorizontalDistance(cl.pos, up);
+    if (d <= lolRangeToWorld(rangeLol) + getCollisionRadius(this) + getCollisionRadius(u) && d < bestD) { best = u; bestD = d; }
+  }
+  return best;
+};
+CharacterController.prototype._wukongTickClone = function(dt) {
+  const s = this._wukong, cl = s.clone, now = performance.now();
+  if (now >= cl.until || !this._wukongIsAlive()) { this._wukongRemoveClone(); return; }
+  if (cl.mixer) cl.mixer.update(dt);
+  if (cl.spin) { this._wukongTickSpin(cl.spin, cl.pos, cl.mult, true); if (cl.ring) cl.ring.position.set(cl.pos.x, 0.06, cl.pos.z); if (now >= cl.spin.until) { cl.spin = null; _wukongDispose(cl.ring); cl.ring = null; this._wukongClonePlay(cl, 'Idle1', true); } return; }
+  // 평타 - 맞는 순간(선딜 뒤) 피해
+  if (cl.pendingHit && now >= cl.pendingHit.at) {
+    const { target, q } = cl.pendingHit; cl.pendingHit = null;
+    if (_wukongHittable(this, target)) {
+      const raw = (this.stats.attackDamage || 0) * cl.mult;
+      applyDamage(target, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, isBasicAttack: false, isAbility: true, source: this });
+      if (q && target.hp > 0) this._wukongQOnHit(target, cl.mult);
+      this._wukongOnHitEnemy(target, true);
+    }
+  }
+  if (now < cl.nextAttackAt || cl.pendingHit) return;
+  const target = this._wukongClonePickTarget(cl);
+  if (!target) { if (cl.actionName !== 'Idle1' && (!cl.action || !cl.action.isRunning())) this._wukongClonePlay(cl, 'Idle1', true); return; }
+  let interval = typeof getAttackInterval === 'function' ? getAttackInterval(this.stats) : NaN;
+  if (!(interval > 0)) interval = 1 / Math.max(0.2, (this.stats.baseAttackSpeed || 0.69) * (1 + (this.stats.bonusAttackSpeedPercent || 0) / 100));
+  const tp = getWorldPosition(target), d = new THREE.Vector3(tp.x - cl.pos.x, 0, tp.z - cl.pos.z);
+  if (d.lengthSq() > 1e-8 && cl.body) cl.body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize());
+  const q = cl.qArmed; cl.qArmed = false;
+  this._wukongClonePlay(cl, q ? 'Spell1' : (Math.random() < 0.5 ? 'Attack1' : 'Attack2'), false);
+  cl.pendingHit = { target, q, at: now + interval * (this.stats.windupPercent || 0.2083) * 1000 };
+  cl.nextAttackAt = now + interval * 1000;
+};
+
+/* ---------------- E - 근두운 급습 ---------------- */
+CharacterController.prototype._wukongEDamage = function(u, lvl) {
+  const e = this._champData().E;
+  const raw = skillVal(e.damageByLevel, lvl) + e.apRatio * (this.stats.abilityPower || 0);
+  const dealt = applyDamage(u, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this }) || 0;
+  _wukongFx(getWorldPosition(u));
+  this._wukongOnHitEnemy(u);
+  return dealt;
+};
+// E 분신(대상 주변 적에게 날아가는 반투명 오공) - 모양만(분신 몸과 같은 복제, 애니메이션 없음)
+CharacterController.prototype._wukongEGhost = function(from) {
+  const g = this._wukongCloneBody(from, null);
+  if (!g) return null;
+  g.traverse((o) => { if (o.isMesh && o.material) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) { m.transparent = true; m.opacity = 0.5; m.depthWrite = false; } });
+  return g;
+};
+CharacterController.prototype._wukongCastE = function(mouseWorldPoint, free = false) {
+  if (!this._wukongCastGate() || (typeof isRooted === 'function' && isRooted(this))) return;
+  if (this._wukongSpinning()) return; // [추정]
+  const e = this._champData().E;
+  const target = this.currentTarget;
+  if (!target || !_wukongHittable(this, target) || (target.team || ENEMY_TEAM) === (this.team || PLAYER_TEAM)) return;
+  if (!isInRange(this, target, e.range)) return;
+  if (!this._payCost('E', free)) return;
+  const lvl = Math.max(1, this.skillLevels.E || 1);
+  this._wukongBreakStealth();
+  const from = this.root.position.clone();
+  const tp = getWorldPosition(target);
+  // 대상 주변(700) 적 최대 2명 - 챔피언 먼저, 가까운 순[추정]
+  const extra = getAllEnemyUnits().filter((u) => u !== target && _wukongHittable(this, u) && getHorizontalDistance(getWorldPosition(u), tp) <= lolRangeToWorld(e.extraTargetRange))
+    .sort((a, b) => ((b.isChampion ? 1 : 0) - (a.isChampion ? 1 : 0)) || (getHorizontalDistance(getWorldPosition(a), tp) - getHorizontalDistance(getWorldPosition(b), tp)))
+    .slice(0, e.extraTargets);
+  const speed = lolRangeToWorld(e.dashSpeed);
+  for (const u of extra) {
+    this._wukong.ghosts.push({ target: u, pos: from.clone(), speed, lvl, body: this._wukongEGhost(from), until: performance.now() + 3000 });
+  }
+  const dir = new THREE.Vector3().subVectors(tp, from).setY(0);
+  if (dir.lengthSq() > 1e-8) { dir.normalize(); this.faceDirectionInstant(dir); }
+  this._clearActionTimers();
+  this.targetPos = null; this.isChasing = false;
+  this.currentActionKey = 'wukongE'; this.currentPhase = 'ACTIVE'; this.phaseCancelable = false;
+  this.setState(STATE.E_CAST);
+  this.playFirstAvailable(['Spell3'], { loop: THREE.LoopOnce, fade: 0.05, clampWhenFinished: true });
+  const stopDist = lolRangeToWorld(e.endOffset);
+  this._dashState = {
+    from, to: tp.clone().setY(from.y), duration: 3, elapsed: 0, faceDir: dir.clone(),
+    follow: { target, speed, stopDist, lastTargetPos: tp.clone() },
+    onArrive: () => {
+      if (_wukongHittable(this, target) && getHorizontalDistance(this.root.position, getWorldPosition(target)) <= stopDist + lolRangeToWorld(100) + getCollisionRadius(target)) {
+        this._wukongEDamage(target, lvl);
+        debugSkillHit('Wukong E(근두운 급습)', target, { extra: extra.length });
+      }
+      applyStatus(this, { id: 'wukongE_as', type: 'AS_BUFF', duration: e.attackSpeedSec, value: skillVal(e.attackSpeedByLevel, lvl) / 100 });
+      if (this.currentActionKey === 'wukongE') { this.currentActionKey = null; this.currentPhase = null; this.currentTarget = target.hp > 0 ? target : null; this._resumeAfterAction(); }
+    },
+  };
+};
+CharacterController.prototype._wukongTickGhosts = function(dt) {
+  const s = this._wukong, now = performance.now();
+  for (let i = s.ghosts.length - 1; i >= 0; i--) {
+    const g = s.ghosts[i], t = g.target;
+    const alive = t && t.hp > 0 && !t.isDead;
+    const tp = alive ? getWorldPosition(t) : null;
+    let done = !alive || now >= g.until;
+    if (!done) {
+      const d = new THREE.Vector3(tp.x - g.pos.x, 0, tp.z - g.pos.z), dist = d.length(), step = g.speed * dt;
+      if (dist <= step + lolRangeToWorld(75)) { done = true; if (_wukongHittable(this, t)) this._wukongEDamage(t, g.lvl); }
+      else { d.normalize(); g.pos.addScaledVector(d, step); if (g.body) { g.body.position.set(g.pos.x, g.body.position.y, g.pos.z); g.body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); } }
+    }
+    if (done) { if (g.body) { if (g.body.parent) g.body.parent.remove(g.body); g.body.traverse((x) => { if (x.isMesh && x.material) for (const m of (Array.isArray(x.material) ? x.material : [x.material])) m.dispose(); }); } s.ghosts.splice(i, 1); }
+  }
+};
+
+/* ---------------- R - 회전격 ---------------- */
+// 회전 한 번(오공 또는 분신): 0.25초마다 반경 315 적에게 피해, 처음 맞은 적은 공중에 뜬다.
+CharacterController.prototype._wukongTickSpin = function(sp, center, mult, fromClone) {
+  const r = this._champData().R, now = performance.now();
+  while (sp.nextTick <= now && sp.ticksDone < sp.ticks) {
+    sp.ticksDone++; sp.nextTick += r.tickSec * 1000;
+    let any = false;
+    for (const { unit } of findEnemiesInRadius(center, r.radius)) {
+      if (!_wukongHittable(this, unit)) continue;
+      const raw = (r.adRatioPerSec * (this.stats.attackDamage || 0) + skillVal(r.maxHpPercentPerSecByLevel, sp.lvl) / 100 * (unit.maxHp || 0)) * r.tickSec * mult;
+      applyDamage(unit, { isUltimate: true, rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, source: this });
+      if (!sp.knocked.has(unit) && unit.hp > 0) { sp.knocked.add(unit); applyStatus(unit, { id: 'wukongR_knockup', type: 'KNOCKUP', duration: r.knockupSec, value: 1, source: this }); _wukongFx(getWorldPosition(unit)); }
+      if (unit.isChampion && !sp.stacked) { sp.stacked = true; this._wukongOnHitEnemy(unit, fromClone); } // [추정] 한 번 시전에 패시브 1중첩
+      else if (!fromClone) this._wukong.recent.set(unit, now);
+      any = true;
+    }
+    // [추정] Q 재사용 대기시간 감소는 맞힌 피해 틱마다 한 번
+    if (any && !sp.stacked && this.cooldowns.Q > 0) this.cooldowns.Q = Math.max(0, this.cooldowns.Q - this._champData().Q.cdReducePerHitSec);
+  }
+};
+CharacterController.prototype._wukongStartSpin = function(lvl) {
+  const r = this._champData().R, s = this._wukong, now = performance.now();
+  s.spin = { until: now + r.spinSec * 1000, nextTick: now + r.tickSec * 1000, ticks: Math.round(r.spinSec / r.tickSec), ticksDone: 0, knocked: new Set(), lvl, stacked: false };
+  applyStatus(this, { id: 'wukongR_ms', type: 'MS_BUFF', duration: r.spinSec, value: r.moveSpeedPercent / 100 });
+  this.setSubState('R', r.spinSec);
+  if (!s.ring) s.ring = _wukongMakeSpinRing(r.radius);
+  // 동작: 여의봉 회전(Spell4)을 반복 - 서 있든 걷든(ability DB의 R substateLocomotion)
+  if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell4'], { loop: THREE.LoopRepeat, fade: 0.06 });
+  // 분신도 따라 돈다
+  const cl = s.clone;
+  if (cl) {
+    cl.spin = { until: now + r.spinSec * 1000, nextTick: now + r.tickSec * 1000, ticks: Math.round(r.spinSec / r.tickSec), ticksDone: 0, knocked: new Set(), lvl, stacked: false };
+    cl.pendingHit = null;
+    if (!cl.ring) cl.ring = _wukongMakeSpinRing(r.radius);
+    this._wukongClonePlay(cl, 'Spell4', true);
+  }
+};
+CharacterController.prototype._wukongCastR = function(mouseWorldPoint, free = false) {
+  if (!this._wukongCastGate()) return;
+  const r = this._champData().R, s = this._wukong, now = performance.now();
+  if (s.rRecastUntil > now) {
+    // 두 번째 사용(비용 없음[추정]) - 첫 사용 1초 뒤부터
+    if (now < s.rLockUntil) { if (typeof showSkillToast === 'function') showSkillToast(`R - ${((s.rLockUntil - now) / 1000).toFixed(1)}초 뒤 다시 사용 가능`); return; }
+    s.rRecastUntil = 0;
+    this.cooldowns.R = abilityHasteCooldown(this, s.rCdSec, 'R');
+    this._wukongBreakStealth();
+    this._wukongStartSpin(s.rLvl);
+    debugSkillHit('Wukong R(회전격 - 두 번째)', this);
+    return;
+  }
+  if (!this._payCost('R', free)) return;
+  s.rLvl = Math.max(1, this.skillLevels.R || 1);
+  s.rCdSec = skillVal(r.cooldown, s.rLvl);
+  this.cooldowns.R = 0; // 재사용 대기시간은 두 번째를 쓰거나 8초가 지나면
+  s.rRecastUntil = now + r.recastWindowSec * 1000;
+  s.rLockUntil = now + r.recastLockSec * 1000;
+  this._wukongBreakStealth();
+  this._wukongStartSpin(s.rLvl);
+  debugSkillHit('Wukong R(회전격)', this);
+};
+
+/* ---------------- 매 프레임 / 정리 ---------------- */
+CharacterController.prototype._wukongUpdate = function(dt) {
+  if (this.championId !== 'wukong' || !this._wukong) return;
+  const s = this._wukong, now = performance.now(), p = this._champData().passive;
+  // 패시브 중첩 만료 → 방어력 다시 계산
+  if (s.stacks && s.stackUntil <= now) { s.stacks = 0; this.recomputeStats(); }
+  // 패시브 회복(5초마다 최대 체력 0.35% × 중첩 배율)
+  if (this._wukongIsAlive() && this.hp < this.maxHp) {
+    const heal = this.maxHp * p.hpPercentPer5 * this._wukongStackMult() * dt / 5 * (typeof getHealReceivedMultiplier === 'function' ? getHealReceivedMultiplier(this) : 1);
+    this.hp = Math.min(this.maxHp, this.hp + heal);
+  }
+  if (s.qUntil && s.qUntil <= now) this._wukongConsumeQ();
+  // 투명: 평타 동작이 시작되면 깨진다(_wukongBeforeAttack). 자기 팀 화면에서는 반투명
+  const viewTeam = typeof visionSystem !== 'undefined' && visionSystem && visionSystem.viewTeam ? visionSystem.viewTeam : PLAYER_TEAM;
+  this._wukongApplyTranslucent(unitIsInvisible(this) && (this.team || PLAYER_TEAM) === viewTeam);
+  // R
+  if (s.spin) {
+    this._wukongTickSpin(s.spin, this.root.position, 1, false);
+    if (s.ring) s.ring.position.set(this.root.position.x, 0.06, this.root.position.z);
+    if (now >= s.spin.until) {
+      s.spin = null; _wukongDispose(s.ring); s.ring = null;
+      this.clearSubState('R');
+      if (!this.currentActionKey && !this._dashState) this._resumeAfterAction();
+    }
+  }
+  if (s.rRecastUntil && now >= s.rRecastUntil) { s.rRecastUntil = 0; this.cooldowns.R = abilityHasteCooldown(this, s.rCdSec, 'R'); }
+  if (s.clone) this._wukongTickClone(dt);
+  if (s.ghosts.length) this._wukongTickGhosts(dt);
+  if (s.recent.size > 20) for (const [u, at] of s.recent) if (now - at > 10000) s.recent.delete(u);
+};
+CharacterController.prototype._wukongReset = function() {
+  const s = this._wukong;
+  if (s) {
+    this._wukongRemoveClone();
+    for (const g of s.ghosts) if (g.body && g.body.parent) g.body.parent.remove(g.body);
+    _wukongDispose(s.ring);
+    this._wukongApplyTranslucent(false);
+    if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('wukongQ');
+  }
+  this._wukong = { stacks: 0, stackUntil: 0, qUntil: 0, qLvl: 1, stealthUntil: 0, translucent: false, clone: null, ghosts: [], recent: new Map(),
+    spin: null, ring: null, rRecastUntil: 0, rLockUntil: 0, rCdSec: 0, rLvl: 1 };
+};
+// 죽으면: 투명·회전·분신·E 분신을 거둔다. 남은 R 두 번째 사용 창도 닫고 재사용 대기시간을 시작한다.
+CharacterController.prototype._wukongOnDeath = function() {
+  const s = this._wukong; if (!s) return;
+  s.stealthUntil = 0; this._wukongApplyTranslucent(false);
+  if (s.spin) { s.spin = null; this.clearSubState('R'); }
+  _wukongDispose(s.ring); s.ring = null;
+  this._wukongRemoveClone();
+  for (const g of s.ghosts) if (g.body && g.body.parent) g.body.parent.remove(g.body);
+  s.ghosts = [];
+  if (s.rRecastUntil) { s.rRecastUntil = 0; this.cooldowns.R = abilityHasteCooldown(this, s.rCdSec, 'R'); }
+  this._wukongConsumeQ();
+};
+
 /* ===== src/champions/vex_lol_vfx.js ===== */
 /* vex_lol_vfx.js — 154차: 벡스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(오른 이펙트 파일과 같은 구조)
  * 데이터: assets/lolvfx/data/vex_skin0.json (tools/vex_vfx_authored.py)
@@ -44111,6 +44673,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   ornn: ['E', 'R'], // 126차: E 충격파 공중에 뜸, R 박치기한 정령 공중에 뜸
   olaf: ['Q'], // 185차: Q 둔화
   lissandra: ['W', 'R'], // 181차: W 속박, R 기절
+  wukong: ['R'], // 186차: R 공중에 뜸
   blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
 function abilityHasteCooldown(ctrl, baseCd, slot) {
@@ -49508,6 +50071,17 @@ const CHAMPION_ICON_META = {
    "R": "라그나로크"
   },
   "iconVariants": []
+ },
+ "wukong": {
+  "passiveName": "바위 피부",
+  "passiveDesc": "오공이 챔피언 및 몬스터와 싸우는 동안 방어력이 점점 높아지며 최대 체력 재생 효과를 얻습니다.",
+  "spellNames": {
+   "Q": "파쇄격",
+   "W": "분신 전사",
+   "E": "근두운 급습",
+   "R": "회전격"
+  },
+  "iconVariants": []
  }
 };
 
@@ -50622,6 +51196,10 @@ function getSkillRecastState(c, key) {
     case 'lissandra': { // 181차: E 갈퀴가 날아가는 동안(재사용 순간이동 창)
       const m = key === 'E' && c._liss && c._liss.claw;
       return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
+    }
+    case 'wukong': { // 186차: R 두 번째 사용 창(8초)
+      const r = key === 'R' && c._wukong && c._wukong.rRecastUntil > performance.now() ? c._wukong : null;
+      return r ? win(r.rRecastUntil, (c._champData().R.recastWindowSec) || 8) : null;
     }
     case 'vex':
       return key === 'R' && c._vex && c._vex.recastTarget ? win(c._vex.recastReadyUntil, 4) : null;
@@ -52456,6 +53034,7 @@ const CHAMPION_MODEL_LIBRARY = [
   ['blitzcrank', '블리츠크랭크'], // 175차
   ['lissandra', '리산드라'],
   ['olaf', '올라프'], // 185차 // 181차
+  ['wukong', '오공'], // 186차
 ];
 const CHAMPION_MODEL_DIR = 'assets/champions/';
 function loadChampionFromLibrary(id) {
@@ -55155,7 +55734,7 @@ function _netHiddenFromGuest(u) { return _netHiddenFrom(u, 'RED'); }
 // 100차: 챔피언 내부 상태(재시전 창·충전·중첩·표식·아이템 재사용 대기 등) - 참가자 화면의 조준·스킬 칸·표식이 방장과 같게.
 // 110차: subStates(스킬 하위 상태 - 끝나는 시각)도 보낸다. 참가자 예측이 대기·걷기 동작을 고를 때 쓰는데(_idleClips·_moveClips), 예전엔 오지 않아
 // 아트록스 R 변신 중에도 참가자 화면의 내 챔피언이 평소 대기·달리기 동작을 했다(요네 Q·가렌 Q 등 하위 상태 이동 동작도 같다).
-const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|olaf|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
+const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|olaf|wukong|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
 function _netChampState(st, c) {
   const out = {}; let any = false;
   if (!st.csSent) st.csSent = new Map();
