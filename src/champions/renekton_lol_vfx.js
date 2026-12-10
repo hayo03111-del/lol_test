@@ -1,4 +1,4 @@
-/* renekton_lol_vfx.js — 188차: 레넥톤 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(올라프·리산드라와 같은 구조)
+/* renekton_lol_vfx.js — 190차: 레넥톤 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(올라프·리산드라와 같은 구조)
  * 데이터: assets/lolvfx/data/renekton_skin0.json (tools/renekton_vfx_authored.py)
  *   - 원작 정의 1개(W 칼 달구기 - 몸 텍스처를 칼만 주황인 원작 텍스처로 바꾼다)는 그대로, 나머지 17개는 원작 이름표·텍스처로 공식 영상을 보고 손으로 썼다.
  *   - W 칼 달구기는 몸 재질을 바꾸므로 'model'(레넥톤 모델을 넘김)로 낸다.

@@ -1,4 +1,4 @@
-// 188차: 레넥톤 이펙트 녹화(olaf_vfx_video.js와 같은 방식) - 공식 스킬 영상(ability_0058_*.webm)과 같은 크기(1056×720).
+// 190차: 레넥톤 이펙트 녹화(olaf_vfx_video.js와 같은 방식) - 공식 스킬 영상(ability_0058_*.webm)과 같은 크기(1056×720).
 // 레넥톤은 화면 가운데 위, 대상은 아래(이 카메라에서 +z 쪽)에 둔다.
 // 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/renekton_vfx_video.js <폴더> [Q,QR,W,WR,E,R,BA]
 //   Q: 대상 250에서 회전 베기(QR·WR은 분노 100으로 강화). W: 켠 뒤 대상을 때린다. E: 대상 300으로 돌진. R: 켠 뒤 대상을 때린다.

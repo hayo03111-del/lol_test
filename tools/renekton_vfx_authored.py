@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""188차: 레넥톤 이펙트 데이터 만들기 - 원작 정의 1개 + 원작 이름표·텍스처로 손으로 쓴 정의.
+"""190차: 레넥톤 이펙트 데이터 만들기 - 원작 정의 1개 + 원작 이름표·텍스처로 손으로 쓴 정의.
 
 레넥톤 skin0.bin에 공개된 원작 정의(VfxSystemDefinitionData)는 W 칼 달구기(Renekton_Base_W_Weapon_Hot_01) 하나뿐이다
 (나머지는 여러 스킨 공용 bin(Renekton_Multi_Skins)에 있는데 CommunityDragon에 없다 - 올라프·블리츠크랭크와 같다. 10.1~14.1 패치도 같다).
   - W 칼 달구기는 그대로 쓴다: 'lines'(초록·무지개 가시 줄) + 'White_Weapon'(몸 재질 덮어쓰기 - 칼만 주황으로 칠한 같은 배치의
-    몸 텍스처 renekton_base_w_override로 바꾼다. 엔진의 텍스처 바꾸기는 188차에 넣었다).
+    몸 텍스처 renekton_base_w_override로 바꾼다. 엔진의 텍스처 바꾸기는 190차에 넣었다).
   - 나머지(평타 휘두르기·적중, Q 시전·바닥·적중, W 분노 휘두르기, E 시전·분노·적중, R 시전·지속·무기·끝)는 원작 이름표
     (skin0.bin mResourceResolver - Renekton_Q_cas → Renekton_Base_Q_cas 등)와 원작 텍스처(characters/renekton/skins/base/particles)를 쓰고,
     크기·색·시간·움직임은 공식 스킬 영상(ability_0058_P1·Q1·W1·E1·R1)을 보고 손으로 쓴다(정의마다 handAuthored 표시).
