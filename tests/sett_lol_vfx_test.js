@@ -55,7 +55,7 @@ assert(!Object.values(ae).flat().some((e) => String(e[0]).startsWith('{')), '해
 assert(ae.Spell2_BASE.some((e) => e[0] === 'Sett_Base_W_Min_Swipe') && ae.Spell2_Strong.some((e) => e[0] === 'Sett_Base_W_Max_Swipe') && ae.Spell2_Strong.some((e) => e[0] === 'Sett_Base_W_Max_Warning_Avatar'), 'W 손 빛·강한 판 금빛 몸은 동작 클립 이벤트가 낸다');
 assert(/ev\.sett_spell2 = ev\.spell2_base/.test(rt) && /\/_Avatar\$\/\.test\(name\) \? 'model'/.test(rt), '이 게임의 기본 W 클립(Sett_spell2.anm)에 원작 이벤트를 잇고, *_Avatar는 몸에 덧칠');
 assert(!/'Sett_Base_W_M(ax|in)_Swipe'/.test(stSrc) && !/W_Max_Buf/.test(stSrc), 'sett.js는 W 손 빛·금빛 몸을 직접 내지 않는다(이중 재생 방지)');
-assert(/settStrongClips = [\s\S]{0,120}\['Spell2_Strong'/.test(cast) && /dataOverride: settStrongClips \? \{ \.\.\.data, clips: settStrongClips \}/.test(cast), '강한 판은 Spell2_Strong 동작');
+assert(/settStrongClips = [\s\S]{0,120}\['Spell2_Strong'/.test(stSrc) && /dataOverride: settStrongClips \? \{ \.\.\.data, clips: settStrongClips \}/.test(stSrc), '강한 판은 Spell2_Strong 동작');
 assert(/_settWhile\(c, 'wGlow', 'Sett_Base_W_Max_Buf_Avatar', 'model', \{\}, \(\) => c\.hp > 0 && settGritStrong\(c\), true\)/.test(rt) && /'Sett_Base_W_Max_Buf', 'unit'/.test(rt), '투지 80% 이상인 동안 몸 금빛(쓰면 바로 끔), 도달 순간 번쩍임');
 assert(!ems('Sett_Base_W_Shared_Warning_Player').includes('ground_stack_base6'), 'W 표시의 네모 연기 낱장을 뺐다');
 // 칼바람 나락 전용 값
@@ -66,7 +66,7 @@ const onAram = new Function('isAramRulesActive', fnSrc + '; return settWStats;')
 assert(onAram.gritMaxHpPercent === 35 && onAram.gritSpendPercent === 20 && offAram.gritMaxHpPercent === 50 && offAram.gritSpendPercent === 25, 'settWStats: 칼바람에서만 덮어쓴다');
 assert((stSrc.match(/settWStats\(/g) || []).length >= 5 && /settWStats\(cd\.W\)\.gritMaxHpPercent/.test(read('src/core/controller_post_class_helpers.js')), '투지 계산·피해·투지 바가 모두 같은 값을 쓴다');
 assert(/_stLolStop\(this, k, k === 'rAvatar'\)/.test(read('src/champions/sett.js')), 'R 금빛 몸은 착지하면 바로 꺼진다');
-assert(/'Sett_Base_E_cas', 'fixed', \{ position: ePos, dir: eSide \}\)[\s\S]{0,200}'Sett_Base_E_cas', 'fixed', \{ position: ePos\.clone\(\), dir: eSide\.clone\(\)\.negate\(\) \}/.test(cast), 'E는 양옆(오른쪽·왼쪽)으로 낸다');
+assert(/'Sett_Base_E_cas', 'fixed', \{ position: ePos, dir: eSide \}\)[\s\S]{0,200}'Sett_Base_E_cas', 'fixed', \{ position: ePos\.clone\(\), dir: eSide\.clone\(\)\.negate\(\) \}/.test(stSrc), 'E는 양옆(오른쪽·왼쪽)으로 낸다');
 assert(!/Sett_Base_W_\$\{mx\}_AoE_Mis/.test(cast), 'W 주먹 기운(_Mis)은 W_*_AoE가 자식으로 내므로 따로 내지 않는다');
 assert(/this\._settOnBasicAttackHit\(target, attackHand, null, !!isCritical\)/.test(read('src/core/controller_combat.js')), '평타 적중(치명타 구분)');
 assert(/settLolVfxUpdate\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/controller_lifecycle.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
@@ -78,7 +78,7 @@ console.log(`\n${pass} passed`);
 // 180차: Q·패시브·R 원작 대조(sett.bin)
 {
   const st = read('src/champions/sett.js'), cdS = read('src/champions/champion_data.js'), g = read('src/core/00_global_constants.js');
-  assert(/enhancedWindow: 4, monsterCapPerHit: 400/.test(cdS) && /\(hooks\.empowerQUsesDataWindow \|\| this\.championId === 'sett'\) && this\._champData\(\)\.Q\.enhancedWindow/.test(read('src/core/controller_casting.js')), 'Q 강화 평타 4초(예전 임시 6초), 몬스터 타격당 최대 400');
+  assert(/enhancedWindow: 4, monsterCapPerHit: 400/.test(cdS) && /const qWindow = \(hooks\.empowerQUsesDataWindow && this\._champData\(\)\.Q\.enhancedWindow\) \|\| 6\.0/.test(read('src/core/controller_casting.js')) && /CHAMPION_SKILL_HOOKS\.sett = \{[\s\S]{0,200}empowerQUsesDataWindow: true/.test(st), 'Q 강화 평타 4초(예전 임시 6초), 몬스터 타격당 최대 400');
   assert(/qExpiresAt = performance\.now\(\) \+ \(q\.enhancedWindow \|\| 4\) \* 1000/.test(st) && /this\._settQExpire\(\); \/\/ 180차/.test(read('src/core/character_controller.js')) && /if \(this\._settQExpire\(\)\) return;/.test(st), '4초가 지나면 남은 강화 횟수(추가 피해)도 사라진다');
   assert(/if \(target\.isMonster && q\.monsterCapPerHit\) dmg = Math\.min\(dmg, q\.monsterCapPerHit\)/.test(st), 'Q 몬스터 상한 적용');
   assert(/aramRegenMissingHpStep: 10/.test(cdS) && /isAramRulesActive\(\) && cd\.passive\.aramRegenMissingHpStep\) \|\| 5/.test(st), '패시브 체력 재생: 칼바람은 잃은 체력 10%당');

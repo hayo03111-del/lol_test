@@ -4542,3 +4542,34 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - `tests/wukong_test.js`를 65개 assert로 늘렸다. 전체 단위 테스트 81개 파일이 통과했다.
   - `tools/e2e_glb/wukong_check.js`에 R 다시 누르기, 봇 속이기, 포탑 장면을 더했다. 테스트 서버의 `/status`·`/favicon.ico` 404 말고는 콘솔 오류가 없었다.
 - **추정·확인 못 한 것**: `docs/KNOWN_LIMITATIONS.md` 192차.
+
+## 193차: 코드 정리 3단계 - 세트·다리우스·모데카이저·마스터 이 스킬 코드를 각 챔피언 파일로
+
+공용 시전 파일(`src/core/controller_casting.js`)에 남아 있던 챔피언 이름 비교 35줄을 모두 없앴다. 이제 이 파일의 코드에는 챔피언 이름 비교가 하나도 없다(주석 제외). 게임 동작은 바꾸지 않았다.
+
+- **통째로 옮긴 것**(시전 길 표 `CHAMPION_SLOT_CASTS`):
+  - 세트 W(강펀치) → `sett.js` `_settCastW`
+  - 세트 E(안면 강타) → `sett.js` `_settCastE`
+  - 다리우스 W(마비의 일격) → `darius.js` `_dariusCastW`
+  - 마스터 이 W(명상) → `masteryi.js` `_masteryiCastW`
+- **공용 흐름 안의 부분만 옮긴 것**(연결 지점 표 `CHAMPION_SKILL_HOOKS`, 각 챔피언 파일 끝):
+  - 세트 Q: 시전(`empowerQCast`), 강화 평타 4초(`empowerQUsesDataWindow`), 평타 후딜을 끊고 바로 강화 주먹(`empowerQArmed`).
+  - 다리우스:
+    - Q(연속 동작): 예고 고리(`qChainWindup`), 휘두르기(`qChainSwing`), 판정(`qChainImpact`).
+    - R 뒤 Q·E 잠금(`qeLocked`), E 부채꼴 끌어오기(`eOnFire`).
+    - R: 도약(`rCastStart`), 처치 후 무료 재시전 비용(`rRecastCost`), 판정(`rOnHit`).
+  - 모데카이저:
+    - Q: 예고(`qCastStart`), 직사각형 판정(`qOnFire`).
+    - E: 손아귀(`eOnFire`).
+    - R: 죽음의 세계 안 재사용 막기(`rBlocked`), 챔피언에게만 발동(`rOnHit`).
+  - 원작 형식 이펙트를 쓸 때 공용 이펙트를 생략하는 것은 `ownVfx(c, slot)` 하나로 합쳤다. 가렌의 `rOwnVfx`도 이것으로 바꿨다. 가렌 E 회전이 끝날 때 유령화를 끄는 줄도 `eChannelEnd`로 garen.js에 옮겼다.
+- **쓰이지 않던 코드 지움**:
+  - 공용 W 재시전 길 안의 모데카이저 분기: 모데카이저 W는 원래 `_mordeCastW`로 따로 갔다.
+  - 공용 W 끝의 마스터 이 줄: 그 앞에서 항상 끝났다.
+  - 공용 E "대상 방향" 길 안의 세트 분기: 이 길을 쓰는 챔피언은 세트뿐인데 세트 E는 이제 따로 간다.
+- **확인**:
+  - 옮기기 전과 후의 코드에 같은 장면을 넣고 결과 108줄을 비교했다. 장면은 네 챔피언의 각 스킬을 대기·평타 중·침묵·기절·사거리 밖 등의 상황에서, 원작 이펙트가 있을 때와 없을 때로 나눠 썼다. 체력·마나·재사용 대기시간·상태·이펙트 호출·적 위치가 줄마다 똑같았다. 일부러 틀리게 고친 코드 4가지는 모두 차이로 잡혔다.
+  - 실제 GLB로 브라우저에서 세트 Q+평타·W·E·R, 다리우스 W+평타·Q·E·R→Q, 모데카이저 Q·E·W·R→R, 마스터 이 W·W→평타 14가지를 써 봤다. 전후 빌드의 적중 수·피해 합계·상태 효과가 모두 같았고 오류는 없었다.
+  - `keys_check`, `qa_combat94`, `combo_check`(다리우스·가렌)도 통과했다.
+  - 새 테스트 `tests/four_champ_skill_hooks_test.js`(27개 assert)를 더했다. 공용 시전 파일에 챔피언 이름 비교가 다시 생기면 실패한다.
+- **문서**: `docs/ADDING_A_CHAMPION.md` 4-4-1절.

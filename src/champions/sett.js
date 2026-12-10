@@ -718,3 +718,174 @@ CharacterController.prototype._settRHands = function() {
   }
   return this._settHands;
 };
+
+// ---------------- 193차: 공용 시전 파일(controller_casting.js)에서 옮겨 온 코드 ----------------
+// W(강펀치): 즉시 보호막(_settWApplyShield), 0.75초 뒤 사다리꼴 판정(_settWOnCast). 예전엔 공용 _castW 안의 세트 분기였다.
+CharacterController.prototype._settCastW = function(mouseWorldPoint, free = false) {
+    if (isSilenced(this)) return;
+    if (!this._payCost('W', free)) return;
+    const db = this._championAbilityDbEntry();
+    const data = this.actionData.w;
+    // 업데이트(세트 W 문서 4/5/8절 "Shield는 0.000초 즉시, Damage/Impact는
+    // 0.750초의 별도 이벤트"): W가 실제 캐스트 애니메이션을 가진 챔피언
+    // (animationNames가 채워진 세트)은 여기서 runAction 호출 직전에
+    // "방어 이벤트"를 즉시 발동시키고, 아래 onFire(SKILL_TIMING_DATABASE가
+    // 있으면 정확히 그 eventTime에 발동 - 세트는 0.75초)는 "공격 판정 이벤트"
+    // 전용으로 분리했다. 가렌처럼 animationNames가 비어있는 챔피언(Cast
+    // Time도 사실상 0)은 두 이벤트를 분리할 실익이 없어 생략한다(기존과
+    // 동일하게 onFire 하나로 처리).
+    if (db && db.W && db.W.animationNames && db.W.animationNames.length) {
+      if (!(typeof settLolVfxActive === 'function' && settLolVfxActive())) vfx.spawn('w', this.root.position.clone()); // 177차: 세트는 원작 형식 충전 이펙트(sett.js)
+    }
+    // 버그 수정(QA - "세트 W 보호막 적용 타이밍"): 위 문서 4/5/8절 주석이
+    // 요구하던 "Shield는 0.000초 즉시" 부분이 실제로는 구현되지 않고 VFX만
+    // 즉시 스폰되고 있었다(투지 소모+보호막 적용이 전부 아래 onFire의
+    // _settWOnCast() 안에 있어 0.75초 늦게 떴다) - 보호막은 여기서 즉시
+    // 걸고, 공격 판정(_settWOnCast)은 그대로 onFire(0.75초)에서 처리한다.
+    this._settWApplyShield();
+    // 세트 W(강펀치) 문서 10/16절: "방향 고정" - 캐스트 시작 시점의 방향을
+    // 스냅샷해서, 0.75초 뒤 실제 판정 시점에도 그 시점 방향을 그대로 쓴다
+    // (그 사이 캐릭터가 다른 쪽을 보게 되어도 사다리꼴은 안 돈다).
+    // 버그 수정(요청: "W는 마우스 커서 있는 곳으로 나간다"): 예전엔 방향을
+    // this.root.quaternion(세트가 "현재 우연히 보고 있던" 방향)에서만
+    // 가져왔다 - 실제로는 마우스 커서 방향을 써야 한다. mouseWorldPoint가
+    // 있으면 그 지점을 향하도록 계산하고, 세트의 실제 캐릭터 회전도 그
+    // 방향으로 즉시 맞춘다(방향 고정 원칙은 그대로 유지 - 캐스트 시점에
+    // 한 번만 정하고 그 이후엔 안 바뀜). 마우스 지점이 없는 경우(예:
+    // 테스트 버튼 등)에는 기존처럼 현재 바라보는 방향으로 안전하게 폴백한다.
+    const settWOrigin = this.root.position.clone();
+    let settWForward;
+    if (mouseWorldPoint) {
+      settWForward = new THREE.Vector3().subVectors(mouseWorldPoint, settWOrigin).setY(0);
+      if (settWForward.lengthSq() < 1e-6) settWForward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
+      else settWForward.normalize();
+      this.faceDirectionInstant(settWForward);
+    } else {
+      settWForward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
+    }
+    // 27차(요청: "세트 w 가운데 고정데미지 범위 표시"): 0.75초 차징 동안 사다리꼴
+    // 전체(물리 피해)와 중앙 띠(고정 피해)를 땅에 예고 표시한다. 크기는 판정과 같은
+    // CHAMPION_DATA.sett.W(range/centerHalfWidth/endHalfWidth) - 색/투명도는 연출값.
+    const settWData = CHAMPION_DATA.sett?.W;
+    if (settWData) {
+      const wLen = lolRangeToWorld(settWData.range), wHw0 = lolRangeToWorld(settWData.centerHalfWidth), wHwS = lolRangeToWorld(settWData.startHalfWidth ?? settWData.centerHalfWidth), wHw1 = lolRangeToWorld(settWData.endHalfWidth);
+      const wWind = SKILL_TIMING_DATABASE.sett?.W?.eventTime || 0.75;
+      // 177차: 원작 바닥 예고(무늬 있는 주황 사다리꼴 - W_Shared_Warning_Player). 데이터가 없으면 예전 단순 표시.
+      if (!(typeof settLolVfxActive === 'function' && settLolVfxActive() && settLolFxNet.play(this, 'Sett_Base_W_Shared_Warning_Player', 'fixed', { position: settWOrigin.clone().setY(0), dir: settWForward, key: 'wWarn', stopAfter: wWind }))) {
+        vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'trapezoid', length: wLen, hw0: wHwS, hw1: wHw1, hold: true, opacity: 0.18 }, 0xff9a5a, wWind);
+        vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, hold: true, opacity: 0.32, yOffset: 0.005 }, 0xfff0c8, wWind);
+      }
+    }
+    // 178차: 세트 W 강한 판(투지 80% 이상, _settWApplyShield가 정함)은 원작처럼 Spell2_Strong 동작
+    const settStrongClips = this._sett && this._sett.wMax && data && data.clips ? ['Spell2_Strong', ...data.clips.filter((x) => x !== 'Spell2_Strong')] : null;
+    this.runAction('w', STATE.W_CAST, {
+      dataOverride: settStrongClips ? { ...data, clips: settStrongClips } : undefined,
+      onFire: () => {
+        // 94차(원작 W-점멸): 주먹은 발사 순간 세트가 있는 자리에서 나간다(방향은 조준한 그대로). 예전엔 시전 시작 위치를 고정해
+        // 0.75초 준비 중에 점멸해도 판정이 원래 자리에서 나갔다.
+        settWOrigin.copy(this.root.position);
+        // 177차: 원작 강펀치 - 바닥을 쓸고 가는 먼지 고랑·돌 조각(W_*_AoE). 사다리꼴을 따라 날아가는 주먹 기운(W_*_AoE_Mis)은 W_*_AoE가 자식으로 낸다.
+        const settLolW = typeof settLolVfxActive === 'function' && settLolVfxActive()
+          && settLolFxNet.play(this, `Sett_Base_W_${this._sett && this._sett.wMax ? 'Max' : 'Min'}_AoE`, 'fixed', { position: settWOrigin.clone().setY(0), dir: settWForward, stopAfter: 2 });
+        if (settWData && !settLolW) {
+          const wLen = lolRangeToWorld(settWData.range), wHw0 = lolRangeToWorld(settWData.centerHalfWidth), wHwS = lolRangeToWorld(settWData.startHalfWidth ?? settWData.centerHalfWidth), wHw1 = lolRangeToWorld(settWData.endHalfWidth);
+          vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'trapezoid', length: wLen, hw0: wHwS, hw1: wHw1, opacity: 0.4 }, 0xff8a3a, 0.4);
+          vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, opacity: 0.75, yOffset: 0.005 }, 0xffffff, 0.45);
+        }
+        // 세트 W 문서 8/9절: 실제 전방 사다리꼴 범위 탐색 + 중앙(True Damage)/
+        // 양옆(Physical Damage) 판정 - _settWOnCast가 getAllEnemyUnits() 전체를
+        // 대상으로 판정한다(더 이상 currentTarget 단일 대상에 의존하지 않음).
+        if (!settLolW) vfx.spawn('w', this.root.position.clone());
+        // 보호막은 위(runAction 호출 전) _settWApplyShield()가 이미 즉시
+        // 처리했다 - 여기서는 그 함수가 저장해 둔 wPendingSpent로 타격만
+        // SKILL_TIMING_DATABASE.sett.W(0.75초) 시점에 처리한다.
+        this._settWOnCast(settWOrigin, settWForward);
+        this._activateWSubState(data.buffDuration);
+      },
+    });
+};
+
+// E(안면 강타): 커서 방향을 축으로 양옆 판정(_settEOnCast). 예전엔 공용 _castE 안의 세트 분기였다.
+CharacterController.prototype._settCastE = function(mouseWorldPoint, free = false) {
+    if (isSilenced(this)) return;
+    if (!this._payCost('E', free)) return;
+    // 세트 E는 실제 GLB에 존재하는 Spell3 본체 모션을 사용해야 한다.
+    // 예전 resultDirectionalClips(Spell3_Front/Spell3_Back) 경로는 해당 클립이
+    // 없는 GLB에서도 resultDir가 존재하는 것으로 판단해 존재하지 않는 클립만
+    // 우선 후보로 넘겼고, 이 경우 E 모션/판정이 정상적으로 시작되지 않는 경우가
+    // 있었다. 세트는 캐스트 순간 대상 방향만 바라보고, 실제 모션은 actionData.e1의
+    // 검증된 Spell3 후보를 그대로 사용한다.
+    const data = this.actionData.e1;
+    if (!data) { console.warn('[SETT E] actionData.e1 missing'); return; }
+    // 94차(원작): 세트 E는 조준한 방향(커서)을 축으로 양쪽을 나눈다 - 조준 표시도 커서 방향이다. 예전엔 커서를 무시하고
+    // 지금 대상(없으면 몸이 보는 방향)을 썼다. 커서 좌표가 없을 때만 예전 규칙.
+    let facing = mouseWorldPoint
+      ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0)
+      : this.currentTarget
+      ? new THREE.Vector3().subVectors(this.currentTarget.mesh.position, this.root.position).setY(0)
+      : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
+    if (facing.lengthSq() < 1e-6) facing = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
+    facing.normalize();
+    this.runAction('e1', STATE.E_CAST, {
+      faceDir: facing,
+      dataOverride: { ...data, clips: data.clips && data.clips.length ? data.clips : ['Spell3'] },
+      onFire: () => {
+        // 27차(요청: "세트 e범위가 이상하게 떠있음"): 예전엔 앞쪽 1.5 지점 공중에
+        // 빌보드 스프라이트('e')를 띄웠다 - 실제 판정은 세트 중심 반경 e.range(490)
+        // 원이므로 그 원을 지면 충격파로 보여준다(색/수명은 연출값).
+        const eData = CHAMPION_DATA.sett?.E;
+        // 177차: 원작 양옆 강타(E_cas - 세트 양쪽으로 금빛 줄기·먼지). 원작은 한 줄기를 앞(+Z)으로, 180° 돌린 줄기를 뒤로 낸다.
+        //   이 엔진은 자식 이펙트에 입자 회전을 넘기지 않아 둘이 한쪽에 겹치므로, 돌린 쪽을 데이터에서 빼고(tools/sett_vfx_authored.py)
+        //   오른쪽·왼쪽을 앞으로 둔 E_cas를 두 번 낸다.
+        const eSide = new THREE.Vector3(-facing.z, 0, facing.x), ePos = this.root.position.clone().setY(0);
+        const eLol = typeof settLolVfxActive === 'function' && settLolVfxActive() && settLolFxNet.play(this, 'Sett_Base_E_cas', 'fixed', { position: ePos, dir: eSide });
+        if (eLol) settLolFxNet.play(this, 'Sett_Base_E_cas', 'fixed', { position: ePos.clone(), dir: eSide.clone().negate() });
+        if (eData && !eLol) vfx.groundShockwave(this.root.position, lolRangeToWorld(eData.range), 0xffb070, 0.4);
+        this._settEOnCast(facing);
+      },
+    });
+};
+
+// Q(주먹질): 강화 평타가 걸린 직후 - 평타 후딜레이 중이면 바로 다음(강화) 주먹으로. 예전엔 공용 _castQ 안의 세트 분기였다.
+CharacterController.prototype._settQArmed = function() {
+    // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한
+    // override가 실제로 어떤 클립에 연결됐는지 콘솔에 남긴다 - Q를
+    // 실제로 눌러보면 바로 확인 가능하다.
+    const ov = this.attackOverrides.find((o) => o.id === 'Q');
+    if (ov) {
+      console.log(`[ANIMATION] 세트 Q 강화 왼손(1타) 실제 클립명 = "${ov.sequenceClips ? ov.sequenceClips[0] : ov.clips[0]}"`);
+      console.log(`[ANIMATION] 세트 Q 강화 오른손(2타) 실제 클립명 = "${ov.sequenceClips ? ov.sequenceClips[1] : '(sequenceClips 없음 - clips 배열 재사용)'}"`);
+    }
+    // 버그 수정(핵심): 지금까지 Q는 qUsesRemaining 플래그만 세팅하고
+    // 끝났다 - 이미 진행 중이던 평타의 RECOVERY(후딜레이) setTimeout은
+    // 전혀 건드리지 않아서, 다음 평타는 여전히 원래 후딜레이가 다
+    // 끝난 뒤에야 나갔다("Q를 눌러도 아무 체감이 없다"의 정확한 원인).
+    // 이제 지금이 평타의 RECOVERY 구간(=이미 Hit가 발생한 뒤)이면 그
+    // 남은 후딜레이 타이머를 즉시 취소하고 바로 다음 스윙으로 넘어간다.
+    // WINDUP/ACTIVE(아직 Hit 전)에는 절대 손대지 않는다 - Hit가 나기도
+    // 전에 공격을 끊으면 안 된다는 원칙(요청 11/12)을 그대로 지킨다.
+    // override 등록(바로 위)이 먼저 끝나 있어야 한다 - 아래에서 즉시
+    // 다음 스윙이 동기적으로 시작되므로, 그 시점에 override가 이미
+    // 걸려 있어야 Q 강화 공격으로 나간다.
+    const key = this.currentActionKey;
+    console.log(`[SETT Q] Attack Phase: ${this.currentPhase || 'NONE'}`);
+    if (this.currentPhase === 'RECOVERY' && key && (key.startsWith('attack') || key === 'crit')) {
+      console.log('[SETT Q] CANCEL NORMAL ATTACK');
+      this._clearActionTimers();
+      console.log('[SETT Q] NORMAL ATTACK CANCELLED');
+      console.log('[SETT Q] Q CANCEL SUCCESS');
+      console.log('[SETT Q] START Q ATTACK');
+      this._onActionRecoveryComplete(key); // 즉시 다음 스윙으로(_tryEngageTarget -> _beginAttackSwing)
+      console.log(`[SETT Q] Next Attack: ${this._sett.punchSide.toUpperCase()}`);
+    }
+};
+
+// 공용 Q 흐름 안의 세트 동작(controller_casting.js CHAMPION_SKILL_HOOKS 설명 참고).
+CHAMPION_SKILL_HOOKS.sett = {
+  empowerQCast(c) {
+    console.log('[SETT Q] Q INPUT');
+    c._settQOnCast();
+  },
+  empowerQUsesDataWindow: true, // 180차: 강화 평타 유효 시간 원작 4초(CHAMPION_DATA.sett.Q.enhancedWindow)
+  empowerQArmed(c) { c._settQArmed(); },
+};

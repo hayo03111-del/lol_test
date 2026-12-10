@@ -826,3 +826,95 @@ CharacterController.prototype._masteryiCastR = function(free) {
 
 };
 
+
+// ---------------- 193차: 공용 시전 파일(controller_casting.js)에서 옮겨 온 코드 ----------------
+// W(명상): 평타 중이면 평타를 끊고 명상, 전용 모션을 직접 재생한다. 예전엔 공용 _castW 안의 마스터 이 분기였다.
+CharacterController.prototype._masteryiCastW = function(free = false) {
+      if (isSilenced(this)) return;
+      if (!this._payCost('W', free)) return;
+    // 마스터 이 W(명상) 특수 처리:
+    // - 평타 중 W: 평타 타이머를 즉시 끊고 W를 시작한다.
+    // - W 중 평타: W를 즉시 종료하고 같은 입력에서 새 평타를 시작한다(명캔).
+    // - W 동안 E/R 지속시간은 정지한다.
+    // - W 애니메이션은 gameplay 상태와 분리된 전용 clip을 직접 재생한다.
+      if (isSilenced(this) || isCrowdControlled(this)) return;
+      // 버그 수정: 여기서 다시 _payCost('W', free)를 호출하고 있었다 - 이
+      // 함수에 도달하기 전에 이미 위(이 함수 첫머리)에서 W 비용을 한 번
+      // 지불했으므로, 여기서 또 지불하면 마나가 이중으로 깎인다. 마나가
+      // 딱 한 번 캐스트할 만큼만 있었다면: 첫 번째 지불은 성공(마나가 줄어드는
+      // 게 보임) → 여기 두 번째 지불이 실패 → currentActionKey를 세팅하기도
+      // 전에 함수가 그냥 return되어 명상이 시작조차 못 한 채 끝나버린다.
+      // 플레이어 입장에선 정확히 "명상이 시작되자마자 중간에 끊기는" 것처럼
+      // 보였을 것이다.
+
+      // 공격 중 W 입력은 평타를 즉시 취소한다.
+      if (this.currentActionKey &&
+          (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit')) {
+        this._clearActionTimers();
+        this.currentActionKey = null;
+        this.currentPhase = null;
+        this.phaseCancelable = false;
+      }
+
+      // W를 새로 시작하기 전에 기존 행동/시퀀스를 명확히 해제한다.
+      this._clearActionTimers();
+      this.currentActionKey = 'masteryiW';
+      this.currentPhase = 'ACTIVE';
+      this.phaseCancelable = true;
+      this.setState(STATE.W_CAST);
+      // 버그 수정: 다른 모든 스킬 캐스트는 시전 방향을 즉시 정렬하는데
+      // (faceDirectionInstant) 명상만 이 처리가 빠져 있었다 - 이동 중
+      // 회전하던 도중이나 타겟 반대 방향을 보고 있던 상태에서 그대로
+      // 명상 포즈로 들어가면 캐릭터가 엉뚱한 방향을 보고 있는 채로
+      // 정지해서 "모션이 이상하다"는 인상을 준다. 현재 타겟이 있으면
+      // 그쪽을, 없으면 현재 이동 방향을 그대로 바라보게 정렬한다.
+      const faceTarget = this.currentTarget && this.currentTarget.hp > 0
+        ? new THREE.Vector3().subVectors(this.currentTarget.mesh.position, this.root.position).setY(0)
+        : (this.moveDir.lengthSq() > 1e-6 ? this.moveDir.clone() : null);
+      if (faceTarget && faceTarget.lengthSq() > 1e-6) this.faceDirectionInstant(faceTarget);
+      this._masteryiWOnCast();
+      vfx.spawn('w', this.root.position.clone());
+
+      // 실제 GLB에서만 W 모션을 찾는다. 찾지 못하면 gameplay는 그대로 유지하되
+      // 콘솔에 정확한 원인을 남긴다.
+      const wClip = this._masteryiResolveWAnimationClip();
+      if (wClip) {
+        const action = this.crossFadeToClip(wClip, {
+          loop: THREE.LoopRepeat,
+          fade: 0.08,
+          clampWhenFinished: false,
+          timeScale: 1.0,
+          time: 0
+        });
+        if (action) {
+          action.enabled = true;
+          action.paused = false;
+          action.setEffectiveWeight(1);
+          console.log(`[Master Yi W] animation started: ${wClip.name} (${wClip.duration.toFixed(3)}s)`);
+          // 버그 수정(모션이 반복되는 문제): LoopRepeat는 클립 "전체"를
+          // 매번 처음부터 다시 재생한다. 만약 이 클립이 순수 정지 루프
+          // 포즈가 아니라 "앉는 동작(진입) + 정지 유지" 구조라면, 매
+          // 루프마다 그 진입 동작이 다시 재생되어 명상 도중 캐릭터가
+          // 주기적으로 다시 앉는 것처럼 부자연스럽게 반복되어 보인다.
+          // 클립 길이의 앞 30%(최대 1초)를 진입 구간으로 간주하고,
+          // Three.js 믹서의 'loop' 이벤트(정확히 한 바퀴 돌 때 발생)에서
+          // 그 구간만큼 건너뛰어, 두 번째 반복부터는 항상 "핵심 유지
+          // 포즈" 구간만 반복되게 한다. 클립이 원래 진입 포즈가 없는
+          // 순수 루프라면 introSkip이 매우 작아 사실상 아무 영향이 없다.
+          if (this._masteryiWLoopHandler) this.mixer.removeEventListener('loop', this._masteryiWLoopHandler);
+          const introSkip = Math.min(wClip.duration * 0.3, 1.0);
+          this._masteryiWLoopHandler = (e) => {
+            if (e.action !== action) return;
+            if (introSkip > 0.01 && introSkip < wClip.duration) action.time = introSkip;
+};
+        this.mixer.addEventListener('loop', this._masteryiWLoopHandler);
+      }
+    }
+
+    const duration = Math.max(0.05, this._champData()?.W?.channelDuration || 4);
+    const endTimer = setTimeout(() => {
+      if (this.currentActionKey !== 'masteryiW') return;
+      this._masteryiEndMeditate('natural');
+    }, duration * 1000);
+    this._actionTimers.push(endTimer);
+};

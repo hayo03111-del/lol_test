@@ -188,7 +188,7 @@ const cd = CHAMPION_DATA.garen;
   const hooks = vm.runInContext('CHAMPION_SKILL_HOOKS.garen', context);
   assert(hooks && typeof hooks.empowerQCast === 'function' && hooks.empowerQUsesDataWindow && hooks.empowerQResumeIfIdle
     && typeof hooks.eChannelStart === 'function' && typeof hooks.eChannelTick === 'function'
-    && typeof hooks.rCastStart === 'function' && hooks.rOwnVfx && typeof hooks.rOnHit === 'function', '연결 지점: garen.js가 Q·E·R 칸을 채운다');
+    && typeof hooks.rCastStart === 'function' && hooks.ownVfx(null, 'R') && !hooks.ownVfx(null, 'Q') && typeof hooks.eChannelEnd === 'function' && typeof hooks.rOnHit === 'function', '연결 지점: garen.js가 Q·E·R 칸을 채운다');
   const s = read('src/core/controller_casting.js');
   assert(!/championId === 'garen'|championId !== 'garen'/.test(s.replace(/^\s*\/\/.*$/gm, '')), '공용 시전 파일 코드에 가렌 분기가 남아 있지 않다(주석 제외)');
 }

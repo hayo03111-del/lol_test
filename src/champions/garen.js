@@ -195,11 +195,12 @@ CHAMPION_SKILL_HOOKS.garen = {
     applyStatus(c, { id: 'garenE_ghost', type: 'GHOST', duration: c._eChannelDuration, value: 1 });
   },
   eChannelTick(c, eData) { c._garenETick(eData); },
+  eChannelEnd(c) { if (typeof clearStatus === 'function') clearStatus(c, 'garenE_ghost'); }, // 193차: 예전엔 공용 _endEChannel 안에 있었다
   // R(데마시아의 정의): PC 위키(Template:Data Garen/Demacian Justice) - 시전 시작 시 대상을 1초 동안 드러낸다(True Sight).
   rCastStart(c, target) {
     if (target && typeof visionSystem !== 'undefined' && visionSystem.revealUnit) visionSystem.revealUnit(target, 1, c.team);
     if (typeof c._garenFxPlay === 'function') c._garenFxPlay('rCast'); // 115차: 손 금빛 섬광
   },
-  rOwnVfx: true, // 115차: 하늘에서 꽂히는 검은 _garenROnHit의 원작 이펙트
+  ownVfx: (c, slot) => slot === 'R', // 115차: 하늘에서 꽂히는 검은 _garenROnHit의 원작 이펙트
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };

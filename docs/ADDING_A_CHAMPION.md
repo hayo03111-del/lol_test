@@ -175,7 +175,10 @@ CHAMPION_SKILL_HOOKS.myChamp = {
 ```
 
 칸 목록과 부르는 자리는 `controller_casting.js`의 `CHAMPION_SKILL_HOOKS` 위 설명에 있다.
-스킬 하나를 통째로 직접 처리하면 아래 4-5의 라우팅 표를 쓴다.
+193차부터 공용 시전 파일에는 챔피언 이름 비교가 하나도 없다(`tests/four_champ_skill_hooks_test.js`가 지킨다).
+예: 공용 이펙트 대신 원작 이펙트를 쓰면 `ownVfx(c, slot)`, Q·E 입력을 잠시 막으면 `qeLocked(c)`,
+R 비용을 따로 내면 `rRecastCost(c, free)`(다리우스 `darius.js`, 모데카이저 `mordekaiser.js`, 세트 `sett.js` 끝 참고).
+스킬 하나를 통째로 직접 처리하면 아래 4-5의 라우팅 표를 쓴다(세트 W·E, 다리우스 W, 마스터 이 W가 그렇게 바뀌었다).
 
 ### 4-5. 시전 라우팅 표에 등록 (controller_casting.js)
 

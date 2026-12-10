@@ -201,3 +201,118 @@ CharacterController.prototype._dariusStartRLeap = function(target) {
     const duration = timing && timing.eventTime > 0 ? timing.eventTime : 0.3667;
     this._dashState = { from, to: from.clone().addScaledVector(dir, travel), duration, elapsed: 0, faceDir: dir.clone() };
 };
+
+// ---------------- 193차: 공용 시전 파일(controller_casting.js)에서 옮겨 온 코드 ----------------
+// W(마비의 일격): 다음 평타 강화만 예약한다. 예전엔 공용 _castW 안의 다리우스 분기였다.
+CharacterController.prototype._dariusCastW = function(free = false) {
+      if (isSilenced(this)) return;
+      if (!this._payCost('W', free)) return;
+    // 다리우스 W는 애니메이션 없이 '다음 1회 평타 강화'만 예약한다.
+    // 진행 중인 기본 공격이 있다면 스킬 우선순위에 따라 즉시 중단하고,
+    // 다음 평타의 일반 공격 모션은 그대로 재생하면서 적중 시 W 효과만 적용한다.
+      // 버그 수정(요청: "다리우스 Q E R 시전 중에 W 시전 가능"): 예전엔
+      // 여기서 무조건 _clearActionTimers()/currentActionKey=null을 해서,
+      // Q 체인(qChain)이나 E/R 캐스트가 진행 중이었어도 W를 누르는 순간
+      // 그것들까지 함께 끊겨버렸다. 이제 "지금 진행 중인 게 기본 공격일
+      // 때만" 취소한다(스킬 우선순위 원칙 - 스킬은 평타를 끊지만 다른
+      // 스킬끼리는 서로 안 끊는다) - Q/E/R은 그대로 계속 진행되고, W는
+      // 애니메이션/행동 상태를 전혀 점유하지 않으므로 그 위에 얹히듯
+      // 즉시 적용된다.
+      const isBasicAttack = this.currentActionKey && (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit');
+      if (isBasicAttack) {
+        this._clearActionTimers();
+        this.currentActionKey = null;
+        this.currentPhase = null;
+        this.phaseCancelable = false;
+        this.setState(this.targetPos ? STATE.MOVE : STATE.IDLE);
+      } else if (!this.currentActionKey) {
+        // 버그 수정(회귀): 위에서 "기본 공격일 때만" 상태를 정리하도록
+        // 바꾸면서, 아무 것도 진행 중이 아닌 평범한 상태(대기 중 W만 누른
+        // 경우)에서도 setState()가 아예 호출되지 않게 돼버렸다 - 그
+        // 결과로 this.state가 최신 상태로 갱신되지 않아 이어지는 좌클릭
+        // 공격 입력이 selectTarget()의 "IDLE/MOVE일 때만 교전"조건에
+        // 안 걸려 평타가 안 나가는 것처럼 보였다("W 이후 기본공격 안
+        // 나감"의 원인). currentActionKey가 진짜 다른 스킬(qChain/e1/r
+        // 등)을 갖고 있을 때만 상태를 그대로 두고, 그 외(아무 것도 진행
+        // 중이 아닐 때)에는 항상 안전하게 IDLE/MOVE로 맞춰준다.
+        this.setState(this.targetPos ? STATE.MOVE : STATE.IDLE);
+      }
+      // 버그 수정(핵심 - "다리우스 W 모션이 누락됨"): championAbilityDatabase에
+      // 이미 W.attackOverrideAnimationNames: ['Spell2']가 등록돼 있었는데,
+      // 지금까지 이 시전 코드는 그걸 전혀 쓰지 않고 _dariusWArmed라는 별도
+      // 플래그만 세팅했다 - 그 플래그는 _beginAttackSwing에서 피해에만
+      // overrideId='W'를 태깅할 뿐, 실제 재생되는 애니메이션은 그냥 평소의
+      // attack1/2/3이었다(DB에 등록된 Spell2 클립이 한 번도 선택되지
+      // 않음). 세트 Q/모데카이저 W가 쓰는 것과 동일한 기존 시스템
+      // (_activateAttackOverrideFromDb)을 그대로 재사용하면 다음 평타가
+      // 정확히 Spell2 애니메이션으로 나간다 - 새 애니메이션 시스템을 만들지
+      // 않는다.
+      // 원작: "4초 안의 다음 기본 공격" 강화(예전 6.0초는 임시 상한값이었다).
+      this._activateAttackOverrideFromDb('W', this._champData().W.empowerWindow || 4.0);
+      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('wArmed'); else vfx.spawn('w', this.root.position.clone()); // 114차: 도끼날 붉은 빛
+      // 버그 수정(실제 다리우스.glb로 확인): 평타를 끊은 뒤 아무도 다시 교전을
+      // 시작하지 않아, 대상이 선택된 채 IDLE로 멈춰 강화 평타가 나가지 않았다.
+      // W는 평타 초기화 스킬이라 곧바로 다시 대상을 공격한다.
+      if ((isBasicAttack || !this.currentActionKey) && this.currentTarget && this.currentTarget.hp > 0) this._resumeAfterAction();
+};
+
+// Q(학살) 판정: 자기 중심 원 안의 모든 적(도끼날/자루 구분), 적중한 챔피언 수만큼 회복. 공용 Q 연속 동작(castChain)이 부른다.
+CharacterController.prototype._dariusQChainImpact = function() {
+    const cd = this._champData();
+    const hits = findEnemiesInRadius(this.root.position, cd.Q.range);
+    let healHits = 0;
+    if (hits.length) hits.forEach((h) => {
+      if (this._dariusQOnHit(h.unit, h.distance)) healHits++;
+      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('hit', getWorldPosition(h.unit).clone(), h.distance > lolRangeToWorld(cd.Q.handleRange)); // 114차: 날/자루 적중 이펙트
+      debugSkillHit('Darius Q', h.unit, { distance: Math.round(h.distance), zone: h.distance > lolRangeToWorld(cd.Q.handleRange) ? 'BLADE' : 'HANDLE' });
+    });
+    else debugSkillMiss('Darius Q', 'no target in range');
+    this._dariusQHeal(healHits);
+    if (healHits > 0 && typeof this._dariusFxPlay === 'function') this._dariusFxPlay('heal'); // 114차: 초록 회복
+};
+
+// E(포획) 판정: 전방 부채꼴 안의 모든 적을 끌어온다. 공용 콤보형 E가 부른다.
+CharacterController.prototype._dariusEOnFire = function(facing) {
+    // 버그 수정(논타겟 스킬 Hit Detection): 다리우스 E(포획)는 직선
+    // 스킬샷이라 "지금 currentTarget이 잠겨있는가"가 아니라 실제
+    // 조준 방향(마우스 방향, 없으면 현재 정면)에 실제로 걸리는 첫 대상을
+    // findFirstInLine()으로 찾아서 그 결과만 넘긴다.
+    // 버그 수정(원작 대조): 포획은 직선 단일 스킬샷이 아니라 "전방 부채꼴 안의
+    // 모든 적"을 끌어오는 스킬이다. 예전엔 findFirstInLine()으로 첫 대상 하나만 잡았다.
+    const cd = this._champData();
+    const dir = facing || (this.moveDir.lengthSq() > 0 ? this.moveDir.clone().normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion));
+    const hits = findEnemiesInRadius(this.root.position, cd.E.range, { forward: dir, maxAngleDeg: cd.E.coneAngleDeg / 2 });
+    if (hits.length) hits.forEach((h) => { this._dariusEOnCast(h.unit); debugSkillHit('Darius E', h.unit); });
+    else debugSkillMiss('Darius E', 'no target in cone');
+};
+
+// R(녹서스의 단두대) 비용: 처치 후 20초 무료 재시전 창(쿨다운 무시, 마나는 스킬 레벨대로 그대로 소모).
+// 창이 열려 있지 않으면 undefined(공용 비용), 마나가 모자라면 false(시전 안 함).
+CharacterController.prototype._dariusRRecastCost = function(free) {
+    if (!(this._rRecastReadyUntil && performance.now() < this._rRecastReadyUntil)) return undefined;
+    const info = this._skillCostFor('R');
+    if (!free && this.mp < (info ? info.mana : 0)) return false;
+    if (!free) { this.mp -= (info ? info.mana : 0); updateBars(this); }
+    this._rRecastReadyUntil = 0;
+    return true;
+};
+
+// 공용 Q·E·R 흐름 안의 다리우스 동작(controller_casting.js CHAMPION_SKILL_HOOKS 설명 참고).
+CHAMPION_SKILL_HOOKS.darius = {
+  ownVfx: (c, slot) => slot === 'E' || slot === 'R', // 114차: E는 끌려오는 적마다, R은 _dariusROnHit에서 원작 이펙트
+  qeLocked: (c) => performance.now() < (c._dariusRQeLockUntil || 0), // PC 위키(Noxian Guillotine): R 시전 시간이 끝난 뒤 0.25초 동안 Q/E 사용 불가
+  qChainWindup(c) { // 114차: 원작 텍스처 고리(위키 영상 대조)
+    if (typeof c._dariusFxPlay !== 'function') return false;
+    c._dariusFxPlay('qWindup'); return true;
+  },
+  qChainSwing(c) { // 114차
+    if (typeof c._dariusFxPlay !== 'function') return false;
+    c._dariusFxPlay('qSwing'); return true;
+  },
+  qChainImpact(c) { c._dariusQChainImpact(); },
+  eOnFire(c, ctx) { c._dariusEOnFire(ctx.facing); },
+  rRecastCost(c, free) { return c._dariusRRecastCost(free); },
+  // R은 원작에서 대상에게 "도약"해 내리찍는다 - 판정 시점까지 대상 바로 앞으로 공용 돌진 트윈(_dashState)으로 이동한다.
+  rCastStart(c, target) { if (target && target.mesh) c._dariusStartRLeap(target); },
+  rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
+};
