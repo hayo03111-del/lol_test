@@ -106,7 +106,7 @@ CharacterController는 여러 파일로 나뉘어 있다(전부 같은 클래스
 | `src/core/character_controller.js` | 클래스 본체 - 생성자, `_freshChampionStates()`, `applyChampionData()`, 스탯/레벨, 애니메이션 헬퍼, 행동 권한, `update(dt)` |
 | `src/core/controller_movement.js` | 이동/대상 선택/추적 |
 | `src/core/controller_combat.js` | `_onBasicAttackHit()`, 공격 오버라이드, 평타 스윙, 스킬 비용, 재생 |
-| `src/core/controller_casting.js` | `castAbility()`, 시전 라우팅 표(`CHAMPION_DIRECT_CASTS`/`CHAMPION_SLOT_CASTS`), 공용 `_castQ/W/E/R` |
+| `src/core/controller_casting.js` | `castAbility()`, 시전 입력 규칙 표(`CHAMPION_CAST_RULES`), 시전 라우팅 표(`CHAMPION_DIRECT_CASTS`/`CHAMPION_SLOT_CASTS`), 공용 `_castQ/W/E/R` |
 | `src/core/controller_lifecycle.js` | 귀환, `takeDamage()`, `_die()`, 부활 |
 
 전부 "기존 챔피언 분기 바로 옆에 한 줄/한 블록 추가"다. 자리를 찾을 때는
@@ -141,19 +141,23 @@ this._myChamp = {
 if (this.championId === 'myChamp') this._myChampOnBasicAttackHit(target, isCritical);
 ```
 
-### 4-4. `castAbility(slot, ...)` - 비애니메이션 유틸 스킬이면(선택, controller_casting.js)
+### 4-4. 시전 입력 규칙 표 `CHAMPION_CAST_RULES` - 비애니메이션 유틸 스킬이면(선택, controller_casting.js)
 
 스킬에 별도 시전 모션이 없고(가렌/다리우스/모데카이저 W, 애쉬 Q 같은
 "즉시 상태 전환"형) 평타/다른 행동 중에도 즉시 쓸 수 있어야 하면,
-행동 잠금 게이트를 우회하는 분기를 추가한다:
+`castAbility()`에 `if` 분기를 넣지 말고(189차부터) `CHAMPION_CAST_RULES`에
+챔피언 칸을 추가한다:
 
 ```js
-if (this.championId === 'myChamp' && slot === 'Q') {
-  this._dispatchCast(slot, mouseWorldPoint, false);
-  return;
-}
+myChamp: { bypassGate: { Q: true, R: (c) => c._myChamp && c._myChamp.recastReady } },
 ```
 
+- `bypassGate`: 행동 잠금 게이트 없이 바로 시전(값이 함수면 참일 때만).
+- `bypassAll`: 기절·속박 중에도 바로 시전(올라프 R).
+- `beforeGate` / `afterAttackCheck`: 조건이 복잡한 규칙(처리했으면 true).
+- `skillCancelsBasicAttack`, `basicAttackKeyPrefix`, `approachCanCast`, `clearStaleAction`: 표 위 설명 참고.
+
+규칙을 넣으면 `tests/cast_rules_test.js`에 확인 한 줄을 더한다.
 시전 모션이 있는 평범한 스킬이면 이 단계는 건너뛴다(공용 게이트 로직을
 그대로 탄다).
 
@@ -317,7 +321,7 @@ this._myChampUpdate(dt);
 - [ ] `champion_ability_database.js`에 `championAbilityDatabase.<id>` 추가
 - [ ] `src/champions/<id>.js` 작성(`_TEMPLATE.js` 복사)
 - [ ] CharacterController 6~7곳: `_freshChampionStates()` / (필요 시) `applyChampionData()` 정리 /
-      `_onBasicAttackHit()`(combat) / (선택) `castAbility()` 우회(casting) / 시전 라우팅 표(casting) /
+      `_onBasicAttackHit()`(combat) / (선택) 시전 입력 규칙 표 `CHAMPION_CAST_RULES`(casting) / 시전 라우팅 표(casting) /
       `_die()`(lifecycle) / `update()`
 - [ ] `build_manifest.json`에 파일 추가
 - [ ] (선택) `skill_timing_database.js`(캐스트 타임/모델 배율/별칭)

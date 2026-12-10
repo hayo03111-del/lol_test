@@ -49,8 +49,8 @@ CharacterController.prototype._xxxOnBasicAttackHit = function(target, isCritical
    ---------------------------------------------------------------
    아래는 "평범한 스킬샷"의 기본 골격이다. 패턴 선택 가이드:
    - 방향 없는 자기 자신 대상(상태 전환형, 애쉬 Q 같은 유형):
-     mouseWorldPoint 매개변수를 생략하고, character_controller.js의
-     castAbility()에 행동 잠금 우회 분기를 추가한다(가이드 4-4 참고).
+     mouseWorldPoint 매개변수를 생략하고, controller_casting.js의
+     CHAMPION_CAST_RULES에 행동 잠금 우회 규칙을 추가한다(가이드 4-4 참고).
    - 즉시 판정 스킬샷(애쉬 W/바루스 Q 등): 아래 골격 그대로 사용.
    - 챔피언 전용 자원(마나 아닌 것)을 쓰면 _payCost() 대신 직접
      소모량을 빼고 this.cooldowns.Q = abilityHasteCooldown(this, 쿨다운)을

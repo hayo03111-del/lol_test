@@ -313,7 +313,14 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
 {
   const src = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   assert(/olaf: \{ \/\/ 185차[\s\S]*?E: \{ type: 'unit'/.test(src('src/rendering/skill_aim_system.js')), '조준: Q 직선, E 대상 지정');
-  assert(/championId === 'olaf' && \(slot === 'R'/.test(src('src/core/controller_casting.js')), '시전: R은 기절 중에도');
+  {
+    // 189차: 소스 문장 대신 실제 입력 경로로 확인한다(시전 규칙이 CHAMPION_CAST_RULES 표로 옮겨졌다).
+    const s = makeChamp('olaf', OLAF_CLIPS); setEnemies();
+    const sent = []; s._dispatchCast = (slot) => sent.push(slot);
+    applyStatus(s, { id: 'stunTest', type: 'STUN', duration: 1, value: 1 });
+    s._castAbilityImpl('R', null); s._castAbilityImpl('W', null);
+    assert(sent.join() === 'R', '시전: R은 기절 중에도, W는 기절 중에는 막힘');
+  }
   assert(/olafPassiveLifeSteal\(source\)/.test(src('src/core/item_system.js')), '흡혈: 패시브 생명력 흡수');
   assert(/_olafOnBasicAttackHit/.test(src('src/core/controller_combat.js')), '평타 적중 연결');
   assert(/\|olaf\|/.test(src('src/net/net_session.js')), '온라인: _olaf 상태 전송');

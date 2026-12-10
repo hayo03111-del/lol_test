@@ -105,6 +105,244 @@ const CHAMPION_SLOT_CASTS = {
   },
 };
 
+// 189차: 챔피언별 시전 입력 규칙 - 예전엔 castAbility(_castAbilityImpl)·_approachCanCast·_resumeAfterAction에
+// "if (championId === 'x' && slot === 'Q') ..." 사슬로 흩어져 있던 것을 챔피언별로 모았다(동작 동일).
+// castAbility는 아래 순서로 확인한다. 한 챔피언의 규칙끼리는 같은 칸을 두 번 다루지 않으므로, 단계 안의 순서는 결과에 영향이 없다.
+//  1. bypassAll            기절·속박 확인보다 먼저: 이 칸은 행동 불가 상태·행동 게이트와 상관없이 바로 시전한다.
+//  2. (공용) 기절·속박이면 거부, 속박 중 이동 스킬 거부
+//  3. bypassGate           행동 게이트(canStartNewAction)를 거치지 않고 바로 시전한다. 값이 true면 항상, 함수면 참일 때만.
+//                          시전 시간 없는 자기 강화·재시전처럼 진행 중인 행동을 건드리지 않는 스킬. 실제 사용 가능 여부
+//                          (침묵·쿨다운·마나)는 각 시전 함수가 확인한다.
+//     beforeGate(c, slot, m)  같은 자리의 복잡한 규칙. 처리했으면 true를 돌려준다.
+//  4. basicAttackKeyPrefix 평타 행동 이름이 attack*/crit가 아닌 챔피언(레넥톤 renektonAA1·2)
+//     skillCancelsBasicAttack  평타 중 스킬 입력이 평타를 끊고 바로 시전한다(쓸 수 있을 때만).
+//  5. afterAttackCheck(c, slot, m, isBasicAttackAction)  평타 판정 뒤의 규칙. 처리했으면 true.
+//  6. (공용) 후딜 끊기·선입력·거부
+// 그 밖에 approachCanCast(c, slot)는 "대상까지 걸어가서 시전"을 시작할지(undefined면 공용 판정),
+// clearStaleAction(c)는 선입력을 다시 볼 때 남아 있는 이상 상태를 정리했는지(true면 다시 시전)를 정한다.
+const CHAMPION_CAST_RULES = {
+  // 185차: 올라프 R(라그나로크)은 기절·침묵 중에도 쓸 수 있는 즉시 시전(게임 데이터 canCastWhileDisabled) - 행동을 끊지 않는다.
+  // W(버티기)도 시전 시간 없는 자기 강화라 평타 중에 바로 쓴다(기절 중에는 아님).
+  olaf: { bypassAll: { R: true, W: (c) => !isCrowdControlled(c) } },
+
+  // 벡스 R 재시전은 1차 R 적중 후 쿨다운 중에도 허용된다. 일반적인 쿨다운 게이트보다 먼저 처리한다.
+  vex: { bypassGate: { R: (c) => !c._vex.dashActive && c._vex.recastTarget && performance.now() < c._vex.recastReadyUntil } },
+
+  varus: {
+    // 94차(원작): 바루스 W(오한의 화살통 사용)는 시전 시간이 없어 Q를 충전하는 중에도 바로 쓴다(W → Q 충전 발사 연계).
+    bypassGate: { W: true },
+    // 바루스 Q(꿰뚫는 화살)는 눌러서 충전하고 다시 누르면(또는 최대 충전시간에 자동으로) 발사한다. 이 엔진은 keyup을 스킬에
+    // 전달하지 않으므로 "충전 중 Q 재입력"을 원작의 릴리즈로 취급한다. 이미 비용을 낸 충전이라 쿨다운·마나 게이트보다 먼저 처리한다.
+    beforeGate(c, slot, m) {
+      if (slot !== 'Q' || c.currentActionKey !== 'varusQCharge') return false;
+      // 원작: 충전 중에도 조준을 바꿀 수 있고 놓는 순간의 커서 방향으로 발사한다(예전엔 충전 시작 방향에 고정).
+      if (m && c._varus.qCharge) {
+        const d = new THREE.Vector3(m.x - c.root.position.x, 0, m.z - c.root.position.z);
+        if (d.lengthSq() > 1e-6) { c._varus.qCharge.dir = d.normalize(); c.faceDirectionInstant(d); }
+      }
+      c._varusReleaseQ();
+      return true;
+    },
+  },
+
+  ahri: {
+    bypassGate: {
+      // 94차: 아리 W(여우불)는 시전 동작이 없어 Q·E 시전 중에도 바로 쓴다(원작).
+      W: true,
+      // 아리 R(혼령 질주): 첫 시전에서만 쿨다운·마나를 내고(_ahriCastR), 남은 돌진 횟수가 있고 재시전 창 안이면
+      // 쿨다운이 흐르고 있어도 추가 비용 없이 재시전한다(공식 설명 "기본 3회 사용 가능").
+      R: (c) => c._ahri.rCharges > 0 && performance.now() < c._ahri.rReadyUntil,
+    },
+  },
+
+  masteryi: {
+    // 마스터 이 E(우주류 검술)·R(최후의 전사)은 시전 애니메이션이 없는 순수 버프라, 무엇을 하고 있든(평타, Q 알파 스트라이크
+    // 도중까지) 진행 중인 행동을 끊지 않고 바로 적용된다. 사용 가능 여부는 _masteryiCastE/_masteryiCastR이 확인한다.
+    bypassGate: { E: true, R: true },
+    beforeGate(c, slot, m) {
+      // W(명상) 중 Q: 쓸 수 있으면 명상을 끊고 바로 Q(알파 스트라이크). 마나가 모자라면 명상을 그대로 둔다.
+      if (slot === 'Q' && c.currentActionKey === 'masteryiW') {
+        if (!c._canAffordAbility('Q')) { c._payCost('Q', false); return true; }
+        c._clearActionTimers();
+        c._masteryiEndMeditate('cast');
+        c._dispatchCast('Q', m, false);
+        return true;
+      }
+      if (slot !== 'W') return false;
+      // W(명상)는 평타 중에도 바로 쓴다. 명상 중에 W를 다시 누르면 비용 없이 바로 취소한다(명캔).
+      if (c.currentActionKey === 'masteryiW') {
+        c._clearActionTimers();
+        c._masteryiEndMeditate('cancelled');
+        console.log('[Master Yi W] 명캔 - 명상 즉시 취소');
+        return true;
+      }
+      const inAttack = c.currentActionKey && (c.currentActionKey.startsWith('attack') || c.currentActionKey === 'crit');
+      // 평타가 아직 적중 전(STARTUP)이면 끊지 않고 적중 직후로 W를 예약한다(피해 보장).
+      if (inAttack && c.currentPhase === 'STARTUP') {
+        c._masteryi.pendingWAfterHit = true;
+        console.log('[Master Yi W] 평타 HIT 판정 전 - HIT 이후로 W 예약 (판정 보장)');
+        return true;
+      }
+      // 적중 뒤 후딜이면 W를 쓸 수 있을 때만 평타를 끊고 시전한다.
+      if (inAttack) {
+        if (!c._canAffordAbility('W')) { c._payCost('W', false); return true; }
+        c._clearActionTimers();
+        c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      }
+      c._dispatchCast(slot, m, false);
+      return true;
+    },
+    // 알파 스트라이크가 끝났는데 행동 이름이 남은 경우 정리하고 다시 시전한다.
+    clearStaleAction(c) {
+      if (c.currentActionKey !== 'masteryiQ' || c._masteryi?.alpha) return false;
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c.isUntargetable = false;
+      if (c.model) c.model.visible = true;
+      return true;
+    },
+  },
+
+  garen: {
+    // 가렌 W(용기)는 E 채널링을 포함해 어떤 행동 중에도 바로 쓰는 독립 버프다.
+    // 가렌 Q(결단)도 다음 평타 강화 예약이라 E 회전을 방해하지 않는다(_castQ는 평타일 때만 끊는다).
+    bypassGate: { Q: true, W: true },
+    // 스킬 우선순위: 평타 중 스킬 입력은 평타를 끊고 바로 시전한다.
+    skillCancelsBasicAttack: true,
+    // PC 위키(Judgment): 회전 중 Q/W는 쓸 수 있고, R(데마시아의 정의)은 회전을 끊는다. 회전을 끝낸 뒤 일반 R 경로로 진행한다.
+    afterAttackCheck(c, slot) {
+      if (slot !== 'R' || c.currentActionKey !== 'eChannel') return false;
+      const t = c.currentTarget, rd = c._champData() && c._champData().R;
+      if (t && t.hp > 0 && rd && isInRange(c, t, rd.range) && !isSilenced(c) && c._canAffordAbility('R')) c._endEChannel();
+      return false; // 아래 공용 경로로 계속
+    },
+  },
+
+  // 모데카이저 W(불멸): 보호막·회복 모두 모션이 없는 스킬이라 어떤 행동 중에도 바로 쓴다.
+  // _mordeCastW()는 행동 상태를 건드리지 않으므로 게이트를 건너뛰어도 진행 중인 행동이 망가지지 않는다.
+  mordekaiser: { bypassGate: { W: true } },
+
+  renekton: {
+    // 94차: 레넥톤 Q 직후 0.25초 동안도 W(무자비한 포식자)는 바로 쓴다(원작 Q→W 연계 - 잠기는 것은 평타·E·R뿐).
+    bypassGate: { W: (c) => c.currentActionKey === 'renektonQ' },
+    // 평-W-R: W 피해·기절 판정이 끝난 뒤 남은 후딜만 R 모션으로 끊는다. R을 쓸 수 없으면 W 후딜을 그대로 잇는다.
+    beforeGate(c, slot, m) {
+      if (slot !== 'R' || c.currentActionKey !== 'renektonW') return false;
+      if (!c._canAffordAbility('R')) { c._payCost('R', false); return true; }
+      c._clearActionTimers();
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c._dispatchCast('R', m, false);
+      return true;
+    },
+    // 레넥톤만 평타 행동 이름이 renektonAA1·renektonAA2다(_renektonBeginAttackSwing).
+    basicAttackKeyPrefix: 'renektonAA',
+    skillCancelsBasicAttack: true,
+  },
+
+  // 세트 Q(주먹다짐)는 다음 2회 평타 강화 예약이라 W(강펀치)·E(안면강타) 도중에도 바로 쓴다.
+  sett: { bypassGate: { Q: true } },
+
+  darius: {
+    // 다리우스 W(제압)는 다음 평타 강화라 Q·E·R 도중에도 바로 쓴다(_castW는 평타일 때만 끊는다).
+    bypassGate: { W: true },
+    skillCancelsBasicAttack: true,
+    // R 재시전 창에서는 쿨다운과 상관없이 마나만 보고 걸어간다.
+    approachCanCast(c, slot) {
+      if (slot !== 'R' || !c._rRecastReadyUntil || performance.now() >= c._rRecastReadyUntil) return undefined;
+      const info = c._skillCostFor('R');
+      return c.mp >= (info ? info.mana : 0);
+    },
+    // Q 체인 시퀀스가 끝났는데 행동 이름이 남은 경우 정리하고 다시 시전한다.
+    clearStaleAction(c) {
+      if (c.currentActionKey !== 'qChain' || c.sequencePlayer.isPlaying) return false;
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      return true;
+    },
+  },
+
+  nilah: {
+    // 94차(원작): 닐라 R(환희)은 E(미끄러지기) 돌진 중에도 쓸 수 있다.
+    bypassGate: { R: (c) => c.currentActionKey === 'nilahE' && c._nilah && c._nilah.eDash },
+    afterAttackCheck(c, slot, m, isBasicAttackAction) {
+      // E 돌진 중 Q는 돌진을 끊지 않고 같은 경로에 겹쳐 쓴다.
+      if (slot === 'Q' && c.currentActionKey === 'nilahE' && c.currentPhase === 'ACTIVE') {
+        c._dispatchCast('Q', m, false); return true;
+      }
+      // 평Q평·평E평: 평타 적중 전이면 예약했다가 적중 뒤 쓰고, 적중 뒤 후딜이면 후딜을 건너뛰고 바로 쓴다(쓸 수 있을 때만).
+      if ((slot === 'Q' || slot === 'E') && isBasicAttackAction) {
+        if (c.currentPhase === 'RECOVERY') {
+          if (!c._canAffordAbility(slot)) { c._payCost(slot, false); return true; }
+          c._clearActionTimers(); c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+          c._dispatchCast(slot, m, false);
+          // 시전 함수가 아무 행동도 시작하지 않았으면 그 자리에 멈추지 않게 이동·재교전으로 돌려놓는다.
+          if (c.currentActionKey === null) c._resumeAfterAction();
+          return true;
+        }
+        c.pendingCast = { slot, mouseWorldPoint: m };
+        console.log(`[Nilah ${slot}] 평타 HIT 판정 전 - HIT 이후로 ${slot} 예약 (판정 보장, 평${slot}캔)`);
+        return true;
+      }
+      return false;
+    },
+    // E 충전이 없으면 걸어가지 않는다.
+    approachCanCast(c, slot) {
+      if (slot !== 'E') return undefined;
+      if (c._nilahRestoreECharges) c._nilahRestoreECharges(performance.now());
+      return !!(c._nilah && c._nilah.eCharges > 0) && (c.skillLevels.E || 0) >= 1;
+    },
+  },
+
+  // 애쉬 Q(궁사의 집중)는 시전 모션 없는 상태 스킬이라 무엇을 하고 있든 바로 쓴다. 4중첩·침묵은 _asheCastQ가 확인한다.
+  ashe: { bypassGate: { Q: true } },
+  // 노틸러스 W(타이탄의 분노)는 시전 모션 없는 즉시 보호막이라 평타 중에도 바로 쓴다.
+  nautilus: { bypassGate: { W: true } },
+  // 38차: 람머스 Q(대회전 - 구르기 시작·재사용 종료)와 W(웅크리기)는 시전 모션 없이 상태만 바꾼다 - 평타 중에도 바로.
+  rammus: { bypassGate: { Q: true, W: true } },
+  // 105차: 쉔 Q(검 불러들이기)·W(피난처)는 시전 시간이 없다 - 평타 중에도 바로.
+  shen: { bypassGate: { Q: true, W: true } },
+  // 107차(위키): 그웬 W(시전 시간 없음)·E(다른 스킬 도중에도 쓰고 끊지 않음)·R(시전 중 이동 가능, 재시전),
+  // 아트록스 E(Q·W 도중에도)·R(시전 중 이동 가능)은 행동 게이트를 거치지 않는다.
+  gwen: { bypassGate: { W: true, E: true, R: true } },
+  aatrox: { bypassGate: { E: true, R: true } },
+
+  // 126차: 오른 R 재시전(박치기)은 비용·시전 모션 없이 바로 - 행동 게이트를 거치지 않는다.
+  ornn: {
+    beforeGate(c, slot, m) {
+      if (slot !== 'R' || typeof ornnRRecastable !== 'function' || !ornnRRecastable(c)) return false;
+      // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다.
+      if ((c.currentActionKey && /^ornn[QWE]$/.test(c.currentActionKey)) || c._dashState) { c.pendingCast = { slot, mouseWorldPoint: m, at: performance.now() }; return true; }
+      c._dispatchCast(slot, m, false);
+      return true;
+    },
+  },
+
+  // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
+  lissandra: { bypassGate: { W: true, E: (c) => c._liss && c._liss.claw } },
+  // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+  wukong: { bypassGate: { Q: true, R: true } },
+  // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+  blitzcrank: { bypassGate: { W: true, E: true } },
+  // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
+  lux: { bypassGate: { E: (c) => c._lux && c._lux.zone } },
+
+  yasuo: {
+    // PC 위키: 야스오 Q·R은 E(질풍검) 돌진 중에도 쓸 수 있다.
+    afterAttackCheck(c, slot, m) {
+      if ((slot === 'Q' || slot === 'R') && c.currentActionKey === 'yasuoE' && c.currentPhase === 'ACTIVE') { c._dispatchCast(slot, m, false); return true; }
+      return false;
+    },
+    // 27차: 야스오 E는 같은 대상 재사용 대기 중이면 걸어가지 않는다(예전엔 걸어간 뒤 시전이 무시됐다).
+    approachCanCast(c, slot) {
+      if (slot === 'E' && c._yasuoETargetLockLeft && c._yasuoETargetLockLeft(c.currentTarget) > 0) return false;
+      return undefined;
+    },
+  },
+};
+// 규칙 표의 한 칸(true 또는 조건 함수)이 지금 참인가.
+function castRuleMatches(table, slot, c) {
+  const v = table && table[slot];
+  return v === true || (typeof v === 'function' && !!v(c));
+}
+
 /* ---------------- generic ability entry point (추가 수정사항 17) ---------------- */
 // 이동 중 스킬 시전(원작): 시전 시간 동안만 멈추고, 시전이 끝나면 원래 이동 목적지로 계속 간다. 예전엔 이동 명령이
 // 버려져 스킬마다 애니메이션이 끝날 때까지(최대 1.7초) 서 있거나 아예 멈췄다. 돌진·점멸 같은 이동 스킬은 원래 목적지를
@@ -160,15 +398,10 @@ CharacterController.prototype._approachRangeLol = function(slot, spec) {
 };
 CharacterController.prototype._approachCanCast = function(slot) {
     if (isSilenced(this) || isCrowdControlled(this) || isRooted(this)) return false;
-    if (this.championId === 'nilah' && slot === 'E') {
-      if (this._nilahRestoreECharges) this._nilahRestoreECharges(performance.now());
-      return !!(this._nilah && this._nilah.eCharges > 0) && (this.skillLevels.E || 0) >= 1;
-    }
-    // 27차: 야스오 E는 같은 대상 재사용 대기 중이면 걸어가지 않는다(예전엔 걸어간 뒤 시전이 무시됐다).
-    if (this.championId === 'yasuo' && slot === 'E' && this._yasuoETargetLockLeft && this._yasuoETargetLockLeft(this.currentTarget) > 0) return false;
-    if (this.championId === 'darius' && slot === 'R' && this._rRecastReadyUntil && performance.now() < this._rRecastReadyUntil) {
-      const info = this._skillCostFor('R');
-      return this.mp >= (info ? info.mana : 0);
+    const rules = CHAMPION_CAST_RULES[this.championId];
+    if (rules && rules.approachCanCast) {
+      const r = rules.approachCanCast(this, slot);
+      if (r !== undefined) return r;
     }
     return typeof this._canAffordAbility !== 'function' || this._canAffordAbility(slot);
 };
@@ -232,267 +465,28 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     // 요청(귀환 캔슬): 귀환 중 QWER 입력 -> 귀환 모션부터 중단(Idle로 정리)한
     // 다음, 평소와 동일한 캐스트 가능 여부 판정(canStartNewAction)을 거친다.
     if (this.state === STATE.RECALL) { this.cancelRecall(); this.setState(STATE.IDLE); }
-    // 185차: 올라프 R(라그나로크)은 기절·침묵 중에도 쓸 수 있는 즉시 시전(게임 데이터 canCastWhileDisabled) - 행동을 끊지 않는다.
-    // W(버티기)도 시전 시간 없는 자기 강화라 평타 중에 바로 쓴다.
-    if (this.championId === 'olaf' && (slot === 'R' || (slot === 'W' && !isCrowdControlled(this)))) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
+    const rules = CHAMPION_CAST_RULES[this.championId] || {};
+    // 1단계: 기절·속박과 상관없이 바로 시전하는 칸(올라프 R 등).
+    if (castRuleMatches(rules.bypassAll, slot, this)) { this._dispatchCast(slot, mouseWorldPoint, false); return; }
     if (isCrowdControlled(this)) { const m = `${slot} - 기절/속박 상태`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; } // 기획안 8절: 기절/속박 중에는 스킬을 쓸 수 없다
     // PC 위키(Crowd control - Root): 속박 중에는 이동 스킬(모든 돌진·점멸, 귀환)을 쓸 수 없다. 다른 스킬은 쓸 수 있다.
     // 예전엔 속박이 걷기만 막아 돌진 스킬로 그대로 빠져나갈 수 있었다.
     if (isRooted(this) && this._isMovementAbility(slot)) { const m = `${slot} - 속박 중에는 이동 스킬 불가`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; }
-    // 벡스 R 재시전은 1차 R 적중 후 쿨다운 중에도 허용된다. 일반적인 cooldown 게이트보다 먼저 처리한다.
-    if (this.championId === 'vex' && slot === 'R' && !this._vex.dashActive && this._vex.recastTarget && performance.now() < this._vex.recastReadyUntil) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 바루스 Q(꿰뚫는 화살)는 눌러서 충전하고 다시 누르면(또는 최대
-    // 충전시간 도달 시 자동으로) 발사하는 홀드형 스킬샷이다. 이 엔진은
-    // keyup을 스킬에 전달하지 않으므로(전역 keydown 핸들러만 존재,
-    // global_system_instances.js), "이미 충전 중일 때 Q를 다시 누르는
-    // 입력"을 원작의 릴리즈(keyup)로 취급한다 - 마스터 이 W(명상)를 다시
-    // 누르면 즉시 종료하는 것과 동일한 패턴(재입력 자체가 하나의 의미
-    // 있는 액션). 일반 쿨다운/마나 게이트보다 먼저 처리해야 한다 - 이미
-    // 비용을 지불하고 충전 중인 스킬이므로 재입력은 추가 비용 없이 항상
-    // 통과되어야 한다.
-    if (this.championId === 'varus' && slot === 'Q' && this.currentActionKey === 'varusQCharge') {
-      // 원작: 충전 중에도 조준을 바꿀 수 있고 놓는 순간의 커서 방향으로 발사한다(예전엔 충전 시작 방향에 고정).
-      if (mouseWorldPoint && this._varus.qCharge) {
-        const d = new THREE.Vector3(mouseWorldPoint.x - this.root.position.x, 0, mouseWorldPoint.z - this.root.position.z);
-        if (d.lengthSq() > 1e-6) { this._varus.qCharge.dir = d.normalize(); this.faceDirectionInstant(d); }
-      }
-      this._varusReleaseQ();
-      return;
-    }
-    // 아리 R(혼령 질주)도 벡스 R과 동일한 이유로 일반 쿨다운/마나 게이트보다
-    // 먼저 처리한다 - 첫 시전에서만 실제 쿨다운/마나를 지불하고(_ahriCastR),
-    // 그 뒤 남은 돌진 횟수(rCharges)가 있고 재시전 창(rReadyUntil) 안이면
-    // 실제 쿨다운이 그대로 흐르고 있어도(스킬 슬롯 표시상 "쿨다운 중") 추가
-    // 비용 없이 즉시 재시전을 허용한다(공식 스킬 설명 "기본 3회 사용 가능").
-    if (this.championId === 'ahri' && slot === 'R' && this._ahri.rCharges > 0 && performance.now() < this._ahri.rReadyUntil) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 스킬 우선순위 문서(4) 섹션 4/5/17/18: 마스터 이 E(우주류 검술)/R(최후의
-    // 전사)는 별도 시전 애니메이션이 없는 순수 버프라, 지금 무엇을 하고
-    // 있든(평타 WINDUP/RECOVERY, 심지어 Q Alpha Strike 도중까지) 진행 중인
-    // 행동을 절대 끊지 않고 즉시 적용되어야 한다. 그래서 이 둘만 공용
-    // canStartNewAction() 게이트를 거치지 않는다 - 실제 사용 가능 여부(CC/
-    // 침묵/쿨다운/마나)는 각 _masteryiCastE/_masteryiCastR 내부에서 그대로
-    // 확인한다.
-    if (this.championId === 'masteryi' && (slot === 'E' || slot === 'R')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
+    // 3단계: 행동 게이트(canStartNewAction)를 거치지 않는 칸 - 시전 시간 없는 강화·재시전(CHAMPION_CAST_RULES 설명 참고).
+    if (castRuleMatches(rules.bypassGate, slot, this)) { this._dispatchCast(slot, mouseWorldPoint, false); return; }
+    if (rules.beforeGate && rules.beforeGate(this, slot, mouseWorldPoint)) return;
 
-    // 마스터 이 W(명상) 중 Q 입력: W를 즉시 강제 중지하고 같은 입력의 Q를 바로 실행한다.
-    // Spell2_Loop 애니메이션을 즉시 끊고 E/R 일시정지 시간을 복구한 뒤 Alpha Strike로 전환한다.
-    if (this.championId === 'masteryi' && slot === 'Q' && this.currentActionKey === 'masteryiW') {
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 명상을
-      // 취소하기 전에 실제로 Q를 쓸 수 있는지 먼저 확인한다.
-      if (!this._canAffordAbility('Q')) { this._payCost('Q', false); return; }
-      this._clearActionTimers();
-      this._masteryiEndMeditate('cast');
-      this._dispatchCast('Q', mouseWorldPoint, false);
-      return;
-    }
-
-    // 마스터 이 W(명상)는 평타 진행 중에도 즉시 사용할 수 있다.
-    if (this.championId === 'masteryi' && slot === 'W') {
-      // 버그 수정(요청 4/11 "명캔의 두 번째 절반" - W 취소): 지금까지
-      // 이미 명상 중(currentActionKey==='masteryiW')에 W를 다시 누르면
-      // 그냥 _dispatchCast로 흘러들어가 처음부터 다시 시전(비용 재지불,
-      // 타이머 재시작)하고 있었다 - "즉시 W 취소"가 아니라 "명상 재시작"
-      // 이었다. 이제 이미 명상 중일 때 W를 또 누르면 그 즉시 취소로
-      // 처리한다(비용을 또 지불하지 않음).
-      if (this.currentActionKey === 'masteryiW') {
-        this._clearActionTimers();
-        this._masteryiEndMeditate('cancelled');
-        console.log('[Master Yi W] 명캔 - 명상 즉시 취소');
-        return;
-      }
-      const inAttack = this.currentActionKey && (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit');
-      // 버그 수정(요청 2/3 "공격 판정 이전에는 명캔이 되면 안 된다"):
-      // 예전엔 평타가 아직 WINDUP(적중 전)이어도 무조건 _clearActionTimers()로
-      // 끊어버려서, 데미지가 한 번도 적용되지 않은 채로 공격이 사라졌다.
-      // 이제 STARTUP(적중 전)이면 공격을 끊지 않고 그대로 진행시켜서 HIT가
-      // 반드시 먼저 발생하게 하고, W는 "HIT 직후 예약"으로만 처리한다.
-      if (inAttack && this.currentPhase === 'STARTUP') {
-        this._masteryi.pendingWAfterHit = true;
-        console.log('[Master Yi W] 평타 HIT 판정 전 - HIT 이후로 W 예약 (판정 보장)');
-        return;
-      }
-      // RECOVERY(이미 HIT 끝남) 중이거나 공격 중이 아니면: 바로 취소하고 W 시작.
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 평타를
-      // 취소하기 전에 실제로 W를 쓸 수 있는지 먼저 확인한다.
-      if (inAttack) {
-        if (!this._canAffordAbility('W')) { this._payCost('W', false); return; }
-        this._clearActionTimers();
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-      }
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 가렌 W(용기)는 E 채널링을 포함해 현재 어떤 행동 중이어도 즉시 사용할 수 있는
-    // 독립 버프다. 캐스트 모션/행동 상태를 점유하지 않으므로 공용 canStartNewAction()
-    // 게이트를 우회하고 즉시 디스패치한다.
-    if (this.championId === 'garen' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 버그 수정(모데카이저 W(불멸) 2단계 시스템 명세 1/4/6/11절): W는
-    // 1차(보호막)/2차(회복) 모두 별도 모션이 없는 논애니메이션 스킬이라,
-    // 가렌 W/세트 Q/다리우스 W와 동일한 이유로 평타·Q·E·이동 등 현재 어떤
-    // 행동 중이어도 즉시 통과되어야 한다. 그런데 이 championId==='mordekaiser'
-    // && slot==='W' 예외 분기가 빠져 있어서, 다른 행동 중에는 아래 일반
-    // canStartNewAction() 게이트에 걸려 "다른 행동 중이라 캐스트 불가"로
-    // 씹혔다(_mordeCastW()가 아예 호출되지 않음) - 애니메이션이 전혀 없는
-    // 스킬인데도 마치 모션이 있는 스킬처럼 차단된 것. _mordeCastW()는
-    // currentActionKey/currentPhase/runAction을 전혀 건드리지 않으므로,
-    // 게이트를 우회해도 진행 중이던 다른 행동의 상태를 손상시키지 않는다.
-    if (this.championId === 'mordekaiser' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "가렌 E 시전 중에 Q 시전 가능". 가렌 Q(결단)도 W와 마찬가지로
-    // 캐스트 모션이 없는 순간 발동 버프(다음 평타 강화 예약)라 E 채널링을
-    // 방해하지 않는다 - _castQ 내부의 취소 로직도 이미 "현재 진행 중인 게
-    // 기본 공격일 때만" 끊도록 되어 있어서(코드 확인 완료), E 채널은 그대로
-    // 유지된 채 Q만 얹힌다.
-    // 94차: 레넥톤 Q 직후 0.25초 동안도 W(무자비한 포식자)는 바로 쓴다(원작 Q→W 연계 - 잠기는 것은 평타·E·R뿐).
-    if (this.championId === 'renekton' && slot === 'W' && this.currentActionKey === 'renektonQ') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    if (this.championId === 'renekton' && slot === 'R' && this.currentActionKey === 'renektonW') {
-      // 평-W-R: W 피해/기절 판정은 이미 끝난 뒤 남은 후딜레이만 R 모션으로 캔슬한다.
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): W를 취소하기
-      // 전에 실제로 R을 쓸 수 있는지(마나/쿨다운) 먼저 확인한다 - 못 쓰면
-      // W 후딜 애니메이션을 그대로 이어간다.
-      if (!this._canAffordAbility('R')) { this._payCost('R', false); return; }
-      this._clearActionTimers();
-      this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-      this._dispatchCast('R', mouseWorldPoint, false);
-      return;
-    }
-
-    if (this.championId === 'garen' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "세트 W나 E 시전 중에 Q 시전 가능". 세트 Q(주먹다짐)도 캐스트
-    // 모션이 없는 순수 버프(다음 2회 평타 강화 예약)라 W(강펀치)/E(안면강타)
-    // 진행 중에도 즉시 사용할 수 있어야 한다 - _castQ의 취소 로직 역시
-    // 기본 공격일 때만 끊도록 되어 있어 W/E는 그대로 계속 진행된다.
-    if (this.championId === 'sett' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "다리우스 Q E R 시전 중에 W 시전 가능". 다리우스 W(제압) 역시
-    // 캐스트 모션 없이 다음 평타만 강화하는 순수 버프다. 아래 _castW의
-    // 다리우스 분기에서 "지금 진행 중인 게 기본 공격일 때만" 취소하도록
-    // 별도로 고쳤다(예전엔 무조건 _clearActionTimers()를 불러서 Q 체인/E/R이
-    // 진행 중이었어도 그걸 함께 끊어버렸다).
-    if (this.championId === 'darius' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 애쉬 Q(궁사의 집중)도 동일한 이유로 게이트를 우회한다 - 실제 게임에서
-    // 별도 시전 모션이 없는 순수 상태 스킬(집중 스택 소모 + 공격 속도
-    // 버프 + 다음 평타 강화 예약)이라, 무엇을 하고 있든(평타 WINDUP/
-    // RECOVERY 등) 즉시 사용 가능해야 한다. _asheCastQ는 currentActionKey/
-    // currentPhase를 전혀 건드리지 않으므로, 게이트를 우회해도 진행 중이던
-    // 다른 행동의 상태를 손상시키지 않는다(가렌/모데카이저/다리우스 W와
-    // 동일한 안전성 근거). 실제 사용 가능 여부(4중첩 확보/침묵)는
-    // _asheCastQ 내부에서 그대로 확인한다.
-    // 94차(원작): 바루스 W(오한의 화살통 사용)는 시전 시간이 없어 Q를 충전하는 중에도 바로 쓴다(W → Q 충전 발사 연계).
-    if (this.championId === 'varus' && slot === 'W') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    // 94차: 아리 W(여우불)도 시전 동작이 없어 Q·E 시전 중에도 바로 쓴다(원작).
-    if (this.championId === 'ahri' && slot === 'W') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    // 94차(원작): 닐라 R(환희)은 E(미끄러지기) 돌진 중에도 쓸 수 있다.
-    if (this.championId === 'nilah' && slot === 'R' && this.currentActionKey === 'nilahE' && this._nilah && this._nilah.eDash) { this._dispatchCast('R', mouseWorldPoint, false); return; }
-    if (this.championId === 'ashe' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 노틸러스 W(타이탄의 분노)도 시전 모션 없는 즉시 보호막이라 평타 중에도
-    // 바로 쓸 수 있다(애쉬 Q와 같은 이유 - 진행 중 행동 상태를 건드리지 않음).
-    if (this.championId === 'nautilus' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 38차: 람머스 Q(대회전 - 구르기 시작·재사용 종료)와 W(웅크리기 - 즉시 버프)도 시전 모션 없이 상태만 바꾼다 - 평타 중에도 바로.
-    if (this.championId === 'rammus' && (slot === 'Q' || slot === 'W')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 105차: 쉔 Q(검 불러들이기)·W(피난처)는 시전 시간이 없다 - 평타 중에도 바로.
-    if (this.championId === 'shen' && (slot === 'Q' || slot === 'W')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 107차: 그웬 W(시전 시간 없음)·E(다른 스킬 도중에도 쓰고 그 스킬을 끊지 않는다)·R(시전 중 이동 가능, 재시전), 아트록스 E(Q·W 도중에도)·
-    // R(시전 중 이동 가능)은 행동 게이트를 거치지 않는다(위키). 사용 가능 여부(군중 제어·침묵·비용)는 각 시전 함수가 확인한다.
-    if ((this.championId === 'gwen' && (slot === 'W' || slot === 'E' || slot === 'R')) || (this.championId === 'aatrox' && (slot === 'E' || slot === 'R'))) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 126차: 오른 R 재시전(박치기)은 비용·시전 모션 없이 바로 - 행동 게이트를 거치지 않는다.
-    if (this.championId === 'ornn' && slot === 'R' && typeof ornnRRecastable === 'function' && ornnRRecastable(this)) {
-      // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다(예전엔 E가 취소됐다).
-      if ((this.currentActionKey && /^ornn[QWE]$/.test(this.currentActionKey)) || this._dashState) { this.pendingCast = { slot, mouseWorldPoint, at: performance.now() }; return; }
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타 중에도 바로(평타를 끊지 않는다).
-    // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
-    if (this.championId === 'lissandra' && (slot === 'W' || (slot === 'E' && this._liss && this._liss.claw))) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
-    if (this.championId === 'wukong' && (slot === 'Q' || slot === 'R')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    if (this.championId === 'blitzcrank' && (slot === 'W' || slot === 'E')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
-    if (this.championId === 'lux' && slot === 'E' && this._lux && this._lux.zone) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 스킬 우선순위: 다리우스/가렌도 기본 공격보다 스킬을 우선한다.
-    // 기본 공격 계열(attack*/crit) 진행 중에 Q/W/E/R 입력이 들어오면
-    // 평타의 남은 타이머/상태를 즉시 정리하고 스킬을 바로 시작한다.
-    // 현재 액션이 스킬 자체라면 이 예외를 적용하지 않아 스킬끼리 취소하지 않는다.
-    // 버그 수정(핵심 - "레넥톤은 평타가 스킬보다 우선시된다"): 다른
-    // 챔피언들의 평타 액션 키는 'attack1'/'attack2'/'crit' 형태인데,
-    // 레넥톤만 _renektonBeginAttackSwing()에서 'renektonAA1'/'renektonAA2'
-    // 같은 별도 이름을 쓴다(위 코드 참고). 그런데 "지금 평타 중인가"를
-    // 판단하는 이 공용 조건은 'attack'으로 시작하는 이름만 인식하고
-    // 있어서, 레넥톤은 실제로 평타 중이어도 항상 isBasicAttackAction이
-    // false로 나왔다 - 그래서 평타 중 스킬을 누르면(아래 큐잉 로직도
-    // isBasicAttackAction에 의존) 큐에 쌓이지도 않고 그냥 "다른 행동 중"
-    // 으로 거부만 당했다(평타가 끝날 때까지 스킬 자체가 씹힘).
+    // 4단계: 지금 평타 중인가. 평타 행동 이름은 보통 attack1~4/crit이고, 레넥톤만 renektonAA1·2다.
+    // (예전엔 레넥톤 평타를 평타로 보지 못해 평타 중 스킬이 큐에 쌓이지도 않고 거부됐다.)
+    const key = this.currentActionKey;
     const isBasicAttackAction = !!(
-      this.currentActionKey &&
-      (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit' ||
-       (this.championId === 'renekton' && this.currentActionKey.startsWith('renektonAA')))
+      key &&
+      (key.startsWith('attack') || key === 'crit' ||
+       (rules.basicAttackKeyPrefix && key.startsWith(rules.basicAttackKeyPrefix)))
     );
-    if ((this.championId === 'darius' || this.championId === 'garen' || this.championId === 'renekton') && isBasicAttackAction) {
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 실제로 쓸 수
-      // 있는 스킬인지(스킬포인트/쿨다운/마나) 먼저 확인하고, 그럴 때만
-      // 평타를 취소한다 - 어차피 못 쓸 스킬 때문에 진행 중인 평타 모션을
-      // 망가뜨리지 않는다. 못 쓰는 경우엔 기존과 동일한 차단 메시지만
-      // 띄우고 평타는 그대로 이어간다.
+    // 스킬 우선순위(다리우스·가렌·레넥톤): 평타 중 스킬 입력은 평타를 끊고 바로 시전한다. 현재 행동이 스킬이면 끊지 않는다.
+    if (rules.skillCancelsBasicAttack && isBasicAttackAction) {
+      // 쓸 수 있는 스킬(스킬 포인트·쿨다운·마나)일 때만 평타를 끊는다 - 못 쓰면 차단 메시지만 띄우고 평타를 잇는다.
       if (!this._canAffordAbility(slot)) { this._payCost(slot, false); return; }
       this._clearActionTimers();
       this.currentActionKey = null;
@@ -505,50 +499,8 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
       if (!this.currentActionKey && !this._dashState && this.state === STATE.ATTACK) this._resumeAfterAction();
       return;
     }
-
-    if (this.championId === 'yasuo' && slot === 'Q' && this.currentActionKey === 'yasuoE' && this.currentPhase === 'ACTIVE') { this._dispatchCast(slot, mouseWorldPoint, false); return; }
-    // PC 위키: 야스오 R은 E(질풍검) 돌진 중에도 쓸 수 있다.
-    if (this.championId === 'yasuo' && slot === 'R' && this.currentActionKey === 'yasuoE' && this.currentPhase === 'ACTIVE') { this._dispatchCast(slot, mouseWorldPoint, false); return; }
-    // PC 패치 기록(V1.0.0.97 이후): 가렌은 E(심판) 회전 중에도 모든 스킬을 쓸 수 있고 회전은 계속된다.
-    // Q/W는 원래 허용돼 있었고, R도 회전을 끊지 않는 전용 경로로 처리한다(예전엔 막혀 있었다).
-    // PC 위키(Judgment): 회전 중 Q/W는 쓸 수 있고, R(데마시아의 정의)은 회전을 끊는다. 예전엔 회전을 유지한 채 R 피해만
-    // 따로 넣었다(_garenCastRDuringE). 이제 회전을 끝내고 일반 R 경로(시전 시간·모션 포함)로 진행한다.
-    if (this.championId === 'garen' && slot === 'R' && this.currentActionKey === 'eChannel') {
-      const t = this.currentTarget, rd = this._champData() && this._champData().R;
-      if (t && t.hp > 0 && rd && isInRange(this, t, rd.range) && !isSilenced(this) && this._canAffordAbility('R')) this._endEChannel();
-    }
-    // 닐라 E 돌진 중 Q는 같은 돌진 경로에 Q를 겹쳐서 사용할 수 있다. E의
-    // 돌진 액션을 끊지 않고 Q만 별도로 실행한다.
-    if (this.championId === 'nilah' && slot === 'Q' && this.currentActionKey === 'nilahE' && this.currentPhase === 'ACTIVE') {
-      this._dispatchCast('Q', mouseWorldPoint, false); return;
-    }
-    // 요청("닐라는 평Q평, 평E평 같은 평캔이 작동하게 해줘"): Q/E 둘 다
-    // 같은 규칙으로 다룬다 -
-    //  - STARTUP/ACTIVE(아직 적중 전): 평타 판정을 절대 훼손하면 안 되므로
-    //    취소하지 않고 큐에 저장한다. 적중이 끝나면 자동으로 나간다.
-    //  - RECOVERY(이미 적중 끝남, 후딜만 남음): 후딜을 스킵하고 즉시
-    //    스킬로 넘어간다 - 이게 진짜 "평캔"이다(데미지는 이미 보장된 채
-    //    후딜만 스킵해서 다음 행동을 앞당김).
-    // 두 경우 모두 실제로 스킬을 쓸 수 있는지(마나/쿨다운) 먼저 확인해서,
-    // 못 쓰는 스킬 때문에 평타 모션이 망가지지 않게 한다.
-    if (this.championId === 'nilah' && (slot === 'Q' || slot === 'E') && isBasicAttackAction) {
-      if (this.currentPhase === 'RECOVERY') {
-        if (!this._canAffordAbility(slot)) { this._payCost(slot, false); return; }
-        this._clearActionTimers(); this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this._dispatchCast(slot, mouseWorldPoint, false);
-        // 버그 수정("E 충전이 없으면 아예 멈춘다"와 동일한 원인 방지): 위에서
-        // 평타 Recovery 상태를 이미 지운 뒤 시전을 시도하는데, 시전 함수가
-        // (대상 없음 등 다른 이유로) 아무 상태도 새로 만들지 않고 조용히
-        // return하면 캐릭터가 이동/재교전으로 복귀하지 못하고 그 자리에서
-        // 멈춘 것처럼 보인다. 실제로 스킬이 나갔으면 currentActionKey가
-        // 바뀌어 있으므로 이 조건은 실행되지 않는다.
-        if (this.currentActionKey === null) this._resumeAfterAction();
-        return;
-      }
-      this.pendingCast = { slot, mouseWorldPoint };
-      console.log(`[Nilah ${slot}] 평타 HIT 판정 전 - HIT 이후로 ${slot} 예약 (판정 보장, 평${slot}캔)`);
-      return;
-    }
+    // 5단계: 평타 판정 뒤의 챔피언 규칙(야스오 E 중 Q·R, 가렌 E 중 R, 닐라 평캔 등).
+    if (rules.afterAttackCheck && rules.afterAttackCheck(this, slot, mouseWorldPoint, isBasicAttackAction)) return;
     // 닐라 E는 어떤 평타든 Windup 이전의 타격 판정을 훼손하면 안 되므로,
     // STARTUP 중에는 기존 공통 큐 규칙을 그대로 따른다.
     // 버그 수정("WQ 콤보가 안 된다"): 이즈리얼의 Q/W/E/R 전용 캐스트 함수
@@ -803,16 +755,9 @@ CharacterController.prototype._resumeAfterAction = function() {
         if (!nothingHappened) return;
       } else {
       // 특수 Q 상태가 비정상적으로 남아 있는 경우 한 번 더 정리한 뒤
-      // 같은 입력을 재평가한다. 실제 CC/쿨다운/마나 제한은 건드리지 않는다.
-      if (this.currentActionKey === 'qChain' && this.championId === 'darius' && !this.sequencePlayer.isPlaying) {
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this.castAbility(c.slot, c.mouseWorldPoint);
-        return;
-      }
-      if (this.currentActionKey === 'masteryiQ' && this.championId === 'masteryi' && !this._masteryi?.alpha) {
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this.isUntargetable = false;
-        if (this.model) this.model.visible = true;
+      // 같은 입력을 재평가한다. 실제 CC/쿨다운/마나 제한은 건드리지 않는다(다리우스 Q 체인, 마스터 이 Q).
+      const rules = CHAMPION_CAST_RULES[this.championId];
+      if (rules && rules.clearStaleAction && rules.clearStaleAction(this)) {
         this.castAbility(c.slot, c.mouseWorldPoint);
         return;
       }
