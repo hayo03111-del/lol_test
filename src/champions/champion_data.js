@@ -1213,8 +1213,8 @@ const CHAMPION_DATA = {
       desc: '방어력이 늘고 5초마다 최대 체력의 일부를 회복한다. 오공이나 분신이 평타·스킬로 적 챔피언을 맞힐 때마다 5초 동안 효과가 100%씩 커진다(최대 5중첩).',
       armorLevel1: 4.5, armorLevel18: 10, // 게임 데이터 BonusArmor(레벨 1~18 사이 보간)
       hpPercentPer5: 0.0035, stackMultiplier: 1, maxStacks: 5, stackDurationSec: 5, // HealthPercentPer5·StackMultiplier·MaxStacks·StackDuration
-      fallOffSec: 1, // 191차: FallOffRate 1 - 지속시간이 끝나면 1초마다 1중첩씩 사라진다(위키 Stone Skin "expire one by one every second").
-      // 191차: 피해를 줄 때마다(R 틱 하나하나 포함) 1중첩 - 위키 "damaging an enemy champion or monster with basic attacks or abilities".
+      fallOffSec: 1, // 192차: FallOffRate 1 - 지속시간이 끝나면 1초마다 1중첩씩 사라진다(위키 Stone Skin "expire one by one every second").
+      // 192차: 피해를 줄 때마다(R 틱 하나하나 포함) 1중첩 - 위키 "damaging an enemy champion or monster with basic attacks or abilities".
     },
     Q: {
       name: '파쇄격', cooldown: [8, 7.5, 7, 6.5, 6], mana: 20,
@@ -1226,7 +1226,7 @@ const CHAMPION_DATA = {
       name: '분신 전사', cooldown: [22, 21, 20, 19, 18], mana: [60, 55, 50, 45, 40],
       range: 300, minRange: 100, dashSpeed: 900, stealthSec: 1, cloneSec: 4, // RangeClamp 300·MinRange 100·DashSpeed 900·StealthDuration·CloneDuration
       cloneDamageByLevel: [35, 40, 45, 50, 55], // 분신의 피해(오공 피해의 %)
-      // 191차: 분신(위키 Pets - Decoy): 사거리 275, 처치 골드 25·경험치 44, 체력 = 시전 때 오공의 "현재" 체력, 방어력·마법 저항력 = 오공의 값,
+      // 192차: 분신(위키 Pets - Decoy): 사거리 275, 처치 골드 25·경험치 44, 체력 = 시전 때 오공의 "현재" 체력, 방어력·마법 저항력 = 오공의 값,
       // 대상 지정상 챔피언(적이 고르고 때릴 수 있다 - 아군은 대상으로 못 잡는다), 포탑 피해에 바로 죽는다, 움직이지 않는다.
       // 평타 대상: 오공이 평타하는 대상 → 오공이 마지막으로 피해를 준 적 → 사거리 안 가장 가까운 유닛.
       cloneRange: 275, cloneGold: 25, cloneExp: 44, cloneRadius: 65,
@@ -1234,14 +1234,14 @@ const CHAMPION_DATA = {
     E: {
       name: '근두운 급습', cooldown: [10, 9.25, 8.5, 7.75, 7], mana: [30, 35, 40, 45, 50],
       range: 650, dashSpeed: 1050, endOffset: 75, extraTargets: 2, extraTargetRange: 700,
-      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음) - 191차: 위키 "(+100% AP)"로 확인
+      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음) - 192차: 위키 "(+100% AP)"로 확인
       attackSpeedByLevel: [40, 45, 50, 55, 60], attackSpeedSec: 5,
     },
     R: {
       name: '회전격', cooldown: [130, 110, 90], mana: 100, // 게임 데이터(Data Dragon 130/120/110과 다르다 - 최신 게임 데이터를 따랐다)
       radius: 315, spinSec: 2, tickSec: 0.25, knockupSec: 0.6, moveSpeedPercent: 20, // 반경 = 게임 데이터 표시 사거리 315
       adRatioPerSec: 1.375, maxHpPercentPerSecByLevel: [4, 6, 8], damageType: 'PHYSICAL', // 2초 동안 총 공격력 275% + 대상 최대 체력 8/12/16%
-      // 191차(위키 Cyclone·게임 데이터): 회전 0.5초 뒤부터 다시 누르면 회전이 끝난다. 끝난 뒤 1초가 지나면 첫 사용 8초 안에 두 번째를 쓸 수 있다
+      // 192차(위키 Cyclone·게임 데이터): 회전 0.5초 뒤부터 다시 누르면 회전이 끝난다. 끝난 뒤 1초가 지나면 첫 사용 8초 안에 두 번째를 쓸 수 있다
       // (두 번째는 비용 없음 - MonkeyKingSpinRecast에 마나 비용이 없다). 처음 0.3초는 다른 스킬을 못 쓰고, 그 뒤 쓰면 회전이 끊긴다(W는 분신에게 넘긴다).
       // 도는 동안 유체화·평타 불가, E 공격 속도 지속시간이 새로 고쳐진다. 공중에 뜸은 같은 사용 안에서 오공·분신 통틀어 대상마다 한 번.
       recastWindowSec: 8, recastLockSec: 1, endRecastAfterSec: 0.5, abilityLockSec: 0.3,

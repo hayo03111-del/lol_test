@@ -892,7 +892,7 @@ function resolveDamageSource(source, target) {
 }
 // 95차: 적 챔피언 봇 목록(world/enemy_bot.js가 채운다) - 메인 루프가 그 파일보다 먼저 시작하므로 여기서 만든다.
 const enemyBots = [];
-// 191차: 오공 분신(W) 유닛 - 적이 대상으로 잡고 때릴 수 있다(wukong.js). 적 대상 목록·적 봇·미니언·포탑·시야·온라인 식별자가 이 목록을 본다.
+// 192차: 오공 분신(W) 유닛 - 적이 대상으로 잡고 때릴 수 있다(wukong.js). 적 대상 목록·적 봇·미니언·포탑·시야·온라인 식별자가 이 목록을 본다.
 const wukongCloneUnits = [];
 function liveWukongClones() { return wukongCloneUnits.filter((u) => u && u.hp > 0 && u.mesh && u.mesh.parent); }
 // 95차: 지금 판정하는 쪽 - 적 챔피언 봇이 행동 중이면 그 봇(00_game_clock.js의 전투 행위자), 아니면 플레이어(전역 controller).
@@ -1099,7 +1099,7 @@ function applyDamage(target, result) {
   // 원칙 - killMinion()의 전역 controller 참조 참고).
   const dmgSource = resolveDamageSource(result.source, target);
   // 59차 도움 요청: 적 챔피언이 아군 챔피언(허수아비 포함)에게 피해를 주면 근처 포탑·미니언이 그 챔피언을 노린다.
-  // 191차: 오공 분신(isWukongClone)은 대상 지정상 챔피언이지만 실제 챔피언이 아니다 - 도움 요청·처치 관여·처치 효과를 일으키지 않는다.
+  // 192차: 오공 분신(isWukongClone)은 대상 지정상 챔피언이지만 실제 챔피언이 아니다 - 도움 요청·처치 관여·처치 효과를 일으키지 않는다.
   if (target.isChampion && !target.isWukongClone && dmgSource && dmgSource !== target && (dmgSource.isChampion || typeof dmgSource.championId === 'string')
       && typeof notifyChampionAttackedChampion === 'function') notifyChampionAttackedChampion(dmgSource, target);
   if (target.isChampion && !target.isWukongClone && typeof recordChampionContribution === 'function') recordChampionContribution(target, dmgSource); // 95차: 처치·어시스트 관여
@@ -1697,7 +1697,7 @@ function getAllEnemyUnits(ignoreRealm = false) { // ignoreRealm: 죽음의 세�
   if (typeof listChampionUnits === 'function') {
     for (const c of listChampionUnits()) if (c !== me && foe(c) && isChampionAlive(c) && !(typeof gwenMistHides === 'function' && gwenMistHides(c, me))) list.push(c); // 107차: 그웬 안개 밖에서는 대상으로 못 잡는다
   }
-  // 191차: 오공 분신 - 대상 지정상 챔피언(위키 Decoy "targeting = Champion")이라 적이 고르고 때릴 수 있다.
+  // 192차: 오공 분신 - 대상 지정상 챔피언(위키 Decoy "targeting = Champion")이라 적이 고르고 때릴 수 있다.
   if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (foe(u)) list.push(u);
   // 아군/적군/플레이어 시스템 - 적 진영 미니언/포탑/억제기/넥서스("team이 다르면 적" - isEnemyUnit과 같은 원칙).
   // 아군(같은 팀) 미니언/구조물은 후보에 들어가지 않으므로 "아군은 공격 불가"(요청 20-B)가 자동으로 만족된다.
@@ -3307,8 +3307,8 @@ const CHAMPION_DATA = {
       desc: '방어력이 늘고 5초마다 최대 체력의 일부를 회복한다. 오공이나 분신이 평타·스킬로 적 챔피언을 맞힐 때마다 5초 동안 효과가 100%씩 커진다(최대 5중첩).',
       armorLevel1: 4.5, armorLevel18: 10, // 게임 데이터 BonusArmor(레벨 1~18 사이 보간)
       hpPercentPer5: 0.0035, stackMultiplier: 1, maxStacks: 5, stackDurationSec: 5, // HealthPercentPer5·StackMultiplier·MaxStacks·StackDuration
-      fallOffSec: 1, // 191차: FallOffRate 1 - 지속시간이 끝나면 1초마다 1중첩씩 사라진다(위키 Stone Skin "expire one by one every second").
-      // 191차: 피해를 줄 때마다(R 틱 하나하나 포함) 1중첩 - 위키 "damaging an enemy champion or monster with basic attacks or abilities".
+      fallOffSec: 1, // 192차: FallOffRate 1 - 지속시간이 끝나면 1초마다 1중첩씩 사라진다(위키 Stone Skin "expire one by one every second").
+      // 192차: 피해를 줄 때마다(R 틱 하나하나 포함) 1중첩 - 위키 "damaging an enemy champion or monster with basic attacks or abilities".
     },
     Q: {
       name: '파쇄격', cooldown: [8, 7.5, 7, 6.5, 6], mana: 20,
@@ -3320,7 +3320,7 @@ const CHAMPION_DATA = {
       name: '분신 전사', cooldown: [22, 21, 20, 19, 18], mana: [60, 55, 50, 45, 40],
       range: 300, minRange: 100, dashSpeed: 900, stealthSec: 1, cloneSec: 4, // RangeClamp 300·MinRange 100·DashSpeed 900·StealthDuration·CloneDuration
       cloneDamageByLevel: [35, 40, 45, 50, 55], // 분신의 피해(오공 피해의 %)
-      // 191차: 분신(위키 Pets - Decoy): 사거리 275, 처치 골드 25·경험치 44, 체력 = 시전 때 오공의 "현재" 체력, 방어력·마법 저항력 = 오공의 값,
+      // 192차: 분신(위키 Pets - Decoy): 사거리 275, 처치 골드 25·경험치 44, 체력 = 시전 때 오공의 "현재" 체력, 방어력·마법 저항력 = 오공의 값,
       // 대상 지정상 챔피언(적이 고르고 때릴 수 있다 - 아군은 대상으로 못 잡는다), 포탑 피해에 바로 죽는다, 움직이지 않는다.
       // 평타 대상: 오공이 평타하는 대상 → 오공이 마지막으로 피해를 준 적 → 사거리 안 가장 가까운 유닛.
       cloneRange: 275, cloneGold: 25, cloneExp: 44, cloneRadius: 65,
@@ -3328,14 +3328,14 @@ const CHAMPION_DATA = {
     E: {
       name: '근두운 급습', cooldown: [10, 9.25, 8.5, 7.75, 7], mana: [30, 35, 40, 45, 50],
       range: 650, dashSpeed: 1050, endOffset: 75, extraTargets: 2, extraTargetRange: 700,
-      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음) - 191차: 위키 "(+100% AP)"로 확인
+      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음) - 192차: 위키 "(+100% AP)"로 확인
       attackSpeedByLevel: [40, 45, 50, 55, 60], attackSpeedSec: 5,
     },
     R: {
       name: '회전격', cooldown: [130, 110, 90], mana: 100, // 게임 데이터(Data Dragon 130/120/110과 다르다 - 최신 게임 데이터를 따랐다)
       radius: 315, spinSec: 2, tickSec: 0.25, knockupSec: 0.6, moveSpeedPercent: 20, // 반경 = 게임 데이터 표시 사거리 315
       adRatioPerSec: 1.375, maxHpPercentPerSecByLevel: [4, 6, 8], damageType: 'PHYSICAL', // 2초 동안 총 공격력 275% + 대상 최대 체력 8/12/16%
-      // 191차(위키 Cyclone·게임 데이터): 회전 0.5초 뒤부터 다시 누르면 회전이 끝난다. 끝난 뒤 1초가 지나면 첫 사용 8초 안에 두 번째를 쓸 수 있다
+      // 192차(위키 Cyclone·게임 데이터): 회전 0.5초 뒤부터 다시 누르면 회전이 끝난다. 끝난 뒤 1초가 지나면 첫 사용 8초 안에 두 번째를 쓸 수 있다
       // (두 번째는 비용 없음 - MonkeyKingSpinRecast에 마나 비용이 없다). 처음 0.3초는 다른 스킬을 못 쓰고, 그 뒤 쓰면 회전이 끊긴다(W는 분신에게 넘긴다).
       // 도는 동안 유체화·평타 불가, E 공격 속도 지속시간이 새로 고쳐진다. 공중에 뜸은 같은 사용 안에서 오공·분신 통틀어 대상마다 한 번.
       recastWindowSec: 8, recastLockSec: 1, endRecastAfterSec: 0.5, abilityLockSec: 0.3,
@@ -6266,7 +6266,7 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
     R: { animationNames: ['Spell4', 'Spell4_Self'], animationPatterns: [/^spell4/i] },
   },
-  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 191차: 게임 데이터(monkeyking.bin 스킬별 mAnimationName)로 확인해 고쳤다 -
+  // 186차: 오공 wukong.glb(19클립, 사용자 제공). 192차: 게임 데이터(monkeyking.bin 스킬별 mAnimationName)로 확인해 고쳤다 -
   // Q 강화 평타 Crit(MonkeyKingQAttack), W Crit(MonkeyKingDecoy), 치명타 평타 Spell3(MonkeyKingCritAttack - action_timing.js),
   // R 끝 Spell2(SpinToWinLeave). R 시전(SpinToWin)도 데이터상 Spell3이지만 시전 시간이 없는 2초 회전이라, 반복 클립(mFlags 2) 중 회전 동작인 Spell4를 반복한다.
   // E(근두운)는 데이터에 동작 이름이 없다 - 반복 클립 Spell1(구름을 탄 듯한 앞으로 숙인 자세)을 돌진 동안 쓴다[추정].
@@ -7060,7 +7060,7 @@ function buildActionData(resolver, abilityResolver) {
     const timing = deriveActionTiming(clip, { fireRatio: 0.5 });
     data.crit = { clips: critNames, timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
   }
-  // 191차: 오공 치명타 평타는 Spell3(게임 데이터 MonkeyKingCritAttack의 애니메이션). 이름이 Crit인 클립은 Q(파쇄격) 강화 평타다.
+  // 192차: 오공 치명타 평타는 Spell3(게임 데이터 MonkeyKingCritAttack의 애니메이션). 이름이 Crit인 클립은 Q(파쇄격) 강화 평타다.
   if (abilityResolver.championId === 'wukong' && resolver.clipByName('Spell3')) {
     const timing = deriveActionTiming(resolver.clipByName('Spell3'), { fireRatio: 0.5 });
     data.crit = { clips: ['Spell3'], timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
@@ -9303,7 +9303,7 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   // Q 부서지는 창(.skn이지만 꼭짓점 7천 개라 넣지 않았다): 원작처럼 Z축으로 길이 4.4·폭 0.6 → 배율 75면 길이 330(Q 창과 같은 텍스처)
   lissandraspearshatter: () => { const g = _lissCrystal([[-2.2, 0.05, 0.05], [-1.2, 0.3, 0.2], [1.2, 0.3, 0.2], [2.2, 0.05, 0.05]], 0.95, 0.15, 0.68, 0.93, true); g.pos = g.pos.map(([x, y, z]) => [x, z + 0.25, y]); return g; },
 });
-// 191차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
+// 192차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
 Object.assign(LOL_VFX_MESH_SHAPES, {
   // 평타 휘두름(배율 1, 회전 Y 180, 발밑 기준): 앞 반원 띠. UV는 u 방향으로 흐른다(particleUVScrollRate -12 → -2.4) - 반경 40 → 220(평타 사거리 175 + 몸), 높이 90
   wukong_base_ba_01_swipe: () => lolMeshBand(40, 220, 80, -80, 24, 90),
@@ -12850,7 +12850,7 @@ class VisionSystem {
     if (team === VISION_TEAM_BLUE && typeof placedAllies !== 'undefined') for (const a of placedAllies) if (a && a.hp > 0) out.push(a);
     if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.team === team && b.hp > 0) out.push(b); // 96차: 아군 봇
     if (typeof minions !== 'undefined') for (const m of minions) if (m && !m.isDead && m.team === team) out.push(m);
-    if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (u.team === team) out.push(u); // 191차: 오공 분신
+    if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (u.team === team) out.push(u); // 192차: 오공 분신
     return out;
   }
 
@@ -18336,7 +18336,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     // 버그 수정(원작 규칙): 침묵은 스킬만 막고 기본 공격은 막지 않는다(예전 기획안 8절의
     // "침묵 중 평타 불가"는 원작과 달라 제거).
     if (isCrowdControlled(this)) { this._awaitingAttackTimer = true; return; } // 기절/속박 중에도 마찬가지 - 94차: 풀리면 다시 공격(대기 루프가 재시도)
-    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(191차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
+    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(192차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
     const dirToTarget = new THREE.Vector3().subVectors(target.mesh.position, this.root.position);
     dirToTarget.y = 0; dirToTarget.normalize();
 
@@ -18798,6 +18798,7 @@ const CHAMPION_SLOT_CASTS = {
     ahri: (c, m, f) => c._ahriCastW(m, f), yasuo: (c, m, f) => c._yasuoCastW(m, f), yone: (c, m, f) => c._yoneCastW(m, f),
     chogath: (c, m, f) => c._chogathCastW(f, m), leesin: (c, m, f) => c._leesinCastW(f, m), mordekaiser: (c, m, f) => c._mordeCastW(f),
     ezreal: (c, m, f) => c._ezrealCastW(m, f), varus: (c, m, f) => c._varusCastW(m, f),
+    garen: (c, m, f) => c._garenCastW(f), // 191차: 공용 _castW 안에 있던 가렌 W를 garen.js로
   },
   E: {
     ahri: (c, m, f) => c._ahriCastE(m, f), yasuo: (c, m, f) => c._yasuoCastE(m, f), yone: (c, m, f) => c._yoneCastE(m, f),
@@ -19025,7 +19026,7 @@ const CHAMPION_CAST_RULES = {
   // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
   lissandra: { bypassGate: { W: true, E: (c) => c._liss && c._liss.claw } },
   // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
-  // 191차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
+  // 192차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
   wukong: { bypassGate: { Q: true, R: true, W: (c) => c.currentActionKey === 'wukongW', E: (c) => c.currentActionKey === 'wukongW' } },
   // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
   blitzcrank: { bypassGate: { W: true, E: true } },
@@ -19045,6 +19046,22 @@ const CHAMPION_CAST_RULES = {
     },
   },
 };
+// 191차: 챔피언별 스킬 동작 연결 지점 - 공용 _castQ/W/E/R 흐름(강화 평타 Q, E 회전, 대상 지정 R)은 여러 챔피언이 같이 쓰고,
+// 그 안에서 "이 챔피언이면 이것도 한다"는 부분만 챔피언 파일(src/champions/<id>.js)이 이 표에 자기 칸으로 채운다.
+// 예전엔 공용 함수 안에 if (championId === 'garen') ... 분기로 들어 있었다. 칸 이름:
+//  empowerQCast(c)            강화 평타 Q(attackOverrideAnimationNames) 시전 직후 - 이동 속도 버프·이펙트 등
+//  empowerQUsesDataWindow     강화 평타 유효 시간을 CHAMPION_DATA.<id>.Q.enhancedWindow로(없으면 6초)
+//  empowerQResumeIfIdle       평타를 끊고 Q를 쓴 뒤 행동이 없으면 바로 재교전(강화 평타가 곧바로 나가게)
+//  eChannelStart(c)           E 회전(directionalChannel) 시작 - 지속시간·타격 수가 정해진 뒤
+//  eChannelTick(c, eData)     E 회전 타격 한 번(없으면 공용 임시 피해)
+//  rCastStart(c, target)      대상 지정 R(공용 rCast 경로) 시작 - 대상 고정 직후
+//  rOwnVfx                    R 판정 때 공용 'r' 이펙트를 내지 않는다(챔피언 이펙트를 따로 씀)
+//  rOnHit(c, target)          R 판정 - 대상이 살아 있을 때(없으면 공용 임시 피해)
+const CHAMPION_SKILL_HOOKS = {};
+CharacterController.prototype._skillHooks = function() {
+    return CHAMPION_SKILL_HOOKS[this.championId] || NO_SKILL_HOOKS;
+};
+const NO_SKILL_HOOKS = Object.freeze({});
 // 규칙 표의 한 칸(true 또는 조건 함수)이 지금 참인가.
 function castRuleMatches(table, slot, c) {
   const v = table && table[slot];
@@ -19681,14 +19698,14 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
       // 버전에서 남은 낡은 메모라 실제 동작과 어긋나 있었으므로 정리한다.
       if (isSilenced(this)) return;
       if (!this._payCost('Q', free)) return;
-      if (this.championId === 'garen') { this._garenQOnCast(); if (typeof this._garenFxPlay === 'function') { this._garenFxPlay('qCast'); this._garenFxPlay('qSword'); } } // 115차: 원작 이펙트
+      const hooks = this._skillHooks();
+      if (hooks.empowerQCast) hooks.empowerQCast(this);
       if (this.championId === 'sett') {
         console.log('[SETT Q] Q INPUT');
         this._settQOnCast();
       }
-      // 가렌 Q 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
-      // 예전엔 세트와 같은 임시 상한 6.0초를 그대로 썼다.
-      const qWindow = ((this.championId === 'garen' || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 180차: 세트도 원작 4초
+      // 강화 평타 유효 시간: 가렌 원작 4.5초, 세트 4초(CHAMPION_DATA.<id>.Q.enhancedWindow). 예전엔 임시 상한 6.0초였다.
+      const qWindow = ((hooks.empowerQUsesDataWindow || this.championId === 'sett') && this._champData().Q.enhancedWindow) || 6.0; // 180차: 세트도 원작 4초
       this._activateAttackOverrideFromDb('Q', qWindow);
       if (this.championId === 'sett') {
         // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한
@@ -19739,7 +19756,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
         this._clearActionTimers();
         this.currentActionKey = null; this.currentPhase = null;
         if (this.currentTarget && this.currentTarget.hp > 0) this._tryEngageTarget();
-      } else if (this.championId === 'garen' && !this.currentActionKey && this.currentTarget && this.currentTarget.hp > 0) {
+      } else if (hooks.empowerQResumeIfIdle && !this.currentActionKey && this.currentTarget && this.currentTarget.hp > 0) {
         // 버그 수정: 평타 도중 Q를 누르면 _requestCast()의 "스킬이 평타보다 우선"
         // 분기가 평타를 먼저 끊고(currentActionKey=null) 여기로 들어온다 - 위
         // RECOVERY 분기는 해당되지 않아 상태가 ATTACK인 채로 멈춰 강화 평타가
@@ -19885,17 +19902,6 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
 CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     const slotCast = CHAMPION_SLOT_CASTS.W[this.championId];
     if (slotCast) { slotCast(this, mouseWorldPoint, free); return; }
-
-    // 가렌 W(용기): 독립 Timed Buff. E 채널링/평타/이동/기타 행동 중에도
-    // 현재 ACTION_STATE와 currentClip을 절대 바꾸지 않고 즉시 효과만 적용한다.
-    // W 자체 애니메이션은 없으므로 runAction()을 호출하지 않는다.
-    if (this.championId === 'garen') {
-      if (isSilenced(this)) return;
-      if (!this._payCost('W', free)) return;
-      this._garenWOnCast();
-      if (typeof this._garenFxPlay === 'function') this._garenFxPlay('wCast'); else vfx.spawn('w', this.root.position.clone()); // 115차: 원작 금빛 빛기둥·발밑 빛
-      return;
-    }
 
     const db = this._championAbilityDbEntry();
     const recastClips = db && db.W && db.W.recastClips;
@@ -20120,9 +20126,6 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     if (db && db.W && db.W.animationNames && db.W.animationNames.length) {
       if (!(this.championId === 'sett' && typeof settLolVfxActive === 'function' && settLolVfxActive())) vfx.spawn('w', this.root.position.clone()); // 177차: 세트는 원작 형식 충전 이펙트(sett.js)
     }
-    // 기획안 반영(가렌 W "용기"): Cast Time 0초 스킬이므로 보호막/피해감소는
-    // runAction() 애니메이션 타이밍과 무관하게 여기서 즉시 적용한다.
-    if (this.championId === 'garen') this._garenWOnCast();
     if (this.championId === 'masteryi') this._masteryiWOnCast();
     // 버그 수정(QA - "세트 W 보호막 적용 타이밍"): 위 문서 4/5/8절 주석이
     // 요구하던 "Shield는 0.000초 즉시" 부분이 실제로는 구현되지 않고 VFX만
@@ -20240,7 +20243,6 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
       // 갱신하게 한다. 정지 중이었다면 기존처럼 E_CAST.
       this.setState(this.targetPos ? STATE.MOVE : STATE.E_CAST);
       this.currentActionKey = 'eChannel';
-      if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('eSpin'); // 115차: 회전 고리
       this.currentPhase = 'ACTIVE';
       this.phaseCancelable = false;
       this._eChannelCfg = channelCfg;
@@ -20260,8 +20262,9 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
       this._eHitsDone = 0;
       this._eHitsPerTarget = new Map(); // 방어력 감소는 "대상별" 적중 횟수로 판정
       this._eHitInterval = this._eHitsTotal > 0 ? this._eChannelDuration / this._eHitsTotal : 0.5;
-      // 원작: 심판 회전 중에는 유닛을 통과해 이동(유령화).
-      if (this.championId === 'garen') applyStatus(this, { id: 'garenE_ghost', type: 'GHOST', duration: this._eChannelDuration, value: 1 });
+      // 회전 시작 처리(가렌: 회전 고리 이펙트, 회전 중 유닛 통과 - garen.js).
+      const eStart = this._skillHooks().eChannelStart;
+      if (eStart) eStart(this);
       const allClips = Object.values(channelCfg.clips);
       this.playFirstAvailable([channelCfg.clips.front, ...allClips], { loop: THREE.LoopRepeat, fade: 0.1 });
       vfx.spawn('e', this.root.position.clone());
@@ -20485,46 +20488,9 @@ CharacterController.prototype.updateEChannel = function(dt) {
       this._eChannelDamageAccum -= interval;
       this._eHitsDone = (this._eHitsDone || 0) + 1;
       const eData = this._champData() && this._champData().E;
-      if (this.championId === 'garen' && eData) {
-        // 버그 수정(논타겟 스킬 Hit Detection, 원래 있던 TODO): 매 틱마다
-        // this.currentTarget 하나만 보지 않고, 실제로 지금 이 순간
-        // this.root.position을 중심으로 한 반경(E.range) 안에 있는 모든
-        // 적을 다시 찾아서(findEnemiesInRadius) 각각에게 DamageSystem을
-        // 부른다 - "가장 가까운 적"만 25% 추가 피해를 받는다.
-        const hits = findEnemiesInRadius(this.root.position, eData.range);
-        if (hits.length) {
-          let nearest = hits[0];
-          for (const h of hits) if (h.distance < nearest.distance) nearest = h;
-          const lvl = Math.max(1, this.skillLevels.E || 1);
-          for (const h of hits) {
-            let dmg = skillVal(eData.perHitDamageByLevel, lvl) + skillVal(eData.adRatioByLevel, lvl) * this.stats.attackDamage;
-            if (h.unit === nearest.unit) dmg *= 1 + eData.nearestBonusPercent / 100;
-            // PC 위키: 미니언·몬스터에게는 75% 피해(예전엔 챔피언과 같은 피해).
-            if (!h.unit.isChampion) dmg *= (eData.nonChampionDamagePercent ?? 75) / 100;
-            const willCrit = Math.random() < this.stats.critChance;
-            // 치명타(PC 위키): 회전당 피해 130%, 무한의 대검 등 추가 치명타 피해는 30% 효율로만
-            // 반영. 예전엔 무한의 대검 보너스가 100% 그대로 더해졌다.
-            if (willCrit) dmg *= eData.critMultiplier + 0.3 * (this.itemBonusCritDamagePercent || 0);
-            applyDamage(h.unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isAbility: true });
-            if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('eHit', getWorldPosition(h.unit).clone()); // 115차
-            // 버그 수정(원작 대조): 예전엔 전체 회전 횟수(_eHitsDone)가 6을 넘으면
-            // 그 뒤로 범위에 "처음 들어온" 적에게까지 즉시 방어력 감소가 걸렸고,
-            // 미니언에도 걸렸다. 원작은 "적 챔피언이 6번 맞으면" 25% 감소(6초),
-            // 7번째 적중과 그 뒤 6타마다 지속시간 갱신이다.
-            if (!this._eHitsPerTarget) this._eHitsPerTarget = new Map();
-            const n = (this._eHitsPerTarget.get(h.unit) || 0) + 1;
-            this._eHitsPerTarget.set(h.unit, n);
-            const need = eData.armorShredHitsNeeded;
-            const shredNow = n === need || (n > need && (n - need - 1) % need === 0);
-            if (h.unit.isChampion && shredNow) {
-              applyStatus(h.unit, { id: 'garenE_shred', type: 'ARMOR_SHRED', duration: eData.armorShredDuration, value: eData.armorShredPercent / 100 });
-              if (typeof this._garenFxPlay === 'function') this._garenFxPlay('eShred', h.unit); // 115차: 방패 깨짐 표식
-            }
-          }
-          debugSkillHit('Garen E tick', nearest.unit, { hitCount: hits.length, tick: this._eHitsDone });
-        } else {
-          debugSkillMiss('Garen E tick', 'no target in range');
-        }
+      const eTick = this._skillHooks().eChannelTick;
+      if (eTick && eData) {
+        eTick(this, eData); // 가렌: 범위 안 모든 적에게 회전 피해(garen.js _garenETick)
       } else if (this.currentTarget && this.currentTarget.hp > 0) {
         // 기획안 데이터가 없는 챔피언은 기존 임시 수치(애니메이션 타이밍 확인용)를 그대로 유지한다.
         applyDamage(this.currentTarget, { rawDamage: 6, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
@@ -20686,20 +20652,20 @@ CharacterController.prototype._castR = function(free = false) {
       // 시전이 실제로 시작되는 이 시점에 대상을 한 번만 캡처해서 onFire가
       // 항상 그 스냅샷만 참조하게 한다.
       const lockedRTarget = this.currentTarget;
-      // 가렌 R(PC 위키 Template:Data Garen/Demacian Justice): 시전 시작 시 대상을 1초 동안 드러낸다(True Sight).
-      if (this.championId === 'garen' && lockedRTarget && typeof visionSystem !== 'undefined' && visionSystem.revealUnit) visionSystem.revealUnit(lockedRTarget, 1, this.team);
+      // R 시작 처리(가렌: 대상 드러내기·손 섬광 - garen.js).
+      const rHooks = this._skillHooks();
+      if (rHooks.rCastStart) rHooks.rCastStart(this, lockedRTarget);
       // 다리우스 R(녹서스의 단두대)은 원작에서 대상에게 "도약"해 내리찍는다 - 예전엔
       // 제자리에서 Spell4만 재생했다. 판정 시점(eventTime)까지 대상 바로 앞으로
       // 공용 돌진 트윈(_dashState - 리 신 Q2/노틸러스 Q와 같은 경로)으로 이동한다.
       if (this.championId === 'darius' && lockedRTarget && lockedRTarget.mesh) {
         this._dariusStartRLeap(lockedRTarget);
       }
-      if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('rCast'); // 115차: 손 금빛 섬광
       this.runAction('rCast', STATE.R_CAST, {
         onFire: () => {
-          if (this.championId !== 'darius' && this.championId !== 'garen' && !(this.championId === 'mordekaiser' && typeof mordeLolVfxActive === 'function' && mordeLolVfxActive())) vfx.spawn('r', this.root.position.clone()); // 164차: 모데카이저는 _mordeROnHit // 114차: 다리우스는 _dariusROnHit에서 원작 이펙트(115차: 가렌도 _garenROnHit)
+          if (this.championId !== 'darius' && !rHooks.rOwnVfx && !(this.championId === 'mordekaiser' && typeof mordeLolVfxActive === 'function' && mordeLolVfxActive())) vfx.spawn('r', this.root.position.clone()); // 164차: 모데카이저는 _mordeROnHit // 114차: 다리우스는 _dariusROnHit에서 원작 이펙트(115차: 가렌도 _garenROnHit)
           if (lockedRTarget && lockedRTarget.hp > 0) {
-            if (this.championId === 'garen') { this._garenROnHit(lockedRTarget); debugSkillHit('Garen R', lockedRTarget); }
+            if (rHooks.rOnHit) rHooks.rOnHit(this, lockedRTarget);
             else if (this.championId === 'darius') { this._dariusROnHit(lockedRTarget); debugSkillHit('Darius R', lockedRTarget); this._dariusRQeLockUntil = performance.now() + 250; }
             else if (this.championId === 'mordekaiser') {
               // 버그 수정(명세 2/3절 "R 유효 대상은 적 챔피언만 - 미니언/
@@ -21787,6 +21753,84 @@ CharacterController.prototype._garenCastRDuringE = function() {
       debugSkillHit('Garen R (회전 중)', target);
     }, delay * 1000);
     void t; // 회전이 끝나거나 다른 행동을 해도 이미 시전한 R은 취소되지 않는다
+};
+
+// 191차: W(용기) 시전 - 예전엔 공용 _castW 안의 가렌 분기였다(controller_casting.js CHAMPION_SLOT_CASTS.W에서 부른다).
+// 독립 Timed Buff: E 회전·평타·이동 등 무엇을 하고 있든 행동 상태와 재생 중인 클립을 바꾸지 않고 효과만 즉시 적용한다.
+// W 자체 애니메이션은 없으므로 runAction()을 부르지 않는다.
+CharacterController.prototype._garenCastW = function(free = false) {
+    if (isSilenced(this)) return;
+    if (!this._payCost('W', free)) return;
+    this._garenWOnCast();
+    if (typeof this._garenFxPlay === 'function') this._garenFxPlay('wCast'); else vfx.spawn('w', this.root.position.clone()); // 115차: 원작 금빛 빛기둥·발밑 빛
+};
+
+// 191차: E(심판) 회전 타격 한 번 - 예전엔 공용 updateEChannel 안의 가렌 분기였다.
+CharacterController.prototype._garenETick = function(eData) {
+    // 버그 수정(논타겟 스킬 Hit Detection, 원래 있던 TODO): 매 틱마다
+    // this.currentTarget 하나만 보지 않고, 실제로 지금 이 순간
+    // this.root.position을 중심으로 한 반경(E.range) 안에 있는 모든
+    // 적을 다시 찾아서(findEnemiesInRadius) 각각에게 DamageSystem을
+    // 부른다 - "가장 가까운 적"만 25% 추가 피해를 받는다.
+    const hits = findEnemiesInRadius(this.root.position, eData.range);
+    if (hits.length) {
+      let nearest = hits[0];
+      for (const h of hits) if (h.distance < nearest.distance) nearest = h;
+      const lvl = Math.max(1, this.skillLevels.E || 1);
+      for (const h of hits) {
+        let dmg = skillVal(eData.perHitDamageByLevel, lvl) + skillVal(eData.adRatioByLevel, lvl) * this.stats.attackDamage;
+        if (h.unit === nearest.unit) dmg *= 1 + eData.nearestBonusPercent / 100;
+        // PC 위키: 미니언·몬스터에게는 75% 피해(예전엔 챔피언과 같은 피해).
+        if (!h.unit.isChampion) dmg *= (eData.nonChampionDamagePercent ?? 75) / 100;
+        const willCrit = Math.random() < this.stats.critChance;
+        // 치명타(PC 위키): 회전당 피해 130%, 무한의 대검 등 추가 치명타 피해는 30% 효율로만
+        // 반영. 예전엔 무한의 대검 보너스가 100% 그대로 더해졌다.
+        if (willCrit) dmg *= eData.critMultiplier + 0.3 * (this.itemBonusCritDamagePercent || 0);
+        applyDamage(h.unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isAbility: true });
+        if (typeof this._garenFxPlay === 'function') this._garenFxPlay('eHit', getWorldPosition(h.unit).clone()); // 115차
+        // 버그 수정(원작 대조): 예전엔 전체 회전 횟수(_eHitsDone)가 6을 넘으면
+        // 그 뒤로 범위에 "처음 들어온" 적에게까지 즉시 방어력 감소가 걸렸고,
+        // 미니언에도 걸렸다. 원작은 "적 챔피언이 6번 맞으면" 25% 감소(6초),
+        // 7번째 적중과 그 뒤 6타마다 지속시간 갱신이다.
+        if (!this._eHitsPerTarget) this._eHitsPerTarget = new Map();
+        const n = (this._eHitsPerTarget.get(h.unit) || 0) + 1;
+        this._eHitsPerTarget.set(h.unit, n);
+        const need = eData.armorShredHitsNeeded;
+        const shredNow = n === need || (n > need && (n - need - 1) % need === 0);
+        if (h.unit.isChampion && shredNow) {
+          applyStatus(h.unit, { id: 'garenE_shred', type: 'ARMOR_SHRED', duration: eData.armorShredDuration, value: eData.armorShredPercent / 100 });
+          if (typeof this._garenFxPlay === 'function') this._garenFxPlay('eShred', h.unit); // 115차: 방패 깨짐 표식
+        }
+      }
+      debugSkillHit('Garen E tick', nearest.unit, { hitCount: hits.length, tick: this._eHitsDone });
+    } else {
+      debugSkillMiss('Garen E tick', 'no target in range');
+    }
+};
+
+// 191차: 공용 Q/E/R 흐름 안의 가렌 동작(controller_casting.js CHAMPION_SKILL_HOOKS 설명 참고).
+CHAMPION_SKILL_HOOKS.garen = {
+  // Q(결단): 이동 속도·둔화 제거, 원작 이펙트. 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
+  empowerQCast(c) {
+    c._garenQOnCast();
+    if (typeof c._garenFxPlay === 'function') { c._garenFxPlay('qCast'); c._garenFxPlay('qSword'); } // 115차: 원작 이펙트
+  },
+  empowerQUsesDataWindow: true,
+  // 평타 도중 Q를 누르면 평타가 먼저 끊겨(스킬이 평타보다 우선) 상태가 ATTACK인 채로 멈춰 강화 평타가 나가지 않았다 - 대상이 살아 있으면 바로 재교전.
+  empowerQResumeIfIdle: true,
+  // E(심판) 회전 시작: 회전 고리 이펙트, 원작대로 회전 중에는 유닛을 통과해 이동(유령화).
+  eChannelStart(c) {
+    if (typeof c._garenFxPlay === 'function') c._garenFxPlay('eSpin'); // 115차: 회전 고리
+    applyStatus(c, { id: 'garenE_ghost', type: 'GHOST', duration: c._eChannelDuration, value: 1 });
+  },
+  eChannelTick(c, eData) { c._garenETick(eData); },
+  // R(데마시아의 정의): PC 위키(Template:Data Garen/Demacian Justice) - 시전 시작 시 대상을 1초 동안 드러낸다(True Sight).
+  rCastStart(c, target) {
+    if (target && typeof visionSystem !== 'undefined' && visionSystem.revealUnit) visionSystem.revealUnit(target, 1, c.team);
+    if (typeof c._garenFxPlay === 'function') c._garenFxPlay('rCast'); // 115차: 손 금빛 섬광
+  },
+  rOwnVfx: true, // 115차: 하늘에서 꽂히는 검은 _garenROnHit의 원작 이펙트
+  rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };
 
 /* ===== src/champions/garen_vfx.js ===== */
@@ -38544,9 +38588,9 @@ if (typeof window !== 'undefined') { window.lissLolVfxActive = lissLolVfxActive;
 
 /* ===== src/champions/wukong.js ===== */
 /* ============================================================
-   오공(Wukong) 전투 로직 - 186차, 191차(추정 확인·분신 유닛·원작 형식 이펙트)
+   오공(Wukong) 전투 로직 - 186차, 192차(추정 확인·분신 유닛·원작 형식 이펙트)
    ------------------------------------------------------------
-   수치는 전부 champion_data.js의 wukong 항목(출처는 그쪽 주석). 191차에 위키(wiki.leagueoflegends.com)의 스킬 문서·펫 정보와
+   수치는 전부 champion_data.js의 wukong 항목(출처는 그쪽 주석). 192차에 위키(wiki.leagueoflegends.com)의 스킬 문서·펫 정보와
    게임 데이터로 186차의 추정을 확인해 고쳤다. 이펙트는 원작 형식(wukong_lol_vfx.js) - 못 읽으면 예전 단순 도형.
 
    - 패시브(바위 피부): 추가 방어력(레벨 1~18: 4.5~10)과 5초마다 최대 체력 0.35% 회복. 오공·분신이 평타·스킬로 적 챔피언에게
@@ -39225,7 +39269,7 @@ CharacterController.prototype._wukongOnDeath = function() {
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
 
 /* ===== src/champions/wukong_lol_vfx.js ===== */
-/* wukong_lol_vfx.js — 191차: 오공 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·세트와 같은 구조)
+/* wukong_lol_vfx.js — 192차: 오공 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·세트와 같은 구조)
  * 데이터: assets/lolvfx/data/monkeyking_skin0.json (tools/wukong_vfx_authored.py)
  *   - 기본 스킨 정의는 공개되지 않아(여러 스킨 공용 bin 미공개) 스킨 5번 정의의 구조를 기본 스킨 텍스처로 바꾸고, 없는 것은 손으로 썼다.
  *   - 평타 휘두름·적중·치명타, Q 봉 강화·시전·적중·방어력 감소, W 시전 연기·분신 소멸, E 근두운·적중, R 회전·적중·공중에 뜸, 대기 구름.
@@ -39272,7 +39316,7 @@ const _wukongLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3
 //   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
 function wukongLolFx(c, name, at = 'unit', opts = {}) {
   if (!wukongLolVfxActive() || !c || !c.root) return null;
-  // 191차: 아군용·적용 이펙트가 따로 있는 것(W 시전·분신 사라짐) - 보는 사람 팀으로 고른다(온라인 참가자 쪽도 각자 고른다)
+  // 192차: 아군용·적용 이펙트가 따로 있는 것(W 시전·분신 사라짐) - 보는 사람 팀으로 고른다(온라인 참가자 쪽도 각자 고른다)
   if (opts.enemyName && opts.team && typeof controller !== 'undefined' && controller && controller.team && controller.team !== opts.team) name = opts.enemyName;
   try {
     let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
@@ -40346,7 +40390,7 @@ function getTurretStats(turret, gameTimeSec = getTurretGameTimeSec()) {
 // 시스템이 생기면 이 함수들 내부만 채우면 된다(우선순위 배열 구조/
 // getTurretAttackTarget은 손댈 필요 없음).
 function findShacoBoxesNear(turret) { return []; } // TODO: 샤코 상자 시스템 추가 시 구현
-// 191차: 오공 분신 - 소환물(펫) 칸에 넣는다[추정 - 원작 포탑이 분신을 미니언·챔피언 중 어느 순위로 보는지 확인 못 함]. 포탑 피해에 바로 죽는다(위키).
+// 192차: 오공 분신 - 소환물(펫) 칸에 넣는다[추정 - 원작 포탑이 분신을 미니언·챔피언 중 어느 순위로 보는지 확인 못 함]. 포탑 피해에 바로 죽는다(위키).
 // TODO: 티버/새끼거미/하이머딩거 포탑 등
 function findChampionSummonsNear(turret) {
   if (typeof liveWukongClones !== 'function') return [];
@@ -42472,7 +42516,7 @@ function getMinionEnemyChampions(minion) {
   let n = 0;
   for (let i = 0; i < out.length; i++) { const c = out[i]; if (c && c.team && c.team !== minion.team) out[n++] = c; }
   out.length = n;
-  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 191차: 오공 분신도 챔피언처럼 노린다
+  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 192차: 오공 분신도 챔피언처럼 노린다
   return out;
 }
 function closestAcquirable(minion, candidates) {
@@ -47725,7 +47769,7 @@ function findEntityById(id) {
   if (typeof turrets !== 'undefined' && (u = _findIn(turrets, id))) return u;
   if (typeof inhibitorBuildings !== 'undefined' && (u = _findIn(inhibitorBuildings, id))) return u;
   if (typeof nexusBuildings !== 'undefined' && (u = _findIn(nexusBuildings, id))) return u;
-  if (typeof wukongCloneUnits !== 'undefined' && (u = _findIn(wukongCloneUnits, id))) return u; // 191차: 오공 분신
+  if (typeof wukongCloneUnits !== 'undefined' && (u = _findIn(wukongCloneUnits, id))) return u; // 192차: 오공 분신
   if (typeof wardSystem !== 'undefined' && wardSystem && wardSystem.wards) for (const w of wardSystem.wards) if (!w.destroyed && entityId(w) === id) return w;
   return null;
 }
@@ -50233,7 +50277,7 @@ function getSkillRecastState(c, key) {
       return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
     }
     case 'wukong': { // 186차: R 두 번째 사용 창(8초)
-      const r = key === 'R' && c._wukong && c._wukong.rCdSec > 0 && c._wukong.rWindowUntil > performance.now() ? c._wukong : null; // 191차: 첫 사용 뒤 8초 창
+      const r = key === 'R' && c._wukong && c._wukong.rCdSec > 0 && c._wukong.rWindowUntil > performance.now() ? c._wukong : null; // 192차: 첫 사용 뒤 8초 창
       return r ? win(r.rWindowUntil, (c._champData().R.recastWindowSec) || 8) : null;
     }
     case 'vex':
@@ -53446,7 +53490,7 @@ function botCanSee(bot, unit) {
 }
 // 상대 팀 챔피언(살아 있고 대상 지정 가능, 봇 팀에게 보임) - 가까운 순.
 function botEnemyChampions(bot) {
-  // 191차: 오공 분신도 챔피언으로 본다(봇은 진짜와 분신을 가려내지 못한다 - 원작에서 사람이 속는 것과 같은 효과).
+  // 192차: 오공 분신도 챔피언으로 본다(봇은 진짜와 분신을 가려내지 못한다 - 원작에서 사람이 속는 것과 같은 효과).
   const clones = typeof liveWukongClones === 'function' ? liveWukongClones() : [];
   return listChampionUnits().concat(clones)
     .filter((c) => c && c !== bot && c.team !== bot.team && isChampionAlive(c) && !c.isUntargetable && !(typeof gwenMistHides === 'function' && gwenMistHides(c, bot)) && botCanSee(bot, c)
@@ -54429,7 +54473,7 @@ function netApplyControlLock() {
 
 // ---------------- 연출 복제(방장 → 참가자) ----------------
 function _netIsUnit(v) {
-  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 191차: 오공 분신
+  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 192차: 오공 분신
 }
 function _netUnitByObject(o) {
   const champs = [typeof controller !== 'undefined' ? controller : null, ...(typeof enemyBots !== 'undefined' ? enemyBots : [])];
@@ -56034,7 +56078,7 @@ function _netPointVisibleForTeam(team, p) {
   for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;
   return false;
 }
-function _netMirrorNodes(obj, rootOnly = false) { if (rootOnly) return [obj]; const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; } // 191차: rootOnly - 자기 애니메이션을 따로 트는 몸(오공 분신)은 맨 위 물체(위치·방향·보이기)만 맞춘다
+function _netMirrorNodes(obj, rootOnly = false) { if (rootOnly) return [obj]; const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; } // 192차: rootOnly - 자기 애니메이션을 따로 트는 몸(오공 분신)은 맨 위 물체(위치·방향·보이기)만 맞춘다
 function _netMirrorJson(v, obj, opts) {
   if (opts && opts.via) { const [unit, method, ...args] = opts.via; return { via: [entityId(unit), method, ...args.map((a) => _netSer(a))], ro: opts.rootOnly ? 1 : 0 }; }
   let skinned = false; obj.traverse((o) => { if (o.isSkinnedMesh) skinned = true; });
@@ -56115,7 +56159,7 @@ function _netMirrorApply(st, mi) {
 function _netMirrorTick(st, dt) {
   if (!st.mirrors) return;
   for (const rec of st.mirrors.values()) { const mx = rec.obj && rec.obj.userData && rec.obj.userData.netMixer; if (mx && !mx._netFrozen) { mx.update(0); mx._netFrozen = true; } }
-  if (typeof wukongCloneNetTick === 'function') wukongCloneNetTick(dt); // 191차: 참가자 화면의 오공 분신 동작
+  if (typeof wukongCloneNetTick === 'function') wukongCloneNetTick(dt); // 192차: 참가자 화면의 오공 분신 동작
 }
 if (typeof window !== 'undefined') window.netMirror = netMirror;
 

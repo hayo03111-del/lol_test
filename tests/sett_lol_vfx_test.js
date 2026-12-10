@@ -78,7 +78,7 @@ console.log(`\n${pass} passed`);
 // 180차: Q·패시브·R 원작 대조(sett.bin)
 {
   const st = read('src/champions/sett.js'), cdS = read('src/champions/champion_data.js'), g = read('src/core/00_global_constants.js');
-  assert(/enhancedWindow: 4, monsterCapPerHit: 400/.test(cdS) && /\(this\.championId === 'garen' \|\| this\.championId === 'sett'\) && this\._champData\(\)\.Q\.enhancedWindow/.test(read('src/core/controller_casting.js')), 'Q 강화 평타 4초(예전 임시 6초), 몬스터 타격당 최대 400');
+  assert(/enhancedWindow: 4, monsterCapPerHit: 400/.test(cdS) && /\(hooks\.empowerQUsesDataWindow \|\| this\.championId === 'sett'\) && this\._champData\(\)\.Q\.enhancedWindow/.test(read('src/core/controller_casting.js')), 'Q 강화 평타 4초(예전 임시 6초), 몬스터 타격당 최대 400');
   assert(/qExpiresAt = performance\.now\(\) \+ \(q\.enhancedWindow \|\| 4\) \* 1000/.test(st) && /this\._settQExpire\(\); \/\/ 180차/.test(read('src/core/character_controller.js')) && /if \(this\._settQExpire\(\)\) return;/.test(st), '4초가 지나면 남은 강화 횟수(추가 피해)도 사라진다');
   assert(/if \(target\.isMonster && q\.monsterCapPerHit\) dmg = Math\.min\(dmg, q\.monsterCapPerHit\)/.test(st), 'Q 몬스터 상한 적용');
   assert(/aramRegenMissingHpStep: 10/.test(cdS) && /isAramRulesActive\(\) && cd\.passive\.aramRegenMissingHpStep\) \|\| 5/.test(st), '패시브 체력 재생: 칼바람은 잃은 체력 10%당');

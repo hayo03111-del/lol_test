@@ -1,4 +1,4 @@
-/* wukong_lol_vfx.js — 191차: 오공 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·세트와 같은 구조)
+/* wukong_lol_vfx.js — 192차: 오공 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(리산드라·세트와 같은 구조)
  * 데이터: assets/lolvfx/data/monkeyking_skin0.json (tools/wukong_vfx_authored.py)
  *   - 기본 스킨 정의는 공개되지 않아(여러 스킨 공용 bin 미공개) 스킨 5번 정의의 구조를 기본 스킨 텍스처로 바꾸고, 없는 것은 손으로 썼다.
  *   - 평타 휘두름·적중·치명타, Q 봉 강화·시전·적중·방어력 감소, W 시전 연기·분신 소멸, E 근두운·적중, R 회전·적중·공중에 뜸, 대기 구름.
@@ -45,7 +45,7 @@ const _wukongLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3
 //   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
 function wukongLolFx(c, name, at = 'unit', opts = {}) {
   if (!wukongLolVfxActive() || !c || !c.root) return null;
-  // 191차: 아군용·적용 이펙트가 따로 있는 것(W 시전·분신 사라짐) - 보는 사람 팀으로 고른다(온라인 참가자 쪽도 각자 고른다)
+  // 192차: 아군용·적용 이펙트가 따로 있는 것(W 시전·분신 사라짐) - 보는 사람 팀으로 고른다(온라인 참가자 쪽도 각자 고른다)
   if (opts.enemyName && opts.team && typeof controller !== 'undefined' && controller && controller.team && controller.team !== opts.team) name = opts.enemyName;
   try {
     let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;

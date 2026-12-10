@@ -796,7 +796,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     // 버그 수정(원작 규칙): 침묵은 스킬만 막고 기본 공격은 막지 않는다(예전 기획안 8절의
     // "침묵 중 평타 불가"는 원작과 달라 제거).
     if (isCrowdControlled(this)) { this._awaitingAttackTimer = true; return; } // 기절/속박 중에도 마찬가지 - 94차: 풀리면 다시 공격(대기 루프가 재시도)
-    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(191차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
+    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(192차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
     const dirToTarget = new THREE.Vector3().subVectors(target.mesh.position, this.root.position);
     dirToTarget.y = 0; dirToTarget.normalize();
 

@@ -155,7 +155,7 @@ function getTurretStats(turret, gameTimeSec = getTurretGameTimeSec()) {
 // 시스템이 생기면 이 함수들 내부만 채우면 된다(우선순위 배열 구조/
 // getTurretAttackTarget은 손댈 필요 없음).
 function findShacoBoxesNear(turret) { return []; } // TODO: 샤코 상자 시스템 추가 시 구현
-// 191차: 오공 분신 - 소환물(펫) 칸에 넣는다[추정 - 원작 포탑이 분신을 미니언·챔피언 중 어느 순위로 보는지 확인 못 함]. 포탑 피해에 바로 죽는다(위키).
+// 192차: 오공 분신 - 소환물(펫) 칸에 넣는다[추정 - 원작 포탑이 분신을 미니언·챔피언 중 어느 순위로 보는지 확인 못 함]. 포탑 피해에 바로 죽는다(위키).
 // TODO: 티버/새끼거미/하이머딩거 포탑 등
 function findChampionSummonsNear(turret) {
   if (typeof liveWukongClones !== 'function') return [];

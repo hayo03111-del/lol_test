@@ -651,7 +651,7 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   // Q 부서지는 창(.skn이지만 꼭짓점 7천 개라 넣지 않았다): 원작처럼 Z축으로 길이 4.4·폭 0.6 → 배율 75면 길이 330(Q 창과 같은 텍스처)
   lissandraspearshatter: () => { const g = _lissCrystal([[-2.2, 0.05, 0.05], [-1.2, 0.3, 0.2], [1.2, 0.3, 0.2], [2.2, 0.05, 0.05]], 0.95, 0.15, 0.68, 0.93, true); g.pos = g.pos.map(([x, y, z]) => [x, z + 0.25, y]); return g; },
 });
-// 191차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
+// 192차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
 Object.assign(LOL_VFX_MESH_SHAPES, {
   // 평타 휘두름(배율 1, 회전 Y 180, 발밑 기준): 앞 반원 띠. UV는 u 방향으로 흐른다(particleUVScrollRate -12 → -2.4) - 반경 40 → 220(평타 사거리 175 + 몸), 높이 90
   wukong_base_ba_01_swipe: () => lolMeshBand(40, 220, 80, -80, 24, 90),

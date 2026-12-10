@@ -241,7 +241,7 @@ function getSkillRecastState(c, key) {
       return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
     }
     case 'wukong': { // 186차: R 두 번째 사용 창(8초)
-      const r = key === 'R' && c._wukong && c._wukong.rCdSec > 0 && c._wukong.rWindowUntil > performance.now() ? c._wukong : null; // 191차: 첫 사용 뒤 8초 창
+      const r = key === 'R' && c._wukong && c._wukong.rCdSec > 0 && c._wukong.rWindowUntil > performance.now() ? c._wukong : null; // 192차: 첫 사용 뒤 8초 창
       return r ? win(r.rWindowUntil, (c._champData().R.recastWindowSec) || 8) : null;
     }
     case 'vex':

@@ -327,7 +327,7 @@ function netApplyControlLock() {
 
 // ---------------- 연출 복제(방장 → 참가자) ----------------
 function _netIsUnit(v) {
-  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 191차: 오공 분신
+  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 192차: 오공 분신
 }
 function _netUnitByObject(o) {
   const champs = [typeof controller !== 'undefined' ? controller : null, ...(typeof enemyBots !== 'undefined' ? enemyBots : [])];
@@ -1932,7 +1932,7 @@ function _netPointVisibleForTeam(team, p) {
   for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;
   return false;
 }
-function _netMirrorNodes(obj, rootOnly = false) { if (rootOnly) return [obj]; const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; } // 191차: rootOnly - 자기 애니메이션을 따로 트는 몸(오공 분신)은 맨 위 물체(위치·방향·보이기)만 맞춘다
+function _netMirrorNodes(obj, rootOnly = false) { if (rootOnly) return [obj]; const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; } // 192차: rootOnly - 자기 애니메이션을 따로 트는 몸(오공 분신)은 맨 위 물체(위치·방향·보이기)만 맞춘다
 function _netMirrorJson(v, obj, opts) {
   if (opts && opts.via) { const [unit, method, ...args] = opts.via; return { via: [entityId(unit), method, ...args.map((a) => _netSer(a))], ro: opts.rootOnly ? 1 : 0 }; }
   let skinned = false; obj.traverse((o) => { if (o.isSkinnedMesh) skinned = true; });
@@ -2013,7 +2013,7 @@ function _netMirrorApply(st, mi) {
 function _netMirrorTick(st, dt) {
   if (!st.mirrors) return;
   for (const rec of st.mirrors.values()) { const mx = rec.obj && rec.obj.userData && rec.obj.userData.netMixer; if (mx && !mx._netFrozen) { mx.update(0); mx._netFrozen = true; } }
-  if (typeof wukongCloneNetTick === 'function') wukongCloneNetTick(dt); // 191차: 참가자 화면의 오공 분신 동작
+  if (typeof wukongCloneNetTick === 'function') wukongCloneNetTick(dt); // 192차: 참가자 화면의 오공 분신 동작
 }
 if (typeof window !== 'undefined') window.netMirror = netMirror;
 
