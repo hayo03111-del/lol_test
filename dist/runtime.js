@@ -9340,7 +9340,7 @@ function lolVfxCoverage(sys, registry) {
       if (e.uvMode && e.uvMode !== 0 && e.uvMode !== 2) missing.add(`uvMode ${e.uvMode}`); // 183차: 2는 알파 고정[추정]으로 그린다
       if (e.sliceTechniqueRange > 0) missing.add('sliceTechniqueRange(슬라이스 셰이더)');
       if (e.stencilMode) missing.add('stencilMode');
-      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김 - 텍스처 바꾸기는 아직)');
+      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김, transitionTexture가 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
       if (e.uvParallaxScale) missing.add('uvParallaxScale');
       if (e.flexBirthUVOffset || e.flexBirthUVScrollRate || e.flexBirthRotationalVelocity0) missing.add('flex UV/회전 값');
       const c = e.childParticleSetDefinition;
@@ -9551,7 +9551,7 @@ class LolVfxEmitter {
     this.attached = this.primType === 'VfxPrimitiveAttachedMesh' && attModel && typeof LolVfxAttachedOverlay === 'function'
       ? new LolVfxAttachedOverlay(this, attModel) : null;
     this.matOverride = (e.materialOverrideDefinitions || []).length && attModel && typeof LolVfxMaterialOverride === 'function'
-      ? new LolVfxMaterialOverride(attModel) : null;
+      ? new LolVfxMaterialOverride(attModel, e.materialOverrideDefinitions[0], tc) : null;
     this.isDistortion = !!(e.distortionDefinition && (e.distortionDefinition.distortionMode ?? 1) !== 0);
     this.meshShape = null;
     if (this.primType === 'VfxPrimitiveMesh') {
@@ -10263,13 +10263,51 @@ class LolVfxAttachedOverlay {
 // 108차: 재질 덮어쓰기(materialOverrideDefinitions) - 원작은 붙은 챔피언의 재질을 그 텍스처로 바꾼다.
 // 닐라 W의 MatOverride-InvisBody는 완전히 투명한 텍스처(Illaoi_Base_E_SpiritMat, 알파 0)라 원래 몸이 사라지고
 // 몸에 그리는 겹(Base2 무지개 흐름·Edges2 가장자리 빛)만 남는다. 여기서는 입자가 있는 동안 원래 몸을 숨기는 것으로 재현한다
-// (텍스처를 바꾸는 일반 경우는 아직 - 숨기기만). 여러 이펙트가 겹쳐도 마지막 하나가 끝날 때 되살린다(참조 수).
+// (투명 텍스처 = 숨기기). 여러 이펙트가 겹쳐도 마지막 하나가 끝날 때 되살린다(참조 수).
+// 188차: 텍스처 바꾸기 - 덮어쓰기에 transitionTexture(재질 사이 전환 텍스처)가 있으면 투명하게 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
+//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처 renekton_base_w_override). 이때는 몸을 숨기지 않고
+//   입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
+//   전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다). 기준(transitionTexture 유무)은 추정이다.
 class LolVfxMaterialOverride {
-  constructor(model) { this.model = model; this.on = false; }
+  constructor(model, def, textures) {
+    this.model = model; this.on = false;
+    this.swapPath = def && def.transitionTexture && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
+    this.textures = textures;
+    if (this.swapPath) this._swapTex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(1차 녹화)
+  }
+  _swapTex() {
+    const cache = LolVfxMaterialOverride.swapCache || (LolVfxMaterialOverride.swapCache = new Map());
+    const key = this.swapPath.toLowerCase();
+    if (!cache.has(key)) {
+      const url = this.textures.resolve(this.swapPath);
+      let t = null;
+      if (url) { t = new THREE.TextureLoader().load(url, () => { t.userData.lolVfxReady = true; }); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; } // glTF 몸 텍스처와 같은 방식
+      cache.set(key, t);
+    }
+    return cache.get(key);
+  }
   set(on) {
     if (on === this.on) return;
-    this.on = on;
     const m = this.model, ud = m.userData;
+    if (this.swapPath) {
+      const tex = this._swapTex();
+      if (!tex || (on && !tex.userData.lolVfxReady)) return; // 다 읽은 뒤에 바꾼다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+      this.on = on;
+      ud.lolVfxSwapCount = (ud.lolVfxSwapCount || 0) + (on ? 1 : -1);
+      if (on && ud.lolVfxSwapCount === 1) {
+        ud.lolVfxSwapped = new Map();
+        m.traverse((o) => {
+          if (!o.isSkinnedMesh || o.userData.lolVfxOverlay) return;
+          for (const mat of Array.isArray(o.material) ? o.material : [o.material]) if (mat && mat.map && !ud.lolVfxSwapped.has(mat)) { ud.lolVfxSwapped.set(mat, mat.map); mat.map = tex; mat.needsUpdate = true; }
+        });
+      } else if (!on && ud.lolVfxSwapCount <= 0) {
+        ud.lolVfxSwapCount = 0;
+        for (const [mat, map] of ud.lolVfxSwapped || []) { mat.map = map; mat.needsUpdate = true; }
+        ud.lolVfxSwapped = null;
+      }
+      return;
+    }
+    this.on = on;
     ud.lolVfxHideCount = (ud.lolVfxHideCount || 0) + (on ? 1 : -1);
     if (on && ud.lolVfxHideCount === 1) {
       ud.lolVfxHidden = new Set();
@@ -17648,7 +17686,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'ashe') this._asheOnBasicAttackHit(target, isCritical);
     if (this.championId === 'nautilus') this._nautilusOnBasicAttackHit(target);
     if (this.championId === 'nilah') this._nilahOnBasicAttackHit(target, target._lastDamageTakenAmount || 0, wouldKill);
-    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target);
+    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target, isCritical); // 188차: 적중 이펙트(치명타)
     if (this.championId === 'lux') this._luxOnBasicAttackHit(target); // 47차: 광채 표식 터뜨리기
     if (this.championId === 'shen') this._shenOnBasicAttackHit(target); // 105차: 황혼의 습격 강화 평타
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
@@ -22984,6 +23022,12 @@ function settLolStopAll(c) {
 if (typeof window !== 'undefined') { window.settLolVfxActive = settLolVfxActive; window.settLolVfxLoad = settLolVfxLoad; window.settLolFx = settLolFx; window.settLolVfxUpdate = settLolVfxUpdate; window.settGritStrong = settGritStrong; } // 점검 도구용
 
 /* ===== src/champions/renekton.js ===== */
+// 188차: 원작 형식 이펙트(renekton_lol_vfx.js). 데이터를 못 읽으면 false - 예전 단순 이펙트를 쓴다.
+const _renektonLol = (c, name, at, opts) => typeof renektonLolPlay === 'function' && renektonLolPlay(c, name, at, opts);
+const _renektonLolStop = (c, key, hard) => { if (typeof renektonLolStop === 'function') renektonLolStop(c, key, hard); };
+const _renektonFxPos = (u) => (getWorldPosition(u) || new THREE.Vector3()).clone();
+const _renektonFxDir = (c, u) => { const d = new THREE.Vector3().subVectors(_renektonFxPos(u), c.root.position).setY(0); return d.lengthSq() > 1e-8 ? d.normalize() : null; };
+
 // Extracted from CharacterController: _renektonData
 CharacterController.prototype._renektonData = function() {  return CHAMPION_DATA.renekton; 
 };
@@ -23121,6 +23165,9 @@ CharacterController.prototype._renektonCastQ = function(mouseWorldPoint, free=fa
     {
       const radius=q.range + (this._renekton.rActive ? (q.rRangeBonus || 0) : 0);
       const hits=findEnemiesInRadius(this.root.position,radius);
+      // 188차: 회전 베기 고리(반경 400 기준 - 강신 중 480이면 키운다)와 맞은 대상마다 피
+      _renektonLol(this, empowered ? 'Renekton_Base_Q_cas_rage' : 'Renekton_Base_Q_cas', 'unit', { scale: radius / q.range });
+      for (const h of hits) if (h.unit && h.unit.hp > 0) _renektonLol(this, 'Renekton_Base_Q_tar', 'fixed', { position: _renektonFxPos(h.unit), dir: _renektonFxDir(this, h.unit) });
       const tracker={generated:0,champHeal:0};
       for(const h of hits) this._renektonApplyQHit(h.unit,empowered,tracker);
       updateBars(this);
@@ -23138,7 +23185,7 @@ CharacterController.prototype._renektonCastQ = function(mouseWorldPoint, free=fa
 // Extracted from CharacterController: _renektonCastW
 CharacterController.prototype._renektonCastW = function(mouseWorldPoint, free=false) { 
     const w=this._renektonData().W;
-    if (this._renekton.wArmed && !free) { this._renekton.wArmed=false; this._renekton.wEmpowered=false; return; }
+    if (this._renekton.wArmed && !free) { this._renekton.wArmed=false; this._renekton.wEmpowered=false; _renektonLolStop(this, 'wHot', true); return; }
     if (!free && (this.cooldowns.W>0 || this.state===STATE.DEAD || isSilenced(this))) return;
     this.resetAttackTimer(); // 83차: 무자비한 포식자는 평타 초기화(원작)
     if (!free) this.cooldowns.W=abilityHasteCooldown(this, skillVal(w.cooldown,this.skillLevels.W||1));
@@ -23147,6 +23194,8 @@ CharacterController.prototype._renektonCastW = function(mouseWorldPoint, free=fa
     this._renekton.wArmed=true; this._renekton.wEmpowered=empowered;
     // PC 위키: 7초 안의 다음 평타만 강화(예전엔 시간 제한이 없었다).
     this._renekton.wArmedUntil = performance.now() + (w.empowerWindowSec || 7) * 1000;
+    // 188차: 원작 칼 달구기(몸 텍스처를 칼만 주황인 원작 텍스처로 바꾸고 초록 가시 줄) - 'model'로 레넥톤 모델을 넘긴다
+    _renektonLol(this, 'Renekton_Base_W_Weapon_Hot_01', 'model', { key: 'wHot', bone: 'C_BUFFBONE_GLB_CHEST_LOC' });
     updateBars(this);
     // 버그 수정: 평타 도중 W를 쓰면 공용 시전 경로가 평타를 취소하는데, W는 강화만 걸고 공격을
     // 재개하지 않아 레넥톤이 그 자리에 멈춰 있었다. 원작 W는 평타 타이머를 초기화하므로 바로 공격을 이어간다.
@@ -23202,9 +23251,11 @@ CharacterController.prototype._renektonBeginAttackSwing = function() {
 };
 
 // Extracted from CharacterController: _renektonOnBasicAttackHit
-CharacterController.prototype._renektonOnBasicAttackHit = function(target) { 
+CharacterController.prototype._renektonOnBasicAttackHit = function(target, isCritical = false) { 
     if (this.championId!=='renekton' || !target) return;
     this._renektonMarkCombat();
+    if (!this._renekton.wResolving && !target.isTurret && !target.isInhibitor && !target.isNexus) // 188차: 평타 적중 피(W 타격은 _renektonResolveWHit가 낸다)
+      _renektonLol(this, isCritical ? 'Renekton_Base_BA_tar_crit_01' : 'Renekton_Base_BA_tar_01', 'fixed', { position: _renektonFxPos(target), dir: _renektonFxDir(this, target) });
     if (this._renekton.wSeq || this._renekton.wResolving) return; // W sequence owns all its own rage events.
     this._renektonGainRage(5);
     if (target.isTurret || target.isInhibitor || target.isNexus) return;
@@ -23229,6 +23280,7 @@ CharacterController.prototype._renektonResolveWHit = function(seq) {
       if (seq.hitIndex===0 && (target.isChampion || (!target.isMinion&&!target.isTurret&&!target.isNexus&&!target.isInhibitor))) this._renektonGainRage(10);
     }
     // 91차: 타격마다 적중 효과(원작: 강화 평타의 각 타격이 적중 효과 적용). 분노는 W가 직접 관리(_renektonOnBasicAttackHit는 wSeq 중 건너뜀).
+    _renektonLol(this, 'Renekton_Base_BA_tar_01', 'fixed', { position: _renektonFxPos(target), dir: _renektonFxDir(this, target) }); // 188차: 타격마다 피
     this._renekton.wResolving=true; try { this._onBasicAttackHit(target, null, false, null, false); } finally { this._renekton.wResolving=false; }
     this._renektonMarkCombat();
     if (seq.hitIndex===seq.hits-1 && !seq.empowered) applyStatus(target,{id:'renektonWstun',type:'STUN',duration:seq.stun,value:1});
@@ -23264,6 +23316,7 @@ CharacterController.prototype._renektonCastE = function(mouseWorldPoint, free=fa
     this._dashState={from:origin,to:dest,duration:dashSec,elapsed:0,faceDir:dir,onTick:collect};
     const empowered=isSecond&&!free&&this._renekton.rage>=50;
     if(empowered)this._renekton.rage-=50;
+    _renektonLol(this, empowered ? 'Renekton_Base_E_rage' : 'Renekton_Base_E_cas', 'unit', { stopAfter: dashSec }); // 188차: 돌진 궤적·흙먼지
     const timer=this._champTimeout(()=>{
       const lvl=this.skillLevels.E||1, extra=this._renektonExtraAD();
       if (getHorizontalDistance(lastPos, dest) > 1e-3) collect(lastPos, this.root.position.clone()); // 마지막 프레임 구간
@@ -23271,6 +23324,7 @@ CharacterController.prototype._renektonCastE = function(mouseWorldPoint, free=fa
       for(const h of hits){
         const target=h.unit;
         const raw=empowered?(skillVal(e.empoweredDamageByLevel,lvl)+e.empoweredBonusAdRatio*extra):(skillVal(e.damageByLevel,lvl)+e.bonusAdRatio*extra);
+        _renektonLol(this, 'Renekton_Base_E_tar', 'fixed', { position: _renektonFxPos(target), dir: dir.clone() }); // 188차
         applyDamage(target,{rawDamage:raw,damageType:DAMAGE_TYPE.PHYSICAL,isCritical:false,critMultiplier:1});
         if(!empowered){this._renektonGainRage(target.isChampion?e.firstRageChampion:e.firstRageNonChampion);}
         this._renektonMarkCombat();
@@ -23301,7 +23355,12 @@ CharacterController.prototype._renektonCastR = function(free=false) {
       this._renekton.rBonusMaxHp=skillVal(r.bonusMaxHp,lvl);this.bonusMaxHp=this._renekton.rBonusMaxHp;setUnitSizeMod(this,'renektonR',sizeMul);this.recomputeStats(); /* 83차: 공용 크기 효과 */
       this._renektonGainRage(r.immediateRage);this._renektonMarkCombat();
       if (this._renekton.rAuraVfx) vfx.stopRenektonRAura(this._renekton.rAuraVfx);
-      this._renekton.rAuraVfx = vfx.startRenektonRAura(() => this.root.position, lolRangeToWorld(r.range));
+      this._renekton.rAuraVfx = null;
+      // 188차: 원작 형식(변신 고리·연기·소벡 문양, 모래 폭풍·풍뎅이, 칼 청록 빛). 못 읽으면 예전 보라 고리
+      if (_renektonLol(this, 'Renekton_Base_R_cas', 'unit', {})) {
+        _renektonLol(this, 'Renekton_Base_R_buf', 'unit', { key: 'rBuf' });
+        _renektonLol(this, 'Renekton_Base_R_weapon', 'bone', { bone: 'weapon', key: 'rWeap' });
+      } else this._renekton.rAuraVfx = vfx.startRenektonRAura(() => this.root.position, lolRangeToWorld(r.range));
     }
     this._clearActionTimers();this.currentActionKey='renektonR';this.currentPhase='STARTUP';this.setState(STATE.R_CAST);this.phaseCancelable=false;
     this._renektonPlay('Spell4',{loop:THREE.LoopOnce,fade:0.03,clampWhenFinished:true});
@@ -23315,6 +23374,7 @@ CharacterController.prototype._renektonEndR = function() {
     if(!this._renekton.rActive)return;
     this._renekton.rActive=false;this._renekton.rActiveUntil=0;this._renekton.rAuraAccum=0;this._renekton.rRageAccum=0;this._renekton.rBonusMaxHp=0;
     if (this._renekton.rAuraVfx) { vfx.stopRenektonRAura(this._renekton.rAuraVfx); this._renekton.rAuraVfx=null; }
+    if (this._renektonLolKeyed && this._renektonLolKeyed.rBuf) { _renektonLolStop(this, 'rBuf', false); _renektonLolStop(this, 'rWeap', false); _renektonLol(this, 'Renekton_Base_R_end', 'unit', {}); } // 188차
     if(this._renekton.rBaseCollisionRadius){this.collisionRadius=this._renekton.rBaseCollisionRadius;this._renekton.rBaseCollisionRadius=0;}
     this.bonusMaxHp=0;setUnitSizeMod(this,'renektonR',1);this.recomputeStats();this.hp=Math.min(this.hp,this.maxHp);updateBars(this);
   
@@ -23324,6 +23384,7 @@ CharacterController.prototype._renektonEndR = function() {
 CharacterController.prototype._renektonTick = function(dt) { 
     if(this.championId!=='renekton')return;
     const r=this._renekton;
+    if (typeof renektonLolVfxUpdate === 'function') renektonLolVfxUpdate(this); // 188차: 데이터 미리 읽기·애니메이션 이벤트
     // W는 레넥톤이 죽거나 CC에 걸려도 이미 시작한 공격 시퀀스를 끝까지 진행한다.
     if(r.wSeq){
       r.wSeq.elapsed+=dt;
@@ -23365,12 +23426,149 @@ CharacterController.prototype._renektonTick = function(dt) {
       } else if(since<exitSec) r.nextRageDecayAt=0;
     }
     if(r.wArmed && r.wArmedUntil && now>=r.wArmedUntil && !r.wSeq){r.wArmed=false;r.wEmpowered=false;r.wArmedUntil=0;}
+    // 188차: 칼 달구기는 강화 평타를 쓰거나(타격 판정이 끝날 때) 시간이 지나면 끈다(죽어서 강화가 풀려도)
+    if (!r.wArmed && !r.wSeq && this._renektonLolKeyed && this._renektonLolKeyed.wHot) _renektonLolStop(this, 'wHot', true); // 공식 W1 영상: 친 뒤 칼이 바로 원래 색
     // E 2단 재사용 창 만료
     if(r.eSecondReadyUntil && now>=r.eSecondReadyUntil){r.eSecondReadyUntil=0;r.eFirstHit=false;}
     updateBars(this);
   
 };
 
+
+/* ===== src/champions/renekton_lol_vfx.js ===== */
+/* renekton_lol_vfx.js — 188차: 레넥톤 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(올라프·리산드라와 같은 구조)
+ * 데이터: assets/lolvfx/data/renekton_skin0.json (tools/renekton_vfx_authored.py)
+ *   - 원작 정의 1개(W 칼 달구기 - 몸 텍스처를 칼만 주황인 원작 텍스처로 바꾼다)는 그대로, 나머지 17개는 원작 이름표·텍스처로 공식 영상을 보고 손으로 썼다.
+ *   - W 칼 달구기는 몸 재질을 바꾸므로 'model'(레넥톤 모델을 넘김)로 낸다.
+ * 온라인: renektonLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다.
+ * 데이터를 못 읽으면 예전 단순 이펙트(R 보라 고리)가 그대로 나온다.
+ */
+const RENEKTON_LOL_VFX_URL = 'assets/lolvfx/data/renekton_skin0.json';
+const renektonLolVfx = { state: 'idle', promise: null, events: {} };
+function renektonLolVfxActive() { return renektonLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function renektonLolVfxLoad() {
+  if (renektonLolVfx.promise) return renektonLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  renektonLolVfx.state = 'loading';
+  renektonLolVfx.promise = fetch(RENEKTON_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    renektonLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    renektonLolVfx.state = 'ready';
+    console.log('[Renekton VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { renektonLolVfx.state = 'failed'; console.warn('[Renekton VFX] 이펙트 정의를 못 읽어 단순 도형을 쓴다:', err && err.message); return false; });
+  return renektonLolVfx.promise;
+}
+function renektonLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._renektonLolBones || (c._renektonLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _renektonLolZ = new THREE.Vector3(0, 0, 1);
+function _renektonLolDirQuat(dir, fallback, yForward = false) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  const q = d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_renektonLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+  return yForward ? q.multiply(_renektonLolYFwd) : q;
+}
+// 이펙트의 +Y를 앞(진행 방향)으로 눕힌다(Q 부서진 파편: 원작 정의의 속도가 Y 1700·저항 1.7 → 약 1000 거리 = 파편 사거리)
+const _renektonLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 레넥톤을 따라감 - model은 몸에 덧칠·몸 재질 바꾸기, opts.bone이 있으면 입자는 그 뼈에서) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑)
+//   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
+function renektonLolFx(c, name, at = 'unit', opts = {}) {
+  if (!renektonLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._renektonEnd) { sys._renektonEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      const q = opts.dir ? _renektonLolDirQuat(opts.dir) : null;
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+      // model + opts.bone: 몸 재질은 바꾸고 입자는 그 뼈에서 낸다(W 칼 달구기의 초록 가시 줄 - 1차 녹화: 발밑에서 나 몸에 가려 안 보였다)
+      const b = at === 'model' && opts.bone ? renektonLolBone(u, opts.bone) : null;
+      if (b) attach = b;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : renektonLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false;
+    } else if (at === 'proj') { // 투사체(평타)를 따라감 - 투사체가 끝나면 이펙트도 멈춘다
+      const pr = opts.proj, q = _renektonLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      let seen = false;
+      attach = () => {
+        const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
+        if (p) {
+          if (seen) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_renektonLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 탄은 날아가는 쪽을 본다
+          prev.copy(p); last.copy(p); seen = true;
+        } else if (seen) end();
+        return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
+      };
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _renektonLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward), d = new THREE.Vector3(0, 0, 1).applyQuaternion(_renektonLolDirQuat(opts.dir, c.root.quaternion));
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), v = opts.speed || lolRangeToWorld(1500);
+      attach = () => { const s = v * (performance.now() - t0) / 1000; if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _renektonLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+        const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000); // stopHard: 남은 입자까지 바로 지운다
+    if (s && opts.key) { const m = c._renektonLolKeyed || (c._renektonLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Renekton VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const renektonLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!renektonLolVfxActive()) { renektonLolVfxLoad().then((ok) => { if (ok) renektonLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return renektonLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._renektonLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 도형은 건너뛴다)
+function renektonLolPlay(c, name, at, opts) {
+  renektonLolVfxLoad();
+  if (!renektonLolVfxActive()) return false;
+  return !!renektonLolFxNet.play(c, name, at, opts || {});
+}
+function renektonLolStop(c, key, hard) { if (renektonLolVfxActive() && c && c._renektonLolKeyed && c._renektonLolKeyed[key]) renektonLolFxNet.stop(c, key, !!hard); }
+// 애니메이션 이벤트(원작 애니메이션 bin): 평타 휘두르기 1·2·치명타(레이아웃 뼈 = 발밑), W 휘두르기(Spell2·Spell2b), E 손 흰 빛(Spell3).
+//   GLB 클립 Spell2U는 원작 renekton_spell2_raged.anm(애니메이션 bin의 Spell2b)이다[추정 - 이름이 다르다]. 평타는 공격 속도에 맞춰
+//   클립을 빠르게 돌리므로 이벤트 시각도 재생 속도(timeScale)로 나눈다.
+const RENEKTON_LOL_CLIP_ALIAS = { spell2u: 'spell2b' };
+function renektonLolVfxTick(c) {
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  const restarted = clip === c._renektonLolClip && act === c._renektonLolAct && t + 1e-4 < (c._renektonLolT || 0);
+  const changed = clip !== c._renektonLolClip || act !== c._renektonLolAct;
+  c._renektonLolClip = clip; c._renektonLolAct = act; c._renektonLolT = t;
+  if (!changed && !restarted) return;
+  const key = clip.toLowerCase().replace(/\.anm$/, '');
+  const list = renektonLolVfx.events[RENEKTON_LOL_CLIP_ALIAS[key] || key];
+  if (!list) return;
+  const token = (c._renektonLolClipToken = (c._renektonLolClipToken || 0) + 1);
+  const ts = act && act.timeScale > 0 ? act.timeScale : 1;
+  for (const [name, frame, bone] of list) {
+    if (/emote_|taunt|death/i.test(name)) continue;
+    c._champTimeout(() => { if (c._renektonLolClipToken === token) renektonLolFx(c, name, 'bone', { bone }); }, Math.max(0, (frame || 0) - 1) / 30 / ts * 1000);
+  }
+}
+// 매 프레임(renekton.js _renektonTick): 데이터 미리 읽기, 애니메이션 이벤트
+function renektonLolVfxUpdate(c) {
+  if (!c || c.championId !== 'renekton') return;
+  renektonLolVfxLoad();
+  if (!renektonLolVfxActive()) return;
+  renektonLolVfxTick(c);
+}
+if (typeof window !== 'undefined') { window.renektonLolVfxActive = renektonLolVfxActive; window.renektonLolVfxLoad = renektonLolVfxLoad; window.renektonLolFx = renektonLolFx; } // 점검 도구용
 
 /* ===== src/champions/yasuo.js ===== */
 // Extracted from CharacterController: _yasuoLevelValue
@@ -53941,8 +54139,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();

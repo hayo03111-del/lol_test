@@ -178,7 +178,7 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     if (this.championId === 'ashe') this._asheOnBasicAttackHit(target, isCritical);
     if (this.championId === 'nautilus') this._nautilusOnBasicAttackHit(target);
     if (this.championId === 'nilah') this._nilahOnBasicAttackHit(target, target._lastDamageTakenAmount || 0, wouldKill);
-    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target);
+    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target, isCritical); // 188차: 적중 이펙트(치명타)
     if (this.championId === 'lux') this._luxOnBasicAttackHit(target); // 47차: 광채 표식 터뜨리기
     if (this.championId === 'shen') this._shenOnBasicAttackHit(target); // 105차: 황혼의 습격 강화 평타
     if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
