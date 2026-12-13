@@ -9371,7 +9371,7 @@ function lolVfxCoverage(sys, registry) {
       if (e.uvMode && e.uvMode !== 0 && e.uvMode !== 2) missing.add(`uvMode ${e.uvMode}`); // 183차: 2는 알파 고정[추정]으로 그린다
       if (e.sliceTechniqueRange > 0) missing.add('sliceTechniqueRange(슬라이스 셰이더)');
       if (e.stencilMode) missing.add('stencilMode');
-      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김, transitionTexture가 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
+      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 덮어쓰기 텍스처가 투명하면 원래 몸을 숨기고, 내용이 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
       if (e.uvParallaxScale) missing.add('uvParallaxScale');
       if (e.flexBirthUVOffset || e.flexBirthUVScrollRate || e.flexBirthRotationalVelocity0) missing.add('flex UV/회전 값');
       const c = e.childParticleSetDefinition;
@@ -10295,34 +10295,55 @@ class LolVfxAttachedOverlay {
 // 닐라 W의 MatOverride-InvisBody는 완전히 투명한 텍스처(Illaoi_Base_E_SpiritMat, 알파 0)라 원래 몸이 사라지고
 // 몸에 그리는 겹(Base2 무지개 흐름·Edges2 가장자리 빛)만 남는다. 여기서는 입자가 있는 동안 원래 몸을 숨기는 것으로 재현한다
 // (투명 텍스처 = 숨기기). 여러 이펙트가 겹쳐도 마지막 하나가 끝날 때 되살린다(참조 수).
-// 190차: 텍스처 바꾸기 - 덮어쓰기에 transitionTexture(재질 사이 전환 텍스처)가 있으면 투명하게 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
-//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처 renekton_base_w_override). 이때는 몸을 숨기지 않고
-//   입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
-//   전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다). 기준(transitionTexture 유무)은 추정이다.
+// 190차: 텍스처 바꾸기 - 덮어쓰기 텍스처(baseTexture)가 투명하지 않으면 몸을 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
+//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처, 오공 W 분신: 빨간 곳을 초록으로 칠한 몸 텍스처).
+//   이때는 몸을 숨기지 않고 입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
+//   194차: 190차에는 "전환 텍스처(transitionTexture)가 있으면 바꾸기"로 나눴는데, 오공 분신(전환 텍스처 없음)이 숨겨졌다.
+//   그래서 텍스처를 읽어 알파가 모두 0에 가까우면(모데카이저 base_empty32, 닐라 spiritmat) 숨기기, 아니면 바꾸기로 나눈다.
+//   읽기 전에는 아무것도 하지 않고(다음 프레임에 다시 본다), 못 읽으면 예전처럼 숨긴다. 전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다).
 class LolVfxMaterialOverride {
   constructor(model, def, textures) {
     this.model = model; this.on = false;
-    this.swapPath = def && def.transitionTexture && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
+    this.path = def && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
     this.textures = textures;
-    if (this.swapPath) this._swapTex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(1차 녹화)
+    if (this.path) this._tex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(190차 레넥톤 1차 녹화)
   }
-  _swapTex() {
+  // 읽은 텍스처 정보 { tex, ready, empty }
+  _tex() {
     const cache = LolVfxMaterialOverride.swapCache || (LolVfxMaterialOverride.swapCache = new Map());
-    const key = this.swapPath.toLowerCase();
+    const key = this.path.toLowerCase();
     if (!cache.has(key)) {
-      const url = this.textures.resolve(this.swapPath);
-      let t = null;
-      if (url) { t = new THREE.TextureLoader().load(url, () => { t.userData.lolVfxReady = true; }); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; } // glTF 몸 텍스처와 같은 방식
-      cache.set(key, t);
+      const url = this.textures.resolve(this.path);
+      const info = { tex: null, ready: !url, empty: !url };
+      if (url) {
+        info.tex = new THREE.TextureLoader().load(url, (t) => { info.empty = LolVfxMaterialOverride.isEmptyImage(t.image); info.ready = true; },
+          undefined, () => { info.empty = true; info.ready = true; });
+        info.tex.flipY = false; info.tex.colorSpace = THREE.SRGBColorSpace; // glTF 몸 텍스처와 같은 방식
+      }
+      cache.set(key, info);
     }
     return cache.get(key);
+  }
+  // 알파가 모두 8/255 미만이면 투명(숨기기용) 텍스처. 그림을 못 읽는 환경이면 투명하지 않은 것으로 본다.
+  static isEmptyImage(img) {
+    try {
+      if (!img || typeof document === 'undefined') return false;
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return false;
+      g.drawImage(img, 0, 0, 32, 32);
+      const d = g.getImageData(0, 0, 32, 32).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] >= 8) return false;
+      return true;
+    } catch (e) { return false; }
   }
   set(on) {
     if (on === this.on) return;
     const m = this.model, ud = m.userData;
-    if (this.swapPath) {
-      const tex = this._swapTex();
-      if (!tex || (on && !tex.userData.lolVfxReady)) return; // 다 읽은 뒤에 바꾼다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+    const info = this.path ? this._tex() : { ready: true, empty: true };
+    if (on && !info.ready) return; // 다 읽은 뒤에 정한다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+    if (on) this.mode = info.empty ? 'hide' : 'swap';
+    if (this.mode === 'swap') {
+      const tex = info.tex;
       this.on = on;
       ud.lolVfxSwapCount = (ud.lolVfxSwapCount || 0) + (on ? 1 : -1);
       if (on && ud.lolVfxSwapCount === 1) {
@@ -17657,7 +17678,7 @@ CharacterController.prototype._payCost = function(slot, free) {
     return true;
 };
 
-// 194차: 챔피언별 기본 공격 동작 연결 지점 - 공용 평타 흐름(스윙 시작 → 선딜 끝 → 명중)은 모든 챔피언이 같이 쓰고,
+// 195차: 챔피언별 기본 공격 동작 연결 지점 - 공용 평타 흐름(스윙 시작 → 선딜 끝 → 명중)은 모든 챔피언이 같이 쓰고,
 // 그 안에서 "이 챔피언이면 이것도 한다"는 부분만 챔피언 파일(src/champions/<id>.js 끝)이 이 표에 자기 칸으로 채운다.
 // 예전엔 이 파일 곳곳에 if (championId === 'x') ... 분기로 들어 있었다(57줄). 칸 이름(부르는 순서대로):
 //  replaceAttackSwing(c)                  평타 스윙 전체를 챔피언이 직접 처리(레넥톤)
@@ -20931,7 +20952,7 @@ CHAMPION_SKILL_HOOKS.darius = {
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.darius = {
   // 패시브 출혈, W(마비의 일격) 강화 평타: 적중 효과, 소모는 실제 적중 때. 구조물에도 추가 피해(PC 위키).
@@ -21477,7 +21498,7 @@ CHAMPION_SKILL_HOOKS.garen = {
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.garen = {
   // Q(결정타) 강화 평타: 적중 효과, 소모는 실제 적중 때. 구조물에도 추가 피해(PC 위키).
@@ -22699,7 +22720,7 @@ CHAMPION_SKILL_HOOKS.sett = {
   empowerQArmed(c) { c._settQArmed(); },
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.sett = {
   // 94차(원작): Q 강화 평타 2회는 항상 왼손 → 오른손(오른손은 패시브의 2초 대기 없이). 그 밖의 스윙은 좌우 교대.
@@ -23312,7 +23333,7 @@ CharacterController.prototype._renektonTick = function(dt) {
 };
 
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.renekton = {
   replaceAttackSwing(c) { return c._renektonBeginAttackSwing(); },
@@ -24142,7 +24163,7 @@ CharacterController.prototype._yasuoETargetLockLeft = function(target) {
   return Math.max(0, ((this._yasuo.eTargetCooldowns.get(this._yasuoTargetKey(target)) || 0) - performance.now()) / 1000);
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.yasuo = {
   // R 이후 15초: "치명타" 공격만 추가 방어력 일부 무시(예전엔 치명타가 아니어도 적용).
@@ -25226,7 +25247,7 @@ CharacterController.prototype._yoneTick = function(dt) {
   // (예전엔 매 프레임 치명타 확률 100% 강제 + 매 프레임 recomputeStats 호출).
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.yone = {
   // 패시브(사냥꾼의 길): 평타가 강철 검/아자카나의 검을 번갈아 쓴다. 이번 스윙이 아자카나 차례인지 확정하고 다음 차례로 넘긴다.
@@ -26672,7 +26693,7 @@ CharacterController.prototype._nilahFinalQACheck = function() {
 };
 
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 일반 콤보 평타(attack1/attack2)를 3단 연속 동작(Attack1a→1b→1c, Q 중엔 강화판)으로 바꾼다. 예전엔 공용 _beginAttackSwing 안의 닐라 분기였다.
 CharacterController.prototype._nilahComboAttackData = function(key, attackData) {
     const empowered = this._nilahQActive();
@@ -27759,7 +27780,7 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
     this._actionTimers.push(endTimer);
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.masteryi = {
   // 명상 중 공격 입력 = W 즉시 종료 + E/R 지속시간 복구 + 즉시 평타.
@@ -28062,7 +28083,7 @@ CharacterController.prototype._tickSizeScale = function(dt) {
   setUnitSizeMod(this, 'chogathFeast', next);
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.chogath = {
   onHit(c, target, ctx) {
@@ -28786,7 +28807,7 @@ CharacterController.prototype._leesinUpdate = function() {
   }
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.leesin = {
   onHit(c, target, ctx) { c._leesinOnBasicAttackHit(target, !!ctx.isCritical); }, // 174차: 치명타 적중 이펙트 구분
@@ -29413,7 +29434,7 @@ CHAMPION_SKILL_HOOKS.mordekaiser = {
   rOnHit(c, target) { c._mordeROnFire(target); },
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.mordekaiser = {
   onHit(c, target) {
@@ -30070,7 +30091,7 @@ function vexNotifyEnemyDash(unit) {
 
 // 28차: 벡스 R 직선 판정 - 경로상 처음 닿는(가장 가까운) 적 챔피언(미니언·몬스터는 통과).
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.vex = {
   onHit(c, target) { c._vexOnBasicAttackHit(target); },
@@ -30507,7 +30528,7 @@ CharacterController.prototype._ezrealBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ezLolPlay(self, crit ? 'Ezreal_Base_BA_crit_tar' : 'Ezreal_Base_BA_tar', 'fixed', { position: _ezHitPos(t) }); return r; };
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.ezreal = {
   // 기본 공격이 W(정수의 흐름) 표식 대상을 맞히면 표식이 터진다(마나 환불은 스킬로 터뜨렸을 때만).
@@ -31389,7 +31410,7 @@ CharacterController.prototype._ahriBasicAttackFx = function(proj) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ahLolPlay(self, 'Ahri_Base_BA_tar', 'fixed', { position: _ahHitPos(t) }); return r; };
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.ahri = {
   // 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상").
@@ -31987,7 +32008,7 @@ CharacterController.prototype._varusUpdate = function(dt) {
   }
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.varus = {
   // 기본 공격마다 패시브(살아있는 복수) 램프 갱신 + W(오한의 화살통) 추가 마법 피해/오한 적용.
@@ -32544,7 +32565,7 @@ CharacterController.prototype._asheUpdate = function(dt) {
   if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 애쉬 Q(궁사의 집중) 다발 공격: 최대 집중을 소모해 Q를 사용한 뒤
 // 나가는 "첫" 기본 공격은 평범한 단일 대상 공격이 아니라, 6발의
 // 화살로 갈라져 여러 대상에게 나뉘어 명중하는 다발 공격이다. 이
@@ -33308,7 +33329,7 @@ CharacterController.prototype._nautilusUpdateChain = function() {
   ch.anchor.position.copy(to); ch.anchor.scale.setScalar(lolRangeToWorld(22));
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.nautilus = {
   onHit(c, target) { c._nautilusOnBasicAttackHit(target); },
@@ -34419,7 +34440,7 @@ CharacterController.prototype._shenReset = function() {
   if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('shenQ');
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.shen = {
   onHit(c, target) { c._shenOnBasicAttackHit(target); }, // 105차: 황혼의 습격 강화 평타
@@ -34948,7 +34969,7 @@ CharacterController.prototype._luxBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _luxLolPlay(self, crit ? 'Lux_Base_BA_tar_crit' : 'Lux_Base_BA_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.lux = {
   onHit(c, target) { c._luxOnBasicAttackHit(target); }, // 47차: 광채 표식 터뜨리기
@@ -35614,7 +35635,7 @@ CharacterController.prototype._gwenReset = function() {
   this._gwen = { snips: 0, snipsUntil: 0, q: null, mist: null, wInside: false, eUntil: 0, eLvl: 1, eRefundPending: false, r: null };
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.gwen = {
   onHit(c, target) { c._gwenOnBasicAttackHit(target); }, // 107차: 가위 난도질·가위질 중첩·E 강화 평타
@@ -36247,7 +36268,7 @@ CharacterController.prototype._aatroxReset = function() {
   if (typeof this.clearAttackOverride === 'function') { this.clearAttackOverride('aatroxP'); this.clearAttackOverride('aatroxR'); }
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.aatrox = {
   onHit(c, target, ctx) { c._aatroxOnBasicAttackHit(target, ctx.overrideId); }, // 107차: 사신 태세
@@ -36946,7 +36967,7 @@ CharacterController.prototype._ornnReset = function() {
   this._ornn = { w: null, r: null };
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.ornn = {
   onHit(c, target) { c._ornnOnBasicAttackHit(target); }, // 126차: 불안정한 대상 밀어내기
@@ -37474,7 +37495,7 @@ CharacterController.prototype._blitzOnDeath = function() {
   this._blitz.passiveReadyAt = ready;
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.blitzcrank = {
   onHit(c, target, ctx) { c._blitzOnBasicAttackHit(target, ctx.overrideId); }, // 175차: 강철 주먹·정전기장 감전 표식
@@ -38142,7 +38163,7 @@ CharacterController.prototype._lissBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _lissLol(self, crit ? 'Lissandra_Base_BasicAttack_crit_hit' : 'Lissandra_Base_BasicAttack_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.lissandra = {
   attackProjectileFx(c, proj, crit) { if (typeof c._lissBasicAttackFx === 'function') c._lissBasicAttackFx(proj, crit); }, // 183차
@@ -38606,7 +38627,7 @@ CharacterController.prototype._olafOnDeath = function() {
   for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.olaf = {
   onHit(c, target, ctx) { c._olafOnBasicAttackHit(target, ctx.isCritical); }, // 185차: E 재사용 대기시간 감소·R 연장(187차: 적중 이펙트)
@@ -39093,6 +39114,13 @@ CharacterController.prototype._wukongCloneBody = function(pos, dir, mirror = tru
     return outer;
   } catch (err) { console.error('[Wukong] 분신 몸 오류(무시):', err); return null; }
 };
+// 194차: 분신 몸 재질(원작 MonkeyKing_Base_W_copy_01 - 몸 텍스처를 빨간 곳이 초록인 tx_cm_copy로 바꾼다. 공식 W 영상에서 남는 분신이 초록빛).
+// 아군 쪽에서만 바꾼다[추정] - 적에게는 진짜 오공과 구별되지 않아야 한다(체력바와 같은 이유). 보는 사람마다 따로 정하므로 네트워크로 보내지 않는다.
+// W 분신에만 쓰고 E 잔상(같은 몸)에는 쓰지 않는다.
+CharacterController.prototype._wukongCloneCopyFx = function(body) {
+  if (!body || !body.userData.wkModel || (this.team || PLAYER_TEAM) !== _wukongViewTeam() || typeof wukongLolFx !== 'function') return;
+  body.userData.wkCopyFx = wukongLolFx(this, 'MonkeyKing_Base_W_copy_01', 'model', { unit: { root: body, model: body.userData.wkModel }, untilDetached: true });
+};
 // 분신 체력바: 오공 체력바와 같은 모양(색·이름) - 적에게는 진짜 오공과 구별되지 않는다. 내 분신은 아군 색.
 CharacterController.prototype._wukongCloneBar = function() {
   const ref = this.healthBarLabelDiv, cls = (ref && ref.className) || '';
@@ -39133,6 +39161,7 @@ CharacterController.prototype._wukongMakeCloneUnit = function(body, hp, maxHp) {
 CharacterController.prototype._wukongCloneNetBody = function(pos, dir, id, hp, maxHp) {
   const body = this._wukongCloneBody(pos, dir, false);
   if (!body) return null;
+  this._wukongCloneCopyFx(body);
   const u = this._wukongMakeCloneUnit(body, hp, maxHp);
   u.remote = true;
   if (typeof assignEntityId === 'function' && id != null) assignEntityId(u, id);
@@ -39208,6 +39237,7 @@ CharacterController.prototype._wukongCastW = function(mouseWorldPoint, free = fa
   const cl = { pos: from.clone(), dir: dir.clone(), until: now + w.cloneSec * 1000, lvl, mult: skillVal(w.cloneDamageByLevel, lvl) / 100, body, unit: null,
     nextAttackAt: now + 250, pendingHit: null, qArmed: false, spin: null, ring: null };
   if (body) {
+    this._wukongCloneCopyFx(body);
     cl.unit = this._wukongMakeCloneUnit(body, Math.max(1, this.hp), Math.max(1, this.maxHp));
     if (typeof netMirror === 'function') netMirror(body, { via: [this, '_wukongCloneNetBody', from, dir, entityId(cl.unit), cl.unit.hp, cl.unit.maxHp], rootOnly: true });
   }
@@ -39240,6 +39270,7 @@ CharacterController.prototype._wukongRemoveClone = function() {
   _wkFxStop(this, 'rClone', true);
   if (cl.body) {
     if (!_wkFx(this, 'W_death_ally_01', 'fixed', { position: cl.body.position.clone(), enemyName: 'MonkeyKing_Base_W_death_enemy_01', team: this.team })) _wukongFx(cl.body.position, 0xfff2c0);
+    if (cl.body.userData.wkCopyFx) { cl.body.userData.wkCopyFx.stop(true); cl.body.userData.wkCopyFx = null; }
     if (cl.body.parent) cl.body.parent.remove(cl.body);
     cl.body.traverse((x) => { if (x.isMesh && x.material) for (const m of (Array.isArray(x.material) ? x.material : [x.material])) m.dispose(); });
   }
@@ -39552,7 +39583,7 @@ CharacterController.prototype._wukongOnDeath = function() {
 };
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
 
-// ---------------- 194차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.wukong = {
   // 186차: R 도는 중엔 평타 없음(192차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
@@ -39618,7 +39649,8 @@ function wukongLolFx(c, name, at = 'unit', opts = {}) {
     const end = () => { if (sys && !sys._wkEnd) { sys._wkEnd = true; sys.stop(false); } };
     if (at === 'unit' || at === 'model') {
       const q = opts.dir ? _wukongLolDirQuat(opts.dir) : null;
-      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      // 194차: untilDetached - 붙은 몸(분신)이 장면에서 빠지면 이펙트도 끝낸다(온라인 참가자 쪽 분신은 방장이 지울 때 장면에서만 빠진다)
+      attach = () => { if (opts.untilDetached && u.root && !u.root.parent) end(); const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
       visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
       if (at === 'model') attachModel = u.model || null;
     } else if (at === 'bone') {

@@ -407,3 +407,18 @@ const cloneOf = (c) => c._wukong.clone && c._wukong.clone.unit;
   c._wukongOnDeath();
   assert(!c._wukong.clone && !c._wukong.spin && !context.unitIsInvisible(c) && c.cooldowns.R > 0 && context.wukongCloneUnits.length === 0, '사망 시 정리');
 }
+// 194차: W 분신 몸 재질(원작 W_copy_01 - 초록 몸 텍스처). 아군 쪽에서만, W 분신에만(E 잔상 제외), 분신이 사라지면 멈춘다.
+{
+  const src = read('src/champions/wukong.js');
+  const data = JSON.parse(read('assets/lolvfx/data/monkeyking_skin0.json')).vfx;
+  const copy = Object.values(data).find((v) => v && v.particleName === 'MonkeyKing_Base_W_copy_01');
+  const mo = copy && copy.complexEmitterDefinitionData[0].materialOverrideDefinitions[0];
+  assert(mo && /monkeyking_base_tx_cm_copy\.tex$/.test(mo.baseTexture), 'W 분신: 원작 재질 덮어쓰기 정의(tx_cm_copy)');
+  assert(fs.existsSync(path.join(ROOT, 'assets/lolvfx/assets/characters/monkeyking/skins/base/particles/monkeyking_base_tx_cm_copy.png')), 'W 분신: 덮어쓰기 텍스처 파일');
+  const fn = src.slice(src.indexOf('_wukongCloneCopyFx = function'), src.indexOf('};', src.indexOf('_wukongCloneCopyFx = function')));
+  assert(/_wukongViewTeam\(\)/.test(fn) && /'MonkeyKing_Base_W_copy_01', 'model'/.test(fn) && /untilDetached: true/.test(fn), 'W 분신: 아군 쪽에서만 몸에 붙여 재생');
+  assert((src.match(/this\._wukongCloneCopyFx\(body\)/g) || []).length === 2, 'W 분신: 방장 쪽 W·참가자 쪽 분신 몸에서 부른다(E 잔상은 안 부른다)');
+  assert(/wkCopyFx\.stop\(true\)/.test(src), 'W 분신: 분신이 사라지면 멈춘다');
+  const q = Object.values(data).find((v) => v && v.particleName === 'MonkeyKing_Base_Q_Tar_debuff_01');
+  assert(q.complexEmitterDefinitionData.filter((e) => /^Ring/.test(e.emitterName)).length === 2, 'Q 방어력 감소: 반달 고리 둘을 90도 돌려 닫힌 고리');
+}

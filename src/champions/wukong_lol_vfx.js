@@ -53,7 +53,8 @@ function wukongLolFx(c, name, at = 'unit', opts = {}) {
     const end = () => { if (sys && !sys._wkEnd) { sys._wkEnd = true; sys.stop(false); } };
     if (at === 'unit' || at === 'model') {
       const q = opts.dir ? _wukongLolDirQuat(opts.dir) : null;
-      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      // 194차: untilDetached - 붙은 몸(분신)이 장면에서 빠지면 이펙트도 끝낸다(온라인 참가자 쪽 분신은 방장이 지울 때 장면에서만 빠진다)
+      attach = () => { if (opts.untilDetached && u.root && !u.root.parent) end(); const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
       visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
       if (at === 'model') attachModel = u.model || null;
     } else if (at === 'bone') {
