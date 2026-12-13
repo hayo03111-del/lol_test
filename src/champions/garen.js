@@ -220,5 +220,5 @@ CHAMPION_ATTACK_HOOKS.garen = {
 
 // 196차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.garen = {
-  update(c, dt) { c._garenPassiveTick(dt); },
+  update(c, dt) { c._garenPassiveTick(dt); if (typeof garenLolVfxUpdate === 'function') garenLolVfxUpdate(c); }, // 197차: R 원작 이펙트 데이터 미리 읽기
 };
