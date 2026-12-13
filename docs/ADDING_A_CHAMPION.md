@@ -105,7 +105,7 @@ CharacterController는 여러 파일로 나뉘어 있다(전부 같은 클래스
 |---|---|
 | `src/core/character_controller.js` | 클래스 본체 - 생성자, `_freshChampionStates()`, `applyChampionData()`, 스탯/레벨, 애니메이션 헬퍼, 행동 권한, `update(dt)` |
 | `src/core/controller_movement.js` | 이동/대상 선택/추적 |
-| `src/core/controller_combat.js` | `_onBasicAttackHit()`, 공격 오버라이드, 평타 스윙, 스킬 비용, 재생 |
+| `src/core/controller_combat.js` | 평타 훅 표 `CHAMPION_ATTACK_HOOKS`(195차), 공격 오버라이드, 평타 스윙, 스킬 비용, 재생 |
 | `src/core/controller_casting.js` | `castAbility()`, 시전 입력 규칙 표(`CHAMPION_CAST_RULES`), 시전 라우팅 표(`CHAMPION_DIRECT_CASTS`/`CHAMPION_SLOT_CASTS`), 공용 `_castQ/W/E/R` |
 | `src/core/controller_lifecycle.js` | 귀환, `takeDamage()`, `_die()`, 부활 |
 
@@ -133,13 +133,33 @@ this._myChamp = {
 (아리 여우불/모데카이저 인터벌 정리 옆)에 추가한다. 단순 데이터만 들고 있으면
 이 단계는 필요 없다.
 
-### 4-3. `_onBasicAttackHit(target, overrideId, wouldKill, attackHand, isCritical)` 맨 앞 (controller_combat.js)
+### 4-3. 평타 훅 표 `CHAMPION_ATTACK_HOOKS` (챔피언 파일 안, 195차)
 
-패시브가 평타에 묻어나는 챔피언이면:
+패시브가 평타에 묻어나거나 평타 스윙/결과를 바꾸는 챔피언이면
+`controller_combat.js`에 `if (this.championId === ...)` 줄을 넣지 말고(195차부터),
+챔피언 파일 끝에 훅을 등록한다. 표는 `controller_combat.js`에 정의돼 있고
+빌드 순서상 모든 챔피언 파일보다 앞에 있어서 바로 쓸 수 있다.
 
 ```js
-if (this.championId === 'myChamp') this._myChampOnBasicAttackHit(target, isCritical);
+CHAMPION_ATTACK_HOOKS.myChamp = {
+  // 평타 적중(챔피언 대상). ctx = { overrideId, wouldKill, attackHand, isCritical }
+  onHit(c, target, ctx) { c._myChampOnBasicAttackHit(target, ctx.isCritical); },
+};
 ```
+
+자주 쓰는 칸(전체 목록은 `controller_combat.js`의 표 위 주석):
+
+| 칸 | 쓰임 |
+|---|---|
+| `onHit(c, target, ctx)` | 평타 적중 시 패시브/표식/강화 평타 효과 |
+| `deferOverrideConsume: ['Q']` | 강화 평타 오버라이드를 스윙 시작이 아니라 적중 확정 때 소모 |
+| `onStructureHit` / `structureOverrideBonus` | 포탑/억제기 등 구조물 평타 |
+| `attackHandIndex` / `comboAttackData` / `attackWindup` | 평타 손 순서, 콤보 모션, 선딜 변경 |
+| `onAttackRelease` / `replaceAttackRelease` | 평타 발사 시점 처리(예: 애쉬 Q 연사) |
+| `adjustAttackResult` / `attackProjectileFx` | 피해 계산 결과 보정, 원거리 투사체 이펙트 |
+
+`tests/attack_hooks_test.js`가 모르는 칸 이름을 쓰면 실패하므로 칸을 새로
+만들었다면 표 위 주석과 테스트의 목록에 함께 추가한다.
 
 ### 4-4. 시전 입력 규칙 표 `CHAMPION_CAST_RULES` - 비애니메이션 유틸 스킬이면(선택, controller_casting.js)
 
@@ -340,7 +360,7 @@ this._myChampUpdate(dt);
 - [ ] `champion_ability_database.js`에 `championAbilityDatabase.<id>` 추가
 - [ ] `src/champions/<id>.js` 작성(`_TEMPLATE.js` 복사)
 - [ ] CharacterController 6~7곳: `_freshChampionStates()` / (필요 시) `applyChampionData()` 정리 /
-      `_onBasicAttackHit()`(combat) / (선택) 시전 입력 규칙 표 `CHAMPION_CAST_RULES`(casting) / 시전 라우팅 표(casting) /
+      평타 훅 표 `CHAMPION_ATTACK_HOOKS`(챔피언 파일) / (선택) 시전 입력 규칙 표 `CHAMPION_CAST_RULES`(casting) / 시전 라우팅 표(casting) /
       `_die()`(lifecycle) / `update()`
 - [ ] `build_manifest.json`에 파일 추가
 - [ ] (선택) `skill_timing_database.js`(캐스트 타임/모델 배율/별칭)

@@ -550,3 +550,9 @@ CharacterController.prototype._lissBasicAttackFx = function(proj, crit) {
   const onHit = proj.onHit, self = this;
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _lissLol(self, crit ? 'Lissandra_Base_BasicAttack_crit_hit' : 'Lissandra_Base_BasicAttack_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.lissandra = {
+  attackProjectileFx(c, proj, crit) { if (typeof c._lissBasicAttackFx === 'function') c._lissBasicAttackFx(proj, crit); }, // 183차
+};

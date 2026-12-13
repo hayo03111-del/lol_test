@@ -454,3 +454,9 @@ CharacterController.prototype._olafOnDeath = function() {
   if (s.rUntil) this._olafEndR();
   for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.olaf = {
+  onHit(c, target, ctx) { c._olafOnBasicAttackHit(target, ctx.isCritical); }, // 185차: E 재사용 대기시간 감소·R 연장(187차: 적중 이펙트)
+};

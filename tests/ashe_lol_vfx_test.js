@@ -55,8 +55,8 @@ assert(/_asheFreezeFx/.test(src) && /getStatus\(t, 'asheFrostShot'\) \|\| getSta
 assert(/'Ashe_Base_Q_ready', 'bone'/.test(src) && /_asLolStop\(this, 'qReady'\)/.test(src), 'Q 4중첩일 때만 활이 빛난다');
 assert(/asheLolVfxTick\(this\)/.test(src), '애니메이션 이벤트를 매 프레임 확인한다');
 const combat = read('src/core/controller_combat.js');
-assert(/this\.championId === 'ashe' && typeof this\._asheBasicAttackFx === 'function'\) this\._asheBasicAttackFx\(baProj, !!willCrit\)/.test(combat), '평타 화살·적중(치명타 구분)');
-assert(/asheLolVfxActive\(\)\)\) vfx\.spawn\('basicAttack', originPos, dirToTarget\); \/\/ 172차/.test(combat), 'Q 다발 공격 때 예전 주황 섬광을 내지 않는다');
+assert(/attackProjectileFx\(c, proj, crit\) \{ if \(typeof c\._asheBasicAttackFx === 'function'\) c\._asheBasicAttackFx\(proj, crit\)/.test(read('src/champions/ashe.js')) && /ah\.attackProjectileFx\(this, baProj, !!willCrit\)/.test(combat), '평타 화살·적중(치명타 구분)');
+assert(/asheLolVfxActive\(\)\)\) vfx\.spawn\('basicAttack', originPos, dirToTarget\); \/\/ 172차/.test(read('src/champions/ashe.js')), 'Q 다발 공격 때 예전 주황 섬광을 내지 않는다');
 assert(/_asheLolStopAll\(\)/.test(read('src/core/character_controller.js')) && /_asheLolStopAll\(\)/.test(read('src/core/controller_lifecycle.js')), '챔피언 교체·사망 때 남는 이펙트를 정리한다');
 // 런타임
 const rt = read('src/champions/ashe_lol_vfx.js');

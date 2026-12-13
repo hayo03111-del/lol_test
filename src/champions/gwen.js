@@ -516,3 +516,9 @@ CharacterController.prototype._gwenReset = function() {
   this._gwenFx = { mist: null, needles: [], needleViz: [], qMinionHit: null, eCdTotal: 0, qSerial: 0 };
   this._gwen = { snips: 0, snipsUntil: 0, q: null, mist: null, wInside: false, eUntil: 0, eLvl: 1, eRefundPending: false, r: null };
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.gwen = {
+  onHit(c, target) { c._gwenOnBasicAttackHit(target); }, // 107차: 가위 난도질·가위질 중첩·E 강화 평타
+};

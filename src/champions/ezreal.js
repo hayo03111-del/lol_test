@@ -426,3 +426,12 @@ CharacterController.prototype._ezrealBasicAttackFx = function(proj, crit) {
   const onHit = proj.onHit, self = this;
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ezLolPlay(self, crit ? 'Ezreal_Base_BA_crit_tar' : 'Ezreal_Base_BA_tar', 'fixed', { position: _ezHitPos(t) }); return r; };
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ezreal = {
+  // 기본 공격이 W(정수의 흐름) 표식 대상을 맞히면 표식이 터진다(마나 환불은 스킬로 터뜨렸을 때만).
+  onHit(c, target) { c._ezrealDetonateMark(target, 'attack'); },
+  onStructureHit(c, target) { c._ezrealDetonateMark(target, 'attack'); }, // 91차: 구조물의 W 표식도 평타로 터진다
+  attackProjectileFx(c, proj, crit) { if (typeof c._ezrealBasicAttackFx === 'function') c._ezrealBasicAttackFx(proj, crit); }, // 162차
+};

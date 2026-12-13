@@ -519,3 +519,10 @@ function vexNotifyEnemyDash(unit) {
 }
 
 // 28차: 벡스 R 직선 판정 - 경로상 처음 닿는(가장 가까운) 적 챔피언(미니언·몬스터는 통과).
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.vex = {
+  onHit(c, target) { c._vexOnBasicAttackHit(target); },
+  attackProjectileFx(c, proj) { c._vexBasicAttackFx(proj); }, // 154차: 원작 평타 이펙트
+};

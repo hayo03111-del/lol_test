@@ -848,3 +848,46 @@ CharacterController.prototype._nilahFinalQACheck = function() {
   
 };
 
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 일반 콤보 평타(attack1/attack2)를 3단 연속 동작(Attack1a→1b→1c, Q 중엔 강화판)으로 바꾼다. 예전엔 공용 _beginAttackSwing 안의 닐라 분기였다.
+CharacterController.prototype._nilahComboAttackData = function(key, attackData) {
+    const empowered = this._nilahQActive();
+    const nilahSequence = key === 'attack1'
+      ? (empowered ? ['Attack1_Emp_A', 'Attack1_Emp_B', 'Attack1_Emp_C'] : ['Attack1a', 'Attack1b.anm', 'Attack1c'])
+      : (key === 'attack2' ? (empowered ? ['Attack2_Emp_A', 'Attack2_Emp_B', 'Attack2_Emp_C'] : ['Attack2a', 'Attack2b.anm', 'Attack2c']) : null);
+    const hasSequence = Array.isArray(nilahSequence) && nilahSequence.every(name => !!this.findAnimation(name));
+    if (hasSequence) {
+      const seqTiming = nilahSequence
+        .map(name => this.findAnimation(name))
+        .reduce((sum, clip) => sum + (clip?.duration || 0), 0);
+      // 모션 수정("평타가 여전히 이상하다"): 애니메이션은 이제 3단
+      // 전체(약 0.5~0.8초)를 재생하는데, 타격 판정 타이밍(startup/
+      // recovery)은 여전히 첫 번째 클립 하나만 보고 계산된 예전 값을
+      // 그대로 물려받고 있었다 - 그러면 실제로는 칼날이 1단(전체의
+      // 1/3도 안 되는 지점)에서만 휘둘러졌을 때 이미 데미지가 터지고,
+      // 그 뒤로도 2단/3단이 계속 재생되는 동안은 이미 다음 판정을
+      // 기다리는 상태가 되어 애니메이션과 타격 체감이 어긋났다.
+      // deriveActionTiming을 3단 전체 길이 기준으로 다시 호출해서
+      // startup/recovery를 시퀀스 전체 비율에 맞게 재계산한다.
+      const seqRatioTiming = deriveActionTiming({ duration: seqTiming }, { fireRatio: 0.45 });
+      attackData = {
+        ...attackData,
+        animationSequenceClips: nilahSequence,
+        clips: [nilahSequence[0]],
+        sequenceNaturalDuration: seqTiming,
+        startup: seqRatioTiming.startup,
+        recovery: seqRatioTiming.recovery,
+      };
+    } else if (empowered) {
+      const empKey = key === 'attack1' ? 'attack1Emp' : (key === 'attack2' ? 'attack2Emp' : null);
+      if (empKey && this.actionData[empKey]) attackData = this.actionData[empKey];
+    }
+    return attackData;
+};
+
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.nilah = {
+  onHit(c, target, ctx) { c._nilahOnBasicAttackHit(target, target._lastDamageTakenAmount || 0, ctx.wouldKill); },
+  comboAttackData(c, key, attackData) { return c._nilahComboAttackData(key, attackData); },
+};

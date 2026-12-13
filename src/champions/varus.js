@@ -446,3 +446,10 @@ CharacterController.prototype._varusUpdate = function(dt) {
     }
   }
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.varus = {
+  // 기본 공격마다 패시브(살아있는 복수) 램프 갱신 + W(오한의 화살통) 추가 마법 피해/오한 적용.
+  onHit(c, target) { c._varusOnBasicAttackHit(target); },
+};

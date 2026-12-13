@@ -599,3 +599,10 @@ CharacterController.prototype._nautilusUpdateChain = function() {
   ch.line.position.copy(from); ch.line.scale.set(thick, thick, len); ch.line.lookAt(to);
   ch.anchor.position.copy(to); ch.anchor.scale.setScalar(lolRangeToWorld(22));
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.nautilus = {
+  onHit(c, target) { c._nautilusOnBasicAttackHit(target); },
+  beforeAttackPick(c, target) { c._nautilusArmPassiveAnim(target); },
+};

@@ -45,7 +45,7 @@ assert(/_ahLolStop\(this, 'qOrb'\)/.test(src) && /_ahLolStop\(this, 'eMis'\)/.te
 assert(/rAuraOn/.test(src) && /_ahLolStop\(this, 'rAura'\)/.test(src), 'R 재사용 대기 소용돌이는 횟수가 끝나면 끈다');
 assert(/ahriLolVfxTick\(this\)/.test(src), '애니메이션 이벤트를 매 프레임 확인한다');
 assert(/_ahriOnMinionKill\(minion\)/.test(read('src/core/exp_level_system.js')), '미니언 처치 때 대상(정기가 나오는 자리)을 넘긴다');
-assert(/this\.championId === 'ahri' && typeof this\._ahriBasicAttackFx === 'function'\) this\._ahriBasicAttackFx\(baProj\)/.test(read('src/core/controller_combat.js')), '평타 탄·적중 연결');
+assert(/attackProjectileFx\(c, proj\) \{ if \(typeof c\._ahriBasicAttackFx === 'function'\) c\._ahriBasicAttackFx\(proj\)/.test(read('src/champions/ahri.js')) && /ah\.attackProjectileFx\(this, baProj, !!willCrit\)/.test(read('src/core/controller_combat.js')), '평타 탄·적중 연결');
 // 런타임: 움직임은 함수가 아니라 값으로 정한다(참가자 화면이 같은 값으로 같은 길을 그린다)
 const rt = read('src/champions/ahri_lol_vfx.js');
 for (const m of ['path', 'home', 'orbit', 'proj', 'bone']) assert(rt.includes(`at === '${m}'`), `런타임 '${m}' 움직임`);

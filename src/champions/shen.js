@@ -413,3 +413,9 @@ CharacterController.prototype._shenReset = function() {
   this._shen = { blade: null, recall: null, zone: null, r: null, kiReadyAt: 0, qAttacks: 0, qEmpowered: false, qUntil: 0, qLvl: 1, qEnergyGiven: false, bob: 0 };
   if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('shenQ');
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.shen = {
+  onHit(c, target) { c._shenOnBasicAttackHit(target); }, // 105차: 황혼의 습격 강화 평타
+};

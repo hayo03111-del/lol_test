@@ -546,3 +546,37 @@ CharacterController.prototype._asheUpdate = function(dt) {
   this._asheTickFreezeFx();
   if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 애쉬 Q(궁사의 집중) 다발 공격: 최대 집중을 소모해 Q를 사용한 뒤
+// 나가는 "첫" 기본 공격은 평범한 단일 대상 공격이 아니라, 6발의
+// 화살로 갈라져 여러 대상에게 나뉘어 명중하는 다발 공격이다. 이
+// 스윙은 다중 대상이라 아래의 단일 대상 평타 경로(공용 attackResult/투사체)와
+// _onBasicAttackHit()을 전혀 거치지 않고 완전히 분리된 전용 함수
+// (_asheFireFlurry)로 처리한다(공용 _beginAttackSwing의 replaceAttackRelease 칸).
+// 버그 수정: 예전엔 Q 후 "첫 평타 1번"만 다발 공격이었다 - 원작은 Q 지속시간(6초) 동안의 모든
+// 평타가 다발 공격(첫 다발만 화살 1발 추가).
+// true를 돌려주면 공용 단일 대상 평타 대신 이 다발 공격으로 처리했다는 뜻.
+CharacterController.prototype._asheReplaceAttackRelease = function(target, originPos, dirToTarget, willCrit) {
+    if (!(this._ashe && performance.now() < (this._ashe.qActiveUntil || 0))) return false;
+    const isFirst = !!this._ashe.flurryPending;
+    this._ashe.flurryPending = false;
+    if (!(typeof asheLolVfxActive === 'function' && asheLolVfxActive())) vfx.spawn('basicAttack', originPos, dirToTarget); // 172차: 원작 형식 이펙트면 Q 다발 화살이 대신한다
+    this._asheFireFlurry(target, originPos, dirToTarget, willCrit, isFirst);
+    return true;
+};
+
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ashe = {
+  // 패시브(서리 화살): 기본 공격마다 대상을 둔화시킨다(치명타면 더 강한 둔화로 대체). Q 다발 공격(_asheFireFlurry)은
+  // 다중 대상이라 이 단일 대상 적중 처리를 거치지 않고 자체적으로 처리한다.
+  onHit(c, target, ctx) { c._asheOnBasicAttackHit(target, ctx.isCritical); },
+  replaceAttackRelease(c, target, originPos, dir, willCrit) { return c._asheReplaceAttackRelease(target, originPos, dir, willCrit); },
+  // 서리 화살: 치명타는 추가 피해 없음(둔화만 강화), 대신 모든 평타가 치명타 확률 비례 추가 피해.
+  adjustAttackResult(c, result) {
+    result.rawDamage = c.stats.attackDamage * c._asheBasicAttackDamageMultiplier();
+    result.isCritical = false;
+    result.critMultiplier = 1;
+  },
+  attackProjectileFx(c, proj, crit) { if (typeof c._asheBasicAttackFx === 'function') c._asheBasicAttackFx(proj, crit); }, // 172차
+};

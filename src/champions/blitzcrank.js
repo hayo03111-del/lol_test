@@ -438,3 +438,11 @@ CharacterController.prototype._blitzOnDeath = function() {
   this._blitzReset();
   this._blitz.passiveReadyAt = ready;
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.blitzcrank = {
+  onHit(c, target, ctx) { c._blitzOnBasicAttackHit(target, ctx.overrideId); }, // 175차: 강철 주먹·정전기장 감전 표식
+  deferOverrideConsume: ['blitzE'], // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
+  onStructureHit(c, target, applyFn) { c._blitzOnStructureHit(target, applyFn); }, // 175차: 강철 주먹은 구조물에도 추가 피해
+};

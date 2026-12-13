@@ -316,3 +316,18 @@ CHAMPION_SKILL_HOOKS.darius = {
   rCastStart(c, target) { if (target && target.mesh) c._dariusStartRLeap(target); },
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.darius = {
+  // 패시브 출혈, W(마비의 일격) 강화 평타: 적중 효과, 소모는 실제 적중 때. 구조물에도 추가 피해(PC 위키).
+  onHit(c, target, ctx) {
+    c._dariusApplyBleed(target);
+    if (ctx.overrideId === 'W') { c._dariusWOnHit(target); c._consumeAttackOverrideOnConfirmedHit('W'); }
+  },
+  deferOverrideConsume: ['W'],
+  structureOverrideBonus(c, overrideId, cd) {
+    if (overrideId !== 'W') return null;
+    return c.stats.attackDamage * skillVal(cd.W.bonusAdRatioByLevel, Math.max(1, c.skillLevels.W || 1));
+  },
+};

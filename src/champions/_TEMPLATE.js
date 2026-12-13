@@ -15,9 +15,9 @@
 
    이 패턴은 다른 모든 챔피언(바루스/이즈리얼/아리/애쉬 등)과 동일하다 -
    CharacterController.prototype 확장으로 챔피언 전용 메서드를 분리하고,
-   character_controller.js의 _onBasicAttackHit/castAbility/
-   _dispatchCast/_die()/update() 해당 지점에서 championId==='xxx'면
-   이 파일의 함수로 위임한다(공용 Controller 코드를 직접 뒤섞지 않는다).
+   평타는 CHAMPION_ATTACK_HOOKS.xxx(195차), 스킬은 시전 라우팅 표/
+   CHAMPION_SKILL_HOOKS.xxx에 이 파일의 함수를 등록해서 공용 코드가
+   부르게 한다(공용 Controller 코드에 championId 비교를 넣지 않는다).
    ============================================================ */
 
 /* ---------------------------------------------------------------
@@ -32,7 +32,8 @@ CharacterController.prototype._xxxIsAlive = function() {
    패시브
    ---------------------------------------------------------------
    패시브가 기본 공격마다 발동하면 _xxxOnBasicAttackHit에서 처리한다.
-   (character_controller.js의 _onBasicAttackHit() 맨 앞에서 호출됨)
+   (파일 끝에 CHAMPION_ATTACK_HOOKS.xxx = { onHit(c, target, ctx) {
+    c._xxxOnBasicAttackHit(target, ctx.isCritical); } } 로 등록한다)
    패시브가 시간 기반(예: 일정 시간마다 스택 감소)이면 _xxxUpdate(dt)에서
    처리한다. 둘 다 필요 없으면 이 섹션 전체를 지운다.
    --------------------------------------------------------------- */

@@ -204,3 +204,16 @@ CHAMPION_SKILL_HOOKS.garen = {
   ownVfx: (c, slot) => slot === 'R', // 115차: 하늘에서 꽂히는 검은 _garenROnHit의 원작 이펙트
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.garen = {
+  // Q(결정타) 강화 평타: 적중 효과, 소모는 실제 적중 때. 구조물에도 추가 피해(PC 위키).
+  onHit(c, target, ctx) { if (ctx.overrideId === 'Q') { c._garenQOnHit(target); c._consumeAttackOverrideOnConfirmedHit('Q'); } },
+  deferOverrideConsume: ['Q'],
+  structureOverrideBonus(c, overrideId, cd) {
+    if (overrideId !== 'Q') return null;
+    const q = cd.Q, lvl = Math.max(1, c.skillLevels.Q || 1);
+    return skillVal(q.damageByLevel, lvl) + q.adRatio * c.stats.attackDamage;
+  },
+};

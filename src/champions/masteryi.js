@@ -918,3 +918,28 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
     }, duration * 1000);
     this._actionTimers.push(endTimer);
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.masteryi = {
+  // 명상 중 공격 입력 = W 즉시 종료 + E/R 지속시간 복구 + 즉시 평타.
+  beforeAttackSwing(c) {
+    if (c.currentActionKey === 'masteryiW') { c._clearActionTimers(); c._masteryiEndMeditate('attack'); }
+  },
+  onHit(c, target, ctx) {
+    // 평타 자체로 챔피언을 처치해도 R 패시브(기본 스킬 쿨감 70%)/R 연장이 발동해야 한다(예전엔 누락).
+    if (ctx.wouldKill) c._masteryiOnKill(target, { type: 'BASIC_ATTACK' });
+    c._masteryiOnBasicAttackHit(target);
+    // 요청 2/3: HIT가 방금 확정됐으니, 그 이전에 눌러뒀던 W 예약이 있으면 지금(가능한 가장 이른 시점 - RECOVERY 시작 전)
+    // 즉시 소비한다. 판정이 이미 끝난 뒤이므로 명캔 조건("판정 이후에만 캔슬 가능")을 정확히 만족한다.
+    if (c._masteryi.pendingWAfterHit) {
+      c._masteryi.pendingWAfterHit = false;
+      console.log('[Master Yi W] HIT 확정 - 예약된 W 발동');
+      c._clearActionTimers();
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c._dispatchCast('W', null, false);
+    }
+  },
+  // 90차(QA): E(우주류 검술) 고정 피해는 구조물에도.
+  onStructureHit(c, target, applyFn) { if (hasStatus(c, 'MASTERYI_E') && typeof c._masteryiApplyWujuTrueDamage === 'function') c._masteryiApplyWujuTrueDamage(target, applyFn); },
+};

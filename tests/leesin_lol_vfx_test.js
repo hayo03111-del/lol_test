@@ -46,7 +46,7 @@ assert(/L\.eMarkHits\.includes\(u\)/.test(src) && /_leesinStatusFx\('LeeSin_Base
 assert(/getShieldById\(this, 'leesinW'\) > 0/.test(src) && /shieldAlly\(this, ally, amount, w\.shieldDuration, \{ id: 'leesinW_ally_' \+ entityIdSafe\(this\) \}\)/.test(src) && !/getShieldById\(a, 'leesinW'\)/.test(src), 'W 거품은 보호막이 남은 동안(리 신·아군)');
 assert(/getStatus\(this, 'leesinW_vamp'\)/.test(src) && /L\.passiveHitsLeft > 0 && !!getStatus\(this, 'leesinPassive_as'\)/.test(src), '강철의 의지 고리·패시브 손 빛은 상태에 딸려 있다');
 assert(/'LeeSin_Base_R_self_mis', 'unit', \{ unit: target, key: 'rFly', stopAfter: r\.knockbackSec/.test(src), 'R 불덩이는 날아가는 시간 동안 대상을 따라간다');
-assert(/this\._leesinOnBasicAttackHit\(target, !!isCritical\)/.test(read('src/core/controller_combat.js')), '평타 적중(치명타 구분)');
+assert(/c\._leesinOnBasicAttackHit\(target, !!ctx\.isCritical\)/.test(read('src/champions/leesin.js')), '평타 적중(치명타 구분)');
 assert(/_leesinUpdate\(dt\)/.test(read('src/core/character_controller.js')) && /_leesinLolStopAll\(\)/.test(read('src/core/character_controller.js')) && /_leesinLolStopAll\(\)/.test(read('src/core/controller_lifecycle.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
 // 런타임
 const rt = read('src/champions/leesin_lol_vfx.js');

@@ -506,3 +506,18 @@ CHAMPION_SKILL_HOOKS.mordekaiser = {
   },
   rOnHit(c, target) { c._mordeROnFire(target); },
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.mordekaiser = {
+  onHit(c, target) {
+    const cd = c._champData();
+    // 패시브: 기본 공격에 주문력 40% 추가 마법 피해(이 데모는 AP 아이템이 없어 0으로 기여).
+    const bonus = cd.passive.apRatio * c.stats.abilityPower;
+    const aaDealt = target._lastDamageTakenAmount != null ? target._lastDamageTakenAmount : c.stats.attackDamage;
+    let bonusDealt = 0;
+    if (bonus > 0 && !target.isTurret) bonusDealt = applyDamage(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, magicPenPercent: c.magicPenPercent, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: c }) || 0; // 91차: 평타 추가 피해로 분류
+    c._mordeOnDealtHit(target, aaDealt + bonusDealt); // 실제 입힌 피해 기준
+    if (typeof _mordeLolPlay === 'function') { c._mordeLolBaN = (c._mordeLolBaN || 0) + 1; _mordeLolPlay(c, c._mordeLolBaN % 2 ? 'Mordekaiser_Base_BA_tar_L2R' : 'Mordekaiser_Base_BA_tar_R2L', 'unit', { unit: target }); } // 164차: 평타 적중
+  },
+};
