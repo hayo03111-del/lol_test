@@ -551,7 +551,7 @@ CharacterController.prototype._lissBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _lissLol(self, crit ? 'Lissandra_Base_BasicAttack_crit_hit' : 'Lissandra_Base_BasicAttack_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lissandra = {
   update(c, dt) { c._lissUpdate(dt); },
 };

@@ -741,7 +741,7 @@ CharacterController.prototype._ahriBasicAttackFx = function(proj) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ahLolPlay(self, 'Ahri_Base_BA_tar', 'fixed', { position: _ahHitPos(t) }); return r; };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ahri = {
   update(c, dt) { c._ahriUpdate(dt); },
 };

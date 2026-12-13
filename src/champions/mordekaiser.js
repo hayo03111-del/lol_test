@@ -507,7 +507,7 @@ CHAMPION_SKILL_HOOKS.mordekaiser = {
   rOnHit(c, target) { c._mordeROnFire(target); },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
   bonusAttackSpeedPercent(c) { return c._morde ? (c._morde.rStolenAsBonus || 0) : 0; }, // R로 훔친 공격 속도
   update(c, dt) {

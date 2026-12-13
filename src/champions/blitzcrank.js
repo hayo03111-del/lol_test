@@ -439,7 +439,7 @@ CharacterController.prototype._blitzOnDeath = function() {
   this._blitz.passiveReadyAt = ready;
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.blitzcrank = {
   update(c, dt) { c._blitzUpdate(dt); },
 };

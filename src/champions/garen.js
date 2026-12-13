@@ -205,7 +205,7 @@ CHAMPION_SKILL_HOOKS.garen = {
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.garen = {
   update(c, dt) { c._garenPassiveTick(dt); },
 };

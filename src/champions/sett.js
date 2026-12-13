@@ -890,7 +890,7 @@ CHAMPION_SKILL_HOOKS.sett = {
   empowerQArmed(c) { c._settQArmed(); },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.sett = {
   // 요청 16/17: 세트 Q 이동 속도는 적 챔피언에게 다가갈 때만 적용된다(강화 평타 횟수와는 따로).
   // 버그 수정(예전): 세트에게 걸린 "모든" 이동 속도 버프(아이템·다른 효과)를 0으로 만들었다. Q 버프 몫만 뺀다.

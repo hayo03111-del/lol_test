@@ -600,7 +600,7 @@ CharacterController.prototype._nautilusUpdateChain = function() {
   ch.anchor.position.copy(to); ch.anchor.scale.setScalar(lolRangeToWorld(22));
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.nautilus = {
   update(c, dt) { c._nautilusUpdate(dt); },
 };

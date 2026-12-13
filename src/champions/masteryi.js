@@ -919,7 +919,7 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
     this._actionTimers.push(endTimer);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.masteryi = {
   // W(명상)는 애니메이션이 끝날 때까지 평타·다른 시전이 W를 끊지 못한다(E/R은 따로 버프 진입점으로 W를 유지한 채 적용).
   // 이동은 허용한다 - moveTo()가 명상을 즉시 취소하고 이동으로 바꾼다. 명상 중 평타 입력은 명상을 끝내고 바로 평타로 잇는다(명캔).

@@ -108,34 +108,55 @@ class LolVfxAttachedOverlay {
 // 닐라 W의 MatOverride-InvisBody는 완전히 투명한 텍스처(Illaoi_Base_E_SpiritMat, 알파 0)라 원래 몸이 사라지고
 // 몸에 그리는 겹(Base2 무지개 흐름·Edges2 가장자리 빛)만 남는다. 여기서는 입자가 있는 동안 원래 몸을 숨기는 것으로 재현한다
 // (투명 텍스처 = 숨기기). 여러 이펙트가 겹쳐도 마지막 하나가 끝날 때 되살린다(참조 수).
-// 190차: 텍스처 바꾸기 - 덮어쓰기에 transitionTexture(재질 사이 전환 텍스처)가 있으면 투명하게 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
-//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처 renekton_base_w_override). 이때는 몸을 숨기지 않고
-//   입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
-//   전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다). 기준(transitionTexture 유무)은 추정이다.
+// 190차: 텍스처 바꾸기 - 덮어쓰기 텍스처(baseTexture)가 투명하지 않으면 몸을 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
+//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처, 오공 W 분신: 빨간 곳을 초록으로 칠한 몸 텍스처).
+//   이때는 몸을 숨기지 않고 입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
+//   194차: 190차에는 "전환 텍스처(transitionTexture)가 있으면 바꾸기"로 나눴는데, 오공 분신(전환 텍스처 없음)이 숨겨졌다.
+//   그래서 텍스처를 읽어 알파가 모두 0에 가까우면(모데카이저 base_empty32, 닐라 spiritmat) 숨기기, 아니면 바꾸기로 나눈다.
+//   읽기 전에는 아무것도 하지 않고(다음 프레임에 다시 본다), 못 읽으면 예전처럼 숨긴다. 전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다).
 class LolVfxMaterialOverride {
   constructor(model, def, textures) {
     this.model = model; this.on = false;
-    this.swapPath = def && def.transitionTexture && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
+    this.path = def && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
     this.textures = textures;
-    if (this.swapPath) this._swapTex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(1차 녹화)
+    if (this.path) this._tex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(190차 레넥톤 1차 녹화)
   }
-  _swapTex() {
+  // 읽은 텍스처 정보 { tex, ready, empty }
+  _tex() {
     const cache = LolVfxMaterialOverride.swapCache || (LolVfxMaterialOverride.swapCache = new Map());
-    const key = this.swapPath.toLowerCase();
+    const key = this.path.toLowerCase();
     if (!cache.has(key)) {
-      const url = this.textures.resolve(this.swapPath);
-      let t = null;
-      if (url) { t = new THREE.TextureLoader().load(url, () => { t.userData.lolVfxReady = true; }); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; } // glTF 몸 텍스처와 같은 방식
-      cache.set(key, t);
+      const url = this.textures.resolve(this.path);
+      const info = { tex: null, ready: !url, empty: !url };
+      if (url) {
+        info.tex = new THREE.TextureLoader().load(url, (t) => { info.empty = LolVfxMaterialOverride.isEmptyImage(t.image); info.ready = true; },
+          undefined, () => { info.empty = true; info.ready = true; });
+        info.tex.flipY = false; info.tex.colorSpace = THREE.SRGBColorSpace; // glTF 몸 텍스처와 같은 방식
+      }
+      cache.set(key, info);
     }
     return cache.get(key);
+  }
+  // 알파가 모두 8/255 미만이면 투명(숨기기용) 텍스처. 그림을 못 읽는 환경이면 투명하지 않은 것으로 본다.
+  static isEmptyImage(img) {
+    try {
+      if (!img || typeof document === 'undefined') return false;
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return false;
+      g.drawImage(img, 0, 0, 32, 32);
+      const d = g.getImageData(0, 0, 32, 32).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] >= 8) return false;
+      return true;
+    } catch (e) { return false; }
   }
   set(on) {
     if (on === this.on) return;
     const m = this.model, ud = m.userData;
-    if (this.swapPath) {
-      const tex = this._swapTex();
-      if (!tex || (on && !tex.userData.lolVfxReady)) return; // 다 읽은 뒤에 바꾼다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+    const info = this.path ? this._tex() : { ready: true, empty: true };
+    if (on && !info.ready) return; // 다 읽은 뒤에 정한다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+    if (on) this.mode = info.empty ? 'hide' : 'swap';
+    if (this.mode === 'swap') {
+      const tex = info.tex;
       this.on = on;
       ud.lolVfxSwapCount = (ud.lolVfxSwapCount || 0) + (on ? 1 : -1);
       if (on && ud.lolVfxSwapCount === 1) {

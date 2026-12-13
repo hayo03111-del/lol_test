@@ -317,7 +317,7 @@ CHAMPION_SKILL_HOOKS.darius = {
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.darius = {
   // E(포획) 기본 지속 효과: 방어구 관통 - 챔피언 설정 때 한 번 맞춘다(스킬 레벨이 바뀌면 darius.js가 다시 맞춘다)
   setupBeforeStats(c) {

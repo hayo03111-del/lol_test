@@ -849,7 +849,7 @@ CharacterController.prototype._nilahFinalQACheck = function() {
 };
 
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.nilah = {
   // 닐라 지형 충돌 반경 32·선택 반경 120(실제 bin 확인)은 25차부터 CHAMPION_UNIT_SIZE_LOL 표에서 공통 코드가 넣는다.
   setupAfterStats(c) { c.armorPenPercent = 0; },

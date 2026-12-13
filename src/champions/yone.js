@@ -1072,7 +1072,7 @@ CharacterController.prototype._yoneTick = function(dt) {
   // (예전엔 매 프레임 치명타 확률 100% 강제 + 매 프레임 recomputeStats 호출).
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 요네 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 요네 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.yone = {
   // 사냥꾼의 길(치명타 확률 2배 + 초과분 공격력 환산 + 치명타 피해 감소). 야스오와 달리 이동 누적 보호막은 없다.
   setupAfterStats(c) { c._applyPassiveCritDamage(); c.mp = 0; },

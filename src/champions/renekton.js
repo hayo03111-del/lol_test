@@ -411,7 +411,7 @@ CharacterController.prototype._renektonTick = function(dt) {
 };
 
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.renekton = {
   setupAfterStats(c) {
     c.bonusMaxHp = 0;

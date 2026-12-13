@@ -517,7 +517,7 @@ CharacterController.prototype._gwenReset = function() {
   this._gwen = { snips: 0, snipsUntil: 0, q: null, mist: null, wInside: false, eUntil: 0, eLvl: 1, eRefundPending: false, r: null };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.gwen = {
   bonusResists(c) { return c._gwenMistResist(); }, // 107차: W 안개 안 방어력·마법 저항력
   bonusAttackRangeLol(c) { return c._gwenRangeBonusLol(); }, // 107차: E 강화 평타 사거리 +75

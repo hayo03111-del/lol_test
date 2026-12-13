@@ -690,7 +690,7 @@ CharacterController.prototype._ornnReset = function() {
   this._ornn = { w: null, r: null };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ornn = {
   // 126차: 패시브 - 추가 방어력·마법 저항력 10% 증가
   adjustResists(c, base) {

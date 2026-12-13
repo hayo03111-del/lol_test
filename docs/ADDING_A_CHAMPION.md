@@ -1,7 +1,7 @@
 # 새 챔피언 추가 가이드 (템플릿)
 
 이 문서는 애쉬(Ashe)를 추가할 때 실제로 밟았던 모든 연결 지점을 그대로
-체크리스트로 옮긴 것이다(189·191·193·194차 코드 정리에 맞춰 고쳤다). 챔피언 하나를 추가하려면 **필수 5개 파일**을
+체크리스트로 옮긴 것이다(189·191·193·195차 코드 정리에 맞춰 고쳤다). 챔피언 하나를 추가하려면 **필수 5개 파일**을
 건드려야 하고, 모션/범위
 표시를 깔끔하게 다듬으려면 선택 항목 몇 개를 더 건드리면 된다.
 순서대로 따라가면 된다.
@@ -17,7 +17,7 @@
   함수로 둔다. 튜닝하고 싶으면 데이터 파일만 고치면 되게 만든다.
 - **공용 Controller 코드에 챔피언 이름 비교를 늘리지 않는다**(189차부터 정리 중): 시전 입력은
   `CHAMPION_CAST_RULES`, 공용 스킬 흐름은 `CHAMPION_SKILL_HOOKS`(controller_casting.js),
-  캐릭터 본체(능력치·행동 권한·매 프레임)는 `CHAMPION_CONTROLLER_HOOKS`(character_controller.js, 194차)에
+  캐릭터 본체(능력치·행동 권한·매 프레임)는 `CHAMPION_CONTROLLER_HOOKS`(character_controller.js, 195차)에
   챔피언 파일 쪽에서 등록한다. 아직 표가 없는 파일(controller_combat.js·controller_lifecycle.js 등)만
   예전처럼 `if (this.championId === '<id>') { ... }` 분기를 추가한다.
 - **수치를 지어내지 않는다**: 공식 수치를 확인하지 못한 값은 반드시
@@ -209,7 +209,7 @@ if (this.championId === 'myChamp' && this._myChamp) {
 }
 ```
 
-### 4-7. 캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS` - 매 프레임·능력치·행동 권한 (character_controller.js, 194차부터)
+### 4-7. 캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS` - 매 프레임·능력치·행동 권한 (character_controller.js, 195차부터)
 
 `character_controller.js`에는 챔피언 이름 비교를 넣지 않는다. 챔피언 파일 끝에서 필요한 칸만 채운다
 (`tests/controller_hooks_test.js`가 지킨다):

@@ -97,6 +97,8 @@ RECOLOR = {
     ('MonkeyKing_Base_E_Mis_self_01', 'AirHelix'): [1.0, 0.95, 0.8, 0.5],
     # R: 바깥 테두리 금빛, 안쪽 붉은 갈색 흐림(공식 R1 영상)
     ('MonkeyKing_Base_R_Cas_01', 'borderspinadd1'): [0.8, 0.18, 0.08, 0.45],
+    # 194차: 가운데 별빛(shineRing1, 카메라를 보는 판 220) - 2차 녹화에서 오공 몸통에 주황 덩어리로 계속 보였다. 공식 R1 영상은 가운데가 옅게 밝을 뿐이라 불투명도를 0.36→0.12로 낮춘다.
+    ('MonkeyKing_Base_R_Cas_01', 'shineRing1'): [1.0, 1.0, 1.0, 0.12],
 }
 # 수명 동안의 색(Color)을 흰색으로, 불투명도는 배로(최대 1), 크기는 배율로: (정의, 에미터) → (불투명도 배율, 크기 배율)
 # E 근두운의 구름 연기: 스킨 5번은 옅은 푸른 연기(최대 0.42) - 공식 E1 영상의 기본 스킨은 크고 진한 흰 구름
@@ -218,6 +220,11 @@ def hand():
         # 192차: 공식 Q1 영상 6.3초 - 채운 섬광이 아니라 대상을 감싸는 붉은·주황 고리(속이 비었다)와 불티. 예전 채운 원판(Glow·Nova)은 뺐다.
         em('Swirl', 'Wukong_Base_Swirl', life=0.45, size=[85, 85, 85], pos=[0, 80, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], spin=[540, 0, 0],
            scale=[(0, [0.7] * 3), (1, [1.15] * 3)], color=COL([(0, ORANGE + [0]), (0.08, ORANGE + [1]), (0.5, RED + [0.85]), (1, RED + [0])])),
+        # 194차: 공식 Q1 영상 5.05~5.3초 - 대상 허리 높이를 눕혀 감싸는 금빛·주황 고리(위에서 보면 타원)가 0.3초쯤 돈다.
+        # 192차의 Swirl(카메라를 보는 판)은 1차 녹화에서 거의 보이지 않았다. 반달 텍스처 둘을 마주 보게 눕혀 닫힌 고리로 만든다.
+        *[em('HitRing%d' % i, tx, prim='quad', life=0.4, size=[120, 120, 120], pos=[0, 75, 0], rot=[90, 0, a], spin=[0, 0, 420],
+             scale=[(0, [0.75] * 3), (0.3, [1.0] * 3), (1, [1.1] * 3)], color=COL([(0, c + [0]), (0.1, c + [1]), (0.6, c + [0.8]), (1, c + [0])]))
+          for i, (tx, a, c) in enumerate([('Wukong_Base_Swirl', 0, GOLD), ('Wukong_Base_Swirl', 180, ORANGE), ('Wukong_Base_Swirl3', 90, GOLD_W)])],
         em('Burst', 'Wukong_Base_R_Suck_flash', life=0.18, size=[45, 45, 45], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(ORANGE, 0.6)),
         sparks('Sparks', GOLD, 10, 380, 24, pos=[0, 90, 0]),
     ])
@@ -230,8 +237,9 @@ def hand():
     ])
     # Q 방어력 감소(공식 Q1 영상 4.3~7초): 대상 발밑에 붉은 고리(MonkeyKing_ArmorDebuff), 머리 위에 금 간 방패(원작 텍스처 공용 Jarvan 방패)
     add('MonkeyKing_Base_Q_Tar_debuff_01', [
-        em('Ring', 'MonkeyKing_ArmorDebuff', prim='quad', rot=[90, 0, 0], ground=True, life=3.0, size=[80, 80, 80], spin=[0, 0, 120],
-           color=COL([(0, RED + [0]), (0.05, RED + [1]), (0.85, RED + [0.9]), (1, RED + [0])])),
+        # 194차: 텍스처가 위아래 반달 둘뿐이라 하나만 쓰면 고리가 끊겨 보였다(1차 녹화) - 공식 영상은 꽃잎 넷의 닫힌 붉은 고리. 90도 돌린 것을 하나 더 겹친다.
+        *[em('Ring%s' % n, 'MonkeyKing_ArmorDebuff', prim='quad', rot=[90, 0, a], ground=True, life=3.0, size=[80, 80, 80], spin=[0, 0, 120],
+             color=COL([(0, RED + [0]), (0.05, RED + [1]), (0.85, RED + [0.9]), (1, RED + [0])])) for n, a in (('', 0), ('2', 90))],
         em('Shield', 'Jarvan_Base_P_Armor_Shred', life=3.0, size=[26, 26, 26], pos=[0, 230, 0],
            color=COL([(0, [1, 1, 1, 0]), (0.05, [1, 1, 1, 1]), (0.85, [1, 1, 1, 1]), (1, [1, 1, 1, 0])])),
     ])
@@ -245,8 +253,13 @@ def hand():
     add('MonkeyKing_Base_W_cas_ally_01', puff)
     add('MonkeyKing_Base_W_cas_enemy_01', puff[:1])
     # 분신 소멸(공식 W1 영상 6.5초): 금빛 연기와 원숭이 문장(MonkeyKing_MK_Symbol). 스킨 5번 정의는 스킨 전용 메시뿐이라 기본 텍스처로 쓴다.
-    death = puff + [
-        em('Symbol', 'MonkeyKing_MK_Symbol_05', life=0.9, size=[45, 45, 45], pos=[0, 120, 0], vel=[0, 60, 0], drag=[1, 1, 1],
+    # 194차: 1차 녹화에서 문장이 오공 몸의 1/6쯤으로 작았다(텍스처의 가운데 1/3만 문장) - 공식 영상은 몸통 크기 문장과 몸만 한 연기·금빛 섬광.
+    death = [em('Poof', 'MonkeyKing_poof', single=False, rate=18, lifetime=0.12, life=0.8, life_rnd=[0.7, 1.2], size=[110, 110, 110], size_rnd=[[0.7, 1.3], None, None],
+                 sphere=60, pos=[0, 80, 0], vel=[0, 90, 0], drag=[2, 2, 2], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], spin=[60, 0, 0],
+                 scale=[(0, [0.6] * 3), (1, [1.3] * 3)], color=COL([(0, WHITE + [0]), (0.1, GOLD_W + [0.9]), (0.6, GOLD + [0.55]), (1, GOLD + [0])])),
+             sparks('Sparkles', GOLD_W, 16, 220, 30, life=0.8, up=60, pos=[0, 100, 0])] + [
+        em('Flash', 'Wukong_Base_Glow2', life=0.35, size=[120, 120, 120], pos=[0, 100, 0], color=flash(GOLD_W, 0.9)),
+        em('Symbol', 'MonkeyKing_MK_Symbol_05', life=0.9, size=[130, 130, 130], pos=[0, 120, 0], vel=[0, 60, 0], drag=[1, 1, 1],
            color=COL([(0, [1, 1, 1, 0]), (0.15, [1, 1, 1, 1]), (0.7, [1, 1, 1, 0.9]), (1, [1, 1, 1, 0])])),
     ]
     add('MonkeyKing_Base_W_death_ally_01', death)

@@ -146,7 +146,7 @@ CharacterController.prototype._xxxResolveQ = function(dir) {
 
 /* ---------------------------------------------------------------
    매 프레임 훅 - character_controller.js의 update()가 매 프레임 호출한다
-   (가이드 4-7, 194차부터: 이 파일 끝에서
+   (가이드 4-7, 195차부터: 이 파일 끝에서
    CHAMPION_CONTROLLER_HOOKS.xxx = { update(c, dt) { c._xxxUpdate(dt); } };로 등록한다).
    ---------------------------------------------------------------
    지연 판정(qPending/wPending/...)이 있으면 여기서 dt만큼 카운트다운

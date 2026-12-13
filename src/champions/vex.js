@@ -520,7 +520,7 @@ function vexNotifyEnemyDash(unit) {
 
 // 28차: 벡스 R 직선 판정 - 경로상 처음 닿는(가장 가까운) 적 챔피언(미니언·몬스터는 통과).
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 벡스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 벡스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.vex = {
   update(c, dt) { c._vexUpdateR(dt); },
 };

@@ -9371,7 +9371,7 @@ function lolVfxCoverage(sys, registry) {
       if (e.uvMode && e.uvMode !== 0 && e.uvMode !== 2) missing.add(`uvMode ${e.uvMode}`); // 183차: 2는 알파 고정[추정]으로 그린다
       if (e.sliceTechniqueRange > 0) missing.add('sliceTechniqueRange(슬라이스 셰이더)');
       if (e.stencilMode) missing.add('stencilMode');
-      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김, transitionTexture가 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
+      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 덮어쓰기 텍스처가 투명하면 원래 몸을 숨기고, 내용이 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
       if (e.uvParallaxScale) missing.add('uvParallaxScale');
       if (e.flexBirthUVOffset || e.flexBirthUVScrollRate || e.flexBirthRotationalVelocity0) missing.add('flex UV/회전 값');
       const c = e.childParticleSetDefinition;
@@ -10295,34 +10295,55 @@ class LolVfxAttachedOverlay {
 // 닐라 W의 MatOverride-InvisBody는 완전히 투명한 텍스처(Illaoi_Base_E_SpiritMat, 알파 0)라 원래 몸이 사라지고
 // 몸에 그리는 겹(Base2 무지개 흐름·Edges2 가장자리 빛)만 남는다. 여기서는 입자가 있는 동안 원래 몸을 숨기는 것으로 재현한다
 // (투명 텍스처 = 숨기기). 여러 이펙트가 겹쳐도 마지막 하나가 끝날 때 되살린다(참조 수).
-// 190차: 텍스처 바꾸기 - 덮어쓰기에 transitionTexture(재질 사이 전환 텍스처)가 있으면 투명하게 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
-//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처 renekton_base_w_override). 이때는 몸을 숨기지 않고
-//   입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
-//   전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다). 기준(transitionTexture 유무)은 추정이다.
+// 190차: 텍스처 바꾸기 - 덮어쓰기 텍스처(baseTexture)가 투명하지 않으면 몸을 숨기는 것이 아니라 다른 모습으로 바꾸는 것이다
+//   (레넥톤 W: 칼만 달군 주황으로 칠한 같은 배치의 몸 텍스처, 오공 W 분신: 빨간 곳을 초록으로 칠한 몸 텍스처).
+//   이때는 몸을 숨기지 않고 입자가 있는 동안 몸 재질의 텍스처(map)만 baseTexture로 바꾼다 - 모델 텍스처와 UV 배치가 같아야 한다(원작 모델에서 뽑은 GLB).
+//   194차: 190차에는 "전환 텍스처(transitionTexture)가 있으면 바꾸기"로 나눴는데, 오공 분신(전환 텍스처 없음)이 숨겨졌다.
+//   그래서 텍스처를 읽어 알파가 모두 0에 가까우면(모데카이저 base_empty32, 닐라 spiritmat) 숨기기, 아니면 바꾸기로 나눈다.
+//   읽기 전에는 아무것도 하지 않고(다음 프레임에 다시 본다), 못 읽으면 예전처럼 숨긴다. 전환 텍스처로 서서히 바뀌는 모습은 아직 없다(바로 바뀐다).
 class LolVfxMaterialOverride {
   constructor(model, def, textures) {
     this.model = model; this.on = false;
-    this.swapPath = def && def.transitionTexture && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
+    this.path = def && def.baseTexture && textures && textures.resolve ? def.baseTexture : null;
     this.textures = textures;
-    if (this.swapPath) this._swapTex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(1차 녹화)
+    if (this.path) this._tex(); // 미리 읽기 - 처음 켤 때 아직 못 읽었으면 몸이 검게 보였다(190차 레넥톤 1차 녹화)
   }
-  _swapTex() {
+  // 읽은 텍스처 정보 { tex, ready, empty }
+  _tex() {
     const cache = LolVfxMaterialOverride.swapCache || (LolVfxMaterialOverride.swapCache = new Map());
-    const key = this.swapPath.toLowerCase();
+    const key = this.path.toLowerCase();
     if (!cache.has(key)) {
-      const url = this.textures.resolve(this.swapPath);
-      let t = null;
-      if (url) { t = new THREE.TextureLoader().load(url, () => { t.userData.lolVfxReady = true; }); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; } // glTF 몸 텍스처와 같은 방식
-      cache.set(key, t);
+      const url = this.textures.resolve(this.path);
+      const info = { tex: null, ready: !url, empty: !url };
+      if (url) {
+        info.tex = new THREE.TextureLoader().load(url, (t) => { info.empty = LolVfxMaterialOverride.isEmptyImage(t.image); info.ready = true; },
+          undefined, () => { info.empty = true; info.ready = true; });
+        info.tex.flipY = false; info.tex.colorSpace = THREE.SRGBColorSpace; // glTF 몸 텍스처와 같은 방식
+      }
+      cache.set(key, info);
     }
     return cache.get(key);
+  }
+  // 알파가 모두 8/255 미만이면 투명(숨기기용) 텍스처. 그림을 못 읽는 환경이면 투명하지 않은 것으로 본다.
+  static isEmptyImage(img) {
+    try {
+      if (!img || typeof document === 'undefined') return false;
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return false;
+      g.drawImage(img, 0, 0, 32, 32);
+      const d = g.getImageData(0, 0, 32, 32).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] >= 8) return false;
+      return true;
+    } catch (e) { return false; }
   }
   set(on) {
     if (on === this.on) return;
     const m = this.model, ud = m.userData;
-    if (this.swapPath) {
-      const tex = this._swapTex();
-      if (!tex || (on && !tex.userData.lolVfxReady)) return; // 다 읽은 뒤에 바꾼다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+    const info = this.path ? this._tex() : { ready: true, empty: true };
+    if (on && !info.ready) return; // 다 읽은 뒤에 정한다(그 전엔 원래 몸 그대로 - 다음 프레임에 다시 본다)
+    if (on) this.mode = info.empty ? 'hide' : 'swap';
+    if (this.mode === 'swap') {
+      const tex = info.tex;
       this.on = on;
       ud.lolVfxSwapCount = (ud.lolVfxSwapCount || 0) + (on ? 1 : -1);
       if (on && ud.lolVfxSwapCount === 1) {
@@ -16597,7 +16618,7 @@ CharacterController.prototype._cancelChampionTimers = function() {
   if (this._championTimers) { for (const id of this._championTimers) { clearTimeout(id); clearInterval(id); } this._championTimers.clear(); }
 };
 
-// 194차: 캐릭터 본체(이 파일) 안의 챔피언별 동작 연결 지점. 예전엔 "if (this.championId === 'x') ..."가 이 파일 곳곳에
+// 195차: 캐릭터 본체(이 파일) 안의 챔피언별 동작 연결 지점. 예전엔 "if (this.championId === 'x') ..."가 이 파일 곳곳에
 // 흩어져 있었다. 이제 각 챔피언 파일 끝에서 CHAMPION_CONTROLLER_HOOKS.<챔피언 id> = { ... }로 필요한 것만 등록하고,
 // 이 파일은 등록된 함수만 부른다(등록이 없으면 공용 동작). c는 그 챔피언의 컨트롤러다.
 //  applyChampionData(챔피언 설정)
@@ -20914,7 +20935,7 @@ CHAMPION_SKILL_HOOKS.darius = {
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.darius = {
   // E(포획) 기본 지속 효과: 방어구 관통 - 챔피언 설정 때 한 번 맞춘다(스킬 레벨이 바뀌면 darius.js가 다시 맞춘다)
   setupBeforeStats(c) {
@@ -21464,7 +21485,7 @@ CHAMPION_SKILL_HOOKS.garen = {
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.garen = {
   update(c, dt) { c._garenPassiveTick(dt); },
 };
@@ -22678,7 +22699,7 @@ CHAMPION_SKILL_HOOKS.sett = {
   empowerQArmed(c) { c._settQArmed(); },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.sett = {
   // 요청 16/17: 세트 Q 이동 속도는 적 챔피언에게 다가갈 때만 적용된다(강화 평타 횟수와는 따로).
   // 버그 수정(예전): 세트에게 걸린 "모든" 이동 속도 버프(아이템·다른 효과)를 0으로 만들었다. Q 버프 몫만 뺀다.
@@ -23287,7 +23308,7 @@ CharacterController.prototype._renektonTick = function(dt) {
 };
 
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.renekton = {
   setupAfterStats(c) {
     c.bonusMaxHp = 0;
@@ -24121,7 +24142,7 @@ CharacterController.prototype._yasuoETargetLockLeft = function(target) {
   return Math.max(0, ((this._yasuo.eTargetCooldowns.get(this._yasuoTargetKey(target)) || 0) - performance.now()) / 1000);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.yasuo = {
   setupAfterStats(c) {
     c._yasuo.lastMovePosition = c.root.position.clone(); c.mp = 0;
@@ -25212,7 +25233,7 @@ CharacterController.prototype._yoneTick = function(dt) {
   // (예전엔 매 프레임 치명타 확률 100% 강제 + 매 프레임 recomputeStats 호출).
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 요네 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 요네 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.yone = {
   // 사냥꾼의 길(치명타 확률 2배 + 초과분 공격력 환산 + 치명타 피해 감소). 야스오와 달리 이동 누적 보호막은 없다.
   setupAfterStats(c) { c._applyPassiveCritDamage(); c.mp = 0; },
@@ -26651,7 +26672,7 @@ CharacterController.prototype._nilahFinalQACheck = function() {
 };
 
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.nilah = {
   // 닐라 지형 충돌 반경 32·선택 반경 120(실제 bin 확인)은 25차부터 CHAMPION_UNIT_SIZE_LOL 표에서 공통 코드가 넣는다.
   setupAfterStats(c) { c.armorPenPercent = 0; },
@@ -27720,7 +27741,7 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
     this._actionTimers.push(endTimer);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.masteryi = {
   // W(명상)는 애니메이션이 끝날 때까지 평타·다른 시전이 W를 끊지 못한다(E/R은 따로 버프 진입점으로 W를 유지한 채 적용).
   // 이동은 허용한다 - moveTo()가 명상을 즉시 취소하고 이동으로 바꾼다. 명상 중 평타 입력은 명상을 끝내고 바로 평타로 잇는다(명캔).
@@ -28028,7 +28049,7 @@ CharacterController.prototype._tickSizeScale = function(dt) {
   setUnitSizeMod(this, 'chogathFeast', next);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 초가스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 초가스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.chogath = {
   bonusAttackRangeLol(c) { return chogathFeastBonus(c).attackRangeLol; }, // 81차: 포식 중첩 평타 사거리
 };
@@ -28748,7 +28769,7 @@ CharacterController.prototype._leesinUpdate = function() {
   }
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 리 신 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 리 신 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.leesin = {
   update(c, dt) { c._leesinUpdate(dt); },
 };
@@ -29374,7 +29395,7 @@ CHAMPION_SKILL_HOOKS.mordekaiser = {
   rOnHit(c, target) { c._mordeROnFire(target); },
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
   bonusAttackSpeedPercent(c) { return c._morde ? (c._morde.rStolenAsBonus || 0) : 0; }, // R로 훔친 공격 속도
   update(c, dt) {
@@ -30030,7 +30051,7 @@ function vexNotifyEnemyDash(unit) {
 
 // 28차: 벡스 R 직선 판정 - 경로상 처음 닿는(가장 가까운) 적 챔피언(미니언·몬스터는 통과).
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 벡스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 벡스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.vex = {
   update(c, dt) { c._vexUpdateR(dt); },
 };
@@ -30465,7 +30486,7 @@ CharacterController.prototype._ezrealBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ezLolPlay(self, crit ? 'Ezreal_Base_BA_crit_tar' : 'Ezreal_Base_BA_tar', 'fixed', { position: _ezHitPos(t) }); return r; };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 이즈리얼 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 이즈리얼 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ezreal = {
   update(c, dt) { c._ezrealUpdate(dt); },
 };
@@ -31343,7 +31364,7 @@ CharacterController.prototype._ahriBasicAttackFx = function(proj) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ahLolPlay(self, 'Ahri_Base_BA_tar', 'fixed', { position: _ahHitPos(t) }); return r; };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ahri = {
   update(c, dt) { c._ahriUpdate(dt); },
 };
@@ -31938,7 +31959,7 @@ CharacterController.prototype._varusUpdate = function(dt) {
   }
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.varus = {
   maxAttackSpeed(c) { return (c._varus && c._varus.lv && c._varus.lv.until > performance.now()) ? 3.33 : 0; }, // 패시브(살아있는 복수) 중 공격 속도 상한 3.33(원작)
   update(c, dt) { c._varusUpdate(dt); },
@@ -32494,7 +32515,7 @@ CharacterController.prototype._asheUpdate = function(dt) {
   if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ashe = {
   update(c, dt) { c._asheUpdate(dt); },
 };
@@ -33229,7 +33250,7 @@ CharacterController.prototype._nautilusUpdateChain = function() {
   ch.anchor.position.copy(to); ch.anchor.scale.setScalar(lolRangeToWorld(22));
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.nautilus = {
   update(c, dt) { c._nautilusUpdate(dt); },
 };
@@ -33921,7 +33942,7 @@ CharacterController.prototype._rammusReset = function() {
   this._rammus = { roll: null, wUntil: 0, wStartedAt: 0, wArmor: 0, wMr: 0, jump: null, aftershocks: null, spin: null };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.rammus = {
   update(c, dt) { c._rammusUpdate(dt); },
 };
@@ -34343,7 +34364,7 @@ CharacterController.prototype._shenReset = function() {
   if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('shenQ');
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 쉔 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 쉔 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.shen = {
   bonusAttackRangeLol(c) { return c._shenQRangeBonusLol(); }, // 105차: 황혼의 습격 강화 평타 사거리 +75
   update(c, dt) { c._shenUpdate(dt); },
@@ -34872,7 +34893,7 @@ CharacterController.prototype._luxBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _luxLolPlay(self, crit ? 'Lux_Base_BA_tar_crit' : 'Lux_Base_BA_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lux = {
   update(c, dt) { c._luxUpdate(dt); },
 };
@@ -35536,7 +35557,7 @@ CharacterController.prototype._gwenReset = function() {
   this._gwen = { snips: 0, snipsUntil: 0, q: null, mist: null, wInside: false, eUntil: 0, eLvl: 1, eRefundPending: false, r: null };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.gwen = {
   bonusResists(c) { return c._gwenMistResist(); }, // 107차: W 안개 안 방어력·마법 저항력
   bonusAttackRangeLol(c) { return c._gwenRangeBonusLol(); }, // 107차: E 강화 평타 사거리 +75
@@ -36170,7 +36191,7 @@ CharacterController.prototype._aatroxReset = function() {
   if (typeof this.clearAttackOverride === 'function') { this.clearAttackOverride('aatroxP'); this.clearAttackOverride('aatroxR'); }
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 아트록스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 아트록스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.aatrox = {
   adjustAttackDamage(c) { c.stats.attackDamage *= 1 + c._aatroxRAdPercent() / 100; }, // 107차: R 공격력 +20~40%
   bonusAttackRangeLol(c) { return c._aatroxRangeBonusLol(); }, // 107차: 패시브 강화 평타 사거리 +50
@@ -36870,7 +36891,7 @@ CharacterController.prototype._ornnReset = function() {
   this._ornn = { w: null, r: null };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ornn = {
   // 126차: 패시브 - 추가 방어력·마법 저항력 10% 증가
   adjustResists(c, base) {
@@ -37403,7 +37424,7 @@ CharacterController.prototype._blitzOnDeath = function() {
   this._blitz.passiveReadyAt = ready;
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.blitzcrank = {
   update(c, dt) { c._blitzUpdate(dt); },
 };
@@ -38068,7 +38089,7 @@ CharacterController.prototype._lissBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _lissLol(self, crit ? 'Lissandra_Base_BasicAttack_crit_hit' : 'Lissandra_Base_BasicAttack_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lissandra = {
   update(c, dt) { c._lissUpdate(dt); },
 };
@@ -38531,7 +38552,7 @@ CharacterController.prototype._olafOnDeath = function() {
   for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.olaf = {
   adjustAttackDamage(c) { c.stats.attackDamage += c._olafRBonusAd(c.stats.attackDamage); }, // 185차: R 공격력
   bonusResists(c) { return c._olafRResist(); }, // 185차: R 기본 지속 효과(방어력·마법 저항력)
@@ -39026,6 +39047,13 @@ CharacterController.prototype._wukongCloneBody = function(pos, dir, mirror = tru
     return outer;
   } catch (err) { console.error('[Wukong] 분신 몸 오류(무시):', err); return null; }
 };
+// 194차: 분신 몸 재질(원작 MonkeyKing_Base_W_copy_01 - 몸 텍스처를 빨간 곳이 초록인 tx_cm_copy로 바꾼다. 공식 W 영상에서 남는 분신이 초록빛).
+// 아군 쪽에서만 바꾼다[추정] - 적에게는 진짜 오공과 구별되지 않아야 한다(체력바와 같은 이유). 보는 사람마다 따로 정하므로 네트워크로 보내지 않는다.
+// W 분신에만 쓰고 E 잔상(같은 몸)에는 쓰지 않는다.
+CharacterController.prototype._wukongCloneCopyFx = function(body) {
+  if (!body || !body.userData.wkModel || (this.team || PLAYER_TEAM) !== _wukongViewTeam() || typeof wukongLolFx !== 'function') return;
+  body.userData.wkCopyFx = wukongLolFx(this, 'MonkeyKing_Base_W_copy_01', 'model', { unit: { root: body, model: body.userData.wkModel }, untilDetached: true });
+};
 // 분신 체력바: 오공 체력바와 같은 모양(색·이름) - 적에게는 진짜 오공과 구별되지 않는다. 내 분신은 아군 색.
 CharacterController.prototype._wukongCloneBar = function() {
   const ref = this.healthBarLabelDiv, cls = (ref && ref.className) || '';
@@ -39066,6 +39094,7 @@ CharacterController.prototype._wukongMakeCloneUnit = function(body, hp, maxHp) {
 CharacterController.prototype._wukongCloneNetBody = function(pos, dir, id, hp, maxHp) {
   const body = this._wukongCloneBody(pos, dir, false);
   if (!body) return null;
+  this._wukongCloneCopyFx(body);
   const u = this._wukongMakeCloneUnit(body, hp, maxHp);
   u.remote = true;
   if (typeof assignEntityId === 'function' && id != null) assignEntityId(u, id);
@@ -39141,6 +39170,7 @@ CharacterController.prototype._wukongCastW = function(mouseWorldPoint, free = fa
   const cl = { pos: from.clone(), dir: dir.clone(), until: now + w.cloneSec * 1000, lvl, mult: skillVal(w.cloneDamageByLevel, lvl) / 100, body, unit: null,
     nextAttackAt: now + 250, pendingHit: null, qArmed: false, spin: null, ring: null };
   if (body) {
+    this._wukongCloneCopyFx(body);
     cl.unit = this._wukongMakeCloneUnit(body, Math.max(1, this.hp), Math.max(1, this.maxHp));
     if (typeof netMirror === 'function') netMirror(body, { via: [this, '_wukongCloneNetBody', from, dir, entityId(cl.unit), cl.unit.hp, cl.unit.maxHp], rootOnly: true });
   }
@@ -39173,6 +39203,7 @@ CharacterController.prototype._wukongRemoveClone = function() {
   _wkFxStop(this, 'rClone', true);
   if (cl.body) {
     if (!_wkFx(this, 'W_death_ally_01', 'fixed', { position: cl.body.position.clone(), enemyName: 'MonkeyKing_Base_W_death_enemy_01', team: this.team })) _wukongFx(cl.body.position, 0xfff2c0);
+    if (cl.body.userData.wkCopyFx) { cl.body.userData.wkCopyFx.stop(true); cl.body.userData.wkCopyFx = null; }
     if (cl.body.parent) cl.body.parent.remove(cl.body);
     cl.body.traverse((x) => { if (x.isMesh && x.material) for (const m of (Array.isArray(x.material) ? x.material : [x.material])) m.dispose(); });
   }
@@ -39485,7 +39516,7 @@ CharacterController.prototype._wukongOnDeath = function() {
 };
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.wukong = {
   adjustResists(c) { c.stats.armor += c._wukongPassiveArmor(); }, // 186차: 패시브(바위 피부)
   bonusAttackRangeLol(c) { return c._wukongRangeBonusLol(); }, // 186차: Q 강화 평타 사거리 +135~175
@@ -39548,7 +39579,8 @@ function wukongLolFx(c, name, at = 'unit', opts = {}) {
     const end = () => { if (sys && !sys._wkEnd) { sys._wkEnd = true; sys.stop(false); } };
     if (at === 'unit' || at === 'model') {
       const q = opts.dir ? _wukongLolDirQuat(opts.dir) : null;
-      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      // 194차: untilDetached - 붙은 몸(분신)이 장면에서 빠지면 이펙트도 끝낸다(온라인 참가자 쪽 분신은 방장이 지울 때 장면에서만 빠진다)
+      attach = () => { if (opts.untilDetached && u.root && !u.root.parent) end(); const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
       visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
       if (at === 'model') attachModel = u.model || null;
     } else if (at === 'bone') {

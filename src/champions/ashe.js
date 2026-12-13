@@ -547,7 +547,7 @@ CharacterController.prototype._asheUpdate = function(dt) {
   if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ashe = {
   update(c, dt) { c._asheUpdate(dt); },
 };

@@ -1458,7 +1458,7 @@ CharacterController.prototype._cancelChampionTimers = function() {
   if (this._championTimers) { for (const id of this._championTimers) { clearTimeout(id); clearInterval(id); } this._championTimers.clear(); }
 };
 
-// 194차: 캐릭터 본체(이 파일) 안의 챔피언별 동작 연결 지점. 예전엔 "if (this.championId === 'x') ..."가 이 파일 곳곳에
+// 195차: 캐릭터 본체(이 파일) 안의 챔피언별 동작 연결 지점. 예전엔 "if (this.championId === 'x') ..."가 이 파일 곳곳에
 // 흩어져 있었다. 이제 각 챔피언 파일 끝에서 CHAMPION_CONTROLLER_HOOKS.<챔피언 id> = { ... }로 필요한 것만 등록하고,
 // 이 파일은 등록된 함수만 부른다(등록이 없으면 공용 동작). c는 그 챔피언의 컨트롤러다.
 //  applyChampionData(챔피언 설정)

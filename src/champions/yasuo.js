@@ -684,7 +684,7 @@ CharacterController.prototype._yasuoETargetLockLeft = function(target) {
   return Math.max(0, ((this._yasuo.eTargetCooldowns.get(this._yasuoTargetKey(target)) || 0) - performance.now()) / 1000);
 };
 
-// 194차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 195차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.yasuo = {
   setupAfterStats(c) {
     c._yasuo.lastMovePosition = c.root.position.clone(); c.mp = 0;
