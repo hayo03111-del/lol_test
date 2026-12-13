@@ -662,3 +662,15 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   // E 돌진 바람 나선(배율 (9, 9, -18)): Z축 나선 반지름 8 → 72, 길이 10 → 180(뒤로)
   monkeyking_base_e_airhelix: () => _lissHelix(8, 10),
 });
+// 197차: 가렌 R(tools/garen_vfx_authored.py - 스킨 6번 정의를 기본 텍스처로). .scb는 공개되지 않아 근사 모양[추정].
+// 검 판: 세로 판 두 장(X·Z 방향 십자 - 어느 쪽에서 봐도 보이게), 중심이 원점. 배율 3 → 폭 190·높이 780(에미터 높이 400이라 칼끝이 바닥에 닿는다)
+const _garenSwordPlane = () => ({ parts: [0, 1].map((k) => _lolMeshGrid(1, 1, (a, b) => {
+  const s = -32 + 64 * a, y = 130 - 260 * b;
+  return { p: k ? [0, y, s] : [s, y, 0], uv: [a, b] };
+})) });
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  garen_base_r_sword_plane: _garenSwordPlane,
+  garen_ezreal_pulsefire_muzzle_cone: () => _lissCone(0.7, 1.2, 'negx'), // 공용 원뿔(이즈리얼 메시) - 이미 있는 근사와 같게
+  garen_ha_ap_sphere_geo: () => lolMeshSphere(35, 24, 12, 0), // 폭발 구: 배율 2.5~3 × (0.5 → 1.4) → 반지름 약 45 → 150
+  garen_base_r_praxis: () => lolMeshFrustum(40, 50, 30, 40), // 바닥에서 솟는 금빛 고리 벽: 배율 3 × (0.3 → 1) → 반지름 36 → 150
+});

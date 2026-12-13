@@ -47,6 +47,7 @@ CharacterController.prototype._garenFx = function(kind, a, b) {
   const f = this['_gfx_' + kind]; return typeof f === 'function' ? f.call(this, fx, a, b) : null;
 };
 CharacterController.prototype._garenFxPlay = function(kind, a, b) {
+  if (typeof garenLolKind === 'function' && garenLolKind(this, kind, a, b)) return null; // 197차: R은 원작 형식(garen_lol_vfx.js)
   const obj = this._garenFx(kind, a, b);
   if (obj && typeof netMirror === 'function') netMirror(obj, { via: [this, '_garenFx', kind, a, b] });
   return obj;

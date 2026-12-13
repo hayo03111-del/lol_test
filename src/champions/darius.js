@@ -114,7 +114,7 @@ CharacterController.prototype._dariusWOnHit = function(target) {
     // 평타 부분에서 이미 처치됐어도(hpBefore<=0) 강화 평타로 처치한 것이다.
     const willKill = !floored && (hpBefore <= 0 || hpBefore <= dealtW);
     applyStatus(target, { id: 'dariusW_slow', type: 'SLOW', duration: w.slowDuration, value: w.slowPercent / 100 });
-    if (typeof this._dariusFxPlay === 'function' && target) this._dariusFxPlay('wHit', getWorldPosition(target).clone()); // 114차
+    if (typeof this._dariusFxPlay === 'function' && target) this._dariusFxPlay('wHit', getWorldPosition(target).clone(), undefined, target); // 114차
     if (willKill) {
       const cost = this._skillCostFor('W') || { mana: w.mana };
       this.mp = Math.min(this.maxMp, this.mp + cost.mana * (w.killManaRefundPercent / 100));
@@ -130,7 +130,7 @@ CharacterController.prototype._dariusEOnCast = function(target) {
     const e = cd.E;
     // 방어구 관통(패시브)은 _dariusPassiveTick()이 E 레벨 기준으로 항상 유지한다.
     if (target && target.hp > 0) {
-      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('ePull', getWorldPosition(target).clone(), this.root.position.clone()); // 114차: 끌려오는 적 섬광·핏방울
+      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('ePull', getWorldPosition(target).clone(), this.root.position.clone(), target); // 114차: 끌려오는 적 섬광·핏방울
       // 버그 수정: 지금까지 슬로우/경직만 걸고 실제로는 대상을 전혀 끌어오지
       // 않았다 - "포획"은 도끼를 걸어 실제로 자신 쪽으로 당겨오는 스킬이다
       // (문서: "적을(넉백)끌어당기고"). Mordekaiser E와 동일한 방식으로 실제
@@ -164,7 +164,7 @@ CharacterController.prototype._dariusROnHit = function(target) {
     const dmg = min * (1 + (r.perStackBonusPercent / 100) * stacks);
     // 처치 판정: 실제로 들어간 피해 기준 + 2% 바닥에 멈춘 허수아비 반복 타격은 처치 아님(무한 재시전 방지).
     const hpBefore = target.hp, floored = isFlooredTrainingDummy(target);
-    if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('rImpact', getWorldPosition(target).clone()); // 114차: 내려찍는 곳 검붉은 폭발·피
+    if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('rImpact', getWorldPosition(target).clone(), undefined, target); // 114차: 내려찍는 곳 검붉은 폭발·피
     const dealtR = applyDamage(target, { isUltimate: true, rawDamage: dmg, damageType: DAMAGE_TYPE.TRUE, isCritical: false, critMultiplier: 1, isAbility: true }) || 0;
     const killed = hpBefore > 0 && hpBefore <= dealtR && !floored;
     // PC 위키(Hemorrhage): 단두대는 피해를 준 뒤 출혈 중첩을 1 건다(예전엔 누락). 피해 계산에는 시전 전 중첩만 쓴다.
@@ -263,7 +263,7 @@ CharacterController.prototype._dariusQChainImpact = function() {
     let healHits = 0;
     if (hits.length) hits.forEach((h) => {
       if (this._dariusQOnHit(h.unit, h.distance)) healHits++;
-      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('hit', getWorldPosition(h.unit).clone(), h.distance > lolRangeToWorld(cd.Q.handleRange)); // 114차: 날/자루 적중 이펙트
+      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('hit', getWorldPosition(h.unit).clone(), h.distance > lolRangeToWorld(cd.Q.handleRange), h.unit); // 114차: 날/자루 적중 이펙트
       debugSkillHit('Darius Q', h.unit, { distance: Math.round(h.distance), zone: h.distance > lolRangeToWorld(cd.Q.handleRange) ? 'BLADE' : 'HANDLE' });
     });
     else debugSkillMiss('Darius Q', 'no target in range');
@@ -348,5 +348,5 @@ CHAMPION_CONTROLLER_HOOKS.darius = {
       c._resumeAfterAction();
     }
   },
-  update(c) { c._dariusPassiveTick(); },
+  update(c) { c._dariusPassiveTick(); if (typeof dariusLolVfxUpdate === 'function') dariusLolVfxUpdate(c); }, // 197차: 원작 형식 이펙트 데이터 미리 읽기·W 끝 확인
 };

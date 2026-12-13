@@ -44,7 +44,8 @@ CharacterController.prototype._dariusFx = function(kind, a, b) {
   return f.call(this, fx, a, b);
 };
 // 이펙트 생성 + (방장이면) 공유
-CharacterController.prototype._dariusFxPlay = function(kind, a, b) {
+CharacterController.prototype._dariusFxPlay = function(kind, a, b, unit) {
+  if (typeof dariusLolKind === 'function' && dariusLolKind(this, kind, a, b, unit)) return null; // unit: 맞은 대상(원작 형식은 대상 몸에 붙인다) // 197차: 원작 형식 이펙트(darius_lol_vfx.js)를 냈으면 예전 것은 건너뛴다
   const obj = this._dariusFx(kind, a, b);
   return this._dariusFxShare(obj, kind, a, b);
 };

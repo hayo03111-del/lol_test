@@ -9314,6 +9314,18 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   // E 돌진 바람 나선(배율 (9, 9, -18)): Z축 나선 반지름 8 → 72, 길이 10 → 180(뒤로)
   monkeyking_base_e_airhelix: () => _lissHelix(8, 10),
 });
+// 197차: 가렌 R(tools/garen_vfx_authored.py - 스킨 6번 정의를 기본 텍스처로). .scb는 공개되지 않아 근사 모양[추정].
+// 검 판: 세로 판 두 장(X·Z 방향 십자 - 어느 쪽에서 봐도 보이게), 중심이 원점. 배율 3 → 폭 190·높이 780(에미터 높이 400이라 칼끝이 바닥에 닿는다)
+const _garenSwordPlane = () => ({ parts: [0, 1].map((k) => _lolMeshGrid(1, 1, (a, b) => {
+  const s = -32 + 64 * a, y = 130 - 260 * b;
+  return { p: k ? [0, y, s] : [s, y, 0], uv: [a, b] };
+})) });
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  garen_base_r_sword_plane: _garenSwordPlane,
+  garen_ezreal_pulsefire_muzzle_cone: () => _lissCone(0.7, 1.2, 'negx'), // 공용 원뿔(이즈리얼 메시) - 이미 있는 근사와 같게
+  garen_ha_ap_sphere_geo: () => lolMeshSphere(35, 24, 12, 0), // 폭발 구: 배율 2.5~3 × (0.5 → 1.4) → 반지름 약 45 → 150
+  garen_base_r_praxis: () => lolMeshFrustum(40, 50, 30, 40), // 바닥에서 솟는 금빛 고리 벽: 배율 3 × (0.3 → 1) → 반지름 36 → 150
+});
 
 /* ===== src/vfx/lol_vfx_engine.js ===== */
 /* lol_vfx_engine.js — 89차: 원작 파티클 엔진(three.js 런타임)
@@ -20624,7 +20636,7 @@ CharacterController.prototype._dariusWOnHit = function(target) {
     // 평타 부분에서 이미 처치됐어도(hpBefore<=0) 강화 평타로 처치한 것이다.
     const willKill = !floored && (hpBefore <= 0 || hpBefore <= dealtW);
     applyStatus(target, { id: 'dariusW_slow', type: 'SLOW', duration: w.slowDuration, value: w.slowPercent / 100 });
-    if (typeof this._dariusFxPlay === 'function' && target) this._dariusFxPlay('wHit', getWorldPosition(target).clone()); // 114차
+    if (typeof this._dariusFxPlay === 'function' && target) this._dariusFxPlay('wHit', getWorldPosition(target).clone(), undefined, target); // 114차
     if (willKill) {
       const cost = this._skillCostFor('W') || { mana: w.mana };
       this.mp = Math.min(this.maxMp, this.mp + cost.mana * (w.killManaRefundPercent / 100));
@@ -20640,7 +20652,7 @@ CharacterController.prototype._dariusEOnCast = function(target) {
     const e = cd.E;
     // 방어구 관통(패시브)은 _dariusPassiveTick()이 E 레벨 기준으로 항상 유지한다.
     if (target && target.hp > 0) {
-      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('ePull', getWorldPosition(target).clone(), this.root.position.clone()); // 114차: 끌려오는 적 섬광·핏방울
+      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('ePull', getWorldPosition(target).clone(), this.root.position.clone(), target); // 114차: 끌려오는 적 섬광·핏방울
       // 버그 수정: 지금까지 슬로우/경직만 걸고 실제로는 대상을 전혀 끌어오지
       // 않았다 - "포획"은 도끼를 걸어 실제로 자신 쪽으로 당겨오는 스킬이다
       // (문서: "적을(넉백)끌어당기고"). Mordekaiser E와 동일한 방식으로 실제
@@ -20674,7 +20686,7 @@ CharacterController.prototype._dariusROnHit = function(target) {
     const dmg = min * (1 + (r.perStackBonusPercent / 100) * stacks);
     // 처치 판정: 실제로 들어간 피해 기준 + 2% 바닥에 멈춘 허수아비 반복 타격은 처치 아님(무한 재시전 방지).
     const hpBefore = target.hp, floored = isFlooredTrainingDummy(target);
-    if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('rImpact', getWorldPosition(target).clone()); // 114차: 내려찍는 곳 검붉은 폭발·피
+    if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('rImpact', getWorldPosition(target).clone(), undefined, target); // 114차: 내려찍는 곳 검붉은 폭발·피
     const dealtR = applyDamage(target, { isUltimate: true, rawDamage: dmg, damageType: DAMAGE_TYPE.TRUE, isCritical: false, critMultiplier: 1, isAbility: true }) || 0;
     const killed = hpBefore > 0 && hpBefore <= dealtR && !floored;
     // PC 위키(Hemorrhage): 단두대는 피해를 준 뒤 출혈 중첩을 1 건다(예전엔 누락). 피해 계산에는 시전 전 중첩만 쓴다.
@@ -20773,7 +20785,7 @@ CharacterController.prototype._dariusQChainImpact = function() {
     let healHits = 0;
     if (hits.length) hits.forEach((h) => {
       if (this._dariusQOnHit(h.unit, h.distance)) healHits++;
-      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('hit', getWorldPosition(h.unit).clone(), h.distance > lolRangeToWorld(cd.Q.handleRange)); // 114차: 날/자루 적중 이펙트
+      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('hit', getWorldPosition(h.unit).clone(), h.distance > lolRangeToWorld(cd.Q.handleRange), h.unit); // 114차: 날/자루 적중 이펙트
       debugSkillHit('Darius Q', h.unit, { distance: Math.round(h.distance), zone: h.distance > lolRangeToWorld(cd.Q.handleRange) ? 'BLADE' : 'HANDLE' });
     });
     else debugSkillMiss('Darius Q', 'no target in range');
@@ -20858,7 +20870,7 @@ CHAMPION_CONTROLLER_HOOKS.darius = {
       c._resumeAfterAction();
     }
   },
-  update(c) { c._dariusPassiveTick(); },
+  update(c) { c._dariusPassiveTick(); if (typeof dariusLolVfxUpdate === 'function') dariusLolVfxUpdate(c); }, // 197차: 원작 형식 이펙트 데이터 미리 읽기·W 끝 확인
 };
 
 /* ===== src/champions/darius_vfx.js ===== */
@@ -20908,7 +20920,8 @@ CharacterController.prototype._dariusFx = function(kind, a, b) {
   return f.call(this, fx, a, b);
 };
 // 이펙트 생성 + (방장이면) 공유
-CharacterController.prototype._dariusFxPlay = function(kind, a, b) {
+CharacterController.prototype._dariusFxPlay = function(kind, a, b, unit) {
+  if (typeof dariusLolKind === 'function' && dariusLolKind(this, kind, a, b, unit)) return null; // unit: 맞은 대상(원작 형식은 대상 몸에 붙인다) // 197차: 원작 형식 이펙트(darius_lol_vfx.js)를 냈으면 예전 것은 건너뛴다
   const obj = this._dariusFx(kind, a, b);
   return this._dariusFxShare(obj, kind, a, b);
 };
@@ -21184,6 +21197,182 @@ CharacterController.prototype._dariusEnsureBleedMark = function(target) {
   this._dariusBleedMarks.set(target, this._dariusFxPlay('bleedMark', target));
 };
 
+/* ===== src/champions/darius_lol_vfx.js ===== */
+/* darius_lol_vfx.js — 197차: 다리우스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(레넥톤·오공과 같은 구조)
+ * 데이터: assets/lolvfx/data/darius_skin0.json (tools/darius_vfx_authored.py)
+ *   - 기본 스킨 원작 정의 2개(W 도끼 재질 바꾸기·R 몸에 튄 피) + 기본 텍스처만 쓰는 스킨 1번(대영주) 정의를 기본 이름으로 옮긴 것,
+ *     스킨 1번에 없는 Q 시전 고리·R 적중은 스킨 3번 정의(서리·얼음 에미터를 뺌).
+ *   - darius_vfx.js의 _dariusFxPlay(종류)가 먼저 dariusLolKind를 부른다. 원작 형식을 냈으면 예전 텍스처 이펙트(tex_fx)는 건너뛴다.
+ *     원작 정의가 없는 것(Q 회복 초록 빛, 패시브 출혈 표시·녹서스의 힘)은 예전 것을 그대로 쓴다.
+ * 온라인: dariusLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다.
+ */
+const DARIUS_LOL_VFX_URL = 'assets/lolvfx/data/darius_skin0.json';
+const dariusLolVfx = { state: 'idle', promise: null, events: {} };
+function dariusLolVfxActive() { return dariusLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function dariusLolVfxLoad() {
+  if (dariusLolVfx.promise) return dariusLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  dariusLolVfx.state = 'loading';
+  dariusLolVfx.promise = fetch(DARIUS_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    dariusLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    dariusLolVfx.state = 'ready';
+    console.log('[Darius VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { dariusLolVfx.state = 'failed'; console.warn('[Darius VFX] 이펙트 정의를 못 읽어 단순 도형을 쓴다:', err && err.message); return false; });
+  return dariusLolVfx.promise;
+}
+function dariusLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._dariusLolBones || (c._dariusLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _dariusLolZ = new THREE.Vector3(0, 0, 1);
+function _dariusLolDirQuat(dir, fallback, yForward = false) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  const q = d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_dariusLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+  return yForward ? q.multiply(_dariusLolYFwd) : q;
+}
+// 이펙트의 +Y를 앞(진행 방향)으로 눕힌다(Q 부서진 파편: 원작 정의의 속도가 Y 1700·저항 1.7 → 약 1000 거리 = 파편 사거리)
+const _dariusLolYFwd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 레넥톤을 따라감 - model은 몸에 덧칠·몸 재질 바꾸기, opts.bone이 있으면 입자는 그 뼈에서) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑)
+//   | 'proj'(opts.proj 투사체를 따라감) | 'fixed'(opts.position·opts.dir, opts.yForward면 이펙트의 +Y가 앞) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
+function dariusLolFx(c, name, at = 'unit', opts = {}) {
+  if (!dariusLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._dariusEnd) { sys._dariusEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      const q = opts.dir ? _dariusLolDirQuat(opts.dir) : null;
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: q || (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+      // model + opts.bone: 몸 재질은 바꾸고 입자는 그 뼈에서 낸다(W 칼 달구기의 초록 가시 줄 - 1차 녹화: 발밑에서 나 몸에 가려 안 보였다)
+      const b = at === 'model' && opts.bone ? dariusLolBone(u, opts.bone) : null;
+      if (b) attach = b;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : dariusLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false;
+    } else if (at === 'proj') { // 투사체(평타)를 따라감 - 투사체가 끝나면 이펙트도 멈춘다
+      const pr = opts.proj, q = _dariusLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      let seen = false;
+      attach = () => {
+        const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
+        if (p) {
+          if (seen) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_dariusLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 탄은 날아가는 쪽을 본다
+          prev.copy(p); last.copy(p); seen = true;
+        } else if (seen) end();
+        return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
+      };
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _dariusLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward), d = new THREE.Vector3(0, 0, 1).applyQuaternion(_dariusLolDirQuat(opts.dir, c.root.quaternion));
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), v = opts.speed || lolRangeToWorld(1500);
+      attach = () => { const s = v * (performance.now() - t0) / 1000; if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _dariusLolDirQuat(opts.dir, c.root.quaternion, !!opts.yForward);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+        const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000); // stopHard: 남은 입자까지 바로 지운다
+    if (s && opts.key) { const m = c._dariusLolKeyed || (c._dariusLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Darius VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const dariusLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!dariusLolVfxActive()) { dariusLolVfxLoad().then((ok) => { if (ok) dariusLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return dariusLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._dariusLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 도형은 건너뛴다)
+function dariusLolPlay(c, name, at, opts) {
+  dariusLolVfxLoad();
+  if (!dariusLolVfxActive()) return false;
+  return !!dariusLolFxNet.play(c, name, at, opts || {});
+}
+function dariusLolStop(c, key, hard) { if (dariusLolVfxActive() && c && c._dariusLolKeyed && c._dariusLolKeyed[key]) dariusLolFxNet.stop(c, key, !!hard); }
+// 애니메이션 이벤트: 다리우스 애니메이션 bin의 이펙트 이벤트는 이번 데이터에 넣지 않았다(events가 비어 있으면 아무것도 안 한다).
+const DARIUS_LOL_CLIP_ALIAS = {};
+function dariusLolVfxTick(c) {
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  const restarted = clip === c._dariusLolClip && act === c._dariusLolAct && t + 1e-4 < (c._dariusLolT || 0);
+  const changed = clip !== c._dariusLolClip || act !== c._dariusLolAct;
+  c._dariusLolClip = clip; c._dariusLolAct = act; c._dariusLolT = t;
+  if (!changed && !restarted) return;
+  const key = clip.toLowerCase().replace(/\.anm$/, '');
+  const list = dariusLolVfx.events[DARIUS_LOL_CLIP_ALIAS[key] || key];
+  if (!list) return;
+  const token = (c._dariusLolClipToken = (c._dariusLolClipToken || 0) + 1);
+  const ts = act && act.timeScale > 0 ? act.timeScale : 1;
+  for (const [name, frame, bone] of list) {
+    if (/emote_|taunt|death/i.test(name)) continue;
+    c._champTimeout(() => { if (c._dariusLolClipToken === token) dariusLolFx(c, name, 'bone', { bone }); }, Math.max(0, (frame || 0) - 1) / 30 / ts * 1000);
+  }
+}
+// 종류(darius_vfx.js _dariusFxPlay의 kind) → 원작 정의. 냈으면 true.
+//   Q 시전 고리·휘두름은 다리우스를 따라가고, 적중은 그 자리. W 강화는 도끼 머리 뼈(BuffBone_Cstm_Weapon_*)에 붙이고
+//   몸 재질 바꾸기(W_weapon_03 - 도끼날만 붉은 같은 배치의 몸 텍스처)는 다리우스 모델에, 강화가 끝나면 매 프레임 확인에서 멈춘다.
+const DARIUS_LOL_KINDS = {
+  // Q: 원작 Q_Ring은 첫 방출 전 0.75초(timeBeforeFirstEmission)를 기다린다 - 시전 때 시전 고리와 함께 내면 휘두를 때(0.75초) 바깥 붉은 고리가 나온다.
+  //   휘두르는 순간의 흰 도끼 잔상은 Q_aoe_cast(기다림 없음)다. 1차 녹화에서 Q_Ring을 휘두를 때 내서 고리가 0.75초 늦게 한 번 더 나왔다.
+  qWindup: (c) => { const a = dariusLolPlay(c, 'Darius_Base_Q_Ring_Windup', 'unit'); if (a) dariusLolPlay(c, 'Darius_Base_Q_Ring', 'unit'); return a; },
+  qSwing: (c) => dariusLolPlay(c, 'Darius_Base_Q_aoe_cast', 'unit'),
+  // 적중: 맞은 대상 몸에 붙인다(대상을 모르면 그 자리) - 1차 녹화에서 발밑 고정이라 섬광이 바닥에 묻혔다
+  hit: (c, pos, blade, u) => blade ? (_dariusLolAt(c, 'Darius_Base_Q_tar', pos, u) && (_dariusLolAt(c, 'Darius_Base_Q_impact_spray', pos, u, _dariusLolAway(c, pos)), true))
+    : _dariusLolAt(c, 'Darius_Base_Q_tar_inner', pos, u),
+  wHit: (c, pos, _b, u) => _dariusLolAt(c, 'Darius_Base_W_tar', pos, u, _dariusLolAway(c, pos)),
+  wArmed: (c) => {
+    const bone = c._dariusAxeTipBone && c._dariusAxeTipBone();
+    const bn = bone && bone.name;
+    if (!dariusLolPlay(c, 'Darius_Base_W_weapon_03', 'model', { key: 'w3' })) return false;
+    dariusLolPlay(c, 'Darius_Base_W_weapon_01', 'bone', { bone: bn, key: 'w1' });
+    dariusLolPlay(c, 'Darius_Base_W_weapon_04', 'bone', { bone: bn, key: 'w4' });
+    c._dariusLolWOn = true;
+    return true;
+  },
+  // E: 끌려오는 대상 몸에 섬광(E_tar·Axegrab_Collision), 끌려오는 동안 대상을 따라가는 핏자국(E_tar_unit_trail, 0.4초), 다리우스 쪽으로 튀는 피(E_tar_02)
+  ePull: (c, pos, toward, u) => { const d = toward ? { x: toward.x - pos.x, z: toward.z - pos.z } : null;
+    if (!_dariusLolAt(c, 'Darius_Base_E_tar', pos, u)) return false;
+    _dariusLolAt(c, 'Darius_Base_E_tar_02', pos, u, d); _dariusLolAt(c, 'Darius_Base_E_Axegrab_Collision', pos, u);
+    if (u) dariusLolPlay(c, 'Darius_Base_E_tar_unit_trail', 'unit', { unit: u, stopAfter: 0.4 });
+    return true; },
+  rImpact: (c, pos, _b, u) => { if (!_dariusLolAt(c, 'Darius_Base_R_tar', pos, u)) return false;
+    _dariusLolAt(c, 'Darius_Base_R_tar_02', pos, u); dariusLolPlay(c, 'Darius_Base_R_tar_03', 'fixed', { position: pos }); // 03: 바닥 피 웅덩이(그 자리)
+    dariusLolPlay(c, 'Darius_Base_R_blood_spatter_self', 'model'); return true; },
+};
+function _dariusLolAt(c, name, pos, u, dir) { return u && (u.root || u.mesh) ? dariusLolPlay(c, name, 'unit', { unit: u, dir }) : dariusLolPlay(c, name, 'fixed', { position: pos, dir }); }
+function _dariusLolAway(c, pos) { const r = c.root.position; return { x: pos.x - r.x, z: pos.z - r.z }; }
+function dariusLolKind(c, kind, a, b, unit) {
+  const f = DARIUS_LOL_KINDS[kind];
+  if (!f || !c || c.championId !== 'darius') return false;
+  try { return !!f(c, a, b, unit); } catch (err) { console.error('[Darius VFX] 이펙트 오류(무시):', kind, err); return false; }
+}
+// 매 프레임(darius.js): 데이터 미리 읽기, W 강화가 끝나면 도끼 빛·몸 재질을 되돌린다
+function dariusLolVfxUpdate(c) {
+  if (!c || c.championId !== 'darius') return;
+  dariusLolVfxLoad();
+  if (!dariusLolVfxActive()) return;
+  if (c._dariusLolWOn && !(c.attackOverrides || []).some((o) => o.id === 'W' || o.slot === 'W')) {
+    c._dariusLolWOn = false;
+    for (const k of ['w1', 'w3', 'w4']) dariusLolStop(c, k, false);
+  }
+  dariusLolVfxTick(c);
+}
+if (typeof window !== 'undefined') { window.dariusLolVfxActive = dariusLolVfxActive; window.dariusLolVfxLoad = dariusLolVfxLoad; window.dariusLolFx = dariusLolFx; window.dariusLolKind = dariusLolKind; } // 점검 도구용
+
 /* ===== src/champions/garen.js ===== */
 // Extracted from CharacterController: _garenPassiveTick
 CharacterController.prototype._garenPassiveTick = function(dt) { 
@@ -21407,7 +21596,7 @@ CHAMPION_ATTACK_HOOKS.garen = {
 
 // 196차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.garen = {
-  update(c, dt) { c._garenPassiveTick(dt); },
+  update(c, dt) { c._garenPassiveTick(dt); if (typeof garenLolVfxUpdate === 'function') garenLolVfxUpdate(c); }, // 197차: R 원작 이펙트 데이터 미리 읽기
 };
 
 /* ===== src/champions/garen_vfx.js ===== */
@@ -21460,6 +21649,7 @@ CharacterController.prototype._garenFx = function(kind, a, b) {
   const f = this['_gfx_' + kind]; return typeof f === 'function' ? f.call(this, fx, a, b) : null;
 };
 CharacterController.prototype._garenFxPlay = function(kind, a, b) {
+  if (typeof garenLolKind === 'function' && garenLolKind(this, kind, a, b)) return null; // 197차: R은 원작 형식(garen_lol_vfx.js)
   const obj = this._garenFx(kind, a, b);
   if (obj && typeof netMirror === 'function') netMirror(obj, { via: [this, '_garenFx', kind, a, b] });
   return obj;
@@ -21725,6 +21915,75 @@ CharacterController.prototype._gfx_rCast = function(fx) {
   } });
   return g;
 };
+
+/* ===== src/champions/garen_lol_vfx.js ===== */
+/* garen_lol_vfx.js — 197차: 가렌 R(데마시아의 정의)을 원작 형식(VfxSystemDefinitionData)으로 재생한다
+ * 데이터: assets/lolvfx/data/garen_skin0.json (tools/garen_vfx_authored.py - 스킨 6번 R 정의를 기본 텍스처로 옮긴 것)
+ *   - 공식 영상과 비교해 Q·W·E는 예전 텍스처 이펙트(garen_vfx.js, 115차)가 비슷해 그대로 두고, 크게 달랐던 R만 바꾼다.
+ *   - garen_vfx.js의 _garenFxPlay(종류)가 먼저 garenLolKind를 부른다. 원작 형식을 냈으면 예전 이펙트는 건너뛴다.
+ * 온라인: garenLolFxNet.play를 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다.
+ */
+const GAREN_LOL_VFX_URL = 'assets/lolvfx/data/garen_skin0.json';
+const garenLolVfx = { state: 'idle', promise: null };
+function garenLolVfxActive() { return garenLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function garenLolVfxLoad() {
+  if (garenLolVfx.promise) return garenLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  garenLolVfx.state = 'loading';
+  garenLolVfx.promise = fetch(GAREN_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    garenLolVfx.state = 'ready';
+    console.log('[Garen VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { garenLolVfx.state = 'failed'; console.warn('[Garen VFX] 이펙트 정의를 못 읽어 예전 이펙트를 쓴다:', err && err.message); return false; });
+  return garenLolVfx.promise;
+}
+// 이펙트 하나. at: 'unit'(opts.unit을 따라감) | 'fixed'(opts.position)
+function garenLolFx(c, name, at = 'fixed', opts = {}) {
+  if (!garenLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, boundObject = null;
+    const u = opts.unit;
+    if (at === 'unit' && u && (u.root || u.mesh)) {
+      attach = () => ({ position: getWorldPosition(u) || (u.root || u.mesh).position, quaternion: (u.root || u.mesh).quaternion });
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (!u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = c.root.quaternion.clone();
+    }
+    return lolVfx.spawn(name, { attach, position, quaternion, visible, groundY: c.root.position.y, boundObject });
+  } catch (err) { console.error('[Garen VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const garenLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!garenLolVfxActive()) { garenLolVfxLoad().then((ok) => { if (ok) garenLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return garenLolFx(c, name, at, opts) ? true : null;
+  },
+};
+function garenLolPlay(c, name, at, opts) {
+  garenLolVfxLoad();
+  if (!garenLolVfxActive()) return false;
+  return !!garenLolFxNet.play(c, name, at, opts || {});
+}
+// 종류(garen_vfx.js _garenFxPlay의 kind) → 원작 정의. 냈으면 true.
+//   적중 때 그 자리에: 하늘에서 내려오는 빛줄기·원뿔(R_Indicator) + 떨어져 꽂히는 검(R_Sword_Tar) + 금빛 폭발 구·바닥 균열(R_Tar_Impact).
+//   공식 영상: 시전 뒤 약 0.43초에 빛줄기·검·폭발이 함께 보이고, 균열은 약 1.3초 남는다.
+//   (1차 녹화에서 R_Indicator를 시전 때 냈더니 빛줄기 수명 0.55초라 폭발 전에 사라졌다 - 공식 영상은 시전 순간엔 아무것도 없고 폭발 때 빛줄기가 있다.)
+const GAREN_LOL_KINDS = {
+  rImpact: (c, pos) => { if (!garenLolPlay(c, 'Garen_Base_R_Indicator', 'fixed', { position: pos })) return false;
+    garenLolPlay(c, 'Garen_Base_R_Sword_Tar', 'fixed', { position: pos }); garenLolPlay(c, 'Garen_Base_R_Tar_Impact', 'fixed', { position: pos }); return true; },
+};
+function garenLolKind(c, kind, a, b) {
+  const f = GAREN_LOL_KINDS[kind];
+  if (!f || !c || c.championId !== 'garen') return false;
+  try { return !!f(c, a, b); } catch (err) { console.error('[Garen VFX] 이펙트 오류(무시):', kind, err); return false; }
+}
+// 매 프레임(garen.js): 데이터 미리 읽기
+function garenLolVfxUpdate(c) { if (c && c.championId === 'garen') garenLolVfxLoad(); }
+if (typeof window !== 'undefined') { window.garenLolVfxActive = garenLolVfxActive; window.garenLolVfxLoad = garenLolVfxLoad; window.garenLolKind = garenLolKind; } // 점검 도구용
 
 /* ===== src/champions/sett.js ===== */
 // 177차: 원작 형식 이펙트(sett_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
@@ -54976,8 +55235,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();
