@@ -447,7 +447,14 @@ CharacterController.prototype._varusUpdate = function(dt) {
   }
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.varus = {
+  // 기본 공격마다 패시브(살아있는 복수) 램프 갱신 + W(오한의 화살통) 추가 마법 피해/오한 적용.
+  onHit(c, target) { c._varusOnBasicAttackHit(target); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.varus = {
   maxAttackSpeed(c) { return (c._varus && c._varus.lv && c._varus.lv.until > performance.now()) ? 3.33 : 0; }, // 패시브(살아있는 복수) 중 공격 속도 상한 3.33(원작)
   update(c, dt) { c._varusUpdate(dt); },

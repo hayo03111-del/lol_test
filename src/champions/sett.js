@@ -890,7 +890,34 @@ CHAMPION_SKILL_HOOKS.sett = {
   empowerQArmed(c) { c._settQArmed(); },
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.sett = {
+  // 94차(원작): Q 강화 평타 2회는 항상 왼손 → 오른손(오른손은 패시브의 2초 대기 없이). 그 밖의 스윙은 좌우 교대.
+  attackHandIndex(c, override) {
+    if (override && override.id === 'Q') { const idx = (c._sett.qHandStep || 0) % 2; c._sett.qHandStep = (c._sett.qHandStep || 0) + 1; return idx; }
+    return c.comboIndex % 2;
+  },
+  // 패시브: 오른손은 공격 선딜레이만 짧아진다(후딜레이는 그대로).
+  attackWindup(c, windup, attackHand) {
+    if (attackHand !== 'RIGHT') return windup;
+    const p = c._champData() && c._champData().passive;
+    const mult = (p && p.rightHandAttackSpeedMultiplier) || 1;
+    return windup / mult;
+  },
+  // 요청 21: 지정된 형식 그대로 콘솔 로그 - Q 강화 스윙인지에 따라 [SETT AA]/[SETT Q-AA] 접두어를 구분한다.
+  onAttackSwingStart(c, { attackHand, key, overrideId }) {
+    if (!attackHand) return;
+    const tag = overrideId === 'Q' ? '[SETT Q-AA]' : '[SETT AA]';
+    console.log(`${tag} HAND = ${attackHand}`);
+    console.log(`${tag} ANIMATION = ${key}`);
+    console.log(`${tag} ATTACK SPEED = ${attackHand === 'RIGHT' ? 'WINDUP × 1/8 (recovery 동일)' : 'NORMAL'}`);
+  },
+  onHit(c, target, ctx) { c._settOnBasicAttackHit(target, ctx.attackHand, null, !!ctx.isCritical); }, // 177차: 치명타 적중 이펙트 구분
+  onStructureHit(c, target, applyFn, attackHand) { if (typeof c._settOnBasicAttackHit === 'function') c._settOnBasicAttackHit(target, attackHand, applyFn); }, // 90차: 오른손 추가 피해는 구조물에도
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.sett = {
   // 요청 16/17: 세트 Q 이동 속도는 적 챔피언에게 다가갈 때만 적용된다(강화 평타 횟수와는 따로).
   // 버그 수정(예전): 세트에게 걸린 "모든" 이동 속도 버프(아이템·다른 효과)를 0으로 만들었다. Q 버프 몫만 뺀다.

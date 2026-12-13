@@ -690,7 +690,13 @@ CharacterController.prototype._ornnReset = function() {
   this._ornn = { w: null, r: null };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ornn = {
+  onHit(c, target) { c._ornnOnBasicAttackHit(target); }, // 126차: 불안정한 대상 밀어내기
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ornn = {
   // 126차: 패시브 - 추가 방어력·마법 저항력 10% 증가
   adjustResists(c, base) {

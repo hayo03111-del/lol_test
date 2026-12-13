@@ -411,7 +411,15 @@ CharacterController.prototype._renektonTick = function(dt) {
 };
 
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.renekton = {
+  replaceAttackSwing(c) { return c._renektonBeginAttackSwing(); },
+  onHit(c, target, ctx) { c._renektonOnBasicAttackHit(target, ctx.isCritical); }, // 190차: 적중 이펙트(치명타)
+  honeyFruit(c) { return c._renektonGainRage(5); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.renekton = {
   setupAfterStats(c) {
     c.bonusMaxHp = 0;

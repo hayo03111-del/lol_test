@@ -40,7 +40,7 @@ assert(/scale: radius \/ \(e\.radiusMax \|\| 300\)/.test(src) && /scale: t\.radi
 // 파멸 기운은 준비가 풀리면 꺼진다
 assert(/_vexTickDoomFx[\s\S]{0,400}!this\._vexDoomReady\(\)\)\) \{ this\._vex\.doomFx = false; _vexLolStop\(this, 'doom'\)/.test(src), '파멸 기운: 죽거나 준비가 풀리면 끈다');
 // 평타: 화살 대신 원작 탄
-assert(/championId === 'vex'\) this\._vexBasicAttackFx\(baProj\)/.test(read('src/core/controller_combat.js')), '평타: 벡스는 원작 탄(BA_mis)을 투사체에 붙인다');
+assert(/attackProjectileFx\(c, proj\) \{ c\._vexBasicAttackFx\(proj\); \}/.test(read('src/champions/vex.js')), '평타: 벡스는 원작 탄(BA_mis)을 투사체에 붙인다');
 
 // --- 엔진: FlexShapeDefinition × opts.boundObject ---
 class Vector3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } }

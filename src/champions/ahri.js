@@ -741,7 +741,15 @@ CharacterController.prototype._ahriBasicAttackFx = function(proj) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ahLolPlay(self, 'Ahri_Base_BA_tar', 'fixed', { position: _ahHitPos(t) }); return r; };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ahri = {
+  // 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상").
+  onHit(c, target) { if (c._ahri) { c._ahri.lastAttackTarget = target; c._ahri.lastAttackAt = performance.now(); } },
+  attackProjectileFx(c, proj) { if (typeof c._ahriBasicAttackFx === 'function') c._ahriBasicAttackFx(proj); }, // 163차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ahri = {
   update(c, dt) { c._ahriUpdate(dt); },
 };

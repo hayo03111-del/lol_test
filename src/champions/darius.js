@@ -317,7 +317,22 @@ CHAMPION_SKILL_HOOKS.darius = {
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.darius = {
+  // 패시브 출혈, W(마비의 일격) 강화 평타: 적중 효과, 소모는 실제 적중 때. 구조물에도 추가 피해(PC 위키).
+  onHit(c, target, ctx) {
+    c._dariusApplyBleed(target);
+    if (ctx.overrideId === 'W') { c._dariusWOnHit(target); c._consumeAttackOverrideOnConfirmedHit('W'); }
+  },
+  deferOverrideConsume: ['W'],
+  structureOverrideBonus(c, overrideId, cd) {
+    if (overrideId !== 'W') return null;
+    return c.stats.attackDamage * skillVal(cd.W.bonusAdRatioByLevel, Math.max(1, c.skillLevels.W || 1));
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.darius = {
   // E(포획) 기본 지속 효과: 방어구 관통 - 챔피언 설정 때 한 번 맞춘다(스킬 레벨이 바뀌면 darius.js가 다시 맞춘다)
   setupBeforeStats(c) {

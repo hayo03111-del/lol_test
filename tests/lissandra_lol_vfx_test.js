@@ -30,7 +30,7 @@ const files = manifest.files || manifest.sources || Object.values(manifest).find
 assert(files.indexOf('src/champions/lissandra_lol_vfx.js') > files.indexOf('src/champions/lissandra.js'), '빌드 목록: lissandra_lol_vfx.js가 lissandra.js 뒤에 있다');
 const net = read('src/net/net_session.js');
 assert(/\['lissLolFxNet', 'play'\]/.test(net) && /\['lissLolFxNet', 'stop'\]/.test(net) && /lissLolFxNet: typeof lissLolFxNet/.test(net), '온라인 복제: NET_FX_METHODS에 lissLolFxNet.play/stop');
-assert(/championId === 'lissandra' && typeof this\._lissBasicAttackFx === 'function'\) this\._lissBasicAttackFx\(baProj/.test(read('src/core/controller_combat.js')), '평타: 원작 탄(BasicAttack_mis)을 투사체에 붙인다');
+assert(/attackProjectileFx\(c, proj, crit\) \{ if \(typeof c\._lissBasicAttackFx === 'function'\) c\._lissBasicAttackFx\(proj/.test(read('src/champions/lissandra.js')), '평타: 원작 탄(BasicAttack_mis)을 투사체에 붙인다');
 // R 테두리: 원작 초록 팀 색 대신 파란 근사 색 텍스처
 const ring = Object.values(d.vfx).find((v) => v.particleName === 'Lissandra_Base_R_ring_green');
 assert(ring && /color-team_ring_blue\.tex$/.test(ring.complexEmitterDefinitionData[0].particleColorTexture), 'R 테두리: color-team_ring_blue(파란 근사) 사용');

@@ -16618,7 +16618,7 @@ CharacterController.prototype._cancelChampionTimers = function() {
   if (this._championTimers) { for (const id of this._championTimers) { clearTimeout(id); clearInterval(id); } this._championTimers.clear(); }
 };
 
-// 195차: 캐릭터 본체(이 파일) 안의 챔피언별 동작 연결 지점. 예전엔 "if (this.championId === 'x') ..."가 이 파일 곳곳에
+// 196차: 캐릭터 본체(이 파일) 안의 챔피언별 동작 연결 지점. 예전엔 "if (this.championId === 'x') ..."가 이 파일 곳곳에
 // 흩어져 있었다. 이제 각 챔피언 파일 끝에서 CHAMPION_CONTROLLER_HOOKS.<챔피언 id> = { ... }로 필요한 것만 등록하고,
 // 이 파일은 등록된 함수만 부른다(등록이 없으면 공용 동작). c는 그 챔피언의 컨트롤러다.
 //  applyChampionData(챔피언 설정)
@@ -17553,6 +17553,33 @@ CharacterController.prototype._payCost = function(slot, free) {
     return true;
 };
 
+// 195차: 챔피언별 기본 공격 동작 연결 지점 - 공용 평타 흐름(스윙 시작 → 선딜 끝 → 명중)은 모든 챔피언이 같이 쓰고,
+// 그 안에서 "이 챔피언이면 이것도 한다"는 부분만 챔피언 파일(src/champions/<id>.js 끝)이 이 표에 자기 칸으로 채운다.
+// 예전엔 이 파일 곳곳에 if (championId === 'x') ... 분기로 들어 있었다(57줄). 칸 이름(부르는 순서대로):
+//  replaceAttackSwing(c)                  평타 스윙 전체를 챔피언이 직접 처리(레넥톤)
+//  beforeAttackSwing(c)                   스윙 시작 전(마스터 이: 명상 중이면 명상을 끝내고 친다)
+//  canStartAttackSwing(c)                 false면 지금은 치지 않고 기다린다(오공: R 도는 중)
+//  beforeAttackPick(c, target)            강화 평타 고르기 전(노틸러스: 패시브 동작 준비)
+//  attackHandIndex(c, override)           이번 스윙이 몇 번째 손인가(세트: Q 강화 평타는 왼손 → 오른손, 평소엔 좌우 교대)
+//  comboAttackData(c, key, attackData)    일반 콤보 평타의 동작·시간 바꾸기(닐라: 3단 연속 동작)
+//  attackWindup(c, windup, attackHand)    이번 스윙의 선딜(세트: 오른손은 짧다)
+//  onAttackSwingStart(c, info)            스윙 시작 기록(세트 로그). info = { attackHand, key, overrideId }
+//  onAttackRelease(c, target, willCrit)   선딜이 끝나 공격이 나가는 순간 - { azakana } 를 돌려주면 이번 평타가 아자카나의 검(요네)
+//  replaceAttackRelease(c, target, origin, dir, willCrit)  true면 공용 단일 대상 평타 대신 챔피언이 처리(애쉬 Q 다발)
+//  adjustAttackResult(c, result, willCrit)  평타 피해 정보 고치기(애쉬: 치명타 대신 추가 피해, 야스오: R 뒤 방어력 무시)
+//  attackProjectileFx(c, proj, willCrit)  원거리 평타 투사체 이펙트
+//  meleeDealt(c, target, dealt)           근접 평타가 챔피언·허수아비에게 입힌 피해(요네: 정신체 표식에 쌓기)
+//  onHit(c, target, ctx)                  평타 적중 효과. ctx = { overrideId, wouldKill, attackHand, isCritical }
+//  deferOverrideConsume: [id, ...]        강화 평타를 스윙 시작이 아니라 실제 적중 때 소모할 강화 id(가렌 Q·다리우스 W 등)
+//  onStructureHit(c, target, applyFn, attackHand)  구조물(포탑·억제기·넥서스)을 친 평타의 적중 효과
+//  structureOverrideBonus(c, overrideId, cd)  구조물을 친 강화 평타 추가 피해 - 숫자면 주고 소모, null이면 해당 없음
+//  honeyFruit(c)                          꿀열매를 먹었을 때(레넥톤: 분노 5)
+const CHAMPION_ATTACK_HOOKS = {};
+const NO_ATTACK_HOOKS = Object.freeze({});
+CharacterController.prototype._attackHooks = function() {
+    return CHAMPION_ATTACK_HOOKS[this.championId] || NO_ATTACK_HOOKS;
+};
+
 // 기본 공격이 실제로 명중했을 때 공통 진입점. overrideId는 이번 스윙이
 // attackOverride였다면 그 슬롯 id('Q'=가렌 결정타 강화평타, 'W'=다리우스
 // 마비의 일격 강화평타)이고, 일반 평타면 null이다.
@@ -17586,7 +17613,8 @@ CharacterController.prototype._applyMeleeBasicAttackHit = function(target, attac
       const wouldKill = !flooredAA && hpBeforeAA > 0 && hpBeforeAA <= (dealtAA || 0);
       // 요네 정신체(E) 중에는 강철 검(일반) 평타 피해도 표식에 쌓인다 - 예전엔 아자카나
       // 평타만 기록돼 일반 평타 피해가 표식에서 빠졌다.
-      if (this.championId === 'yone') this._yoneRecordMark(target, dealtAA || 0);
+      const meleeDealt = this._attackHooks().meleeDealt;
+      if (meleeDealt) meleeDealt(this, target, dealtAA || 0);
       this._onBasicAttackHit(target, overrideId, wouldKill, attackHand, willCrit);
     }
 };
@@ -17608,69 +17636,9 @@ CharacterController.prototype._onBasicAttackHit = function(target, overrideId, w
     // item_system.js의 전용 함수가 "보유 여부"부터 직접 확인하므로 여기선
     // 무조건 호출만 한다(들고 있지 않으면 즉시 return).
     if (typeof itemOnBasicAttackHit === 'function') itemOnBasicAttackHit(this, target, isCritical);
-    // 애쉬 패시브(서리 화살): 기본 공격마다 대상을 둔화시킨다(치명타면
-    // 더 강한 둔화로 대체). Q(궁사의 집중)의 다발 공격(_asheFireFlurry)은
-    // 다중 대상이라 이 단일 대상 훅을 거치지 않고 자체적으로 처리한다.
-    if (this.championId === 'ashe') this._asheOnBasicAttackHit(target, isCritical);
-    if (this.championId === 'nautilus') this._nautilusOnBasicAttackHit(target);
-    if (this.championId === 'nilah') this._nilahOnBasicAttackHit(target, target._lastDamageTakenAmount || 0, wouldKill);
-    if (this.championId === 'renekton') this._renektonOnBasicAttackHit(target, isCritical); // 190차: 적중 이펙트(치명타)
-    if (this.championId === 'lux') this._luxOnBasicAttackHit(target); // 47차: 광채 표식 터뜨리기
-    if (this.championId === 'shen') this._shenOnBasicAttackHit(target); // 105차: 황혼의 습격 강화 평타
-    if (this.championId === 'gwen') this._gwenOnBasicAttackHit(target); // 107차: 가위 난도질·가위질 중첩·E 강화 평타
-    if (this.championId === 'aatrox') this._aatroxOnBasicAttackHit(target, overrideId); // 107차: 사신 태세
-    if (this.championId === 'ornn') this._ornnOnBasicAttackHit(target); // 126차: 불안정한 대상 밀어내기
-    if (this.championId === 'olaf') this._olafOnBasicAttackHit(target, isCritical); // 185차: E 재사용 대기시간 감소·R 연장(187차: 적중 이펙트)
-    if (this.championId === 'blitzcrank') this._blitzOnBasicAttackHit(target, overrideId); // 175차: 강철 주먹·정전기장 감전 표식
-    if (this.championId === 'wukong') this._wukongOnBasicAttackHit(target, overrideId, isCritical); // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
-    // 아리: 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타
-    // 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상"과 동일).
-    if (this.championId === 'ahri' && this._ahri) { this._ahri.lastAttackTarget = target; this._ahri.lastAttackAt = performance.now(); }
-    // 이즈리얼: 기본 공격이 W(정수의 흐름) 표식 대상을 맞히면 표식이 터진다
-    // (마나 환불은 스킬로 터뜨렸을 때만이므로 여기선 abilityManaCost 없이 호출).
-    if (this.championId === 'ezreal') this._ezrealDetonateMark(target, 'attack');
-    // 바루스: 기본 공격마다 패시브(살아있는 복수) 램프 갱신 + W(오한의
-    // 화살통) 추가 마법 피해/오한 적용.
-    if (this.championId === 'varus') this._varusOnBasicAttackHit(target);
-    if (this.championId === 'vex') this._vexOnBasicAttackHit(target);
-
-    if (this.championId === 'garen' && overrideId === 'Q') { this._garenQOnHit(target); this._consumeAttackOverrideOnConfirmedHit('Q'); }
-    if (this.championId === 'darius') {
-      this._dariusApplyBleed(target);
-      if (overrideId === 'W') { this._dariusWOnHit(target); this._consumeAttackOverrideOnConfirmedHit('W'); }
-    }
-    if (this.championId === 'sett') this._settOnBasicAttackHit(target, attackHand, null, !!isCritical); // 177차: 치명타 적중 이펙트 구분
-    if (this.championId === 'masteryi') {
-      // 평타 자체로 챔피언을 처치해도 R 패시브(기본 스킬 쿨감 70%)/R 연장이 발동해야 한다(예전엔 누락).
-      if (wouldKill) this._masteryiOnKill(target, { type: 'BASIC_ATTACK' });
-      this._masteryiOnBasicAttackHit(target);
-      // 요청 2/3: HIT가 방금 확정됐으니, 그 이전에 눌러뒀던 W 예약이
-      // 있으면 지금(가능한 가장 이른 시점 - RECOVERY 시작 전)) 즉시
-      // 소비한다. 판정이 이미 끝난 뒤이므로 명캔 조건("판정 이후에만
-      // 캔슬 가능")을 정확히 만족한다.
-      if (this._masteryi.pendingWAfterHit) {
-        this._masteryi.pendingWAfterHit = false;
-        console.log('[Master Yi W] HIT 확정 - 예약된 W 발동');
-        this._clearActionTimers();
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this._dispatchCast('W', null, false);
-      }
-    }
-    if (this.championId === 'mordekaiser') {
-      const cd = this._champData();
-      // 패시브: 기본 공격에 주문력 40% 추가 마법 피해(이 데모는 AP 아이템이 없어 0으로 기여).
-      const bonus = cd.passive.apRatio * this.stats.abilityPower;
-      const aaDealt = target._lastDamageTakenAmount != null ? target._lastDamageTakenAmount : this.stats.attackDamage;
-      let bonusDealt = 0;
-      if (bonus > 0 && !target.isTurret) bonusDealt = applyDamage(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, magicPenPercent: this.magicPenPercent, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this }) || 0; // 91차: 평타 추가 피해로 분류
-      this._mordeOnDealtHit(target, aaDealt + bonusDealt); // 실제 입힌 피해 기준
-      if (typeof _mordeLolPlay === 'function') { this._mordeLolBaN = (this._mordeLolBaN || 0) + 1; _mordeLolPlay(this, this._mordeLolBaN % 2 ? 'Mordekaiser_Base_BA_tar_L2R' : 'Mordekaiser_Base_BA_tar_R2L', 'unit', { unit: target }); } // 164차: 평타 적중
-    }
-    if (this.championId === 'chogath') {
-      this._chogathEOnHit(target); // E 활성화 중이면 이 평타에 가시 피해 추가
-      if (wouldKill) this._chogathOnKill(target); // 패시브(육식)는 평타로 처치해도 발동
-    }
-    if (this.championId === 'leesin') this._leesinOnBasicAttackHit(target, !!isCritical); // 174차: 치명타 적중 이펙트 구분
+    // 챔피언별 적중 효과(각 챔피언 파일의 CHAMPION_ATTACK_HOOKS.<id>.onHit).
+    const onHit = this._attackHooks().onHit;
+    if (onHit) onHit(this, target, { overrideId, wouldKill, attackHand, isCritical });
 };
 
 // ---------------- 가렌 ----------------
@@ -18161,10 +18129,9 @@ CharacterController.prototype._consumeAttackOverride = function(override, handHi
     // 추가 피해/슬로우/처치 시 쿨다운·마나 환급)가 한 번도 발동되지 못한
     // 채로 W가 허비된다 - 가렌 Q와 동일하게 소모를 HIT 확정 시점
     // (_consumeAttackOverrideOnConfirmedHit, 아래)으로 미룬다.
-    const deferToConfirmedHit = (this.championId === 'garen' && overrideId === 'Q')
-      || (this.championId === 'darius' && overrideId === 'W')
-      || (this.championId === 'blitzcrank' && overrideId === 'blitzE') // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
-      || (this.championId === 'wukong' && overrideId === 'wukongQ'); // 186차: 파쇄격도 실제로 맞힐 때 소모(_wukongConsumeQ)
+    // 어떤 강화를 미루는지는 챔피언 파일의 deferOverrideConsume(가렌 Q, 다리우스 W, 블리츠크랭크 강철 주먹, 오공 파쇄격).
+    const deferList = this._attackHooks().deferOverrideConsume;
+    const deferToConfirmedHit = !!(deferList && deferList.includes(overrideId));
     if (override.oneShot && !deferToConfirmedHit) {
       override.usesRemaining -= 1;
       if (override.usesRemaining <= 0) {
@@ -18202,37 +18169,27 @@ CharacterController.prototype._onStructureBasicAttackHit = function(target, over
     if (!target) return;
     // 90차(QA): 기본 공격에 붙는 적중 효과 중 구조물에도 들어가는 것(세트 오른손 추가 피해, 마스터 이 E 고정 피해·평타의 Q 쿨다운 감소).
     // 예전엔 구조물 경로가 가렌 Q·다리우스 W만 처리해서 이 둘이 포탑에 전혀 들어가지 않았다.
-    if (this.championId === 'sett' && typeof this._settOnBasicAttackHit === 'function') this._settOnBasicAttackHit(target, attackHand, applyFn);
-    if (this.championId === 'masteryi' && hasStatus(this, 'MASTERYI_E') && typeof this._masteryiApplyWujuTrueDamage === 'function') this._masteryiApplyWujuTrueDamage(target, applyFn);
-    if (this.championId === 'ezreal') this._ezrealDetonateMark(target, 'attack'); // 91차: 구조물의 W 표식도 평타로 터진다
-    if (this.championId === 'blitzcrank') this._blitzOnStructureHit(target, applyFn); // 175차: 강철 주먹은 구조물에도 추가 피해
-    if (this.championId === 'wukong' && typeof this._wukongOnStructureHit === 'function') this._wukongOnStructureHit(target, applyFn); // 186차: 파쇄격 추가 피해는 구조물에도
+    const ah = this._attackHooks();
+    if (ah.onStructureHit) ah.onStructureHit(this, target, applyFn, attackHand); // 세트·마스터 이·이즈리얼·블리츠크랭크·오공(각 챔피언 파일)
     if (!overrideId) return;
     const cd = this._champData(); if (!cd) return;
-    let bonus = 0;
-    if (this.championId === 'garen' && overrideId === 'Q') {
-      const q = cd.Q, lvl = Math.max(1, this.skillLevels.Q || 1);
-      bonus = skillVal(q.damageByLevel, lvl) + q.adRatio * this.stats.attackDamage;
-    } else if (this.championId === 'darius' && overrideId === 'W') {
-      bonus = this.stats.attackDamage * skillVal(cd.W.bonusAdRatioByLevel, Math.max(1, this.skillLevels.W || 1));
-    } else return;
+    // 강화 평타 추가 피해(가렌 Q·다리우스 W - 각 챔피언 파일의 structureOverrideBonus).
+    const bonus = ah.structureOverrideBonus ? ah.structureOverrideBonus(this, overrideId, cd) : null;
+    if (bonus == null) return;
     if (bonus > 0 && applyFn) applyFn(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, source: this });
     this._consumeAttackOverrideOnConfirmedHit(overrideId);
 };
 
 CharacterController.prototype._beginAttackSwing = function() {
-    if (this.championId === 'renekton') return this._renektonBeginAttackSwing();
-    // 마스터 이 명상 중 공격 입력 = W 즉시 종료 + E/R 지속시간 복구 + 즉시 평타.
-    if (this.championId === 'masteryi' && this.currentActionKey === 'masteryiW') {
-      this._clearActionTimers();
-      this._masteryiEndMeditate('attack');
-    }
+    const ah = this._attackHooks();
+    if (ah.replaceAttackSwing) return ah.replaceAttackSwing(this); // 레넥톤
+    if (ah.beforeAttackSwing) ah.beforeAttackSwing(this); // 마스터 이: 명상 중 공격 입력 = 명상 종료 + 즉시 평타
     const target = this.currentTarget;
     if (!target || target.hp <= 0) { this.currentTarget = null; return; }
     // 버그 수정(원작 규칙): 침묵은 스킬만 막고 기본 공격은 막지 않는다(예전 기획안 8절의
     // "침묵 중 평타 불가"는 원작과 달라 제거).
     if (isCrowdControlled(this)) { this._awaitingAttackTimer = true; return; } // 기절/속박 중에도 마찬가지 - 94차: 풀리면 다시 공격(대기 루프가 재시도)
-    if (this.championId === 'wukong' && typeof this._wukongBeforeAttack === 'function' && !this._wukongBeforeAttack()) { this._awaitingAttackTimer = true; return; } // 186차: 오공 R 도는 중엔 평타 없음(192차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
+    if (ah.canStartAttackSwing && !ah.canStartAttackSwing(this)) { this._awaitingAttackTimer = true; return; } // 오공: R 도는 중엔 평타 없음
     const dirToTarget = new THREE.Vector3().subVectors(target.mesh.position, this.root.position);
     dirToTarget.y = 0; dirToTarget.normalize();
 
@@ -18255,7 +18212,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     // 영향을 주지 않고 오직 재생되는 클립만 바뀐다. 오버라이드가 적용된
     // 스윙은 comboIndex를 건드리지 않는다(콤보는 그대로 유지된 채 중간에
     // 한 번 끼워넣어지는 개념).
-    if (this.championId === 'nautilus') this._nautilusArmPassiveAnim(target);
+    if (ah.beforeAttackPick) ah.beforeAttackPick(this, target); // 노틸러스: 패시브 동작 준비
     const override = this._pickAttackOverride();
     let key, attackData, overrideId = null, attackHand = null;
     // 버그 수정(요청: "세트 Q에는 패시브가 적용되지 않고 있다"): override를
@@ -18275,8 +18232,8 @@ CharacterController.prototype._beginAttackSwing = function() {
       // 94차(원작): 세트 Q 강화 평타 2회는 항상 왼손 → 오른손(오른손은 패시브의 2초 대기 없이). 예전엔 _settAttackStep이
       // 한 번도 증가하지 않아 Q 두 방이 모두 왼손이었다(오른손 추가 피해가 Q에 안 붙음). 그 밖의 세트 스윙은 콤보 순서.
       let idx;
-      if (this.championId === 'sett' && override && override.id === 'Q') { idx = (this._sett.qHandStep || 0) % 2; this._sett.qHandStep = (this._sett.qHandStep || 0) + 1; }
-      else idx = this.comboIndex % (this.championId === 'sett' ? 2 : getAttackSequenceNames(this.championId).length);
+      if (ah.attackHandIndex) idx = ah.attackHandIndex(this, override); // 세트
+      else idx = this.comboIndex % getAttackSequenceNames(this.championId).length;
       return labels[idx] || null;
     })();
     // 요청 견고성 보강: 왼손/오른손처럼 엄격한 좌우 교대가 있는 챔피언은
@@ -18322,39 +18279,7 @@ CharacterController.prototype._beginAttackSwing = function() {
       // "교체용 변형 클립"이 아니라 실제로 한 번의 평타를 이루는 3단
       // 연속 모션이다. 이전에 "매번 하나만 순환 재생"으로 바꿨던 건 잘못된
       // 판단이었다 - 다시 3단을 이어붙여 재생하는 방식으로 되돌린다.
-      if (this.championId === 'nilah') {
-        const empowered = this._nilahQActive();
-        const nilahSequence = key === 'attack1'
-          ? (empowered ? ['Attack1_Emp_A', 'Attack1_Emp_B', 'Attack1_Emp_C'] : ['Attack1a', 'Attack1b.anm', 'Attack1c'])
-          : (key === 'attack2' ? (empowered ? ['Attack2_Emp_A', 'Attack2_Emp_B', 'Attack2_Emp_C'] : ['Attack2a', 'Attack2b.anm', 'Attack2c']) : null);
-        const hasSequence = Array.isArray(nilahSequence) && nilahSequence.every(name => !!this.findAnimation(name));
-        if (hasSequence) {
-          const seqTiming = nilahSequence
-            .map(name => this.findAnimation(name))
-            .reduce((sum, clip) => sum + (clip?.duration || 0), 0);
-          // 모션 수정("평타가 여전히 이상하다"): 애니메이션은 이제 3단
-          // 전체(약 0.5~0.8초)를 재생하는데, 타격 판정 타이밍(startup/
-          // recovery)은 여전히 첫 번째 클립 하나만 보고 계산된 예전 값을
-          // 그대로 물려받고 있었다 - 그러면 실제로는 칼날이 1단(전체의
-          // 1/3도 안 되는 지점)에서만 휘둘러졌을 때 이미 데미지가 터지고,
-          // 그 뒤로도 2단/3단이 계속 재생되는 동안은 이미 다음 판정을
-          // 기다리는 상태가 되어 애니메이션과 타격 체감이 어긋났다.
-          // deriveActionTiming을 3단 전체 길이 기준으로 다시 호출해서
-          // startup/recovery를 시퀀스 전체 비율에 맞게 재계산한다.
-          const seqRatioTiming = deriveActionTiming({ duration: seqTiming }, { fireRatio: 0.45 });
-          attackData = {
-            ...attackData,
-            animationSequenceClips: nilahSequence,
-            clips: [nilahSequence[0]],
-            sequenceNaturalDuration: seqTiming,
-            startup: seqRatioTiming.startup,
-            recovery: seqRatioTiming.recovery,
-          };
-        } else if (empowered) {
-          const empKey = key === 'attack1' ? 'attack1Emp' : (key === 'attack2' ? 'attack2Emp' : null);
-          if (empKey && this.actionData[empKey]) attackData = this.actionData[empKey];
-        }
-      }
+      if (ah.comboAttackData) attackData = ah.comboAttackData(this, key, attackData); // 닐라: 3단 연속 동작
       // 이 스윙이 실제로 "몇 번째 자리"인지(attackHand)를 여기서 단 한 번
       // 확정해서 끝까지 들고 간다(요청 7 "AttackInstance에 사용한 모션을
       // 기록") - 이후 온힛 로직(세트 패시브 등)이 별도로 손 상태를 다시
@@ -18374,21 +18299,10 @@ CharacterController.prototype._beginAttackSwing = function() {
     const baseRecovery = Math.max(0, baseInterval - baseWindup);
     let windup = baseWindup;
     const recovery = baseRecovery; // 오른손이어도 recovery는 그대로 - 선딜레이만 줄어든다
-    if (this.championId === 'sett' && attackHand === 'RIGHT') {
-      const p = this._champData() && this._champData().passive;
-      const mult = (p && p.rightHandAttackSpeedMultiplier) || 1;
-      windup = baseWindup / mult;
-    }
+    if (ah.attackWindup) windup = ah.attackWindup(this, baseWindup, attackHand); // 세트: 오른손은 선딜만 짧다
     const attackInterval = windup + recovery; // 이번 스윙의 실제 유효 시간(로그/timeScale 계산용)
 
-    // 요청 21: 지정된 형식 그대로 콘솔 로그를 남긴다 - Q 강화 스윙인지
-    // (overrideId==='Q') 여부에 따라 [SETT AA]/[SETT Q-AA] 접두어를 구분한다.
-    if (this.championId === 'sett' && attackHand) {
-      const tag = overrideId === 'Q' ? '[SETT Q-AA]' : '[SETT AA]';
-      console.log(`${tag} HAND = ${attackHand}`);
-      console.log(`${tag} ANIMATION = ${key}`);
-      console.log(`${tag} ATTACK SPEED = ${attackHand === 'RIGHT' ? 'WINDUP × 1/8 (recovery 동일)' : 'NORMAL'}`);
-    }
+    if (ah.onAttackSwingStart) ah.onAttackSwingStart(this, { attackHand, key, overrideId }); // 세트: 손·동작 로그
 
     // 가능하면 실제 GLB 애니메이션 길이를 windup+recovery(attackInterval)에
     // 맞춰 재생 속도(timeScale)를 보정해서, Release 시점이 시각적으로도
@@ -18444,37 +18358,20 @@ CharacterController.prototype._beginAttackSwing = function() {
         // 나뉜다. 이번 스윙이 그 차례인지 먼저 확정하고(_yoneIsAzakanaSwing),
         // 실제 명중 처리 시점에 한 번만 다음 차례로 넘긴다(_yoneAdvanceSwordState) -
         // 온힛 판정과 무관하게 "스윙이 실제로 발생"할 때 토글해야 하므로 여기서.
-        const yoneAzakana = this.championId === 'yone' && this._yoneIsAzakanaSwing();
-        if (this.championId === 'yone') this._yoneAdvanceSwordState();
-        if (this.championId === 'yone' && typeof this._yoneFxPlay === 'function' && target) { this._yoneBaN = (this._yoneBaN || 0) + 1; this._yoneFxPlay('baSlash', { azakana: !!yoneAzakana, n: this._yoneBaN }); this._yoneFxPlay('baHit', getWorldPosition(target).clone(), { crit: !!willCrit, azakana: !!yoneAzakana }); } // 122차: 원작 평타 적중 파티클 - 실제 치명타 결과·검 차례(강철 01 / 아자카나 02)대로
-        // 애쉬 Q(궁사의 집중) 다발 공격: 최대 집중을 소모해 Q를 사용한 뒤
-        // 나가는 "첫" 기본 공격은 평범한 단일 대상 공격이 아니라, 6발의
-        // 화살로 갈라져 여러 대상에게 나뉘어 명중하는 다발 공격이다. 이
-        // 스윙은 다중 대상이라 아래의 단일 대상 attackResult/투사체 경로와
-        // _onBasicAttackHit()을 전혀 거치지 않고 완전히 분리된 전용 함수
-        // (_asheFireFlurry)로 처리한다(요네 아자카나 분기와 동일한 위치의
-        // "이번 스윙이 특수한가" 확인).
-        // 버그 수정: 예전엔 Q 후 "첫 평타 1번"만 다발 공격이었다 - 원작은 Q 지속시간(6초) 동안의 모든
-        // 평타가 다발 공격(첫 다발만 화살 1발 추가).
-        if (this.championId === 'ashe' && this._ashe && performance.now() < (this._ashe.qActiveUntil || 0)) {
-          const isFirst = !!this._ashe.flurryPending;
-          this._ashe.flurryPending = false;
-          if (!(typeof asheLolVfxActive === 'function' && asheLolVfxActive())) vfx.spawn('basicAttack', originPos, dirToTarget); // 172차: 원작 형식 이펙트면 Q 다발 화살이 대신한다
-          this._asheFireFlurry(target, originPos, dirToTarget, willCrit, isFirst);
-          return;
-        }
+        const release = ah.onAttackRelease ? ah.onAttackRelease(this, target, willCrit) : null; // 요네(yone.js)
+        const yoneAzakana = release ? release.azakana : false;
+        if (ah.replaceAttackRelease && ah.replaceAttackRelease(this, target, originPos, dirToTarget, willCrit)) return; // 애쉬: Q 다발 공격
         const attackResult = {
-          // 애쉬 서리 화살: 치명타는 추가 피해 없음(둔화만 강화), 대신 모든 평타가 치명타 확률 비례 추가 피해.
-          rawDamage: this.championId === 'ashe' ? this.stats.attackDamage * this._asheBasicAttackDamageMultiplier() : this.stats.attackDamage,
+          rawDamage: this.stats.attackDamage,
           damageType: DAMAGE_TYPE.PHYSICAL,
-          isCritical: this.championId === 'ashe' ? false : willCrit,
-          critMultiplier: this.championId === 'ashe' ? 1 : this.stats.critMultiplier,
+          isCritical: willCrit,
+          critMultiplier: this.stats.critMultiplier,
           armorPenPercent: this.armorPenPercent || 0,
-          // 야스오 R 이후 15초: "치명타" 공격만 추가 방어력 일부 무시(예전엔 치명타가 아니어도 적용).
-          bonusArmorIgnorePercent: (this.championId === 'yasuo' && willCrit && this._yasuo.rArmorBuffUntil > performance.now()) ? this._champData().R.armorIgnoreBonusPercent : 0,
+          bonusArmorIgnorePercent: 0,
           yoneAzakana,
           isBasicAttack: true,
         };
+        if (ah.adjustAttackResult) ah.adjustAttackResult(this, attackResult, willCrit); // 애쉬(서리 화살)·야스오(R 뒤 치명타 방어력 무시)
         // 40차: 폭격 개시 - 강제 치명타는 치명타 피해 80%, 원래 치명타였으면 15% 추가 고정 피해(명중 시 따로 - _applyItemExtraTrue).
         if (barrageSwing && attackResult.isCritical) {
           if (barrageSwing.kind === 'forced') attackResult.critMultiplier = 1 + (attackResult.critMultiplier - 1) * barrageSwing.p.critDamageFactor;
@@ -18516,12 +18413,7 @@ CharacterController.prototype._beginAttackSwing = function() {
               this._onBasicAttackHit(t, overrideId, wouldKill, null, willCrit);
             },
           });
-          if (this.championId === 'vex') this._vexBasicAttackFx(baProj); // 154차: 원작 평타 이펙트
-          if (this.championId === 'ezreal' && typeof this._ezrealBasicAttackFx === 'function') this._ezrealBasicAttackFx(baProj, !!willCrit); // 162차
-          if (this.championId === 'ahri' && typeof this._ahriBasicAttackFx === 'function') this._ahriBasicAttackFx(baProj); // 163차
-          if (this.championId === 'lux' && typeof this._luxBasicAttackFx === 'function') this._luxBasicAttackFx(baProj, !!willCrit); // 169차
-          if (this.championId === 'ashe' && typeof this._asheBasicAttackFx === 'function') this._asheBasicAttackFx(baProj, !!willCrit); // 172차
-          if (this.championId === 'lissandra' && typeof this._lissBasicAttackFx === 'function') this._lissBasicAttackFx(baProj, !!willCrit); // 183차
+          if (ah.attackProjectileFx) ah.attackProjectileFx(this, baProj, !!willCrit); // 원작 평타 이펙트(벡스·이즈리얼·아리·럭스·애쉬·리산드라)
         } else if (target.hp > 0) {
           this._applyMeleeBasicAttackHit(target, attackResult, overrideId, attackHand, willCrit);
         }
@@ -18570,8 +18462,8 @@ CharacterController.prototype._beginAttackSwing = function() {
 
 
 CharacterController.prototype.consumeHoneyFruit = function() {
-    if (this.championId !== 'renekton') return 0;
-    return this._renektonGainRage(5);
+    const honeyFruit = this._attackHooks().honeyFruit; // 레넥톤: 분노 5
+    return honeyFruit ? honeyFruit(this) : 0;
 };
 /* ---------------- cooldown / mana ---------------- */
 CharacterController.prototype.updateCooldowns = function(dt) {
@@ -20935,7 +20827,22 @@ CHAMPION_SKILL_HOOKS.darius = {
   rOnHit(c, target) { c._dariusROnHit(target); debugSkillHit('Darius R', target); c._dariusRQeLockUntil = performance.now() + 250; },
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.darius = {
+  // 패시브 출혈, W(마비의 일격) 강화 평타: 적중 효과, 소모는 실제 적중 때. 구조물에도 추가 피해(PC 위키).
+  onHit(c, target, ctx) {
+    c._dariusApplyBleed(target);
+    if (ctx.overrideId === 'W') { c._dariusWOnHit(target); c._consumeAttackOverrideOnConfirmedHit('W'); }
+  },
+  deferOverrideConsume: ['W'],
+  structureOverrideBonus(c, overrideId, cd) {
+    if (overrideId !== 'W') return null;
+    return c.stats.attackDamage * skillVal(cd.W.bonusAdRatioByLevel, Math.max(1, c.skillLevels.W || 1));
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 다리우스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.darius = {
   // E(포획) 기본 지속 효과: 방어구 관통 - 챔피언 설정 때 한 번 맞춘다(스킬 레벨이 바뀌면 darius.js가 다시 맞춘다)
   setupBeforeStats(c) {
@@ -21485,7 +21392,20 @@ CHAMPION_SKILL_HOOKS.garen = {
   rOnHit(c, target) { c._garenROnHit(target); debugSkillHit('Garen R', target); },
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.garen = {
+  // Q(결정타) 강화 평타: 적중 효과, 소모는 실제 적중 때. 구조물에도 추가 피해(PC 위키).
+  onHit(c, target, ctx) { if (ctx.overrideId === 'Q') { c._garenQOnHit(target); c._consumeAttackOverrideOnConfirmedHit('Q'); } },
+  deferOverrideConsume: ['Q'],
+  structureOverrideBonus(c, overrideId, cd) {
+    if (overrideId !== 'Q') return null;
+    const q = cd.Q, lvl = Math.max(1, c.skillLevels.Q || 1);
+    return skillVal(q.damageByLevel, lvl) + q.adRatio * c.stats.attackDamage;
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 가렌 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.garen = {
   update(c, dt) { c._garenPassiveTick(dt); },
 };
@@ -22699,7 +22619,34 @@ CHAMPION_SKILL_HOOKS.sett = {
   empowerQArmed(c) { c._settQArmed(); },
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.sett = {
+  // 94차(원작): Q 강화 평타 2회는 항상 왼손 → 오른손(오른손은 패시브의 2초 대기 없이). 그 밖의 스윙은 좌우 교대.
+  attackHandIndex(c, override) {
+    if (override && override.id === 'Q') { const idx = (c._sett.qHandStep || 0) % 2; c._sett.qHandStep = (c._sett.qHandStep || 0) + 1; return idx; }
+    return c.comboIndex % 2;
+  },
+  // 패시브: 오른손은 공격 선딜레이만 짧아진다(후딜레이는 그대로).
+  attackWindup(c, windup, attackHand) {
+    if (attackHand !== 'RIGHT') return windup;
+    const p = c._champData() && c._champData().passive;
+    const mult = (p && p.rightHandAttackSpeedMultiplier) || 1;
+    return windup / mult;
+  },
+  // 요청 21: 지정된 형식 그대로 콘솔 로그 - Q 강화 스윙인지에 따라 [SETT AA]/[SETT Q-AA] 접두어를 구분한다.
+  onAttackSwingStart(c, { attackHand, key, overrideId }) {
+    if (!attackHand) return;
+    const tag = overrideId === 'Q' ? '[SETT Q-AA]' : '[SETT AA]';
+    console.log(`${tag} HAND = ${attackHand}`);
+    console.log(`${tag} ANIMATION = ${key}`);
+    console.log(`${tag} ATTACK SPEED = ${attackHand === 'RIGHT' ? 'WINDUP × 1/8 (recovery 동일)' : 'NORMAL'}`);
+  },
+  onHit(c, target, ctx) { c._settOnBasicAttackHit(target, ctx.attackHand, null, !!ctx.isCritical); }, // 177차: 치명타 적중 이펙트 구분
+  onStructureHit(c, target, applyFn, attackHand) { if (typeof c._settOnBasicAttackHit === 'function') c._settOnBasicAttackHit(target, attackHand, applyFn); }, // 90차: 오른손 추가 피해는 구조물에도
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 세트 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.sett = {
   // 요청 16/17: 세트 Q 이동 속도는 적 챔피언에게 다가갈 때만 적용된다(강화 평타 횟수와는 따로).
   // 버그 수정(예전): 세트에게 걸린 "모든" 이동 속도 버프(아이템·다른 효과)를 0으로 만들었다. Q 버프 몫만 뺀다.
@@ -23308,7 +23255,15 @@ CharacterController.prototype._renektonTick = function(dt) {
 };
 
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.renekton = {
+  replaceAttackSwing(c) { return c._renektonBeginAttackSwing(); },
+  onHit(c, target, ctx) { c._renektonOnBasicAttackHit(target, ctx.isCritical); }, // 190차: 적중 이펙트(치명타)
+  honeyFruit(c) { return c._renektonGainRage(5); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 레넥톤 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.renekton = {
   setupAfterStats(c) {
     c.bonusMaxHp = 0;
@@ -24142,7 +24097,16 @@ CharacterController.prototype._yasuoETargetLockLeft = function(target) {
   return Math.max(0, ((this._yasuo.eTargetCooldowns.get(this._yasuoTargetKey(target)) || 0) - performance.now()) / 1000);
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.yasuo = {
+  // R 이후 15초: "치명타" 공격만 추가 방어력 일부 무시(예전엔 치명타가 아니어도 적용).
+  adjustAttackResult(c, result, willCrit) {
+    if (willCrit && c._yasuo.rArmorBuffUntil > performance.now()) result.bonusArmorIgnorePercent = c._champData().R.armorIgnoreBonusPercent;
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.yasuo = {
   setupAfterStats(c) {
     c._yasuo.lastMovePosition = c.root.position.clone(); c.mp = 0;
@@ -25233,7 +25197,22 @@ CharacterController.prototype._yoneTick = function(dt) {
   // (예전엔 매 프레임 치명타 확률 100% 강제 + 매 프레임 recomputeStats 호출).
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 요네 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.yone = {
+  // 패시브(사냥꾼의 길): 평타가 강철 검/아자카나의 검을 번갈아 쓴다. 이번 스윙이 아자카나 차례인지 확정하고 다음 차례로 넘긴다.
+  // 122차: 원작 평타 적중 파티클 - 실제 치명타 결과·검 차례(강철 01 / 아자카나 02)대로.
+  onAttackRelease(c, target, willCrit) {
+    const azakana = c._yoneIsAzakanaSwing();
+    c._yoneAdvanceSwordState();
+    if (typeof c._yoneFxPlay === 'function' && target) { c._yoneBaN = (c._yoneBaN || 0) + 1; c._yoneFxPlay('baSlash', { azakana: !!azakana, n: c._yoneBaN }); c._yoneFxPlay('baHit', getWorldPosition(target).clone(), { crit: !!willCrit, azakana: !!azakana }); }
+    return { azakana };
+  },
+  // 정신체(E) 중에는 강철 검(일반) 평타 피해도 표식에 쌓인다 - 예전엔 아자카나 평타만 기록돼 일반 평타 피해가 표식에서 빠졌다.
+  meleeDealt(c, target, dealt) { c._yoneRecordMark(target, dealt); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 요네 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.yone = {
   // 사냥꾼의 길(치명타 확률 2배 + 초과분 공격력 환산 + 치명타 피해 감소). 야스오와 달리 이동 누적 보호막은 없다.
   setupAfterStats(c) { c._applyPassiveCritDamage(); c.mp = 0; },
@@ -26672,7 +26651,50 @@ CharacterController.prototype._nilahFinalQACheck = function() {
 };
 
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 일반 콤보 평타(attack1/attack2)를 3단 연속 동작(Attack1a→1b→1c, Q 중엔 강화판)으로 바꾼다. 예전엔 공용 _beginAttackSwing 안의 닐라 분기였다.
+CharacterController.prototype._nilahComboAttackData = function(key, attackData) {
+    const empowered = this._nilahQActive();
+    const nilahSequence = key === 'attack1'
+      ? (empowered ? ['Attack1_Emp_A', 'Attack1_Emp_B', 'Attack1_Emp_C'] : ['Attack1a', 'Attack1b.anm', 'Attack1c'])
+      : (key === 'attack2' ? (empowered ? ['Attack2_Emp_A', 'Attack2_Emp_B', 'Attack2_Emp_C'] : ['Attack2a', 'Attack2b.anm', 'Attack2c']) : null);
+    const hasSequence = Array.isArray(nilahSequence) && nilahSequence.every(name => !!this.findAnimation(name));
+    if (hasSequence) {
+      const seqTiming = nilahSequence
+        .map(name => this.findAnimation(name))
+        .reduce((sum, clip) => sum + (clip?.duration || 0), 0);
+      // 모션 수정("평타가 여전히 이상하다"): 애니메이션은 이제 3단
+      // 전체(약 0.5~0.8초)를 재생하는데, 타격 판정 타이밍(startup/
+      // recovery)은 여전히 첫 번째 클립 하나만 보고 계산된 예전 값을
+      // 그대로 물려받고 있었다 - 그러면 실제로는 칼날이 1단(전체의
+      // 1/3도 안 되는 지점)에서만 휘둘러졌을 때 이미 데미지가 터지고,
+      // 그 뒤로도 2단/3단이 계속 재생되는 동안은 이미 다음 판정을
+      // 기다리는 상태가 되어 애니메이션과 타격 체감이 어긋났다.
+      // deriveActionTiming을 3단 전체 길이 기준으로 다시 호출해서
+      // startup/recovery를 시퀀스 전체 비율에 맞게 재계산한다.
+      const seqRatioTiming = deriveActionTiming({ duration: seqTiming }, { fireRatio: 0.45 });
+      attackData = {
+        ...attackData,
+        animationSequenceClips: nilahSequence,
+        clips: [nilahSequence[0]],
+        sequenceNaturalDuration: seqTiming,
+        startup: seqRatioTiming.startup,
+        recovery: seqRatioTiming.recovery,
+      };
+    } else if (empowered) {
+      const empKey = key === 'attack1' ? 'attack1Emp' : (key === 'attack2' ? 'attack2Emp' : null);
+      if (empKey && this.actionData[empKey]) attackData = this.actionData[empKey];
+    }
+    return attackData;
+};
+
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.nilah = {
+  onHit(c, target, ctx) { c._nilahOnBasicAttackHit(target, target._lastDamageTakenAmount || 0, ctx.wouldKill); },
+  comboAttackData(c, key, attackData) { return c._nilahComboAttackData(key, attackData); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 닐라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.nilah = {
   // 닐라 지형 충돌 반경 32·선택 반경 120(실제 bin 확인)은 25차부터 CHAMPION_UNIT_SIZE_LOL 표에서 공통 코드가 넣는다.
   setupAfterStats(c) { c.armorPenPercent = 0; },
@@ -27741,7 +27763,32 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
     this._actionTimers.push(endTimer);
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.masteryi = {
+  // 명상 중 공격 입력 = W 즉시 종료 + E/R 지속시간 복구 + 즉시 평타.
+  beforeAttackSwing(c) {
+    if (c.currentActionKey === 'masteryiW') { c._clearActionTimers(); c._masteryiEndMeditate('attack'); }
+  },
+  onHit(c, target, ctx) {
+    // 평타 자체로 챔피언을 처치해도 R 패시브(기본 스킬 쿨감 70%)/R 연장이 발동해야 한다(예전엔 누락).
+    if (ctx.wouldKill) c._masteryiOnKill(target, { type: 'BASIC_ATTACK' });
+    c._masteryiOnBasicAttackHit(target);
+    // 요청 2/3: HIT가 방금 확정됐으니, 그 이전에 눌러뒀던 W 예약이 있으면 지금(가능한 가장 이른 시점 - RECOVERY 시작 전)
+    // 즉시 소비한다. 판정이 이미 끝난 뒤이므로 명캔 조건("판정 이후에만 캔슬 가능")을 정확히 만족한다.
+    if (c._masteryi.pendingWAfterHit) {
+      c._masteryi.pendingWAfterHit = false;
+      console.log('[Master Yi W] HIT 확정 - 예약된 W 발동');
+      c._clearActionTimers();
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c._dispatchCast('W', null, false);
+    }
+  },
+  // 90차(QA): E(우주류 검술) 고정 피해는 구조물에도.
+  onStructureHit(c, target, applyFn) { if (hasStatus(c, 'MASTERYI_E') && typeof c._masteryiApplyWujuTrueDamage === 'function') c._masteryiApplyWujuTrueDamage(target, applyFn); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 마스터 이 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.masteryi = {
   // W(명상)는 애니메이션이 끝날 때까지 평타·다른 시전이 W를 끊지 못한다(E/R은 따로 버프 진입점으로 W를 유지한 채 적용).
   // 이동은 허용한다 - moveTo()가 명상을 즉시 취소하고 이동으로 바꾼다. 명상 중 평타 입력은 명상을 끝내고 바로 평타로 잇는다(명캔).
@@ -28049,7 +28096,16 @@ CharacterController.prototype._tickSizeScale = function(dt) {
   setUnitSizeMod(this, 'chogathFeast', next);
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 초가스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.chogath = {
+  onHit(c, target, ctx) {
+    c._chogathEOnHit(target); // E 활성화 중이면 이 평타에 가시 피해 추가
+    if (ctx.wouldKill) c._chogathOnKill(target); // 패시브(육식)는 평타로 처치해도 발동
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 초가스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.chogath = {
   bonusAttackRangeLol(c) { return chogathFeastBonus(c).attackRangeLol; }, // 81차: 포식 중첩 평타 사거리
 };
@@ -28769,7 +28825,13 @@ CharacterController.prototype._leesinUpdate = function() {
   }
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 리 신 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.leesin = {
+  onHit(c, target, ctx) { c._leesinOnBasicAttackHit(target, !!ctx.isCritical); }, // 174차: 치명타 적중 이펙트 구분
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 리 신 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.leesin = {
   update(c, dt) { c._leesinUpdate(dt); },
 };
@@ -29395,7 +29457,22 @@ CHAMPION_SKILL_HOOKS.mordekaiser = {
   rOnHit(c, target) { c._mordeROnFire(target); },
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.mordekaiser = {
+  onHit(c, target) {
+    const cd = c._champData();
+    // 패시브: 기본 공격에 주문력 40% 추가 마법 피해(이 데모는 AP 아이템이 없어 0으로 기여).
+    const bonus = cd.passive.apRatio * c.stats.abilityPower;
+    const aaDealt = target._lastDamageTakenAmount != null ? target._lastDamageTakenAmount : c.stats.attackDamage;
+    let bonusDealt = 0;
+    if (bonus > 0 && !target.isTurret) bonusDealt = applyDamage(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, magicPenPercent: c.magicPenPercent, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: c }) || 0; // 91차: 평타 추가 피해로 분류
+    c._mordeOnDealtHit(target, aaDealt + bonusDealt); // 실제 입힌 피해 기준
+    if (typeof _mordeLolPlay === 'function') { c._mordeLolBaN = (c._mordeLolBaN || 0) + 1; _mordeLolPlay(c, c._mordeLolBaN % 2 ? 'Mordekaiser_Base_BA_tar_L2R' : 'Mordekaiser_Base_BA_tar_R2L', 'unit', { unit: target }); } // 164차: 평타 적중
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
   bonusAttackSpeedPercent(c) { return c._morde ? (c._morde.rStolenAsBonus || 0) : 0; }, // R로 훔친 공격 속도
   update(c, dt) {
@@ -30051,7 +30128,14 @@ function vexNotifyEnemyDash(unit) {
 
 // 28차: 벡스 R 직선 판정 - 경로상 처음 닿는(가장 가까운) 적 챔피언(미니언·몬스터는 통과).
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 벡스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.vex = {
+  onHit(c, target) { c._vexOnBasicAttackHit(target); },
+  attackProjectileFx(c, proj) { c._vexBasicAttackFx(proj); }, // 154차: 원작 평타 이펙트
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 벡스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.vex = {
   update(c, dt) { c._vexUpdateR(dt); },
 };
@@ -30486,7 +30570,16 @@ CharacterController.prototype._ezrealBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ezLolPlay(self, crit ? 'Ezreal_Base_BA_crit_tar' : 'Ezreal_Base_BA_tar', 'fixed', { position: _ezHitPos(t) }); return r; };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 이즈리얼 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ezreal = {
+  // 기본 공격이 W(정수의 흐름) 표식 대상을 맞히면 표식이 터진다(마나 환불은 스킬로 터뜨렸을 때만).
+  onHit(c, target) { c._ezrealDetonateMark(target, 'attack'); },
+  onStructureHit(c, target) { c._ezrealDetonateMark(target, 'attack'); }, // 91차: 구조물의 W 표식도 평타로 터진다
+  attackProjectileFx(c, proj, crit) { if (typeof c._ezrealBasicAttackFx === 'function') c._ezrealBasicAttackFx(proj, crit); }, // 162차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 이즈리얼 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ezreal = {
   update(c, dt) { c._ezrealUpdate(dt); },
 };
@@ -31364,7 +31457,15 @@ CharacterController.prototype._ahriBasicAttackFx = function(proj) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ahLolPlay(self, 'Ahri_Base_BA_tar', 'fixed', { position: _ahHitPos(t) }); return r; };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ahri = {
+  // 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상").
+  onHit(c, target) { if (c._ahri) { c._ahri.lastAttackTarget = target; c._ahri.lastAttackAt = performance.now(); } },
+  attackProjectileFx(c, proj) { if (typeof c._ahriBasicAttackFx === 'function') c._ahriBasicAttackFx(proj); }, // 163차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ahri = {
   update(c, dt) { c._ahriUpdate(dt); },
 };
@@ -31959,7 +32060,14 @@ CharacterController.prototype._varusUpdate = function(dt) {
   }
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.varus = {
+  // 기본 공격마다 패시브(살아있는 복수) 램프 갱신 + W(오한의 화살통) 추가 마법 피해/오한 적용.
+  onHit(c, target) { c._varusOnBasicAttackHit(target); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 바루스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.varus = {
   maxAttackSpeed(c) { return (c._varus && c._varus.lv && c._varus.lv.until > performance.now()) ? 3.33 : 0; }, // 패시브(살아있는 복수) 중 공격 속도 상한 3.33(원작)
   update(c, dt) { c._varusUpdate(dt); },
@@ -32515,7 +32623,41 @@ CharacterController.prototype._asheUpdate = function(dt) {
   if (typeof asheLolVfxTick === 'function') asheLolVfxTick(this);
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 애쉬 Q(궁사의 집중) 다발 공격: 최대 집중을 소모해 Q를 사용한 뒤
+// 나가는 "첫" 기본 공격은 평범한 단일 대상 공격이 아니라, 6발의
+// 화살로 갈라져 여러 대상에게 나뉘어 명중하는 다발 공격이다. 이
+// 스윙은 다중 대상이라 아래의 단일 대상 평타 경로(공용 attackResult/투사체)와
+// _onBasicAttackHit()을 전혀 거치지 않고 완전히 분리된 전용 함수
+// (_asheFireFlurry)로 처리한다(공용 _beginAttackSwing의 replaceAttackRelease 칸).
+// 버그 수정: 예전엔 Q 후 "첫 평타 1번"만 다발 공격이었다 - 원작은 Q 지속시간(6초) 동안의 모든
+// 평타가 다발 공격(첫 다발만 화살 1발 추가).
+// true를 돌려주면 공용 단일 대상 평타 대신 이 다발 공격으로 처리했다는 뜻.
+CharacterController.prototype._asheReplaceAttackRelease = function(target, originPos, dirToTarget, willCrit) {
+    if (!(this._ashe && performance.now() < (this._ashe.qActiveUntil || 0))) return false;
+    const isFirst = !!this._ashe.flurryPending;
+    this._ashe.flurryPending = false;
+    if (!(typeof asheLolVfxActive === 'function' && asheLolVfxActive())) vfx.spawn('basicAttack', originPos, dirToTarget); // 172차: 원작 형식 이펙트면 Q 다발 화살이 대신한다
+    this._asheFireFlurry(target, originPos, dirToTarget, willCrit, isFirst);
+    return true;
+};
+
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ashe = {
+  // 패시브(서리 화살): 기본 공격마다 대상을 둔화시킨다(치명타면 더 강한 둔화로 대체). Q 다발 공격(_asheFireFlurry)은
+  // 다중 대상이라 이 단일 대상 적중 처리를 거치지 않고 자체적으로 처리한다.
+  onHit(c, target, ctx) { c._asheOnBasicAttackHit(target, ctx.isCritical); },
+  replaceAttackRelease(c, target, originPos, dir, willCrit) { return c._asheReplaceAttackRelease(target, originPos, dir, willCrit); },
+  // 서리 화살: 치명타는 추가 피해 없음(둔화만 강화), 대신 모든 평타가 치명타 확률 비례 추가 피해.
+  adjustAttackResult(c, result) {
+    result.rawDamage = c.stats.attackDamage * c._asheBasicAttackDamageMultiplier();
+    result.isCritical = false;
+    result.critMultiplier = 1;
+  },
+  attackProjectileFx(c, proj, crit) { if (typeof c._asheBasicAttackFx === 'function') c._asheBasicAttackFx(proj, crit); }, // 172차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ashe = {
   update(c, dt) { c._asheUpdate(dt); },
 };
@@ -33250,7 +33392,14 @@ CharacterController.prototype._nautilusUpdateChain = function() {
   ch.anchor.position.copy(to); ch.anchor.scale.setScalar(lolRangeToWorld(22));
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.nautilus = {
+  onHit(c, target) { c._nautilusOnBasicAttackHit(target); },
+  beforeAttackPick(c, target) { c._nautilusArmPassiveAnim(target); },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.nautilus = {
   update(c, dt) { c._nautilusUpdate(dt); },
 };
@@ -33942,7 +34091,7 @@ CharacterController.prototype._rammusReset = function() {
   this._rammus = { roll: null, wUntil: 0, wStartedAt: 0, wArmor: 0, wMr: 0, jump: null, aftershocks: null, spin: null };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// 196차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.rammus = {
   update(c, dt) { c._rammusUpdate(dt); },
 };
@@ -34364,7 +34513,13 @@ CharacterController.prototype._shenReset = function() {
   if (typeof this.clearAttackOverride === 'function') this.clearAttackOverride('shenQ');
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 쉔 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.shen = {
+  onHit(c, target) { c._shenOnBasicAttackHit(target); }, // 105차: 황혼의 습격 강화 평타
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 쉔 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.shen = {
   bonusAttackRangeLol(c) { return c._shenQRangeBonusLol(); }, // 105차: 황혼의 습격 강화 평타 사거리 +75
   update(c, dt) { c._shenUpdate(dt); },
@@ -34893,7 +35048,14 @@ CharacterController.prototype._luxBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _luxLolPlay(self, crit ? 'Lux_Base_BA_tar_crit' : 'Lux_Base_BA_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.lux = {
+  onHit(c, target) { c._luxOnBasicAttackHit(target); }, // 47차: 광채 표식 터뜨리기
+  attackProjectileFx(c, proj, crit) { if (typeof c._luxBasicAttackFx === 'function') c._luxBasicAttackFx(proj, crit); }, // 169차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lux = {
   update(c, dt) { c._luxUpdate(dt); },
 };
@@ -35557,7 +35719,13 @@ CharacterController.prototype._gwenReset = function() {
   this._gwen = { snips: 0, snipsUntil: 0, q: null, mist: null, wInside: false, eUntil: 0, eLvl: 1, eRefundPending: false, r: null };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.gwen = {
+  onHit(c, target) { c._gwenOnBasicAttackHit(target); }, // 107차: 가위 난도질·가위질 중첩·E 강화 평타
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.gwen = {
   bonusResists(c) { return c._gwenMistResist(); }, // 107차: W 안개 안 방어력·마법 저항력
   bonusAttackRangeLol(c) { return c._gwenRangeBonusLol(); }, // 107차: E 강화 평타 사거리 +75
@@ -36191,7 +36359,13 @@ CharacterController.prototype._aatroxReset = function() {
   if (typeof this.clearAttackOverride === 'function') { this.clearAttackOverride('aatroxP'); this.clearAttackOverride('aatroxR'); }
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 아트록스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.aatrox = {
+  onHit(c, target, ctx) { c._aatroxOnBasicAttackHit(target, ctx.overrideId); }, // 107차: 사신 태세
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 아트록스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.aatrox = {
   adjustAttackDamage(c) { c.stats.attackDamage *= 1 + c._aatroxRAdPercent() / 100; }, // 107차: R 공격력 +20~40%
   bonusAttackRangeLol(c) { return c._aatroxRangeBonusLol(); }, // 107차: 패시브 강화 평타 사거리 +50
@@ -36891,7 +37065,13 @@ CharacterController.prototype._ornnReset = function() {
   this._ornn = { w: null, r: null };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ornn = {
+  onHit(c, target) { c._ornnOnBasicAttackHit(target); }, // 126차: 불안정한 대상 밀어내기
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 오른 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ornn = {
   // 126차: 패시브 - 추가 방어력·마법 저항력 10% 증가
   adjustResists(c, base) {
@@ -37424,7 +37604,15 @@ CharacterController.prototype._blitzOnDeath = function() {
   this._blitz.passiveReadyAt = ready;
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.blitzcrank = {
+  onHit(c, target, ctx) { c._blitzOnBasicAttackHit(target, ctx.overrideId); }, // 175차: 강철 주먹·정전기장 감전 표식
+  deferOverrideConsume: ['blitzE'], // 175차: 강철 주먹도 실제로 맞힐 때 소모(_blitzConsumeE)
+  onStructureHit(c, target, applyFn) { c._blitzOnStructureHit(target, applyFn); }, // 175차: 강철 주먹은 구조물에도 추가 피해
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.blitzcrank = {
   update(c, dt) { c._blitzUpdate(dt); },
 };
@@ -38089,7 +38277,13 @@ CharacterController.prototype._lissBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _lissLol(self, crit ? 'Lissandra_Base_BasicAttack_crit_hit' : 'Lissandra_Base_BasicAttack_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.lissandra = {
+  attackProjectileFx(c, proj, crit) { if (typeof c._lissBasicAttackFx === 'function') c._lissBasicAttackFx(proj, crit); }, // 183차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lissandra = {
   update(c, dt) { c._lissUpdate(dt); },
 };
@@ -38552,7 +38746,13 @@ CharacterController.prototype._olafOnDeath = function() {
   for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.olaf = {
+  onHit(c, target, ctx) { c._olafOnBasicAttackHit(target, ctx.isCritical); }, // 185차: E 재사용 대기시간 감소·R 연장(187차: 적중 이펙트)
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.olaf = {
   adjustAttackDamage(c) { c.stats.attackDamage += c._olafRBonusAd(c.stats.attackDamage); }, // 185차: R 공격력
   bonusResists(c) { return c._olafRResist(); }, // 185차: R 기본 지속 효과(방어력·마법 저항력)
@@ -39516,7 +39716,17 @@ CharacterController.prototype._wukongOnDeath = function() {
 };
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.wukong = {
+  // 186차: R 도는 중엔 평타 없음(192차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
+  canStartAttackSwing(c) { return typeof c._wukongBeforeAttack !== 'function' || c._wukongBeforeAttack(); },
+  onHit(c, target, ctx) { c._wukongOnBasicAttackHit(target, ctx.overrideId, ctx.isCritical); }, // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
+  deferOverrideConsume: ['wukongQ'], // 186차: 파쇄격도 실제로 맞힐 때 소모(_wukongConsumeQ)
+  onStructureHit(c, target, applyFn) { if (typeof c._wukongOnStructureHit === 'function') c._wukongOnStructureHit(target, applyFn); }, // 186차: 파쇄격 추가 피해는 구조물에도
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.wukong = {
   adjustResists(c) { c.stats.armor += c._wukongPassiveArmor(); }, // 186차: 패시브(바위 피부)
   bonusAttackRangeLol(c) { return c._wukongRangeBonusLol(); }, // 186차: Q 강화 평타 사거리 +135~175

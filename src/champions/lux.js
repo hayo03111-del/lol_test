@@ -363,7 +363,14 @@ CharacterController.prototype._luxBasicAttackFx = function(proj, crit) {
   proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _luxLolPlay(self, crit ? 'Lux_Base_BA_tar_crit' : 'Lux_Base_BA_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.lux = {
+  onHit(c, target) { c._luxOnBasicAttackHit(target); }, // 47차: 광채 표식 터뜨리기
+  attackProjectileFx(c, proj, crit) { if (typeof c._luxBasicAttackFx === 'function') c._luxBasicAttackFx(proj, crit); }, // 169차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lux = {
   update(c, dt) { c._luxUpdate(dt); },
 };

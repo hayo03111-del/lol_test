@@ -4598,7 +4598,31 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - `wukong_test.js` +6: 분신 재질 정의·텍스처, 같은 편에서만, W 분신에만, 사라지면 멈춤, Q 닫힌 고리.
   - `renekton_lol_vfx_test.js` +4: 투명하면 숨기기, 전환 텍스처 없어도 내용 있으면 바꾸기, 못 읽으면 숨기기, 텍스처 없으면 숨기기.
 
-## 195차: 코드 정리 4단계 - 캐릭터 본체(character_controller.js)의 챔피언별 분기를 각 챔피언 파일로
+## 195차: 코드 정리 4단계 - 평타 코드의 챔피언 분기를 공용 전투 파일에서 각 챔피언 파일로
+
+- **무엇**: `src/core/controller_combat.js`에 흩어져 있던 `championId === '...'` 분기 57줄을
+  없애고, 26명 챔피언의 평타 관련 코드를 각 챔피언 파일의 평타 훅 표 `CHAMPION_ATTACK_HOOKS.<id>`로 옮겼다.
+  공용 전투 파일에는 이제 챔피언 이름 비교가 없다(주석 하나만 남음).
+- **훅 칸**: 평타 스윙 시작 전후(`beforeAttackSwing`, `canStartAttackSwing`, `attackHandIndex`, `comboAttackData`,
+  `attackWindup`, `onAttackSwingStart`), 발사(`onAttackRelease`, `replaceAttackRelease`), 피해 결과(`adjustAttackResult`,
+  `attackProjectileFx`, `meleeDealt`), 적중(`onHit`), 강화 평타 소모 시점(`deferOverrideConsume`), 구조물
+  (`onStructureHit`, `structureOverrideBonus`), 레넥톤 꿀열매(`honeyFruit`). 목록은 표 위 주석에 있다.
+- **새로 만든 메서드**: 닐라 `_nilahComboAttackData`, 애쉬 `_asheReplaceAttackRelease`(Q 연사, 설명 주석도 함께 옮김).
+  나머지 챔피언은 기존 메서드를 훅에 등록만 했다.
+- **동작은 바꾸지 않았다**. 확인:
+  - 옮기기 전(193차)과 후의 빌드에 난수를 고정한 같은 장면(평타 6번, 치명타 4번(방어력 있는 허수아비, 야스오 R 버프 포함),
+    Q/W/E 뒤 평타 3번과 구조물 평타, 꿀열매)을 27명 챔피언에 넣고 결과 702줄을 비교해 차이 0줄이었다.
+  - 일부러 틀리게 고친 코드(세트 선딜, 가렌 Q 소모 시점, 애쉬 피해, 야스오 방어구 관통)는 이 비교가 4~8줄 차이로 잡아냈다.
+  - `keys_check`, `qa_combat94`, `combo_check`(17개 조합)를 전후 빌드에서 돌렸다. 오류는 없었고, 적중 횟수 차이는
+    두 빌드에서 똑같이 나타나는 시간 흔들림이었다.
+- **테스트**: 새 테스트 `tests/attack_hooks_test.js`(14개 assert)가 공용 전투 파일에 챔피언 이름 비교가 없는지, 26개
+  파일이 모두 훅을 등록하는지, 모르는 칸 이름이 없는지, 세트 손 순서·선딜, 가렌·다리우스 소모 시점·구조물 보너스,
+  야스오 방어구 관통 등을 확인한다. 소스 문자열을 확인하던 기존 테스트 11개는 옮긴 위치(챔피언 파일)를 보게 고쳤다.
+- **문서**: `docs/ADDING_A_CHAMPION.md` 4-3절(평타 훅 등록법), `src/champions/_TEMPLATE.js` 주석.
+- **남은 정리**: 챔피언 이름 비교가 많이 남은 공용 파일은 `character_controller.js`(43줄), `controller_lifecycle.js`(30줄),
+  `action_timing.js`(25줄)이다.
+
+## 196차: 코드 정리 5단계 - 캐릭터 본체(character_controller.js)의 챔피언별 분기를 각 챔피언 파일로
 
 캐릭터 본체 파일에 남아 있던 챔피언 이름 비교 43줄을 모두 없앴다. 매 프레임 부르던 챔피언별 함수 31줄도 함께 옮겼다. 이제 이 파일의 코드에는 챔피언 이름 비교가 하나도 없다(주석 제외). 게임 동작은 바꾸지 않았다.
 

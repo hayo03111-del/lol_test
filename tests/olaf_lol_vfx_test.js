@@ -45,7 +45,7 @@ const files = manifest.files || manifest.sources || Object.values(manifest).find
 assert(files.indexOf('src/champions/olaf_lol_vfx.js') > files.indexOf('src/champions/olaf.js'), '빌드 목록: olaf_lol_vfx.js가 olaf.js 뒤에 있다');
 const net = read('src/net/net_session.js');
 assert(/\['olafLolFxNet', 'play'\]/.test(net) && /\['olafLolFxNet', 'stop'\]/.test(net) && /olafLolFxNet: typeof olafLolFxNet/.test(net), '온라인 복제: NET_FX_METHODS에 olafLolFxNet.play/stop');
-assert(/this\._olafOnBasicAttackHit\(target, isCritical\)/.test(read('src/core/controller_combat.js')), '평타: 적중 이펙트(치명타 구분)');
+assert(/c\._olafOnBasicAttackHit\(target, ctx\.isCritical\)/.test(read('src/champions/olaf.js')), '평타: 적중 이펙트(치명타 구분)');
 const rt = read('src/champions/olaf_lol_vfx.js');
 assert(/assets\/lolvfx\/data\/olaf_skin0\.json/.test(rt) && /championId !== 'olaf'/.test(rt) && !/liss/i.test(rt), '재생 모듈: 올라프 데이터·이름만 쓴다');
 console.log(`\n${pass}개 통과`);

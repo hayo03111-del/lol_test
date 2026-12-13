@@ -44,7 +44,7 @@ const files = manifest.files || manifest.sources || Object.values(manifest).find
 assert(files.indexOf('src/champions/renekton_lol_vfx.js') > files.indexOf('src/champions/renekton.js'), '빌드 목록: renekton_lol_vfx.js가 renekton.js 뒤에 있다');
 const net = read('src/net/net_session.js');
 assert(/\['renektonLolFxNet', 'play'\]/.test(net) && /\['renektonLolFxNet', 'stop'\]/.test(net) && /renektonLolFxNet: typeof renektonLolFxNet/.test(net), '온라인 복제: NET_FX_METHODS에 renektonLolFxNet.play/stop');
-assert(/this\._renektonOnBasicAttackHit\(target, isCritical\)/.test(read('src/core/controller_combat.js')), '평타: 적중 이펙트(치명타 구분)');
+assert(/c\._renektonOnBasicAttackHit\(target, ctx\.isCritical\)/.test(read('src/champions/renekton.js')), '평타: 적중 이펙트(치명타 구분)');
 const rt = read('src/champions/renekton_lol_vfx.js');
 assert(/assets\/lolvfx\/data\/renekton_skin0\.json/.test(rt) && /championId !== 'renekton'/.test(rt) && !/olaf|liss/i.test(rt), '재생 모듈: 레넥톤 데이터·이름만 쓴다');
 assert(/spell2u: 'spell2b'/.test(rt), '재생 모듈: GLB 클립 Spell2U를 원작 이벤트 Spell2b로 잇는다');

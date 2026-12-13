@@ -46,7 +46,7 @@ assert(Math.abs(qtLife - 2) < 1e-6 && /rootDurationSec: 2\b/.test(read('src/cham
 // 스킬 코드: 원작 형식이 있으면 예전 구체·도형을 만들지 않고, 끝·죽음 때 끈다
 assert(/_luxMakeOrbUnlessLol/.test(src) && /_luxLolStop\(this, 'eZone', true\)/.test(src), '원작 형식이면 구체 메시를 안 만들고, E가 터지면 영역을 바로 지운다');
 assert(/_luxLolStop\(this, _luxFxKey\('p', u\), true\)/.test(src), '표식이 끝나거나 터지면 머리 위 별을 끈다');
-assert(/luxLolVfxTick\(this\)/.test(src) && /this\._luxBasicAttackFx\(baProj/.test(read('src/core/controller_combat.js')), '애니메이션 이벤트 확인·평타 탄');
+assert(/luxLolVfxTick\(this\)/.test(src) && /c\._luxBasicAttackFx\(proj, crit\)/.test(read('src/champions/lux.js')), '애니메이션 이벤트 확인·평타 탄');
 const rt = read('src/champions/lux_lol_vfx.js');
 assert(/at === 'path' && opts\.toUnit/.test(rt), 'W 돌아오는 지팡이는 움직이는 럭스를 쫓는다');
 // 빌드 목록·온라인 복제

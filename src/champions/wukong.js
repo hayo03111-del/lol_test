@@ -689,7 +689,17 @@ CharacterController.prototype._wukongOnDeath = function() {
 };
 if (typeof window !== 'undefined') { window.wukongCloneNet = wukongCloneNet; window.wukongCloneNetTick = wukongCloneNetTick; }
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.wukong = {
+  // 186차: R 도는 중엔 평타 없음(192차: 투명은 선딜이 끝나 맞는 순간 깨진다 - _wukongOnBasicAttackHit)
+  canStartAttackSwing(c) { return typeof c._wukongBeforeAttack !== 'function' || c._wukongBeforeAttack(); },
+  onHit(c, target, ctx) { c._wukongOnBasicAttackHit(target, ctx.overrideId, ctx.isCritical); }, // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
+  deferOverrideConsume: ['wukongQ'], // 186차: 파쇄격도 실제로 맞힐 때 소모(_wukongConsumeQ)
+  onStructureHit(c, target, applyFn) { if (typeof c._wukongOnStructureHit === 'function') c._wukongOnStructureHit(target, applyFn); }, // 186차: 파쇄격 추가 피해는 구조물에도
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 오공 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.wukong = {
   adjustResists(c) { c.stats.armor += c._wukongPassiveArmor(); }, // 186차: 패시브(바위 피부)
   bonusAttackRangeLol(c) { return c._wukongRangeBonusLol(); }, // 186차: Q 강화 평타 사거리 +135~175

@@ -455,7 +455,13 @@ CharacterController.prototype._olafOnDeath = function() {
   for (const k of ['wBuf', 'wBufL', 'wShield']) _olafLolStop(this, k, true);
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.olaf = {
+  onHit(c, target, ctx) { c._olafOnBasicAttackHit(target, ctx.isCritical); }, // 185차: E 재사용 대기시간 감소·R 연장(187차: 적중 이펙트)
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 올라프 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.olaf = {
   adjustAttackDamage(c) { c.stats.attackDamage += c._olafRBonusAd(c.stats.attackDamage); }, // 185차: R 공격력
   bonusResists(c) { return c._olafRResist(); }, // 185차: R 기본 지속 효과(방어력·마법 저항력)

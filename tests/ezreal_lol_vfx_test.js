@@ -45,7 +45,7 @@ assert(/_ezLolStop\(this, 'wMark'\); \/\/ 162차/.test(src), 'W 표식이 시간
 assert(/!travel\.lol/.test(src), 'R: 원작 형식 탄이면 예전 잔상(0.05초마다 hit)을 찍지 않는다');
 assert(/ezrealLolVfxTick\(this\)/.test(src), '애니메이션 이벤트를 매 프레임 확인한다');
 // 평타: 원거리 평타 투사체 직후 연결
-assert(/this\.championId === 'ezreal' && typeof this\._ezrealBasicAttackFx === 'function'\) this\._ezrealBasicAttackFx\(baProj, !!willCrit\)/.test(read('src/core/controller_combat.js')), '평타 탄·적중(치명타 포함) 연결');
+assert(/attackProjectileFx\(c, proj, crit\) \{ if \(typeof c\._ezrealBasicAttackFx === 'function'\) c\._ezrealBasicAttackFx\(proj, crit\)/.test(read('src/champions/ezreal.js')) && /ah\.attackProjectileFx\(this, baProj, !!willCrit\)/.test(read('src/core/controller_combat.js')), '평타 탄·적중(치명타 포함) 연결');
 // 투사체: 숨긴 화살의 기본 적중 섬광을 끌 수 있다
 const ps = read('src/core/projectile_system.js');
 assert((ps.match(/if \(!proj\.quietHit\)/g) || []).length === 2, '투사체 quietHit - 직선·유도 적중 모두 기본 섬광을 끈다');

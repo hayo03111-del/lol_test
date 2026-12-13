@@ -1,4 +1,4 @@
-// 195차: 캐릭터 본체(character_controller.js)의 챔피언 이름 비교를 각 챔피언 파일의 연결 지점(CHAMPION_CONTROLLER_HOOKS)으로 옮긴 것의 테스트.
+// 196차: 캐릭터 본체(character_controller.js)의 챔피언 이름 비교를 각 챔피언 파일의 연결 지점(CHAMPION_CONTROLLER_HOOKS)으로 옮긴 것의 테스트.
 // 옮기기 전후 결과가 같은지는 작업 때 브라우저에서 따로 대조했고, 여기서는
 //  1) character_controller.js 코드에 챔피언 이름 비교가 다시 생기지 않는지
 //  2) 각 챔피언 파일이 연결 지점을 등록했는지

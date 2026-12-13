@@ -498,7 +498,13 @@ CharacterController.prototype._aatroxReset = function() {
   if (typeof this.clearAttackOverride === 'function') { this.clearAttackOverride('aatroxP'); this.clearAttackOverride('aatroxR'); }
 };
 
-// 195차: 캐릭터 본체(character_controller.js) 안의 아트록스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.aatrox = {
+  onHit(c, target, ctx) { c._aatroxOnBasicAttackHit(target, ctx.overrideId); }, // 107차: 사신 태세
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 아트록스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.aatrox = {
   adjustAttackDamage(c) { c.stats.attackDamage *= 1 + c._aatroxRAdPercent() / 100; }, // 107차: R 공격력 +20~40%
   bonusAttackRangeLol(c) { return c._aatroxRangeBonusLol(); }, // 107차: 패시브 강화 평타 사거리 +50
