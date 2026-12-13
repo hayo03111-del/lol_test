@@ -705,4 +705,5 @@ CHAMPION_CONTROLLER_HOOKS.ornn = {
     c.stats.armor += ob.armor; c.stats.magicResist += ob.mr;
   },
   update(c, dt) { c._ornnUpdate(dt); },
+  onDeath(c) { if (typeof c._ornnOnDeath === 'function') c._ornnOnDeath(); }, // 126차: W·Q 균열·R 재시전 창 정리(197차에 옮김)
 };

@@ -429,4 +429,7 @@ CHAMPION_CONTROLLER_HOOKS.renekton = {
   // R(강신): 지속 중 사거리 +25(PC 위키)
   bonusAttackRangeLol(c) { return (c._renekton && c._renekton.rActive) ? (CHAMPION_DATA.renekton.R.bonusAttackRange || 0) : 0; },
   update(c, dt) { c._renektonTick(dt); },
+  // 197차: 사망·피격 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  beforeTakeDamage(c) { c._renektonMarkCombat(); }, // 맞으면 전투 중
+  beforeDeathCleanup(c) { if (c._renekton?.rActive) c._renektonEndR(); }, // 예약 타이머를 지우기 전에 R(강신)을 끝낸다
 };

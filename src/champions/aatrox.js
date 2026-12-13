@@ -509,4 +509,5 @@ CHAMPION_CONTROLLER_HOOKS.aatrox = {
   adjustAttackDamage(c) { c.stats.attackDamage *= 1 + c._aatroxRAdPercent() / 100; }, // 107차: R 공격력 +20~40%
   bonusAttackRangeLol(c) { return c._aatroxRangeBonusLol(); }, // 107차: 패시브 강화 평타 사거리 +50
   update(c, dt) { c._aatroxUpdate(dt); },
+  onDeath(c) { if (typeof c._aatroxOnDeath === 'function') c._aatroxOnDeath(); }, // 107차: Q 창·사슬·R 정리(197차에 옮김)
 };

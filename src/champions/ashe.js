@@ -584,4 +584,15 @@ CHAMPION_ATTACK_HOOKS.ashe = {
 // 196차: 캐릭터 본체(character_controller.js) 안의 애쉬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ashe = {
   update(c, dt) { c._asheUpdate(dt); },
+  // 197차: 사망 처리(controller_lifecycle.js)에서 옮겨 왔다. 집중 스택/궁사의 집중 버프가 부활 직후까지 남아 공짜로 강화 다발
+  // 공격이 나가면 안 되고, 진행 중이던 W/E/R 판정 지연이나 R의 전 맵 관통 광선도 죽는 순간 정리한다.
+  onDeath(c) {
+    if (typeof c._asheLolStopAll === 'function') c._asheLolStopAll(); // 172차
+    if (c._ashe) {
+      c._ashe.focusStacks = 0; c._ashe.focusExpiresAt = 0;
+      c._ashe.qActiveUntil = 0; c._ashe.flurryPending = false;
+      c._ashe.wPending = null; c._ashe.ePending = null; c._ashe.rPending = null; c._ashe.rTravel = null;
+      clearStatus(c, 'asheRangersFocus');
+    }
+  },
 };

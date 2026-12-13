@@ -639,4 +639,5 @@ CHAMPION_ATTACK_HOOKS.leesin = {
 // 196차: 캐릭터 본체(character_controller.js) 안의 리 신 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.leesin = {
   update(c, dt) { c._leesinUpdate(dt); },
+  onDeath(c) { if (typeof c._leesinLolStopAll === 'function') c._leesinLolStopAll(); }, // 174차(197차에 옮김)
 };

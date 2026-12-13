@@ -473,4 +473,5 @@ CHAMPION_CONTROLLER_HOOKS.olaf = {
   },
   bonusAttackSpeedPercent(c) { return c._olaf ? c._olafPassiveAsBonus() : 0; }, // 185차: 광전사의 분노
   update(c, dt) { c._olafUpdate(dt); },
+  onDeath(c) { if (typeof c._olafOnDeath === 'function') c._olafOnDeath(); }, // 185차: 라그나로크 끝(197차에 옮김)
 };

@@ -424,4 +424,5 @@ CHAMPION_ATTACK_HOOKS.shen = {
 CHAMPION_CONTROLLER_HOOKS.shen = {
   bonusAttackRangeLol(c) { return c._shenQRangeBonusLol(); }, // 105차: 황혼의 습격 강화 평타 사거리 +75
   update(c, dt) { c._shenUpdate(dt); },
+  onDeath(c) { if (typeof c._shenOnDeath === 'function') c._shenOnDeath(); }, // 105차: 강화 평타·궁극기 집중·피난처 정리(197차에 옮김)
 };

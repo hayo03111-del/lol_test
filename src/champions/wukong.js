@@ -704,4 +704,5 @@ CHAMPION_CONTROLLER_HOOKS.wukong = {
   adjustResists(c) { c.stats.armor += c._wukongPassiveArmor(); }, // 186차: 패시브(바위 피부)
   bonusAttackRangeLol(c) { return c._wukongRangeBonusLol(); }, // 186차: Q 강화 평타 사거리 +135~175
   update(c, dt) { c._wukongUpdate(dt); },
+  onDeath(c) { if (typeof c._wukongOnDeath === 'function') c._wukongOnDeath(); }, // 186차: 투명·회전·분신 정리(197차에 옮김)
 };

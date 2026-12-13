@@ -1485,6 +1485,14 @@ CharacterController.prototype._cancelChampionTimers = function() {
 //   clearStaleActionKey(c)         전용 상태 머신이 끝났는데 남은 행동 키 정리
 //   updateBeforeStats(c, dt)       능력치 합산(_syncDynamicStats) 전
 //   update(c, dt)                  능력치 합산 뒤, 아이템 처리 전
+//  사망·피격·귀환(controller_lifecycle.js, 197차부터)
+//   blocksRecall(c) → 참/거짓       참이면 귀환을 시작하지 않는다(스킬 사용 중으로 본다)
+//   recallInterruptIdleClips(c) → 클립 목록  귀환 중 맞아서 대기로 돌아갈 때의 클립(없으면 _idleClips())
+//   beforeTakeDamage(c, source)    피해 감소 계산 전
+//   onTakeDamage(c, actualHpLoss, source, damageMeta)  보호막 흡수 뒤, 체력을 깎기 직전(actualHpLoss = 실제로 깎일 체력)
+//   beforeDeathCleanup(c)          사망 때 예약 타이머·행동 타이머를 지우기 전
+//   onDeath(c)                     사망 때 타이머를 지운 뒤, 효과·보호막을 지우기 전(진행 중이던 스킬 상태·이펙트 정리)
+//   playLocomotion(c, moving) → 참/거짓  행동이 끝나 이동(moving)·대기로 돌아갈 때 직접 클립을 틀었으면 참
 const CHAMPION_CONTROLLER_HOOKS = {};
 const NO_CONTROLLER_HOOKS = Object.freeze({});
 CharacterController.prototype._ctrlHooks = function() {

@@ -610,4 +610,8 @@ CHAMPION_ATTACK_HOOKS.nautilus = {
 // 196차: 캐릭터 본체(character_controller.js) 안의 노틸러스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.nautilus = {
   update(c, dt) { c._nautilusUpdate(dt); },
+  onDeath(c) { // 197차에 사망 처리(controller_lifecycle.js)에서 옮겼다
+    if (typeof c._nautilusLolStopAll === 'function') c._nautilusLolStopAll(); // 170차
+    if (typeof c._nautilusReset === 'function') c._nautilusReset();
+  },
 };

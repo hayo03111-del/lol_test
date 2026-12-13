@@ -17,9 +17,9 @@
   함수로 둔다. 튜닝하고 싶으면 데이터 파일만 고치면 되게 만든다.
 - **공용 Controller 코드에 챔피언 이름 비교를 늘리지 않는다**(189차부터 정리 중): 시전 입력은
   `CHAMPION_CAST_RULES`, 공용 스킬 흐름은 `CHAMPION_SKILL_HOOKS`(controller_casting.js),
-  캐릭터 본체(능력치·행동 권한·매 프레임)는 `CHAMPION_CONTROLLER_HOOKS`(character_controller.js, 196차)에
-  챔피언 파일 쪽에서 등록한다. 평타는 `CHAMPION_ATTACK_HOOKS`(controller_combat.js, 195차)에 등록한다. 아직 표가 없는 파일(controller_lifecycle.js 등)만
-  예전처럼 `if (this.championId === '<id>') { ... }` 분기를 추가한다.
+  캐릭터 본체(능력치·행동 권한·매 프레임)와 사망·피격·귀환은 `CHAMPION_CONTROLLER_HOOKS`(character_controller.js 196차,
+  controller_lifecycle.js 197차)에 챔피언 파일 쪽에서 등록한다. 평타는 `CHAMPION_ATTACK_HOOKS`(controller_combat.js, 195차)에 등록한다.
+  아직 표가 없는 파일만 예전처럼 `if (this.championId === '<id>') { ... }` 분기를 추가한다.
 - **수치를 지어내지 않는다**: 공식 수치를 확인하지 못한 값은 반드시
   "근사값"이라고 주석에 명시한다(이 프로젝트 전체의 원칙 - README의
   각 챔피언 섹션 참고).
@@ -108,9 +108,9 @@ CharacterController는 여러 파일로 나뉘어 있다(전부 같은 클래스
 | `src/core/controller_movement.js` | 이동/대상 선택/추적 |
 | `src/core/controller_combat.js` | 평타 훅 표 `CHAMPION_ATTACK_HOOKS`(195차), 공격 오버라이드, 평타 스윙, 스킬 비용, 재생 |
 | `src/core/controller_casting.js` | `castAbility()`, 시전 입력 규칙 표(`CHAMPION_CAST_RULES`), 시전 라우팅 표(`CHAMPION_DIRECT_CASTS`/`CHAMPION_SLOT_CASTS`), 공용 `_castQ/W/E/R` |
-| `src/core/controller_lifecycle.js` | 귀환, `takeDamage()`, `_die()`, 부활 |
+| `src/core/controller_lifecycle.js` | 귀환, `takeDamage()`, `_die()`, 부활(챔피언별 동작은 `CHAMPION_CONTROLLER_HOOKS`, 197차) |
 
-표가 있는 곳(4-3, 4-4, 4-4-1, 4-5, 4-7)은 챔피언 파일에서 등록한다. 나머지(4-6)는 가장 최근에 추가된
+표가 있는 곳(4-3, 4-4, 4-4-1, 4-5, 4-6, 4-7)은 챔피언 파일에서 등록한다. 나머지는 가장 최근에 추가된
 챔피언의 분기를 `grep -n "championId === 'wukong'"`로 찾아 그 옆에 같은 패턴으로 추가한다.
 
 ### 4-1. `_freshChampionStates()` - 챔피언 전용 상태 초기화(한 곳)
@@ -219,15 +219,19 @@ myChamp: {
 공용 로직(가렌/다리우스형)에 맡기려면 대신 `CHAMPION_SLOT_CASTS.Q/W/E/R`에
 등록한다. 방향이 필요 없는 스킬은 `m`을 그냥 무시하면 된다.
 
-### 4-6. `_die()` - 사망 시 정리 (controller_lifecycle.js)
+### 4-6. 사망 시 정리 - `CHAMPION_CONTROLLER_HOOKS`의 `onDeath` (controller_lifecycle.js `_die()`, 197차부터)
 
-진행 중이던 지연 판정/버프/상태이상을 전부 끈다:
+진행 중이던 지연 판정/버프/상태이상을 전부 끈다. `controller_lifecycle.js`에는 챔피언 이름 비교를 넣지 않고,
+챔피언 파일 끝의 `CHAMPION_CONTROLLER_HOOKS.<id>`(4-7)에 칸을 채운다:
 
 ```js
-if (this.championId === 'myChamp' && this._myChamp) {
-  // 예: this._myChamp.someBuffUntil = 0; clearStatus(this, 'myChampSomeBuff');
-}
+  onDeath(c) { // 공용 타이머 정리 뒤, 몸에 걸린 효과·보호막을 지우기 전
+    // 예: c._myChamp.someBuffUntil = 0; clearStatus(c, 'myChampSomeBuff');
+  },
 ```
+
+피격 때 할 일은 `onTakeDamage(c, actualHpLoss, source, damageMeta)`(보호막 흡수 뒤 실제로 깎일 체력),
+귀환을 막을 상태는 `blocksRecall(c)`로 등록한다. 예: 바루스 `varus.js`, 아리 `ahri.js` 끝.
 
 ### 4-7. 캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS` - 매 프레임·능력치·행동 권한 (character_controller.js, 196차부터)
 
@@ -369,7 +373,7 @@ CHAMPION_CONTROLLER_HOOKS.myChamp = {
 - [ ] `src/champions/<id>.js` 작성(`_TEMPLATE.js` 복사)
 - [ ] CharacterController 연결: `_freshChampionStates()` / (필요 시) `applyChampionData()` 정리 /
       평타 훅 표 `CHAMPION_ATTACK_HOOKS`(챔피언 파일) / (선택) 시전 입력 규칙 표 `CHAMPION_CAST_RULES`(casting) / 시전 라우팅 표(casting) /
-      `_die()`(lifecycle) / 캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS`(챔피언 파일 끝, `update` 등)
+      캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS`(챔피언 파일 끝, `update`·사망 정리 `onDeath` 등)
 - [ ] `build_manifest.json`에 파일 추가
 - [ ] (선택) `skill_timing_database.js`(캐스트 타임/모델 배율/별칭)
 - [ ] (선택) `action_timing.js`(평타/정지/이동 클립 강제)

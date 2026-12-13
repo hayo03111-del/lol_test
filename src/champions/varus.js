@@ -458,4 +458,15 @@ CHAMPION_ATTACK_HOOKS.varus = {
 CHAMPION_CONTROLLER_HOOKS.varus = {
   maxAttackSpeed(c) { return (c._varus && c._varus.lv && c._varus.lv.until > performance.now()) ? 3.33 : 0; }, // 패시브(살아있는 복수) 중 공격 속도 상한 3.33(원작)
   update(c, dt) { c._varusUpdate(dt); },
+  // 197차: 사망·귀환 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  blocksRecall(c) { return !!(c._varus && c._varus.qCharge); }, // Q 충전 중에는 귀환을 시작하지 않는다(94차)
+  // Q 충전 중 사망: 자동 발사 타이머는 공용 정리가 지우지만 qCharge가 남으면 부활 직후 Q가 "충전 중"으로 오인돼 즉시 발사됐다.
+  // 패시브 램프(lv)도 초기화한다(부활 직후 이전 전투의 보너스 공격력이 남지 않도록).
+  onDeath(c) {
+    if (!c._varus) return;
+    c._varus.qCharge = null;
+    clearStatus(c, 'varusQ_chargeSlow');
+    c._varus.lv = { target: null, rampStartAt: 0, lastHitAt: 0 };
+    c.bonusAD = 0;
+  },
 };

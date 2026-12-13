@@ -58,7 +58,7 @@ assert(/'Nautilus_Base_R_target_indicator_02', 'home'/.test(src), 'R 땅속 충�
 assert(/_nautilusMakeAnchorMesh/.test(src) && /nautilusLolFxNet\.anchor\(this, true\)/.test(src), 'Q 닻은 게임 모델의 닻을 떼어 그리고 손의 닻은 숨긴다');
 assert(/nautLolVfxTick\(this\)/.test(src), '애니메이션 이벤트를 매 프레임 확인한다');
 for (const k of ['wShield', 'wEye', 'qMis', 'qTar', 'rInd', 'rHead']) assert(src.includes(`'${k}'`), `정리 대상 ${k}`);
-assert(/_nautilusLolStopAll\(\)/.test(read('src/core/character_controller.js')) && /_nautilusLolStopAll\(\)/.test(read('src/core/controller_lifecycle.js')), '챔피언 교체·사망 때 남는 이펙트와 손의 닻을 정리한다');
+assert(/_nautilusLolStopAll\(\)/.test(read('src/core/character_controller.js')) && /onDeath\(c\) \{[\s\S]{0,120}c\._nautilusLolStopAll\(\)/.test(read('src/champions/nautilus.js')), '챔피언 교체·사망 때 남는 이펙트와 손의 닻을 정리한다');
 // 런타임
 const rt = read('src/champions/nautilus_lol_vfx.js');
 for (const m of ['unit', 'model', 'bone', 'path', 'home']) assert(rt.includes(`at === '${m}'`), `런타임 '${m}' 움직임`);
