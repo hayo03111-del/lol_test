@@ -534,4 +534,15 @@ CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
     c._mordeUpdateR(); // R(죽음의 세계) 지속시간 만료·대상 사망 감지
     if (typeof mordeLolVfxTick === 'function') mordeLolVfxTick(c); // 164차: 원작 이펙트 읽기·애니메이션 이벤트(평타 휘두름·철퇴 빛·발자국)
   },
+  // 197차: 사망·피격 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  onTakeDamage(c, actualHpLoss) { // W: 받은 피해 축적(실제 HP 피해 기준)
+    const cd = c._champData();
+    c._morde.dealtBank = (c._morde.dealtBank || 0) + actualHpLoss * (cd.W.takenDamageBankPercent / 100);
+  },
+  onDeath(c) {
+    // 버그 수정(명세 16절 "모데카이저 사망 시 R 즉시 종료"): 지속시간 tick(_mordeUpdateR)은 다음 프레임에야 도는데, 사망 시에는
+    // 기다리지 않고 즉시 정리한다(스탯 훔치기 원상복구 포함) - "죽었는데 아직 상대 스탯을 들고 있는" 프레임이 없도록.
+    if (c._morde && c._morde.isInDeathRealm) c._mordeEndDeathRealm('self-death');
+    if (typeof c._mordeLolStopAll === 'function') c._mordeLolStopAll(); // 164차
+  },
 };

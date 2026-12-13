@@ -752,4 +752,18 @@ CHAMPION_ATTACK_HOOKS.ahri = {
 // 196차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.ahri = {
   update(c, dt) { c._ahriUpdate(dt); },
+  // 197차: 사망 처리(controller_lifecycle.js)에서 옮겨 왔다. 버그 수정(예전 "아리 죽을 때 Q/W/R 상태 정리 누락"): Q 왕복 중이나
+  // W 여우불이 떠 있던 중에 죽으면 그 스프라이트가 남아 부활 지점으로 같이 딸려갔고, R 돌진/재사용 충전·재시전 창도 남아
+  // 부활 직후 궁을 공짜로 재시전할 수 있었다.
+  onDeath(c) {
+    if (!c._ahri) return;
+    c._ahriEndQTravel();
+    c._ahriEndETravel();
+    c._ahriClearFoxfires();
+    c._ahri.rDash = null;
+    c._ahri.rCharges = 0;
+    c._ahri.rReadyUntil = 0;
+    c._ahri.lastAttackTarget = null;
+    c._ahri.lastAttackAt = 0;
+  },
 };

@@ -560,4 +560,5 @@ CHAMPION_ATTACK_HOOKS.lissandra = {
 // 196차: 캐릭터 본체(character_controller.js) 안의 리산드라 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lissandra = {
   update(c, dt) { c._lissUpdate(dt); },
+  onDeath(c) { if (typeof c._lissOnDeath === 'function') c._lissOnDeath(); }, // 181차: 갈퀴·자기 얼음 무덤 정리(197차에 옮김)
 };

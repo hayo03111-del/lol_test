@@ -707,4 +707,22 @@ CHAMPION_CONTROLLER_HOOKS.yasuo = {
     return (c._locoHaste && typeof c._hasteMoveClipName === 'function' && c._hasteMoveClipName()) ? [c._hasteMoveClipName(), 'Run1_Raw'] : ['Run1_Raw'];
   },
   update(c, dt) { c._yasuoTick(dt); },
+  // 197차: 사망·피격·귀환 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  recallInterruptIdleClips() { return ['Idle1_Raw']; }, // 귀환 중 맞아서 대기로 돌아갈 때
+  // 버그 수정(치명적 - 평타 시 멈춤, 예전): 이 호출은 원래 _onBasicAttackHit()(자신이 적을 때렸을 때)에 없는 actualHpLoss를
+  // 참조하는 채로 잘못 들어가 있어, 평타를 맞힐 때마다 ReferenceError로 야스오가 그 자리에서 멈췄다. 패시브(낭인의 길 -
+  // 기류 최대치에서 피격 시 보호막)는 "피해를 입었을 때"라 실제로 피해를 받는 지점(takeDamage)에서 부른다.
+  onTakeDamage(c, actualHpLoss, source) { if (actualHpLoss > 0) c._yasuoOnTakeDamage(source); },
+  // 행동이 끝나 이동·대기로 돌아갈 때: Q 직후 이동이면 Run1_IN_Raw를 한 번, 아니면 Run1_Raw / Idle1_Raw(없으면 공용 동작).
+  playLocomotion(c, moving) {
+    if (moving) {
+      if (c._yasuoPlayPostQMoveEntry()) return true;
+      if (!c.findAnimation('Run1_Raw')) return false;
+      c.playFirstAvailable(['Run1_Raw'], { loop: THREE.LoopRepeat, fade: 0.12 });
+      return true;
+    }
+    if (!c.findAnimation('Idle1_Raw')) return false;
+    c.playFirstAvailable(['Idle1_Raw'], { loop: THREE.LoopRepeat, fade: 0.2 });
+    return true;
+  },
 };

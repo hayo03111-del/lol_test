@@ -47,7 +47,7 @@ assert(/getShieldById\(this, 'leesinW'\) > 0/.test(src) && /shieldAlly\(this, al
 assert(/getStatus\(this, 'leesinW_vamp'\)/.test(src) && /L\.passiveHitsLeft > 0 && !!getStatus\(this, 'leesinPassive_as'\)/.test(src), '강철의 의지 고리·패시브 손 빛은 상태에 딸려 있다');
 assert(/'LeeSin_Base_R_self_mis', 'unit', \{ unit: target, key: 'rFly', stopAfter: r\.knockbackSec/.test(src), 'R 불덩이는 날아가는 시간 동안 대상을 따라간다');
 assert(/c\._leesinOnBasicAttackHit\(target, !!ctx\.isCritical\)/.test(read('src/champions/leesin.js')), '평타 적중(치명타 구분)');
-assert(/CHAMPION_CONTROLLER_HOOKS\.leesin = \{\s*update\(c, dt\) \{ c\._leesinUpdate\(dt\); \}/.test(read('src/champions/leesin.js')) && /_leesinLolStopAll\(\)/.test(read('src/core/character_controller.js')) && /_leesinLolStopAll\(\)/.test(read('src/core/controller_lifecycle.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
+assert(/CHAMPION_CONTROLLER_HOOKS\.leesin = \{\s*update\(c, dt\) \{ c\._leesinUpdate\(dt\); \}/.test(read('src/champions/leesin.js')) && /_leesinLolStopAll\(\)/.test(read('src/core/character_controller.js')) && /onDeath\(c\) \{ if \(typeof c\._leesinLolStopAll === 'function'\) c\._leesinLolStopAll\(\)/.test(read('src/champions/leesin.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
 // 런타임
 const rt = read('src/champions/leesin_lol_vfx.js');
 for (const m of ['unit', 'model', 'bone', 'proj', 'path']) assert(rt.includes(`at === '${m}'`), `런타임 '${m}' 움직임`);

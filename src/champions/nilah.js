@@ -915,4 +915,6 @@ CHAMPION_CONTROLLER_HOOKS.nilah = {
     c._nilahUpdate(dt);
     if (c._nilahWeaponRig) c._nilahWeaponRig.active = !!(c.currentActionKey && /nilah(Q|E|R)/.test(String(c.currentActionKey)));
   },
+  // R 회전·E 돌진 중 사망(예전엔 rSeq가 남아 부활 뒤에도 R 판정이 돌았다). 197차에 사망 처리(controller_lifecycle.js)에서 옮겼다.
+  onDeath(c) { if (c._nilah) { c._nilah.rSeq = null; c._nilah.eDash = null; } },
 };

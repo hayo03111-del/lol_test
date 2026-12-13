@@ -450,4 +450,5 @@ CHAMPION_ATTACK_HOOKS.blitzcrank = {
 // 196차: 캐릭터 본체(character_controller.js) 안의 블리츠크랭크 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.blitzcrank = {
   update(c, dt) { c._blitzUpdate(dt); },
+  onDeath(c) { if (typeof c._blitzOnDeath === 'function') c._blitzOnDeath(); }, // 175차: 손·사슬·강화 평타·감전 표식 정리(197차에 옮김)
 };

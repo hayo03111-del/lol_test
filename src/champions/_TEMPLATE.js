@@ -149,6 +149,7 @@ CharacterController.prototype._xxxResolveQ = function(dir) {
    매 프레임 훅 - character_controller.js의 update()가 매 프레임 호출한다
    (가이드 4-7, 196차부터: 이 파일 끝에서
    CHAMPION_CONTROLLER_HOOKS.xxx = { update(c, dt) { c._xxxUpdate(dt); } };로 등록한다).
+   사망 때 정리할 것은 같은 표에 onDeath(c) { ... }로 넣는다(가이드 4-6, 197차부터).
    ---------------------------------------------------------------
    지연 판정(qPending/wPending/...)이 있으면 여기서 dt만큼 카운트다운
    시키고, 0 이하가 되면 실제 효과를 발동시킨다. 발동 직전에는 항상

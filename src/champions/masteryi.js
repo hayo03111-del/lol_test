@@ -972,4 +972,9 @@ CHAMPION_CONTROLLER_HOOKS.masteryi = {
     c._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
     c._masteryiUpdateAlphaStrike(dt); // Q 상태 머신 - setTimeout이 아니라 매 프레임 dt로 진행(요청 문서 1 섹션 5)
   },
+  // 197차: 사망 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  onDeath(c) {
+    c._masteryiCancelAlphaStrike(); // 안전망: Q 도중 사망해도 비대상 플래그/상태가 남지 않게 정리
+    if (c._masteryi) c._masteryi.pendingWAfterHit = false; // 안전망: 예약된 W가 죽음으로 취소된 평타에 남아있지 않게 정리
+  },
 };

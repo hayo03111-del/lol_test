@@ -938,4 +938,12 @@ CHAMPION_CONTROLLER_HOOKS.sett = {
     c._settUpdateR(dt);
     if (typeof settLolVfxUpdate === 'function') settLolVfxUpdate(c); // 177차: 데이터 미리 읽기·애니메이션 이벤트·Q 손 빛
   },
+  // 197차: 사망·피격 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  onTakeDamage(c, actualHpLoss) { c._settOnTakeDamageForGrit(actualHpLoss); }, // 패시브(투기장의 투지): 실제 HP 피해량 기준으로 투지 축적
+  onDeath(c) {
+    if (typeof settLolStopAll === 'function') settLolStopAll(c); // 177차
+    // R 도중 사망: 공용 정리(_clearActionTimers)가 시퀀스를 끊으면 잡힌 대상의 제압(isGrabbedBySett)이
+    // 풀리지 않고 영구히 남았다 - 정상 종료 함수로 대상을 먼저 풀어준다.
+    if (c._sett?.rSeq) { c.pendingMove = null; c.pendingCast = null; c.currentTarget = null; c._settEndR(c._sett.rSeq, true); }
+  },
 };

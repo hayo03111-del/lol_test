@@ -69,7 +69,7 @@ assert(/_stLolStop\(this, k, k === 'rAvatar'\)/.test(read('src/champions/sett.js
 assert(/'Sett_Base_E_cas', 'fixed', \{ position: ePos, dir: eSide \}\)[\s\S]{0,200}'Sett_Base_E_cas', 'fixed', \{ position: ePos\.clone\(\), dir: eSide\.clone\(\)\.negate\(\) \}/.test(stSrc), 'E는 양옆(오른쪽·왼쪽)으로 낸다');
 assert(!/Sett_Base_W_\$\{mx\}_AoE_Mis/.test(cast), 'W 주먹 기운(_Mis)은 W_*_AoE가 자식으로 내므로 따로 내지 않는다');
 assert(/c\._settOnBasicAttackHit\(target, ctx\.attackHand, null, !!ctx\.isCritical\)/.test(read('src/champions/sett.js')), '평타 적중(치명타 구분)');
-assert(/CHAMPION_CONTROLLER_HOOKS\.sett = \{[\s\S]{0,1200}settLolVfxUpdate\(c\)/.test(read('src/champions/sett.js')) && /settLolStopAll\(this\)/.test(read('src/core/character_controller.js')) && /settLolStopAll\(this\)/.test(read('src/core/controller_lifecycle.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
+assert(/CHAMPION_CONTROLLER_HOOKS\.sett = \{[\s\S]{0,1200}settLolVfxUpdate\(c\)/.test(read('src/champions/sett.js')) && /settLolStopAll\(this\)/.test(read('src/core/character_controller.js')) && /onDeath\(c\) \{[\s\S]{0,120}settLolStopAll\(c\)/.test(read('src/champions/sett.js')), '매 프레임 상태 확인, 챔피언 교체·사망 때 정리');
 const man = read('src/build_manifest.json');
 assert(man.indexOf('src/champions/sett_lol_vfx.js') > man.indexOf('src/champions/sett.js'), '빌드 목록에 sett_lol_vfx.js(sett.js 뒤)');
 const net = read('src/net/net_session.js');

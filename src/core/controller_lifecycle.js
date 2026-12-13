@@ -20,7 +20,8 @@ CharacterController.prototype.startRecall = function() {
     if ((typeof isRooted === 'function' && isRooted(this)) || (typeof isCrowdControlled === 'function' && isCrowdControlled(this))) { if (typeof showSkillToast === 'function') showSkillToast('귀환 - 군중 제어 중 사용 불가'); return; }
     // 94차: 스킬 시전·돌진·충전 중에는 귀환을 시작하지 않는다 - 예전엔 진행 중이던 스킬 타이머를 그냥 지워 돌진·충전 상태가 남거나
     // 스킬이 반쯤만 나갔다. 평타는 지금처럼 취소하고 귀환한다.
-    const busy = this._dashState || (typeof summonerDashHoldsFlash === 'function' && summonerDashHoldsFlash(this)) || (this._varus && this._varus.qCharge)
+    const recallHook = this._ctrlHooks().blocksRecall;
+    const busy = this._dashState || (typeof summonerDashHoldsFlash === 'function' && summonerDashHoldsFlash(this)) || (recallHook && recallHook(this))
       || (this.currentActionKey && this.state !== STATE.ATTACK && !/^(attack|crit|renektonAA)/i.test(this.currentActionKey));
     if (busy) { if (typeof showSkillToast === 'function') showSkillToast('귀환 - 스킬 사용 중에는 시작할 수 없습니다'); return; }
     this._clearActionTimers();
@@ -65,12 +66,13 @@ CharacterController.prototype.takeDamage = function(dmg, source = null, damageTy
     // 직후 이 피해로 체력이 0 이하가 되면 아래 _die()가 이어서 DEAD로
     // 다시 전환하므로, 굳이 순서를 바꾸지 않아도 "피격 -> 사망"이 자연스럽게
     // 이어진다.
+    const hooks = this._ctrlHooks();
     if (this.state === STATE.RECALL) {
       this.cancelRecall();
       this.setState(STATE.IDLE);
-      this.playFirstAvailable(this.championId === 'yasuo' ? ['Idle1_Raw'] : this._idleClips(), { loop: THREE.LoopRepeat, fade: 0.12 });
+      this.playFirstAvailable(hooks.recallInterruptIdleClips ? hooks.recallInterruptIdleClips(this) : this._idleClips(), { loop: THREE.LoopRepeat, fade: 0.12 });
     }
-    if (this.championId === 'renekton') this._renektonMarkCombat();
+    if (hooks.beforeTakeDamage) hooks.beforeTakeDamage(this, source);
     // 마법 피해는 일반+마법 피해 감소를 함께 곱연산(getMagicDamageReductionPercent가 둘 다 포함).
     let reduction = damageType === DAMAGE_TYPE.MAGICAL ? getMagicDamageReductionPercent(this, source) : getDamageReductionPercent(this, source);
     let remaining = Math.max(0, dmg) * (1 - Math.min(1, Math.max(0, reduction))); // 일반 피해감소 + 닐라 W 마법피해감소
@@ -94,22 +96,9 @@ CharacterController.prototype.takeDamage = function(dmg, source = null, damageTy
     // 보호막에 전부 막혔거나 0으로 줄어든 피해, 미니언·우물(지속 피해) 피해는 멈추지 않는다.
     // 예전엔 출처와 무관하게, 보호막에 막힌 피해까지 모두 리셋했다. 출처를 모르는 피해(null)는 보수적으로 리셋한다.
     if (actualHpLoss > 0 && (!source || source.isChampion || source.isTurret || source.isEpicMonster)) this.passiveState.lastDamageTakenAt = performance.now();
-    if (this.championId === 'sett') this._settOnTakeDamageForGrit(actualHpLoss); // 패시브(투기장의 투지): 실제 HP 피해량 기준으로 투지 축적
-    // 버그 수정(치명적 - 평타 시 멈춤): 이 호출은 원래 _onBasicAttackHit()
-    // (자신이 적을 때렸을 때)에 존재하지 않는 actualHpLoss 변수를 참조하는
-    // 채로 잘못 들어가 있었다 - 야스오가 평타를 명중시킬 때마다
-    // ReferenceError가 발생해서 runAction()의 onFire 콜백이 중간에 끊기고,
-    // 그 뒤에 와야 할 currentPhase='RECOVERY' 전환/recoveryTimer 예약이
-    // 전혀 실행되지 않아 야스오가 그 자리에서 완전히 멈췄다. 이 훅은
-    // "야스오가 피해를 입었을 때(패시브: 낭인의 길 - 기류 최대치에서 피격 시
-    // 보호막)" 발동해야 하므로, 실제로 피해를 받는 이 지점(takeDamage, 이미
-    // 계산된 actualHpLoss 사용)으로 옮긴다.
-    if (this.championId === 'yasuo' && actualHpLoss > 0) this._yasuoOnTakeDamage(source);
-    if (this.championId === 'rammus') this._rammusOnTakeDamage(source, damageMeta); // 38차: W 반사 피해
-    if (this.championId === 'mordekaiser') {
-      const cd = this._champData();
-      this._morde.dealtBank = (this._morde.dealtBank || 0) + actualHpLoss * (cd.W.takenDamageBankPercent / 100);
-    }
+    // 196차: 세트 투지·야스오 패시브 보호막·람머스 W 반사·모데카이저 W 피해 축적은 각 챔피언 파일의 onTakeDamage 훅으로 옮겼다.
+    // 야스오 훅에 있던 설명(예전 평타 멈춤 버그 - 이 호출이 _onBasicAttackHit에 잘못 들어가 있었다)도 야스오 파일로 옮겼다.
+    if (hooks.onTakeDamage) hooks.onTakeDamage(this, actualHpLoss, source, damageMeta);
     this.hp = Math.max(0, this.hp - remaining);
     updateBars(this);
     if (this.hp <= 0) {
@@ -125,86 +114,14 @@ CharacterController.prototype._die = function() {
     // AI가 없어 사실상 트리거될 일이 없지만(도란의 방패 피격 회복과 동일한
     // 한계), 향후 그런 기능이 추가되면 자동으로 맞물리도록 범용 훅으로 둔다.
     if (typeof itemOnChampionDeath === 'function') itemOnChampionDeath(this);
-    if (this.championId === 'renekton' && this._renekton?.rActive) this._renektonEndR();
+    const hooks = this._ctrlHooks();
+    if (hooks.beforeDeathCleanup) hooks.beforeDeathCleanup(this); // 예약 타이머를 지우기 전(레넥톤 R 종료)
     this._clearPending(); this._clearActionTimers();
-    this._masteryiCancelAlphaStrike(); // 안전망: Q 도중 사망해도 비대상 플래그/상태가 남지 않게 정리
-    if (this._masteryi) this._masteryi.pendingWAfterHit = false; // 안전망: 예약된 W가 죽음으로 취소된 평타에 남아있지 않게 정리
-    // 버그 수정(명세 16절 "모데카이저 사망 시 R 즉시 종료"): 지속시간 tick
-    // (_mordeUpdateR)은 다음 프레임에야 도는데, 사망 시에는 그마저 기다리지
-    // 않고 이 자리에서 즉시 정리한다(스탯 훔치기 원상복구 포함) - 프레임
-    // 하나라도 "죽었는데 아직 상대 스탯을 들고 있는" 상태가 남지 않도록.
-    if (this.championId === 'mordekaiser' && this._morde && this._morde.isInDeathRealm) {
-      this._mordeEndDeathRealm('self-death');
-    }
-    if (this.championId === 'mordekaiser' && typeof this._mordeLolStopAll === 'function') this._mordeLolStopAll(); // 164차
-    if (this.championId === 'nautilus' && typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차
-    if (this.championId === 'ashe' && typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차
-    if (this.championId === 'leesin' && typeof this._leesinLolStopAll === 'function') this._leesinLolStopAll(); // 174차
-    if (this.championId === 'sett' && typeof settLolStopAll === 'function') settLolStopAll(this); // 177차
-    if (this.championId === 'yone' && this._yone && this._yone.eSpirit) {
-      this._yoneCleanupSpiritVisuals();
-      this._yone.eSpirit = null;
-      this.isUntargetable = false;
-    }
-    // 버그 수정(신규 발견 - "아리 죽을 때 Q/W/R 상태 정리 누락"): 레넥톤/
-    // 모데카이저/요네는 죽는 순간 진행 중이던 전용 상태를 여기서 정리하는데,
-    // 아리만 이 정리가 빠져 있었다. _ahriUpdate(dt)는 죽어 있어도(DEAD여도)
-    // championId만 확인하고 매 프레임 계속 도는 구조라, Q가 왕복하던 중이나
-    // W 여우불이 떠 있던 중에 죽으면 그 스프라이트가 정리되지 않은 채
-    // 남아있다가 _respawn()이 챔피언을 리스폰 지점으로 순간이동시킬
-    // 때 그 자리로 같이 딸려가는 시각적 버그가 생겼다. R 돌진/재사용
-    // 충전(rCharges)·재시전 창(rReadyUntil)도 사망과 무관하게 그대로 남아,
-    // 부활 직후 궁을 공짜로 재시전할 수 있는 상태가 되는 것도 함께 고친다.
-    if (this.championId === 'ahri' && this._ahri) {
-      this._ahriEndQTravel();
-      this._ahriEndETravel();
-      this._ahriClearFoxfires();
-      this._ahri.rDash = null;
-      this._ahri.rCharges = 0;
-      this._ahri.rReadyUntil = 0;
-      this._ahri.lastAttackTarget = null;
-      this._ahri.lastAttackAt = 0;
-    }
-    // 바루스도 동일한 이유로 사망 시 정리한다: Q가 충전 중이던 상태로
-    // 죽으면 위 _clearActionTimers()가 자동 발사 타이머는 지워주지만
-    // qCharge 데이터 자체(this._varus.qCharge)는 남아있어 부활 직후 Q를
-    // 다시 누르면 "충전 중"으로 오인해 즉시 발사(재입력=릴리즈) 취급될 수
-    // 있다. 패시브 램프(lv)도 사망과 함께 초기화한다(부활 직후 이전 전투의
-    // 보너스 공격력이 남지 않도록).
-    if (this.championId === 'varus' && this._varus) {
-      this._varus.qCharge = null;
-      clearStatus(this, 'varusQ_chargeSlow');
-      this._varus.lv = { target: null, rampStartAt: 0, lastHitAt: 0 };
-      this.bonusAD = 0;
-    }
-    // 애쉬도 동일한 이유로 사망 시 정리한다: 집중 스택/궁사의 집중 버프가
-    // 부활 직후까지 남아 공짜로 강화 다발 공격이 나가면 안 되고, 진행
-    // 중이던 W/E/R 판정 지연이나 R의 전 맵 관통 광선도 죽는 순간 즉시
-    // 정리해야 한다.
-    if (this.championId === 'ashe' && this._ashe) {
-      this._ashe.focusStacks = 0; this._ashe.focusExpiresAt = 0;
-      this._ashe.qActiveUntil = 0; this._ashe.flurryPending = false;
-      this._ashe.wPending = null; this._ashe.ePending = null; this._ashe.rPending = null; this._ashe.rTravel = null;
-      clearStatus(this, 'asheRangersFocus');
-    }
-    if (this.championId === 'nautilus' && typeof this._nautilusReset === 'function') this._nautilusReset();
-    if (this.championId === 'rammus' && typeof this._rammusReset === 'function') this._rammusReset();
-    if (this.championId === 'lux' && typeof this._luxReset === 'function') this._luxReset();
-    if (this.championId === 'shen' && typeof this._shenOnDeath === 'function') this._shenOnDeath(); // 105차: 강화 평타·궁극기 집중·피난처 정리(검은 남는다)
-    if (this.championId === 'gwen' && typeof this._gwenOnDeath === 'function') this._gwenOnDeath(); // 107차: 안개·재시전 창 정리
-    if (this.championId === 'aatrox' && typeof this._aatroxOnDeath === 'function') this._aatroxOnDeath(); // 107차: Q 창·사슬·R 정리
-    if (this.championId === 'ornn' && typeof this._ornnOnDeath === 'function') this._ornnOnDeath(); // 126차: W·Q 균열·R 재시전 창 정리
-    if (this.championId === 'olaf' && typeof this._olafOnDeath === 'function') this._olafOnDeath(); // 185차: 라그나로크 끝
-    if (this.championId === 'lissandra' && typeof this._lissOnDeath === 'function') this._lissOnDeath(); // 181차: 갈퀴·자기 얼음 무덤 정리
+    // 196차: 챔피언별 사망 정리(진행 중이던 스킬 상태·이펙트)는 각 챔피언 파일의 onDeath 훅으로 옮겼다.
+    if (hooks.onDeath) hooks.onDeath(this);
     if (typeof lissandraOnChampionDeath === 'function') lissandraOnChampionDeath(this); // 181차: 근처 적 리산드라의 얼음 노예
-    if (this.championId === 'wukong' && typeof this._wukongOnDeath === 'function') this._wukongOnDeath(); // 186차: 투명·회전·분신 정리
-    if (this.championId === 'blitzcrank' && typeof this._blitzOnDeath === 'function') this._blitzOnDeath(); // 175차: 손·사슬·강화 평타·감전 표식 정리
-    // 세트 R 도중 사망: 위 _clearActionTimers()가 시퀀스를 끊으면 잡힌 대상의 제압(isGrabbedBySett)이
-    // 풀리지 않고 영구히 남았다 - 정상 종료 함수로 대상을 먼저 풀어준다.
-    if (this._sett?.rSeq) { this.pendingMove = null; this.pendingCast = null; this.currentTarget = null; this._settEndR(this._sett.rSeq, true); }
     // 90차(QA): 원작은 죽으면 몸에 걸린 효과(버프·디버프)와 보호막이 모두 사라진다. 예전엔 그대로 남아 부활 직후에도
     // 가렌 Q 이동속도·W 피해 감소, 마스터 이 R 공속·이속이 이어졌다. keepOnDeath를 붙인 효과만 남긴다.
-    if (this._nilah) { this._nilah.rSeq = null; this._nilah.eDash = null; } // 닐라 R 회전·E 돌진 중 사망(예전엔 rSeq가 남아 부활 뒤에도 R 판정이 돌았다)
     this.statusEffects = (this.statusEffects || []).filter((st) => st && st.keepOnDeath);
     if (typeof clearShields === 'function') clearShields(this);
     if (typeof this.recomputeStats === 'function') this.recomputeStats();
@@ -253,23 +170,12 @@ CharacterController.prototype._returnToLocomotion = function() {
     this.currentActionKey = null;
     this.currentPhase = null;
     this.phaseCancelable = false;
-    if (this.targetPos) {
-      this.setState(STATE.MOVE);
-      if (!this._yasuoPlayPostQMoveEntry()) {
-        if (this.championId === 'yasuo' && this.findAnimation('Run1_Raw')) {
-          this.playFirstAvailable(['Run1_Raw'], { loop: THREE.LoopRepeat, fade: 0.12 });
-        } else {
-          this.playFirstAvailable(this._moveClips(), { loop: THREE.LoopRepeat, fade: 0.12 });
-        }
-      }
-    } else {
-      this.setState(STATE.IDLE);
-      if (this.championId === 'yasuo' && this.findAnimation('Idle1_Raw')) {
-        this.playFirstAvailable(['Idle1_Raw'], { loop: THREE.LoopRepeat, fade: 0.2 });
-      } else {
-        this.playFirstAvailable(this._idleClips(), { loop: THREE.LoopRepeat, fade: 0.2 });
-      }
-    }
+    const hooks = this._ctrlHooks();
+    const moving = !!this.targetPos;
+    this.setState(moving ? STATE.MOVE : STATE.IDLE);
+    if (hooks.playLocomotion && hooks.playLocomotion(this, moving)) return; // 챔피언 전용 이동·대기 동작(야스오)
+    if (moving) this.playFirstAvailable(this._moveClips(), { loop: THREE.LoopRepeat, fade: 0.12 });
+    else this.playFirstAvailable(this._idleClips(), { loop: THREE.LoopRepeat, fade: 0.2 });
 };
 
 // 업데이트(W 전용 상세 문서 6~10절): Spell2_Cast.anm이 끝난 직후 호출된다.

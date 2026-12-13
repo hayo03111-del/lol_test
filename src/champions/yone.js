@@ -1093,4 +1093,11 @@ CHAMPION_CONTROLLER_HOOKS.yone = {
   setupAfterStats(c) { c._applyPassiveCritDamage(); c.mp = 0; },
   adjustCrit(c) { c._applyIntentCrit(); },
   update(c, dt) { c._yoneTick(dt); },
+  onDeath(c) { // 197차에 사망 처리(controller_lifecycle.js)에서 옮겼다: E(영혼 해방) 중 사망
+    if (c._yone && c._yone.eSpirit) {
+      c._yoneCleanupSpiritVisuals();
+      c._yone.eSpirit = null;
+      c.isUntargetable = false;
+    }
+  },
 };

@@ -528,4 +528,5 @@ CHAMPION_CONTROLLER_HOOKS.gwen = {
   bonusResists(c) { return c._gwenMistResist(); }, // 107차: W 안개 안 방어력·마법 저항력
   bonusAttackRangeLol(c) { return c._gwenRangeBonusLol(); }, // 107차: E 강화 평타 사거리 +75
   update(c, dt) { c._gwenUpdate(dt); },
+  onDeath(c) { if (typeof c._gwenOnDeath === 'function') c._gwenOnDeath(); }, // 107차: 안개·재시전 창 정리(197차에 옮김)
 };
