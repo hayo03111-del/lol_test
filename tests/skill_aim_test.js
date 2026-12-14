@@ -110,7 +110,7 @@ assert(near(computeSkillAim(champ('leesin'), 'Q', at(300)).segments[0].width, W(
 assert(near(computeSkillAim(champ('chogath', { _chogath: { predationStacks: 4 } }), 'R', at(100)).rangeWorld, W(185)), '초가스 R 사거리 175 + 2.5x4');
 
 // 13) 205차: 올라프 Q는 원하는 거리로 던진다 - 그리는 길이 = 실제로 떨어지는 거리(olaf.js olafQLandDistLol: 최소 425, +50, 최대 1000),
-//     끝에 떨어질 때 판정 원(100), 최대 사거리 원도 띄운다
+//     끝에 떨어질 때 판정 원(100). 206차: 최대 사거리 원은 띄우지 않는다
 {
   const olafSrc = fs.readFileSync(path.join(ROOT, 'src/champions/olaf.js'), 'utf8');
   const fnSrc = olafSrc.match(/function olafQLandDistLol\([\s\S]*?\n\}/)[0];
@@ -120,7 +120,7 @@ assert(near(computeSkillAim(champ('chogath', { _chogath: { predationStacks: 4 } 
   assert(near(len(600), W(650)), '올라프 Q: 600을 가리키면 650(+50)');
   assert(near(len(980), W(1000)) && near(len(3000), W(1000)), '올라프 Q: 최대 1000');
   const a = computeSkillAim(champ('olaf'), 'Q', at(600));
-  assert(a.type === 'lineToPoint' && near(a.segments[0].width, W(180)) && a.showRange && near(a.rangeWorld, W(1000)), '올라프 Q: 폭 180 직선 + 최대 사거리 원 1000');
+  assert(a.type === 'lineToPoint' && near(a.segments[0].width, W(180)) && !a.showRange, '올라프 Q: 폭 180 직선, 최대 사거리 원은 없음(원작)');
   assert(near(a.center.z, W(650)) && near(a.radiusWorld, W(100)), '올라프 Q: 떨어지는 자리에 반경 100 원');
   assert(!skillAimIsInstant(champ('olaf'), 'Q', true), '올라프 Q: 키를 누르면 조준 표시(즉시 시전 아님)');
 }
