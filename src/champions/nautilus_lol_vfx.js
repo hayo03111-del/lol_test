@@ -93,7 +93,7 @@ function nautLolFx(c, name, at = 'unit', opts = {}) {
     if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
     const target = opts.beam === 'hand' ? () => nautLolHandPos(c) : null;
     const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject, target });
-    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(false), opts.stopAfter * 1000);
+    if (s && opts.stopAfter > 0) c._champTimeout(() => { s.stop(false); if (opts.key && c._nautLolKeyed && c._nautLolKeyed[opts.key] === s) delete c._nautLolKeyed[opts.key]; }, opts.stopAfter * 1000); // 204차: 저절로 꺼진 이펙트의 이름표도 지운다
     if (s && opts.key) { const m = c._nautLolKeyed || (c._nautLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
     return s;
   } catch (err) { console.error('[Nautilus VFX] 이펙트 오류(무시):', name, err); return null; }

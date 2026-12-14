@@ -218,18 +218,20 @@ def build():
     add('Nautilus_Base_E_cas', [
         em('Flash', 'Nautilus_Base_E_Impact_Flash', life=0.3, size=[160] * 3, pos=[0, 60, 0], color=flash(GREEN, 0.9)),
     ])
-    # 폭발 한 자리(공식 E1 영상): 초록 섬광 → 검은 구덩이(테두리 초록) + 솟는 물기둥 + 물방울. 파동마다 고리 위 여러 자리에 낸다
+    # 폭발 한 자리(공식 E1 영상): 옅은 섬광 → 검은 구덩이(테두리 초록) + 솟는 흰 물기둥 + 옅은 초록 안개. 파동마다 고리 위 여러 자리에 낸다
+    # 204차(공식 E1 영상 1.5~2초와 다시 비교): 섬광·테두리 빛이 진한 형광 초록 공처럼 보였다 - 원작은 검은 구덩이와 흰 물기둥이 주인공이고
+    #   초록은 옅은 안개뿐이다. 섬광을 작고 옅게, 테두리 빛을 줄이고, 물기둥을 높였다.
     add('Nautilus_Base_E_impact', [
-        em('Flash', 'Nautilus_Base_E_Impact_Flash', life=0.35, size=[95] * 3, pos=[0, 25, 0], color=flash([0.85, 1.0, 0.75], 0.85)),
-        em('Core', 'Nautilus_Base_W_Ping_Light_03', life=0.3, size=[55] * 3, pos=[0, 20, 0], color=flash([0.9, 1.0, 0.7])),
+        em('Flash', 'Nautilus_Base_E_Impact_Flash', life=0.25, size=[60] * 3, pos=[0, 25, 0], color=flash([0.85, 1.0, 0.85], 0.4)),
+        em('Core', 'Nautilus_Base_W_Ping_Light_03', life=0.2, size=[35] * 3, pos=[0, 20, 0], color=flash([0.9, 1.0, 0.9], 0.5)),
         gquad('Hole', 'Nautilus_Base_E_Ground_Hole2', 60, blend=1, life=0.9, scale=[(0, [0.5] * 3), (0.15, [1] * 3), (1, [1.05] * 3)],
-              color=COL([(0, [1, 1, 1, 0]), (0.1, [1, 1, 1, 0.95]), (0.6, [1, 1, 1, 0.8]), (1, [1, 1, 1, 0])])),
-        gquad('Rim', 'Nautilus_Base_E_GroundBurn', 66, life=0.8, color=fade(GREEN, 1.0, 0.08, 0.5)),
-        gquad('RimGlow', 'Nautilus_Base_E_Impact_Flash', 70, life=0.7, color=fade(GREEN, 0.8, 0.1, 0.5)),
-        gquad('Haze', 'Nautilus_Base_W_Blue_Green_Light_01', 110, life=1.0, color=fade(GREEN_D, 0.35, 0.15, 0.5)),
-        geyser('Spike', 110, 42, life=0.6, a=0.75),
+              color=COL([(0, [1, 1, 1, 0]), (0.1, [1, 1, 1, 0.95]), (0.6, [1, 1, 1, 0.85]), (1, [1, 1, 1, 0])])),
+        gquad('Rim', 'Nautilus_Base_E_GroundBurn', 66, life=0.8, color=fade(GREEN, 0.6, 0.08, 0.5)),
+        gquad('RimGlow', 'Nautilus_Base_E_Impact_Flash', 64, life=0.5, color=fade(GREEN, 0.3, 0.1, 0.5)),
+        gquad('Haze', 'Nautilus_Base_W_Blue_Green_Light_01', 110, life=1.0, color=fade(GREEN_D, 0.4, 0.15, 0.5)),
+        geyser('Spike', 150, 40, life=0.65, a=0.85),
         em('Bolts', 'Nautilus_Base_E_Tar_Spikey', rate=3, life=0.4, size=[18, 40, 18], nonuniform=True, sphere=18, pos=[0, 40, 0], frames=(2, 2, 4, 0),
-           rand_frame=True, vel=[0, 120, 0], color=fade(TEAL, 0.9, 0.05, 0.4)),
+           rand_frame=True, vel=[0, 120, 0], color=fade(TEAL_W, 0.6, 0.05, 0.4)),
         splash('Drops', TEAL_W, 6, 200, 8, pos=[0, 20, 0], a=0.7),
     ])
     add('Nautilus_Base_E_impact_unit_tar', [

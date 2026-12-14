@@ -625,12 +625,15 @@ const CHAMPION_DATA = {
       // PC 위키(노틸러스 문서): 시전 시간 0.25초. 폭발은 시전이 끝난 뒤 0 / 0.297 / 0.561초(의도는 0.25 간격, 위키 실측 유효 시각).
       castTimeSec: 0.25, explosionOffsetsSec: [0, 0.297, 0.561],
       slowPercentByLevel: [30, 35, 40, 45, 50], slowDecaySec: 1.5,
+      monsterBonusByLevel: [125, 165, 205, 245, 285], monsterBonusApRatio: 0.5, // 204차(공식 위키): 몬스터에게 첫 파동 추가 마법 피해
+      waveForwardOffset: 25, // 204차(공식 위키): 첫 파동은 노틸러스 중심, 둘째·셋째 파동은 시전 위치에서 앞쪽 25 중심(시전 뒤 움직여도 그 자리)
+      explosionFxCounts: [8, 9, 10], // 204차(공식 위키): 폭발 그림 8·9·10개, 하나는 바라보는 방향에서 시작
     },
     R: {
       name: '폭뢰', cooldown: [120, 100, 80], mana: 100, range: 825,
       damageByLevel: [150, 275, 400], apRatio: 0.8,
       pathDamageByLevel: [125, 175, 225], pathApRatio: 0.4,
-      stunByLevel: [1, 1.5, 2], // 주 대상 에어본+기절 총합
+      stunByLevel: [1, 1.5, 2], // 204차(공식 위키): 경로·주 대상 모두 이 시간만큼 기절, 주 대상은 같은 시간 에어본(경로는 1초 에어본)
       pathKnockupSec: 1, // PC 위키: 경로 폭발에 맞은 적은 1초 공중에 뜸(0.5초 → 1초 패치). 예전 0.75는 근거 없던 값
       // PC 위키(노틸러스 문서·Depth Charge 템플릿): 경로는 0.264초마다 충격파 위치에서 반경 225 폭발(예전엔 미확인 폭 300의 연속 판정).
       pathEruptionRadius: 225, pathEruptionIntervalSec: 0.264, finalEruptionRadius: 300, // 81차: 대상 위치 마지막 폭발 반경 300
@@ -638,6 +641,7 @@ const CHAMPION_DATA = {
       shockwaveSpeed: 275, shockwaveAccelPerSec: 466.67,
       castTimeSec: 0.46,
       damageType: 'MAGICAL',
+      maxChaseDist: 3000, // 204차(공식 위키): 대상이 충격파에서 3000 넘게 멀어지면 그 자리에서 마지막 폭발. 대상이 죽어도 쫓기를 멈추지 않는다(마지막 위치까지)
     },
   },
   rammus: {

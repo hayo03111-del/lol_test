@@ -240,7 +240,7 @@ const mag = (lvl, arr, ratio, ap) => arr[lvl - 1] + ratio * ap;
 // ------------------------------------------------------------------
 {
   const c = makeNaut();
-  const e = makeEnemy(0, lolRangeToWorld(300));
+  const e = makeEnemy(0, lolRangeToWorld(-300)); // 204차: 둘째·셋째 파동은 앞쪽 25 중심 - 뒤 300이면 세 파동 모두 맞는다
   const out = makeEnemy(0, lolRangeToWorld(900));
   stubs.placedDummies = [e, out];
   const hp0 = e.hp;
@@ -302,6 +302,61 @@ const mag = (lvl, arr, ratio, ap) => arr[lvl - 1] + ratio * ap;
   c.currentTarget = minion;
   c._nautilusCastR(false);
   assert(c.cooldowns.R === 0, 'R: 챔피언만 대상으로 지정 가능');
+}
+
+// 204차(공식 위키) - E 몬스터 추가 피해·파동 중심 고정, R 경로 기절·대상이 죽어도 계속 쫓음·3000 초과
+{
+  const c = makeNaut();
+  const m = makeEnemy(0, lolRangeToWorld(-300), { isChampion: false, isMonster: true });
+  stubs.placedDummies = [m];
+  c._nautilusCastE(false);
+  step(c, D.E.castTimeSec + 0.001);
+  const base = mag(1, D.E.damageByLevel, D.E.apRatio, 100), bonus = mag(1, D.E.monsterBonusByLevel, D.E.monsterBonusApRatio, 100);
+  assert(Math.abs((m.maxHp - m.hp) - (base + bonus)) < 1e-6, `E: 몬스터 첫 파동 추가 피해 ${bonus}`);
+  step(c, 0.6);
+  assert(Math.abs((m.maxHp - m.hp) - (base * 2 + bonus)) < 1e-6, 'E: 추가 피해는 첫 파동에만');
+}
+{
+  const c = makeNaut();
+  const e = makeEnemy(0, lolRangeToWorld(-300));
+  stubs.placedDummies = [e];
+  c._nautilusCastE(false);
+  step(c, D.E.castTimeSec + 0.001);
+  c.root.position.set(0, 0, lolRangeToWorld(2000)); // 첫 파동 뒤 멀리 이동
+  step(c, 0.6);
+  const base = mag(1, D.E.damageByLevel, D.E.apRatio, 100);
+  assert(Math.abs((e.maxHp - e.hp) - base * 2) < 1e-6, 'E: 시전 뒤 움직여도 파동은 시전 자리에서 터진다');
+}
+{
+  const c = makeNaut({ skillLevels: { Q: 1, W: 1, E: 1, R: 3 } });
+  const d = lolRangeToWorld(700);
+  const target = makeEnemy(0, d);
+  const onPath = makeEnemy(0, d * 0.5);
+  stubs.placedDummies = [target, onPath];
+  c.currentTarget = target;
+  c._nautilusCastR(false);
+  let pathStun = null;
+  for (let i = 0; i < 180 && !pathStun; i++) { step(c, 1 / 60); pathStun = getStatus(onPath, 'nautilusR_pathStun'); }
+  assert(pathStun && pathStun.type === 'STUN' && pathStun.duration === 2, 'R: 경로 폭발도 기절(3레벨 2초)');
+  const k = getStatus(onPath, 'nautilusR_pathKnockup');
+  assert(k && k.duration === D.R.pathKnockupSec, 'R: 경로 에어본 1초');
+  target.hp = 0; // 충격파가 가는 중 대상이 죽음
+  const before = c._nautilus.rTravel;
+  step(c, 0.05);
+  assert(c._nautilus.rTravel && before, 'R: 대상이 죽어도 쫓기를 멈추지 않는다');
+  step(c, 2);
+  assert(!c._nautilus.rTravel, 'R: 마지막 자리에 도착해 터진다');
+}
+{
+  const c = makeNaut();
+  const target = makeEnemy(0, lolRangeToWorld(700));
+  stubs.placedDummies = [target];
+  c.currentTarget = target;
+  c._nautilusCastR(false);
+  step(c, D.R.castTimeSec + 0.1);
+  target.root.position.set(0, 0, lolRangeToWorld(4500));
+  step(c, 1 / 60);
+  assert(!c._nautilus.rTravel && target.hp === target.maxHp, 'R: 대상이 3000 넘게 멀어지면 그 자리에서 터지고 대상은 맞지 않는다');
 }
 
 console.log(process.exitCode ? '\nSOME CHECKS FAILED' : '\nALL CHECKS PASSED');
