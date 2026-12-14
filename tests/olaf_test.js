@@ -173,7 +173,7 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
   const d = CHAMPION_DATA.olaf;
   assert(d.stats.hp === 645 && d.stats.hpGrowth === 119 && d.stats.ad === 68 && d.stats.adGrowth === 4.7 && d.stats.armor === 35 && d.stats.mr === 32
     && d.stats.range === 125 && d.stats.moveSpeed === 350 && d.stats.mana === 316 && d.stats.attackSpeed === 0.72 && d.stats.attackSpeedRatio === 0.694, '올라프 기본 능력치(게임 데이터)');
-  assert(d.Q.damageByLevel.join() === '70,120,170,220,270' && d.Q.cooldown === 9 && d.Q.mana.join() === '50,55,60,65,70' && d.Q.range === 1000 && d.Q.minRange === 425 && d.Q.width === 90 && d.Q.missileSpeed === 1600
+  assert(d.Q.damageByLevel.join() === '70,120,170,220,270' && d.Q.cooldown === 9 && d.Q.mana.join() === '50,55,60,65,70' && d.Q.range === 1000 && d.Q.minRange === 425 && d.Q.width === 180 && d.Q.pickupRadius === 250 && d.Q.impactRadius === 100 && d.Q.monsterBonusByLevel.join() === '20,45,70,95,120' && d.Q.missileSpeed === 1600
     && d.Q.slowPercentByLevel.join() === '30,35,40,45,50' && d.Q.shredPercent === 20 && d.Q.pickupCooldownSec === 2.5, 'Q 수치');
   assert(d.W.cooldown.join() === '16,15,14,13,12' && d.W.attackSpeedPercentByLevel.join() === '40,50,60,70,80' && d.W.shieldByLevel.join() === '10,40,70,100,130' && d.W.shieldMissingHpRatio === 0.175, 'W 수치');
   assert(d.E.cooldown.join() === '11,10,9,8,7' && d.E.damageByLevel.join() === '70,115,160,205,250' && d.E.adRatio === 0.5 && d.E.range === 325 && d.E.healthCostPercent === 0.4, 'E 수치');
@@ -208,7 +208,7 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
   assert(side.hp === side.maxHp, 'Q: 옆으로 벗어난 적은 맞지 않음');
   const sa = st(a, 'olafQ_slow'), sb = st(b, 'olafQ_slow');
   assert(sa && near(sa.value, 0.3) && near(sa.duration, 1, 0.05), 'Q: 가까이(300) 맞은 적 30% 둔화 1초');
-  assert(sb && near(sb.duration, 1 + 2 * (700 - 400) / 400, 0.05), 'Q: 700에서 맞은 적 둔화 2.5초(400→1초, 800→3초)');
+  assert(sb && near(sb.duration, 2, 0.05), 'Q: 700에서 맞은 적 둔화 2초(1초 + 400 넘어 75마다 0.25초 - 공식 위키)');
   assert(st(a, 'olafQ_shred') && near(st(a, 'olafQ_shred').value, 0.2) && !st(minion, 'olafQ_shred'), 'Q: 챔피언만 방어력 20% 감소');
   assert(c._olaf.missile === null && c._olaf.axe && near(c._olaf.axe.pos.z, L(1000), 1e-6), 'Q: 1000 끝에 도끼가 꽂힘');
 }
@@ -217,17 +217,37 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
   const c = makeChamp('olaf', OLAF_CLIPS); setEnemies();
   c._olafCastQ(new Vector3(0, 0, L(100))); advance(250); step(c, 0.5);
   assert(c._olaf.axe && near(c._olaf.axe.pos.z, L(425), 1e-6), 'Q: 최소 425');
+  // 202차(공식 위키): 최대 사거리보다 가까이 던지면 목표보다 50 더, 최대 사거리는 넘지 않는다
+  const c2 = makeChamp('olaf', OLAF_CLIPS); setEnemies();
+  c2._olafCastQ(new Vector3(0, 0, L(600))); advance(250); step(c2, 0.6);
+  assert(c2._olaf.axe && near(c2._olaf.axe.pos.z, L(650), 1e-6), 'Q: 600에 던지면 650에 떨어짐');
+  const c3 = makeChamp('olaf', OLAF_CLIPS); setEnemies();
+  c3._olafCastQ(new Vector3(0, 0, L(980))); advance(250); step(c3, 0.8);
+  assert(c3._olaf.axe && near(c3._olaf.axe.pos.z, L(1000), 1e-6), 'Q: 980에 던져도 1000을 넘지 않음');
 }
-// Q 줍기: 던진 뒤 2.5초로(지났으면 바로), 도끼는 사라진다. 줍지 않으면 Q를 다시 쓸 수 있을 때 사라진다
+// 202차(공식 위키): 폭 180(반폭 90), 떨어질 때 반경 100 추가 판정, 몬스터 추가 피해
+{
+  const c = makeChamp('olaf', OLAF_CLIPS);
+  const edge = makeEnemy(L(80), L(500)), far = makeEnemy(L(150), L(500)), endU = makeEnemy(L(40), L(1060)), mon = makeEnemy(0, L(300), { isChampion: false, isMonster: true });
+  for (const u of [edge, far, endU]) u.collisionRadius = 0;
+  mon.collisionRadius = 0;
+  setEnemies(edge, far, endU, mon);
+  c._olafCastQ(new Vector3(0, 0, L(1500))); advance(250); step(c, 0.7);
+  assert(edge.hp < edge.maxHp && far.hp === far.maxHp, 'Q: 옆 80은 맞고(반폭 90) 150은 안 맞음');
+  assert(endU.hp < endU.maxHp, 'Q: 떨어진 자리 반경 100 안의 적도 맞음');
+  assert(near(mon.maxHp - mon.hp, 70 + 20 + c._getBonusAD(), 1e-6), 'Q: 몬스터 추가 피해 20(1랭크)');
+}
+// Q 줍기(202차, 공식 위키): 떨어진 뒤 2.5초로(지났으면 바로), 도끼는 사라진다. 줍지 않으면 떨어진 뒤 Q 재사용 대기시간만큼 남는다
 {
   const c = makeChamp('olaf', OLAF_CLIPS); setEnemies();
   c._olafCastQ(new Vector3(0, 0, L(500)));
   advance(250); step(c, 0.4);
   const ax = c._olaf.axe; assert(!!ax, '줍기: 도끼가 꽂힘');
-  c.cooldowns.Q = 9 - 0.65; // 던진 뒤 0.65초 지남(시험 하네스는 재사용 대기시간을 직접 줄이지 않는다)
+  const landedAgo = (now - ax.landedAt) / 1000;
+  c.cooldowns.Q = 8; // 시험 하네스는 재사용 대기시간을 직접 줄이지 않는다
   c.root.position.set(0, 0, ax.pos.z);
   step(c, 1 / 60);
-  assert(c._olaf.axe === null && near(c.cooldowns.Q, 2.5 - 0.65 - 1 / 60, 0.02), '줍기: 남은 재사용 대기시간 = 2.5 - 지난 시간');
+  assert(c._olaf.axe === null && near(c.cooldowns.Q, 2.5 - landedAgo - 1 / 60, 0.02), '줍기: 남은 재사용 대기시간 = 2.5 - 떨어진 뒤 지난 시간');
   const c2 = makeChamp('olaf', OLAF_CLIPS);
   c2._olafCastQ(new Vector3(0, 0, L(500))); advance(250); step(c2, 3);
   c2.cooldowns.Q = 5; c2.root.position.set(0, 0, c2._olaf.axe.pos.z); step(c2, 1 / 60);
@@ -236,7 +256,11 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
   c3._olafCastQ(new Vector3(0, 0, L(500))); advance(250); step(c3, 0.5);
   assert(!!c3._olaf.axe, '줍지 않음: 도끼가 남아 있음');
   c3.cooldowns.Q = 0; step(c3, 1 / 60);
-  assert(c3._olaf.axe === null, '줍지 않음: Q를 다시 쓸 수 있으면 도끼가 사라짐');
+  assert(!!c3._olaf.axe, '줍지 않음: Q를 다시 쓸 수 있어도 떨어진 뒤 9초까지는 남음');
+  c3._olafCastQ(new Vector3(0, 0, L(-500))); advance(250); step(c3, 0.5);
+  assert(c3._olaf.axes.length === 2, '도끼가 땅에 있어도 하나 더 던질 수 있음(둘 다 남음)');
+  step(c3, 8.5);
+  assert(c3._olaf.axes.length === 1, '먼저 떨어진 도끼는 떨어진 뒤 9초에 사라짐');
 }
 // W: 공속·보호막(잃은 체력 17.5%, 30% 아래는 최대), 평타 초기화, 즉시
 {
@@ -293,10 +317,16 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
   assert(st(c, 'olafR_ms') && near(st(c, 'olafR_ms').value, 0.2) && near(st(c, 'olafR_ms').duration, 1), 'R: 1초 이동 속도 20%');
   const until = c._olaf.rUntil;
   c._olafOnBasicAttackHit(enemy);
-  assert(near(c._olaf.rUntil - until, 2500), 'R: 챔피언 평타 적중 2.5초 연장');
+  assert(near(c._olaf.rUntil - until, 0), 'R: 남은 시간이 2.5초보다 길면 늘지 않음(공식 위키 "by and up to 2.5")');
+  step(c, 1.5);
+  c._olafOnBasicAttackHit(enemy);
+  assert(near(c._olaf.rUntil - now, 2500, 1), 'R: 남은 시간이 짧으면 2.5초까지 늘어남');
+  c._olafOnBasicAttackHit(enemy);
+  assert(near(c._olaf.rUntil - now, 2500, 1), 'R: 여러 번 맞혀도 계속 쌓이지 않음');
+  const u2 = c._olaf.rUntil;
   c._olafOnBasicAttackHit(makeEnemy(0, 0, { isChampion: false, isMinion: true }));
-  assert(near(c._olaf.rUntil - until, 2500), 'R: 미니언 평타는 연장하지 않음');
-  step(c, 5.6);
+  assert(c._olaf.rUntil === u2, 'R: 미니언 평타는 연장하지 않음');
+  step(c, 2.6);
   assert(!c._olafRActive() && c._olafRBonusAd(200) === 0, 'R: 끝나면 공격력 보너스 없음');
   assert(applyStatus(c, { id: 'x2', type: 'STUN', duration: 1, value: 1, source: enemy }) !== null, 'R: 끝나면 다시 기절에 걸림');
 }

@@ -133,7 +133,7 @@ def build():
     add('Olaf_Base_Q_tar', [
         em('Burst', 'Common_Shadow_Step_17', life=0.35, size=[120, 120, 120], pos=[0, 70, 0], scale=[(0, [0.5] * 3), (1, [1.3] * 3)],
            color=flash(CYAN_W, 1.0)),
-        em('Star', 'Olaf_Base_Q_Impact_04', life=0.25, size=[90, 90, 90], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None],
+        em('Star', 'Olaf_Base_Q_Impact_04', life=0.25, size=[140, 140, 140], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None],
            color=flash(CYAN_W)),
         em('Glow', 'Olaf_Base_Q_Glow_01', life=0.4, size=[140, 140, 140], pos=[0, 70, 0], color=flash(TEAL, 0.8)),
         gquad('Ground', 'Olaf_Base_Q_Glow_01', 130, 130, life=0.5, color=flash(CYAN, 0.6)),
@@ -149,9 +149,12 @@ def build():
         gquad('Pool', 'Olaf_Base_Q_Glow_01', 70, 70, life=60, bind=1, linger=0.3, color=hold(TEAL, 0.35)),
     ])
     # 꽂힌 도끼(원작 이름표 Olaf_Q_Axe_Ally): 공식 Q1 영상 1.5~5초 - 도끼 머리 밑 바닥에 파란 반원 표시(도끼는 olaf.js가 그린다)
+    # 202차: 공식 영상에서 표시는 날 밑의 작은 파란 원(지름 약 80)이고 1.5초쯤마다 나타났다 사라진다(1.5초 없음·3초 있음·4초 없음·5초 있음)
     add('Olaf_Base_Q_Axe_Ally', [
-        gquad('Ring', 'Ring_Cas', 70, 70, life=60, linger=0.2, pos=[0, 3, 0], color=hold([0.3, 0.5, 1.0], 0.9)),
-        gquad('Glow', 'Olaf_Base_Q_Glow_01', 60, 60, life=60, linger=0.2, pos=[0, 2, 0], color=hold([0.2, 0.45, 1.0], 0.45)),
+        gquad('Ring', 'Ring_Cas', 40, 40, single=False, rate=0.7, life=1.3, pos=[0, 3, 0], scale=[(0, [0.75] * 3), (1, [1.1] * 3)],
+              color=COL([(0, [0.3, 0.5, 1.0, 0]), (0.2, [0.3, 0.5, 1.0, 0.95]), (0.7, [0.3, 0.5, 1.0, 0.8]), (1, [0.3, 0.5, 1.0, 0])])),
+        gquad('Glow', 'Olaf_Base_Q_Glow_01', 38, 38, single=False, rate=0.7, life=1.3, pos=[0, 2, 0],
+              color=COL([(0, [0.2, 0.45, 1.0, 0]), (0.2, [0.2, 0.45, 1.0, 0.6]), (0.7, [0.2, 0.45, 1.0, 0.45]), (1, [0.2, 0.45, 1.0, 0])])),
     ])
     # 도끼가 꽂힐 때 흙먼지(원작 이름표 Olaf_Q_Axe_Smoke)
     add('Olaf_Base_Q_Axe_Smoke', [
@@ -175,17 +178,34 @@ def build():
         em('Rays', 'Orange_Attack_Buf_10', life=0.3, size=[150, 150, 150], pos=[0, 110, 0], spin=[60, 0, 0], color=flash(GOLD_W)),
         em('Glow', 'Olaf_Base_W_Glow_01', life=0.4, size=[150, 150, 150], pos=[0, 100, 0], color=flash(ORANGE, 0.8)),
     ])
-    # 지속(원작 이름표 Olaf_W_buf_blood - 무기 뼈마다): 도끼에 붉은 빛·핏방울이 맺혀 떨어진다
+    # 202차(공식 W1 영상 3.45~3.6초 확대): 발동 때 두 도끼(무기 뼈마다) 둘레에 주황·빨강 고리 두 겹이 퍼진다 - 원작 이름표 없음, olaf.js가 뼈마다 낸다
+    add('Olaf_Base_W_cas_weap', [
+        em('Ring', 'Olaf_W_Enhanced_PulseWave', life=0.45, size=[55, 55, 55], scale=[(0, [0.5] * 3), (1, [1.25] * 3)], color=flash(ORANGE, 1.0)),
+        em('Ring2', 'Olaf_W_Enhanced_PulseWave', life=0.5, size=[40, 40, 40], delay=0.06, scale=[(0, [0.4] * 3), (1, [1.2] * 3)], color=flash(RAGE, 0.9)),
+        em('Glow', 'Olaf_Base_W_Glow_01', life=0.4, size=[60, 60, 60], color=flash(RAGE, 0.8)),
+    ])
+    # 지속(원작 이름표 Olaf_W_buf_blood - 무기 뼈마다). 202차: 공식 W1 영상 3.6~8.6초 확대 - 도끼에 보라·분홍 전기가 튀고(5초 내내)
+    #   핏방울이 떨어진다. 붉은 빛은 거의 안 보인다(옅게).
     add('Olaf_Base_W_buf_blood', [
-        em('Glow', 'Olaf_Base_W_Glow_01', life=60, size=[45, 45, 45], bind=1, linger=0.2, color=hold(RAGE, 0.55)),
+        em('Glow', 'Olaf_Base_W_Glow_01', life=60, size=[35, 35, 35], bind=1, linger=0.2, color=hold(RAGE, 0.25)),
+        em('Arc', 'Common_Lightning_03', single=False, rate=9, life=0.14, life_rnd=[0.7, 1.3], size=[22, 40, 22], nonuniform=True, sphere=18, bind=1,
+           rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], blend=4, color=flash(VIOLET_W, 1.0)),
+        em('ArcPink', 'Common_Lightning_03', single=False, rate=5, life=0.12, size=[16, 32, 16], nonuniform=True, sphere=22, bind=1,
+           rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], blend=4, color=flash(PINK, 0.9)),
         em('Drip', 'Olaf_Base_W_Small_Mote', single=False, rate=8, life=0.5, life_rnd=[0.6, 1.2], size=[9, 9, 9], sphere=25,
            accel=[0, -500, 0], color=fade(BLOOD_L, 1, 0.05, 0.6)),
     ])
     # 보호막(원작 이름표 Olaf_W_shield): 몸을 감싸는 금빛 막(2.5초 - 보호막이 끝나면 끈다)
     add('Olaf_Base_W_shield', [
-        # 1차 녹화: 금빛 고리가 보호막 내내 또렷했다 - 공식 W1 영상은 발동 때만 고리가 보인다(옅게)
-        em('Aura', 'Olaf_Base_W_ShieldAura', life=60, size=[120, 120, 120], pos=[0, 100, 0], bind=1, linger=0.25, color=hold(GOLD, 0.2)),
-        em('Fill', 'Olaf_Base_W_Glow_01', life=60, size=[110, 110, 110], pos=[0, 100, 0], bind=1, linger=0.25, color=hold(ORANGE, 0.15)),
+        # 1차 녹화: 금빛 고리가 보호막 내내 또렷했다 - 공식 W1 영상은 발동 때만 고리가 보인다(202차: 더 옅게)
+        em('Aura', 'Olaf_Base_W_ShieldAura', life=60, size=[120, 120, 120], pos=[0, 100, 0], bind=1, linger=0.25, color=hold(GOLD, 0.1)),
+        em('Fill', 'Olaf_Base_W_Glow_01', life=60, size=[110, 110, 110], pos=[0, 100, 0], bind=1, linger=0.25, color=hold(ORANGE, 0.07)),
+    ])
+    # 202차: 흡혈 회복(공식 W1·P1 영상 4.6~8.6초) - 평타로 체력을 회복할 때 올라프 몸에 초록 반짝이가 몇 개 솟는다
+    add('Olaf_Base_P_lifesteal', [
+        em('Motes', 'Olaf_Base_W_Small_Mote', single=False, rate=14, lifetime=0.25, life=0.6, life_rnd=[0.7, 1.2], size=[14, 14, 14],
+           size_rnd=[[0.6, 1.3], None, None], cyl=[45, 90], pos=[0, 40, 0], vel=[0, 110, 0], vel_rnd=[None, [0.5, 1.2], None], bind=1, blend=4,
+           color=fade([0.35, 1.0, 0.35], 1, 0.08, 0.5)),
     ])
 
     # ---------- E 무모한 강타 ----------
@@ -193,8 +213,10 @@ def build():
     #   원작 애니메이션 이벤트는 Spell3 14프레임(0.47초)인데 피해는 시전 0.25초에 들어가 번개가 늦게 보였다(2차 녹화) - olaf.js가 피해 순간 대상 자리에 낸다
     add('Olaf_Base_E_Swipe', [
         # 1차 녹화: 가는 보라 줄로 보였다 - 공식은 굵은 분홍 번개(흰 가운데)
-        em('Bolt', 'Common_Lightning_03', life=0.24, size=[150, 260, 150], nonuniform=True, pos=[0, 260, 0], blend=4, color=flash(PINK, 1.0)),
-        em('BoltCore', 'Common_Lightning_03', life=0.2, size=[80, 260, 80], nonuniform=True, pos=[0, 260, 0], blend=4, color=flash(WHITE, 0.9)),
+        # 202차: 번개 판이 카메라를 봐서 아래 절반이 대상보다 화면 아래로 뚫고 내려갔다 - 공식처럼 대상에서 끝나게 위로 올린다
+        em('Bolt', 'Common_Lightning_03', life=0.24, size=[150, 300, 150], nonuniform=True, pos=[0, 480, 0], blend=4, color=flash(PINK, 1.0)),
+        em('BoltCore', 'Common_Lightning_03', life=0.2, size=[80, 300, 80], nonuniform=True, pos=[0, 480, 0], blend=4, color=flash(WHITE, 0.9)),
+        em('Rays', 'Orange_Attack_Buf_10', life=0.2, size=[150, 150, 150], pos=[0, 90, 0], spin=[90, 0, 0], color=flash(WHITE, 0.9)),
         em('Flash', 'Olaf_Base_W_Glow_01', life=0.25, size=[140, 140, 140], pos=[0, 80, 0], color=flash(VIOLET, 1.0)),
     ])
     # 적중(공식 E1 영상 1.5~1.9초): 대상에 흰·보라 섬광, 보라 반짝이가 흩어지고 피가 튄다
@@ -205,7 +227,7 @@ def build():
         em('Motes', 'Olaf_Base_W_Small_Mote', rate=14, life=0.9, life_rnd=[0.6, 1.2], size=[12, 12, 12], sphere=40, pos=[0, 90, 0],
            vel=[220, 220, 220], vel_rnd=[[-1, 1], [0, 1], [-1, 1]], drag=[2, 2, 2], color=fade(VIOLET_W, 1, 0.05, 0.6)),
         gquad('Ground', 'Olaf_Base_W_Glow_01', 110, 110, life=0.6, color=fade(VIOLET, 0.6, 0.05, 0.4)),
-    ] + blood('Blood', 22, 340, 13, [0, 90, 0], splat=4, splat_size=40))
+    ] + blood('Blood', 34, 380, 19, [0, 90, 0], splat=5, splat_size=44, life=0.6))  # 202차: 공식 E1 영상 0.53~0.73초 - 피가 많이 크게 튄다
 
     # ---------- R 라그나로크 ----------
     # 사용(공식 R1 영상 2.3초): 몸에 붉은·주황 섬광
@@ -216,10 +238,10 @@ def build():
            vel=[0, 200, 0], vel_rnd=[[-0.4, 0.4], [0.5, 1.2], [-0.4, 0.4]], color=fade(GOLD_W, 1, 0.05, 0.5)),
     ])
     # 지속(공식 R1 영상 2.5~9초): 몸 전체가 붉은·주황빛으로 물든다(몸에 덧칠 - 가장자리는 더 밝다)
-    att = em('Body', 'Olaf_Base_R_Red_Overlay', life=60, size=[1, 1, 1], bind=1, linger=0.3, color=hold(RAGE, 0.55))
+    att = em('Body', 'Olaf_Base_R_Red_Overlay', life=60, size=[1, 1, 1], bind=1, linger=0.3, color=hold([1.0, 0.22, 0.2], 0.8))  # 202차: 영상처럼 분홍빛 도는 진한 빨강
     att['primitive'] = {'__type': 'VfxPrimitiveAttachedMesh'}
     att['reflectionDefinition'] = {'reflectionOpacityDirect': 0.0, 'reflectionOpacityGlancing': 0.8, 'reflectionFresnel': 0.5,
-                                   'reflectionFresnelColor': RAGE_W + [1.0], '__type': 'VfxReflectionDefinitionData'}
+                                   'reflectionFresnelColor': [1.0, 0.55, 0.5, 1.0], '__type': 'VfxReflectionDefinitionData'}
     add('Olaf_Base_R_buf', [att])
     # 무기(원작 이름표 Olaf_R_buff_weap - 무기 뼈마다): 도끼에 금빛 십자 반짝임이 번갈아 번쩍
     add('Olaf_Base_R_buff_weap', [

@@ -3260,13 +3260,15 @@ const CHAMPION_DATA = {
     },
     Q: {
       name: '역류', cooldown: 9, mana: [50, 55, 60, 65, 70],
-      range: 1000, minRange: 425, width: 90, missileSpeed: 1600, castTimeSec: 0.25, // 커서가 425보다 가까워도 425까지 날아간다(MinimumRange)
+      range: 1000, minRange: 425, width: 180, missileSpeed: 1600, castTimeSec: 0.25, // 커서가 425보다 가까워도 425까지 날아간다(MinimumRange). 202차: 폭 180(공식 위키 Missile width - 게임 데이터 90은 반폭)
+      landExtraDist: 50, impactRadius: 100, // 202차(공식 위키): 최대 사거리보다 가깝게 던지면 목표보다 약 50 더 날아간다, 떨어질 때 반경 100 추가 판정(날아가며 맞은 대상 제외)
+      monsterBonusByLevel: [20, 45, 70, 95, 120], // 202차(공식 위키): 몬스터 추가 물리 피해
       damageByLevel: [70, 120, 170, 220, 270], bonusAdRatio: 1.0, damageType: 'PHYSICAL', // TotalDamage = BaseDamage + 추가 공격력 100%
-      slowPercentByLevel: [30, 35, 40, 45, 50], slowMinSec: 1, slowMaxSec: 3, slowMinDist: 400, slowMaxDist: 800, // 날아간 거리 400→1초, 800→3초
+      slowPercentByLevel: [30, 35, 40, 45, 50], slowMinSec: 1, slowMaxSec: 3, slowMinDist: 400, slowStepDist: 75, slowStepSec: 0.25, // 202차(공식 위키): 1초 + 400 넘어 75 날아갈 때마다 0.25초(1000에서 3초)
       shredPercent: 20, shredSec: 4, // 맞은 적 챔피언 방어력 20% 감소 4초
-      pickupCooldownSec: 2.5, // 도끼를 주우면 재사용 대기시간이 "던진 뒤 2.5초"로 줄어든다(이미 지났으면 바로)
-      pickupRadius: 220, // [추정] 줍는 거리 - 게임 데이터 castRadius 220을 썼다(원작 값 미확인)
-      // 도끼는 Q 재사용 대기시간이 끝날 때까지 땅에 남는다(위키 검색 요약)
+      pickupCooldownSec: 2.5, // 도끼를 주우면 재사용 대기시간이 "떨어진 뒤 2.5초"로 줄어든다(이미 지났으면 바로)
+      pickupRadius: 250, // 202차(공식 위키 Axe retrieval radius 250)
+      // 202차(공식 위키): 도끼는 "떨어진 뒤" Q 재사용 대기시간만큼 땅에 남는다. 줍기는 떨어진 뒤 지난 시간 기준으로 2.5초. 땅에 도끼가 있어도 다시 던질 수 있다.
     },
     W: {
       name: '버티기', cooldown: [16, 15, 14, 13, 12], mana: 50, durationSec: 5,
@@ -3284,9 +3286,10 @@ const CHAMPION_DATA = {
     R: {
       name: '라그나로크', cooldown: [100, 90, 80], mana: 100, castTimeSec: 0,
       passiveResistByLevel: [10, 15, 20], // 기본 지속 효과: 방어력·마법 저항력
-      durationSec: 3, extendSec: 2.5, // 평타·무모한 강타로 챔피언을 맞히면 2.5초 연장
+      durationSec: 3, extendSec: 2.5, // 평타·무모한 강타로 챔피언을 맞히면 남은 시간이 2.5초까지 늘어난다(공식 위키 "by and up to 2.5" - 계속 쌓이지 않는다)
       flatAdByLevel: [10, 20, 30], totalAdRatio: 0.25, // 활성 중 공격력 = 10/20/30 + 총 공격력 25%
-      hasteSec: 1, hastePercentByLevel: [20, 45, 70], // 처음 1초 동안 적 챔피언 쪽으로 이동할 때 이동 속도
+      hasteSec: 1, hastePercentByLevel: [20, 45, 70], hasteRange: 2000, // 처음 1초 동안 2000 안의 적 챔피언 쪽으로 이동할 때 이동 속도
+      sizePercent: 10, // 202차(공식 위키): 활성 중 크기 10% 증가
       // 시전 시 이동 불가·방해 효과(기절·속박·침묵·매혹·공포·도발·공중에 뜸·제압)를 지우고 지속 동안 면역. 둔화는 막지 않는다[추정 - 설명의 분류를 따름].
     },
   },
@@ -38699,8 +38702,13 @@ CharacterController.prototype._olafMakeAxe = function() {
     const mat = Array.isArray(src.material) ? src.material[0] : src.material;
     const mesh = new THREE.Mesh(src.geo.clone(), mat ? mat.clone() : new THREE.MeshStandardMaterial({ color: OLAF_AXE }));
     mesh.castShadow = true;
+    // 202차: 원작 Q 도끼는 손에 든 도끼보다 크다 - 공식 Q1 영상에서 날아가는·꽂힌 도끼 길이가 올라프 키(약 165)와 비슷하다
+    const len0 = src.geo.boundingBox.max.y - src.geo.boundingBox.min.y;
+    const want = typeof lolRangeToWorld === 'function' ? lolRangeToWorld(OLAF_Q_AXE_LEN) : len0;
+    const k = len0 > 1e-6 ? want / len0 : 1;
+    mesh.scale.setScalar(k);
     spin.add(mesh);
-    outer.userData.axeLen = src.geo.boundingBox.max.y - src.geo.boundingBox.min.y;
+    outer.userData.axeLen = len0 * k;
   } else {
     const s = BASE_UNIT;
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.9 * s, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.8 }));
@@ -38714,6 +38722,14 @@ CharacterController.prototype._olafMakeAxe = function() {
   return outer;
 };
 // 날아가는 자세(세로로 돈다)·꽂힌 자세(날이 땅에 박히고 자루가 비스듬히 선다)
+const OLAF_Q_AXE_LEN = 165; // 202차: Q 도끼 길이(LoL 단위)
+const OLAF_Q_AXE_TILT = 22 * Math.PI / 180; // 꽂힌 도끼 자루가 땅과 이루는 각(공식 Q1 영상 1.5~5초)
+// 꽂힌 자세: 날(+Y 끝)이 던진 방향 앞쪽 땅에 박히고, 자루는 던진 쪽으로 낮게 누워 있다
+function _olafAxeLandedPose(mesh, pos, dir) {
+  const len = (mesh && mesh.userData && mesh.userData.axeLen) || BASE_UNIT, a = OLAF_Q_AXE_TILT, h = len * 0.42;
+  const c = new THREE.Vector3(pos.x - dir.x * Math.cos(a) * h, pos.y + Math.sin(a) * h, pos.z - dir.z * Math.cos(a) * h);
+  _olafAxePose(mesh, c, dir, Math.PI / 2 + a); // X축으로 90°+a 돌리면 +Y(날)가 앞쪽·아래(앞 cos a, 아래 sin a)를 향한다
+}
 function _olafAxePose(mesh, pos, dir, spinAngle) {
   if (!mesh) return;
   mesh.position.copy(pos);
@@ -38776,18 +38792,19 @@ CharacterController.prototype._olafCastQ = function(mouseWorldPoint, free = fals
   const to = mouseWorldPoint ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0) : null;
   const dir = to && to.lengthSq() > 1e-8 ? to.clone().normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0).normalize();
   const wantLol = to ? worldDistanceToLol(to.length()) : q.range;
-  const distLol = Math.max(q.minRange, Math.min(q.range, wantLol));
+  // 202차(공식 위키): 최대 사거리보다 가깝게 던지면 목표보다 약 50 더 날아간다
+  const distLol = wantLol < q.minRange ? q.minRange : Math.min(q.range, wantLol + (wantLol < q.range ? (q.landExtraDist || 0) : 0));
   if (!this._payCost('Q', free)) return;
   const lvl = Math.max(1, this.skillLevels.Q || 1);
   const s = this._olaf;
-  // 새로 던지면 땅에 있던 도끼는 사라진다(한 번에 하나)
-  this._olafRemoveAxe(false);
+  // 202차(공식 위키): 땅에 있던 도끼는 그대로 둔다(제 시간이 다 될 때까지) - 하나 더 던질 수 있다
   s.qThrownAt = performance.now();
+  const cdTotal = this.cooldowns.Q > 0 ? this.cooldowns.Q : (q.cooldown || 9); // 도끼가 떨어진 뒤 남는 시간 = Q 재사용 대기시간(스킬 가속 적용)
   this._olafBeginCast('Q', dir, q.castTimeSec, ['Spell1'], () => {
     const origin = this.root.position.clone();
     const m = {
       origin, dir: dir.clone(), traveled: 0, maxDist: lolRangeToWorld(distLol), speed: lolRangeToWorld(q.missileSpeed),
-      halfWidth: lolRangeToWorld(q.width) * 0.5, lvl, bonusAd: this._getBonusAD(), hit: new Set(), mesh: null, fxKey: 'qMis' + (++s.serial),
+      halfWidth: lolRangeToWorld(q.width) * 0.5, lvl, bonusAd: this._getBonusAD(), hit: new Set(), mesh: null, fxKey: 'qMis' + (++s.serial), cdTotal,
     };
     s.missile = m;
     // 시전 빛(Olaf_Q_cas)은 원작 애니메이션 이벤트(Spell1)가 낸다. 도끼는 모델에서 떼어 낸 것, 꼬리·반짝이는 원작 형식 이펙트.
@@ -38799,13 +38816,12 @@ CharacterController.prototype._olafCastQ = function(mouseWorldPoint, free = fals
 };
 CharacterController.prototype._olafQHit = function(m, u, alongWorld) {
   const q = this._champData().Q;
-  const raw = skillVal(q.damageByLevel, m.lvl) + q.bonusAdRatio * m.bonusAd;
+  const raw = skillVal(q.damageByLevel, m.lvl) + q.bonusAdRatio * m.bonusAd + (u.isMonster && q.monsterBonusByLevel ? skillVal(q.monsterBonusByLevel, m.lvl) : 0); // 202차: 몬스터 추가 피해
   applyDamage(u, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, armorPenPercent: this.armorPenPercent || 0, isAbility: true, source: this });
   if (u.hp > 0) {
-    // 둔화 지속시간은 도끼가 날아간 거리(맞은 자리까지)에 비례한다: 400 이하 1초 ~ 800 이상 3초
+    // 둔화 지속시간은 도끼가 날아간 거리(맞은 자리까지): 1초 + 400을 넘어 75 날아갈 때마다 0.25초, 최대 3초(공식 위키)
     const d = worldDistanceToLol(alongWorld);
-    const k = Math.max(0, Math.min(1, (d - q.slowMinDist) / (q.slowMaxDist - q.slowMinDist)));
-    const sec = q.slowMinSec + (q.slowMaxSec - q.slowMinSec) * k;
+    const sec = Math.min(q.slowMaxSec, q.slowMinSec + q.slowStepSec * Math.max(0, Math.floor((d - q.slowMinDist) / q.slowStepDist + 1e-9)));
     applyStatus(u, { id: 'olafQ_slow', type: 'SLOW', duration: sec, value: skillVal(q.slowPercentByLevel, m.lvl) / 100, source: this });
     if (u.isChampion) applyStatus(u, { id: 'olafQ_shred', type: 'ARMOR_SHRED', duration: q.shredSec, value: q.shredPercent / 100, source: this });
     _olafLol(this, 'Olaf_Base_Q_slow', 'unit', { unit: u, stopAfter: sec });
@@ -38829,48 +38845,60 @@ CharacterController.prototype._olafTickMissile = function(dt) {
     this._olafQHit(m, u, Math.max(0, Math.min(m.maxDist, along)));
   }
   // 세로로 빙글빙글 돈다(원작 정의 birthRotationalVelocity0 X -1200도/초)
-  if (m.mesh) _olafAxePose(m.mesh, new THREE.Vector3(m.origin.x + m.dir.x * m.traveled, m.origin.y + BASE_UNIT * 0.7, m.origin.z + m.dir.z * m.traveled), m.dir, (m.traveled / m.speed) * (1200 * Math.PI / 180));
+  // 202차: 도끼가 커져서 도는 동안 땅에 닿지 않게 도는 중심을 반 길이보다 높게
+  if (m.mesh) _olafAxePose(m.mesh, new THREE.Vector3(m.origin.x + m.dir.x * m.traveled, m.origin.y + Math.max(BASE_UNIT * 0.7, ((m.mesh.userData && m.mesh.userData.axeLen) || 0) * 0.55), m.origin.z + m.dir.z * m.traveled), m.dir, (m.traveled / m.speed) * (1200 * Math.PI / 180));
   if (m.traveled >= m.maxDist - 1e-6) {
+    // 202차(공식 위키): 떨어질 때 반경 100 안의 적도 맞는다(날아가며 이미 맞은 대상 제외)
+    const land = new THREE.Vector3(m.origin.x + m.dir.x * m.maxDist, 0, m.origin.z + m.dir.z * m.maxDist);
+    const ir = lolRangeToWorld(this._champData().Q.impactRadius || 0);
+    if (ir > 0) for (const u of getAllEnemyUnits()) {
+      if (!_olafHittable(this, u) || m.hit.has(u)) continue;
+      const up = getWorldPosition(u); if (!up) continue;
+      if (Math.hypot(up.x - land.x, up.z - land.z) > ir + getCollisionRadius(u)) continue;
+      m.hit.add(u); this._olafQHit(m, u, m.maxDist);
+    }
     if (!m.hit.size) debugSkillMiss('Olaf Q(역류)', '맞은 대상 없음');
     _olafLolStop(this, m.fxKey, true); _olafLolStop(this, m.fxKey + 'c', false);
     s.missile = null;
-    this._olafLandAxe(new THREE.Vector3(m.origin.x + m.dir.x * m.maxDist, 0, m.origin.z + m.dir.z * m.maxDist), m.dir, m.mesh);
+    this._olafLandAxe(land, m.dir, m.mesh, m.cdTotal);
   }
 };
-// 끝자리에 도끼가 꽂힌다 - Q 재사용 대기시간이 끝날 때까지 남는다
-CharacterController.prototype._olafLandAxe = function(pos, dir, flyingMesh) {
+// 끝자리에 도끼가 꽂힌다 - 떨어진 뒤 Q 재사용 대기시간만큼 남는다(202차, 공식 위키). 여러 개가 동시에 있을 수 있다.
+CharacterController.prototype._olafLandAxe = function(pos, dir, flyingMesh, cdTotal) {
   const s = this._olaf;
   if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) pos = howlingAbyssMap.clampPosition(pos);
   pos.y = this.root.position.y;
   const mesh = flyingMesh || this._olafMakeAxe();
-  // 꽂힌 자세(공식 Q1 영상 1.5~5초): 날이 땅에 박히고 자루가 던진 쪽으로 비스듬히 누웠다
-  const len = (mesh.userData && mesh.userData.axeLen) || BASE_UNIT;
-  _olafAxePose(mesh, new THREE.Vector3(pos.x, pos.y + len * 0.3, pos.z), dir, Math.PI * 0.72);
-  _olafLol(this, 'Olaf_Base_Q_Axe_Ally', 'fixed', { position: pos.clone(), dir, key: 'qAxe' });
+  _olafAxeLandedPose(mesh, pos, dir);
+  const key = 'qAxe' + (++s.serial), now = performance.now();
+  _olafLol(this, 'Olaf_Base_Q_Axe_Ally', 'fixed', { position: pos.clone(), dir, key });
   _olafLol(this, 'Olaf_Base_Q_Axe_Smoke', 'fixed', { position: pos.clone(), dir });
-  s.axe = { pos, dir: dir.clone(), mesh, landedAt: performance.now() };
+  const life = cdTotal > 0 ? cdTotal : (this._champData().Q.cooldown || 9);
+  s.axes.push({ pos, dir: dir.clone(), mesh, key, landedAt: now, expiresAt: now + life * 1000 });
 };
-CharacterController.prototype._olafRemoveAxe = function(pickedUp) {
+CharacterController.prototype._olafRemoveAxe = function(axe, pickedUp) {
   const s = this._olaf;
-  if (!s || !s.axe) return;
-  _olafDispose(s.axe.mesh);
-  _olafLolStop(this, 'qAxe', true);
+  if (!s || !axe) return;
+  const i = s.axes.indexOf(axe); if (i >= 0) s.axes.splice(i, 1);
+  _olafDispose(axe.mesh);
+  _olafLolStop(this, axe.key, true);
   if (pickedUp) _olafLol(this, 'Olaf_Base_Q_buf_pickup', 'unit', {});
-  s.axe = null;
 };
 CharacterController.prototype._olafTickAxe = function() {
-  const s = this._olaf, a = s.axe, q = this._champData().Q;
-  // Q를 다시 쓸 수 있게 되면 도끼는 사라진다
-  if (!(this.cooldowns.Q > 0)) { this._olafRemoveAxe(false); return; }
-  if (!this._olafIsAlive()) return;
-  const d = getHorizontalDistance(this.root.position, a.pos);
-  if (d > lolRangeToWorld(q.pickupRadius) + (this.collisionRadius || 0)) return;
-  // 줍기: 던진 뒤 2.5초(스킬 가속 적용)로 - 이미 지났으면 바로
-  const elapsed = (performance.now() - (s.qThrownAt || 0)) / 1000;
-  const target = typeof abilityHasteCooldown === 'function' ? abilityHasteCooldown(this, q.pickupCooldownSec, 'Q') : q.pickupCooldownSec;
-  this.cooldowns.Q = Math.max(0, Math.min(this.cooldowns.Q, target - elapsed));
-  this._olafRemoveAxe(true);
-  debugSkillHit('Olaf Q(도끼 줍기)', this, { cd: this.cooldowns.Q.toFixed(2) });
+  const s = this._olaf, q = this._champData().Q, now = performance.now();
+  for (const a of s.axes.slice()) {
+    // 제 시간(떨어진 뒤 Q 재사용 대기시간)이 다 되면 사라진다
+    if (now >= a.expiresAt) { this._olafRemoveAxe(a, false); continue; }
+    if (!this._olafIsAlive()) continue;
+    const d = getHorizontalDistance(this.root.position, a.pos);
+    if (d > lolRangeToWorld(q.pickupRadius) + (this.collisionRadius || 0)) continue;
+    // 줍기: 현재 재사용 대기시간을 "떨어진 뒤 2.5초(스킬 가속 적용)"로 - 이미 지났으면 바로
+    const elapsed = (now - a.landedAt) / 1000;
+    const target = typeof abilityHasteCooldown === 'function' ? abilityHasteCooldown(this, q.pickupCooldownSec, 'Q') : q.pickupCooldownSec;
+    if (this.cooldowns.Q > 0) this.cooldowns.Q = Math.max(0, Math.min(this.cooldowns.Q, target - elapsed));
+    this._olafRemoveAxe(a, true);
+    debugSkillHit('Olaf Q(도끼 줍기)', this, { cd: (this.cooldowns.Q || 0).toFixed(2) });
+  }
 };
 
 /* ---------------- W - 버티기 ---------------- */
@@ -38889,6 +38917,9 @@ CharacterController.prototype._olafCastW = function(mouseWorldPoint, free = fals
   if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
   if (_olafLol(this, 'Olaf_Base_W_cas', 'unit', {})) {
     // 도끼 둘(무기 뼈마다)에 붉은 빛
+    // 202차: 발동 때 두 도끼 둘레에 주황·빨강 고리(공식 W1 영상 3.45초)
+    _olafLol(this, 'Olaf_Base_W_cas_weap', 'bone', { bone: 'R_weapon' });
+    _olafLol(this, 'Olaf_Base_W_cas_weap', 'bone', { bone: 'L_weapon' });
     _olafLol(this, 'Olaf_Base_W_buf_blood', 'bone', { bone: 'R_weapon', key: 'wBuf', stopAfter: w.durationSec });
     _olafLol(this, 'Olaf_Base_W_buf_blood', 'bone', { bone: 'L_weapon', key: 'wBufL', stopAfter: w.durationSec });
     _olafLol(this, 'Olaf_Base_W_shield', 'unit', { key: 'wShield', stopAfter: w.shieldSec });
@@ -38946,6 +38977,9 @@ CharacterController.prototype._olafFacing = function() {
 CharacterController.prototype._olafOnBasicAttackHit = function(target, isCritical = false) {
   if (!target) return;
   _olafLol(this, isCritical ? 'Olaf_Base_BA_tar_crit_01' : 'Olaf_Base_BA_tar_01', 'fixed', { position: _olafFxPos(target), dir: this._olafFacing() });
+  // 202차: 패시브 흡혈로 회복할 때 몸에 초록 반짝이(공식 W1·P1 영상) - 너무 잦지 않게 0.35초 간격
+  const nowMs = performance.now();
+  if (this.hp < this.maxHp && olafPassiveLifeSteal(this) > 0.005 && !(this._olaf && this._olaf.lsFxAt > nowMs - 350)) { if (this._olaf) this._olaf.lsFxAt = nowMs; _olafLol(this, 'Olaf_Base_P_lifesteal', 'unit', {}); }
   const e = this._champData().E;
   if ((this.skillLevels.E || 0) >= 1 && this.cooldowns.E > 0) this.cooldowns.E = Math.max(0, this.cooldowns.E - (target.isMonster ? e.monsterRefreshSec : e.attackRefreshSec));
   if (target.isChampion) this._olafExtendR();
@@ -38978,6 +39012,7 @@ CharacterController.prototype._olafCastR = function(mouseWorldPoint, free = fals
   s.rLvl = Math.max(1, this.skillLevels.R || 1);
   s.rUntil = now + r.durationSec * 1000;
   s.rHasteUntil = now + r.hasteSec * 1000;
+  if (typeof setUnitSizeMod === 'function') setUnitSizeMod(this, 'olafR', 1 + (r.sizePercent || 0) / 100); // 202차: 크기 10% 증가(공식 위키)
   // 정화: 걸려 있는 이동 불가·방해 효과를 지운다
   this.statusEffects = (this.statusEffects || []).filter((e) => !(OLAF_R_IMMUNE.has(e.type) && e.source !== this));
   if (this._yasuoAirborne) this._yasuoAirborne.elapsed = this._yasuoAirborne.duration; // 공중에 뜬 상태도 바로 내려온다
@@ -38994,19 +39029,21 @@ CharacterController.prototype._olafCastR = function(mouseWorldPoint, free = fals
 };
 CharacterController.prototype._olafExtendR = function() {
   if (!this._olafRActive()) return;
-  this._olaf.rUntil += this._champData().R.extendSec * 1000;
+  // 202차(공식 위키 "by and up to 2.5"): 남은 시간이 2.5초보다 짧으면 2.5초로 - 계속 쌓이지 않는다
+  this._olaf.rUntil = Math.max(this._olaf.rUntil, performance.now() + this._champData().R.extendSec * 1000);
 };
 CharacterController.prototype._olafEndR = function() {
   const s = this._olaf;
   s.rUntil = 0; s.rHasteUntil = 0;
   clearStatus(this, 'olafR_ms');
+  if (typeof setUnitSizeMod === 'function') setUnitSizeMod(this, 'olafR', 1);
   for (const k of ['rBuf', 'rWeap', 'rWeapL']) _olafLolStop(this, k, false);
   this.recomputeStats();
 };
 // _syncDynamicStats(): R 이동 속도는 적 챔피언 쪽으로 갈 때만(세트 Q와 같은 방식)
 function olafRHasteApplies(c) {
-  const t = c.currentTarget;
-  if (c.isChasing && t && t.isChampion && t.hp > 0) return true;
+  const t = c.currentTarget, maxD = typeof lolRangeToWorld === 'function' ? lolRangeToWorld((CHAMPION_DATA.olaf.R.hasteRange) || 2000) : Infinity;
+  if (c.isChasing && t && t.isChampion && t.hp > 0) { const tp = getWorldPosition(t); if (!tp || Math.hypot(tp.x - c.root.position.x, tp.z - c.root.position.z) <= maxD) return true; }
   if (!c.targetPos) return false;
   const dx = c.targetPos.x - c.root.position.x, dz = c.targetPos.z - c.root.position.z;
   const len = Math.hypot(dx, dz); if (len < 1e-4) return false;
@@ -39015,7 +39052,7 @@ function olafRHasteApplies(c) {
     if (!u.isChampion || !(u.hp > 0)) continue;
     const p = getWorldPosition(u); if (!p) continue;
     const ux = p.x - c.root.position.x, uz = p.z - c.root.position.z, ul = Math.hypot(ux, uz);
-    if (ul > 1e-4 && (ux * dx + uz * dz) / (ul * len) > Math.SQRT1_2) return true;
+    if (ul > 1e-4 && ul <= maxD && (ux * dx + uz * dz) / (ul * len) > Math.SQRT1_2) return true;
   }
   return false;
 }
@@ -39026,8 +39063,8 @@ CharacterController.prototype._olafUpdate = function(dt) {
   if (typeof olafLolVfxUpdate === 'function') olafLolVfxUpdate(this);
   const s = this._olaf, now = performance.now();
   if (s.missile) this._olafTickMissile(dt);
-  if (s.axe) this._olafTickAxe();
-  if (s.rUntil && now >= s.rUntil) this._olafEndR();
+  if (s.axes.length) this._olafTickAxe();
+  if (s.rUntil && now >= s.rUntil && this.currentActionKey !== 'olafE') this._olafEndR(); // 무모한 강타 시전 중에는 끝나지 않는다(공식 위키)
   // R 랭크(기본 지속 효과 방어력·마법 저항력)가 바뀌면 능력치를 다시 계산한다
   const rl = this.skillLevels ? (this.skillLevels.R || 0) : 0;
   if (rl !== s.rStatLvl) { s.rStatLvl = rl; this.recomputeStats(); }
@@ -39036,10 +39073,12 @@ CharacterController.prototype._olafReset = function() {
   const s = this._olaf;
   if (s) {
     if (s.missile) { _olafDispose(s.missile.mesh); _olafLolStop(this, s.missile.fxKey, true); _olafLolStop(this, s.missile.fxKey + 'c', true); }
-    if (s.axe) { _olafDispose(s.axe.mesh); _olafLolStop(this, 'qAxe', true); }
+    for (const a of s.axes || []) { _olafDispose(a.mesh); _olafLolStop(this, a.key, true); }
     for (const k of ['wBuf', 'wBufL', 'wShield', 'rBuf', 'rWeap', 'rWeapL']) _olafLolStop(this, k, true);
   }
-  this._olaf = { missile: null, axe: null, qThrownAt: 0, wUntil: 0, rUntil: 0, rHasteUntil: 0, rLvl: 0, rStatLvl: -1, serial: 0 };
+  this._olaf = { missile: null, axes: [], qThrownAt: 0, wUntil: 0, rUntil: 0, rHasteUntil: 0, rLvl: 0, rStatLvl: -1, serial: 0,
+    get axe() { return this.axes.length ? this.axes[this.axes.length - 1] : null; } }; // 가장 최근 도끼(점검 도구·시험용)
+  if (typeof setUnitSizeMod === 'function') setUnitSizeMod(this, 'olafR', 1);
 };
 // 죽으면 라그나로크가 끝난다. 이미 날아간 도끼·땅의 도끼는 그대로 둔다(땅의 도끼는 Q 재사용 대기시간이 끝나면 사라진다).
 CharacterController.prototype._olafOnDeath = function() {

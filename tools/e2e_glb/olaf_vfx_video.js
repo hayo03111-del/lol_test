@@ -66,7 +66,7 @@ const SKILLS = (process.argv[3] || 'Q,W,E,R,BA').split(',');
       const E = window.__e2e, c = window.controller, L = E.lolRangeToWorld, T = E.THREE, d = window.__bot;
       const at = (dist) => new T.Vector3(0, 0, L(dist));
       const hit = (ms, off) => { setTimeout(() => { c.selectTarget ? c.selectTarget(d) : (c.currentTarget = d); }, ms); setTimeout(() => { c.currentTarget = null; c.attackTarget = null; }, off); };
-      if (sk === 'Q') { d.root.position.set(0, 0, L(600)); c.castAbility('Q', at(900)); setTimeout(() => { const a = c._olaf && c._olaf.axe; if (a) c.targetPos = a.pos.clone(); }, 1600); }
+      if (sk === 'Q') { d.root.position.set(0, 0, L(600)); c.castAbility('Q', at(900)); setTimeout(() => { const a = c._olaf && c._olaf.axe; if (a) c.moveTo(a.pos.clone()); }, 1600); }
       else if (sk === 'W') { d.root.position.set(0, 0, L(190)); c.castAbility('W', at(190)); hit(150, 2600); }
       else if (sk === 'E') { d.root.position.set(0, 0, L(300)); c.currentTarget = d; c.castAbility('E', at(300)); setTimeout(() => { c.currentTarget = null; c.attackTarget = null; }, 900); }
       else if (sk === 'R') { d.root.position.set(0, 0, L(190)); c.castAbility('R', at(190)); hit(600, 2600); }

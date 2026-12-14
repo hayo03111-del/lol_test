@@ -1166,13 +1166,15 @@ const CHAMPION_DATA = {
     },
     Q: {
       name: '역류', cooldown: 9, mana: [50, 55, 60, 65, 70],
-      range: 1000, minRange: 425, width: 90, missileSpeed: 1600, castTimeSec: 0.25, // 커서가 425보다 가까워도 425까지 날아간다(MinimumRange)
+      range: 1000, minRange: 425, width: 180, missileSpeed: 1600, castTimeSec: 0.25, // 커서가 425보다 가까워도 425까지 날아간다(MinimumRange). 202차: 폭 180(공식 위키 Missile width - 게임 데이터 90은 반폭)
+      landExtraDist: 50, impactRadius: 100, // 202차(공식 위키): 최대 사거리보다 가깝게 던지면 목표보다 약 50 더 날아간다, 떨어질 때 반경 100 추가 판정(날아가며 맞은 대상 제외)
+      monsterBonusByLevel: [20, 45, 70, 95, 120], // 202차(공식 위키): 몬스터 추가 물리 피해
       damageByLevel: [70, 120, 170, 220, 270], bonusAdRatio: 1.0, damageType: 'PHYSICAL', // TotalDamage = BaseDamage + 추가 공격력 100%
-      slowPercentByLevel: [30, 35, 40, 45, 50], slowMinSec: 1, slowMaxSec: 3, slowMinDist: 400, slowMaxDist: 800, // 날아간 거리 400→1초, 800→3초
+      slowPercentByLevel: [30, 35, 40, 45, 50], slowMinSec: 1, slowMaxSec: 3, slowMinDist: 400, slowStepDist: 75, slowStepSec: 0.25, // 202차(공식 위키): 1초 + 400 넘어 75 날아갈 때마다 0.25초(1000에서 3초)
       shredPercent: 20, shredSec: 4, // 맞은 적 챔피언 방어력 20% 감소 4초
-      pickupCooldownSec: 2.5, // 도끼를 주우면 재사용 대기시간이 "던진 뒤 2.5초"로 줄어든다(이미 지났으면 바로)
-      pickupRadius: 220, // [추정] 줍는 거리 - 게임 데이터 castRadius 220을 썼다(원작 값 미확인)
-      // 도끼는 Q 재사용 대기시간이 끝날 때까지 땅에 남는다(위키 검색 요약)
+      pickupCooldownSec: 2.5, // 도끼를 주우면 재사용 대기시간이 "떨어진 뒤 2.5초"로 줄어든다(이미 지났으면 바로)
+      pickupRadius: 250, // 202차(공식 위키 Axe retrieval radius 250)
+      // 202차(공식 위키): 도끼는 "떨어진 뒤" Q 재사용 대기시간만큼 땅에 남는다. 줍기는 떨어진 뒤 지난 시간 기준으로 2.5초. 땅에 도끼가 있어도 다시 던질 수 있다.
     },
     W: {
       name: '버티기', cooldown: [16, 15, 14, 13, 12], mana: 50, durationSec: 5,
@@ -1190,9 +1192,10 @@ const CHAMPION_DATA = {
     R: {
       name: '라그나로크', cooldown: [100, 90, 80], mana: 100, castTimeSec: 0,
       passiveResistByLevel: [10, 15, 20], // 기본 지속 효과: 방어력·마법 저항력
-      durationSec: 3, extendSec: 2.5, // 평타·무모한 강타로 챔피언을 맞히면 2.5초 연장
+      durationSec: 3, extendSec: 2.5, // 평타·무모한 강타로 챔피언을 맞히면 남은 시간이 2.5초까지 늘어난다(공식 위키 "by and up to 2.5" - 계속 쌓이지 않는다)
       flatAdByLevel: [10, 20, 30], totalAdRatio: 0.25, // 활성 중 공격력 = 10/20/30 + 총 공격력 25%
-      hasteSec: 1, hastePercentByLevel: [20, 45, 70], // 처음 1초 동안 적 챔피언 쪽으로 이동할 때 이동 속도
+      hasteSec: 1, hastePercentByLevel: [20, 45, 70], hasteRange: 2000, // 처음 1초 동안 2000 안의 적 챔피언 쪽으로 이동할 때 이동 속도
+      sizePercent: 10, // 202차(공식 위키): 활성 중 크기 10% 증가
       // 시전 시 이동 불가·방해 효과(기절·속박·침묵·매혹·공포·도발·공중에 뜸·제압)를 지우고 지속 동안 면역. 둔화는 막지 않는다[추정 - 설명의 분류를 따름].
     },
   },
