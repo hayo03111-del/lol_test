@@ -186,12 +186,13 @@ def build():
     #   끌어당길 때 모데카이저 쪽으로 쓸려 오며 구덩이가 사라진다(0.85~1.0초). 녹화는 구덩이가 한 번에 다 깔리고 손톱이 처음부터 있었고
     #   끌어당긴 뒤에도 0.5초 남았다 - 길이 방향으로 펼치고(0.17초), 손톱은 0.3초 늦게, 수명 0.7초(판정 0.5초 + 쓸려 가는 0.2초)
     add('Mordekaiser_Base_E_aoe', [
-        gquad('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', 125, 430, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.95]), (0.75, GREEN + [0.85]), (1, GREEN + [0])])),
-        # 167차: 어두운 그물(E_Ground_B 빼기)은 텍스처 바탕까지 빼서 구덩이 밖으로 네모난 어두운 판이 보였다 - 뺐다(Glow 텍스처에 어두운 무늬가 있다)
-        gquad('Edge', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 435, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, CYAN + [0]), (0.1, CYAN + [1]), (0.75, GREEN + [0.8]), (1, GREEN + [0])])),
-        # 167차: 공식은 테두리가 또렷한 진한 초록 - 같은 테두리를 한 겹 더, 안쪽 고른 초록 바탕
-        gquad('Edge2', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 435, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, GREEN + [1]), (0.75, GREEN + [0.9]), (1, GREEN + [0])])),
-        gquad('Base', 'Mordekaiser_Z_SoftSphere', 120, 420, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN_D + [0]), (0.1, GREEN_D + [0.5]), (0.75, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
+        # 213차(공식 E1 영상 재대조): 공식 구덩이는 진한 초록 웅덩이(갈라진 무늬가 은은함) + 또렷한 밝은 초록 테두리다.
+        #   예전엔 밝은 그물(E_Ground_B_Glow)을 진하게 더해 연두색 물무늬 판처럼 보였다 - 원작 바닥(E_Ground_B, 알파 섞기)을 초록으로 칠해 몸통을 만들고
+        #   그물은 은은하게, 테두리(E_Ground_B_Glow_Edge)는 밝게 한 겹만 둔다.
+        gquad('Pool', 'Mordekaiser_Base_E_Ground_B', 128, 436, blend=1, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])],
+              color=COL([(0, [0.3, 1.0, 0.6, 0]), (0.1, [0.3, 1.0, 0.6, 0.6]), (0.75, [0.3, 1.0, 0.6, 0.55]), (1, [0.3, 1.0, 0.6, 0])])),  # 반투명 - 안의 대상이 보인다
+        gquad('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', 125, 430, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.4]), (0.75, GREEN + [0.35]), (1, GREEN + [0])])),
+        gquad('Edge', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 436, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, [0.8, 2.2, 1.2, 1]), (0.75, [0.7, 2.0, 1.1, 1]), (1, GREEN + [0])])),
         # 먼 끝(시스템 앞이 모데카이저 쪽이라 -z)에서 솟는 손톱 모양 손 - 원작 손 텍스처가 공개되지 않아 Q 바닥 금(손가락처럼 갈라진 모양)을 초록으로 쓴다
         em('Claws', 'Mordekaiser_Q_GroundHit', prim='quad', size=[150, 160, 150], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 2, -320],
            delay=0.3, life=0.22, scale=[(0, [0.5] * 3), (0.6, [1] * 3), (1, [1.1] * 3)], color=COL([(0, GREEN + [0]), (0.3, GREEN + [1]), (1, GREEN + [0.9])])),
