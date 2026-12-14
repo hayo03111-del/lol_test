@@ -312,11 +312,15 @@ def build():
     # 활은 원작 활 메시 한 벌만 쓴다(복사본·테두리 겹을 두면 활이 두 개로 보인다 - 사용자 지적).
     # 0.45초에 크게 나타나 손으로 줄어들며 자리 잡고(원작 영상의 펼쳐졌다 모이는 모습), 발사 뒤 사라진다.
     blades = []
-    bolt = [
-        bow_mesh('Bow', 'Ezreal_Base_Z_Color-Hold', 0.45, 0.77,
-                 COL([(0, [0.42, 0.84, 1.0, 0]), (0.2, [0.42, 0.84, 1.0, 0.95]), (0.8, [0.42, 0.84, 1.0, 0.95]), (1, [0.42, 0.84, 1.0, 0])]),
-                 scale=[(0, [1.6] * 3), (0.3, [1.0] * 3), (1, [1.0] * 3)]),
-    ]
+    # 213차(사용자: 하얗고 평평하다): 원작 활 메시는 단면이 둥근 관이고(uv의 v가 둘레, u가 손 0.46 → 활 끝 0),
+    # 원작 텍스처 R_Bow_Solid는 u를 따라 '검정 → 밝은 띠 → 회색'이라 u를 흘리면 활이 손에서 활 끝으로 번져 나간다.
+    # 그 u 모양을 그대로 따르고 v(둘레)에 음영(윗면 가운데 흰빛 → 가장자리 진한 하늘색)을 넣은 텍스처(Ezreal_R_Bow_Shade_213)를 만들어 쓴다.
+    bow = bow_mesh('Bow', 'Ezreal_R_Bow_Shade_213', 0.45, 0.77,
+                   COL([(0, [1, 1, 1, 1]), (0.8, [1, 1, 1, 1]), (1, [1, 1, 1, 0])]))
+    bow['texAddressModeBase'] = 2  # 고정(밖은 가장자리 색) - 흘린 뒤 u > 1이 회색(완성된 활)으로 남게
+    bow['birthUvScrollRate'] = {'constantValue': [2.2, 0.0], '__type': 'ValueVector2'}
+    bow['uvScrollClamp'] = True
+    bolt = [bow]
     add('Ezreal_Base_R_bow', [
         # 0.25초: 손 둘레 금빛 반짝이
         em('Spark', 'Ezreal_Base_Z_Glow', single=True, rate=16, life=0.35, life_rnd=[0.6, 1], size=[7, 7, 7], sphere=35, local=True, pos=[0, 0, 0],
@@ -354,9 +358,9 @@ def build():
     add('Ezreal_Base_R_mis', [
         em('Flame', 'Common_Glow-Soft', single=False, rate=60, life=0.5, size=[150, 150, 150], prim='trail', rot=[90, 0, 0], local=True, cutoff=760, tile=760, linger=0.5,
            color=COL([(0, [1.0, 0.9, 0.4, 0.55]), (0.5, [1.0, 0.82, 0.3, 0.3]), (1, [1.0, 0.75, 0.2, 0])])),
-        em('Under', 'Common_Glow-Soft', prim='quad', life=60, size=[190, 160, 190], nonuniform=True, rot=[90, 0, 0], local=True, pos=[0, 0, 40], bind=1, linger=0.05,
+        em('Under', 'Common_Glow-Soft', prim='quad', life=60, size=[160, 190, 190], nonuniform=True, rot=[90, -90, 0], local=True, pos=[0, 0, 40], bind=1, linger=0.05,
            color=COL([(0, [1.0, 0.88, 0.4, 0.6]), (1, [1.0, 0.88, 0.4, 0.6])])),
-        pal(em('Crescent', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[230, 230, 230], rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+        pal(em('Crescent', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[230, 230, 230], rot=[90, -90, 0], local=True, bind=1, linger=0.05,
                color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])), 'Ezreal_R_Ramp_Gold_213'),
         em('Point', 'Ezreal_Base_Z_Flare-Sun', life=60, size=[62, 62, 62], local=True, pos=[0, 20, 165], bind=1, linger=0.05,
            color=COL([(0, [1, 1, 0.85, 1]), (1, [1, 1, 0.85, 1])])),
