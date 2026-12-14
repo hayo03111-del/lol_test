@@ -45,6 +45,16 @@ assert(!/E_Ground_Shockwave/.test(JSON.stringify(sys.filter((v) => v.handAuthore
 const eaoe = sys.find((v) => v.particleName === 'Mordekaiser_Base_E_aoe');
 assert(eaoe && eaoe.complexEmitterDefinitionData.some((e) => e.emitterName === 'Claws') && !eaoe.complexEmitterDefinitionData.some((e) => e.emitterName === 'Web'), 'E 구덩이: 먼 끝 손 있음, 네모 판이 보이던 어두운 그물 없음');
 assert(/'Mordekaiser_Base_Q_Charge_Body', 'unit'/.test(read('src/champions/mordekaiser.js')), 'Q: 내려찍기 직전 몸을 감싸는 초록 구');
+// 208차: Q·E 움직임을 공식 영상에 맞췄다
+const sysOf = (n) => sys.find((v) => v.particleName === n);
+const emOf = (n, e) => (sysOf(n) || { complexEmitterDefinitionData: [] }).complexEmitterDefinitionData.find((x) => x.emitterName === e);
+assert(sysOf('Mordekaiser_Base_Q_Swing') && /'Mordekaiser_Base_Q_Swing', 'bone', \{ bone: 'Buffbone_Glb_Mace_Loc'/.test(read('src/champions/mordekaiser.js')), 'Q: 철퇴를 따라 내려오는 휘두름 자국(철퇴 뼈)');
+assert(emOf('Mordekaiser_Base_Q_Impact', 'Spikes') && emOf('Mordekaiser_Base_Q_Impact', 'Flash').birthScale0.constantValue[0] <= 100, 'Q 내려찍기: 둥근 섬광은 작게, 세운 별 빛살');
+assert(emOf('Mordekaiser_Base_E_aoe', 'Glow').particleLifetime.constantValue <= 0.75 && emOf('Mordekaiser_Base_E_aoe', 'Glow').scale0 && emOf('Mordekaiser_Base_E_aoe', 'Claws').timeBeforeFirstEmission >= 0.25,
+  'E 구덩이: 길이 방향으로 펼쳐지고 끌어당길 때 사라진다, 손톱은 늦게 솟는다');
+assert(sysOf('Mordekaiser_Base_E_Cast_Orb') && emOf('Mordekaiser_Base_E_Spirit', 'Claw') && !emOf('Mordekaiser_Base_E_Spirit', 'Head'), 'E: 손에서 나가는 구슬, 끌어당길 때 바닥을 쓸고 오는 손톱');
+assert(/duration: 0\.25, elapsed: 0 \}; \/\/ 208차/.test(read('src/champions/mordekaiser.js')), 'E 끌어당기기 0.25초(공식 영상)');
+assert(/continueIdle: true/.test(read('src/champions/champion_ability_database.js')) && /group\.continueIdle/.test(read('src/core/character_controller.js')), 'E: 멈춰 있으면 Spell3_Cast를 끝까지(잡아당기는 동작)');
 // 스킬 코드: 원작 형식이 있으면 예전 단순 이펙트를 건너뛰고, 끝·죽음·챔피언 교체 때 끈다
 const morde = read('src/champions/mordekaiser.js');
 assert(/_mordeLolStopAll/.test(morde) && /onDeath\(c\) \{[\s\S]{0,500}c\._mordeLolStopAll\(\)/.test(morde) && /_mordeLolStopAll/.test(read('src/core/character_controller.js')), '죽음·챔피언 교체 때 남는 오라를 끈다');

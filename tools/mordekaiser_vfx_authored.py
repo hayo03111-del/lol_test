@@ -113,6 +113,13 @@ def build():
         em('Motes', 'Mordekaiser_Base_W_Small_Mote', single=False, rate=40, lifetime=0.4, life=0.4, size=[14, 14, 14], sphere=160, pos=[0, 120, 0],
            vel=[0, 50, 0], color=fade(GREEN, 1, 0.1, 0.5)),
     ])
+    # 208차: 휘두름 자국(공식 Q1 영상 0.70~0.83초 - 철퇴가 머리 위에서 땅으로 내려오는 길을 따라 굵은 초록 불꽃 자국이 남는다).
+    #   원작 이름이 아닌 이 저장소의 이름(정의 공개 안 됨). 철퇴 뼈에 붙여 내려찍기 직전 0.1초쯤 낸다(mordekaiser.js)
+    add('Mordekaiser_Base_Q_Swing', [
+        em('Smear', 'Mordekaiser_Base_E_Cast_Trail', single=False, rate=90, life=0.22, size=[95, 95, 95], prim='trail', rot=[90, 0, 0], local=True,
+           cutoff=700, tile=700, linger=0.25, color=COL([(0, CYAN_W + [1]), (0.3, GREEN + [0.9]), (1, GREEN_D + [0])])),
+        em('Head', 'Mordekaiser_Z_SoftSphere', life=0.2, size=[110, 110, 110], bind=1, color=fade(CYAN, 0.9, 0.2, 0.5)),
+    ])
     # R 시전 때 철퇴 머리 빛(원작 애니메이션 이벤트 R_Mace_Head - 정의는 공개되지 않음): Q 충전과 같은 빛을 조금 길고 크게
     add('Mordekaiser_Base_R_Mace_Head', [
         em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.8, size=[140, 140, 140], scale=[(0, [0.4] * 3), (0.5, [1] * 3), (1, [1.2] * 3)], color=fade(CYAN, 0.8, 0.2, 0.7)),
@@ -123,9 +130,14 @@ def build():
         gquad('Crack', 'Mordekaiser_Q_GroundHit', 150, 230, blend=2, life=1.3, color=COL([(0, DARK + [0.9]), (0.6, DARK + [0.7]), (1, DARK + [0])])),
         # 167차: 금이 0.7초쯤 또렷이 남는다(공식) - 어두운 청록 알파 층을 겹친다
         gquad('CrackShade', 'Mordekaiser_Q_GroundHit', 150, 230, blend=1, life=1.2, color=COL([(0, [0.03, 0.1, 0.08, 0.85]), (0.6, [0.03, 0.1, 0.08, 0.7]), (1, [0.03, 0.1, 0.08, 0])])),
-        gquad('Star', 'Mordekaiser_Q_GroundHitGlow', 160, 240, life=0.45, color=flash(CYAN_W)),
-        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.2, size=[200, 200, 200], pos=[0, 60, 0], color=flash(CYAN_W)),
-        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.4, size=[220, 220, 220], pos=[0, 40, 0], color=flash(CYAN, 0.8)),
+        # 208차 비교: 공식은 땅에 별 모양 청록 금빛이 터지는데 녹화에서는 둥근 흰 공(Flash·Glow·MegaFlash)이 덮어 별이 안 보였다 -
+        #   둥근 빛은 작고 옅게, 별은 크게 두 겹
+        gquad('Star', 'Mordekaiser_Q_GroundHitGlow', 200, 300, life=0.45, color=flash(CYAN_W)),
+        gquad('Star2', 'Mordekaiser_Q_GroundHitGlow', 170, 260, life=0.6, color=fade(CYAN, 0.9, 0.05, 0.6)),
+        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.1, size=[90, 90, 90], pos=[0, 60, 0], color=flash(CYAN_W, 0.7)),
+        # 공식 Q1 영상 0.80~0.83초: 땅에서 위로 뾰족한 흰·청록 빛살이 선다 - 별 텍스처를 세워서(화면을 보는 판)
+        em('Spikes', 'Mordekaiser_Q_GroundHitGlow', life=0.22, size=[150, 210, 150], nonuniform=True, pos=[0, 150, 0], color=flash(CYAN_W, 1.0)),
+        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.35, size=[150, 150, 150], pos=[0, 40, 0], color=flash(CYAN, 0.45)),
         em('Dust', 'Mordekaiser_Q_Impact_Dust', single=False, rate=10, lifetime=0.1, life=0.9, size=[70, 110, 70], nonuniform=True, sphere=90,
            vel=[0, 120, 0], drag=[2, 2, 2], color=fade(GREEN_D, 0.5, 0.1, 0.4)),
         sparks('Sparks', CYAN, 18, 520, 10, life=0.6),
@@ -133,15 +145,16 @@ def build():
     add('Mordekaiser_Base_Q_Impact', impact)
     # 대상이 하나뿐일 때(원작 Q_Impact_Mega): 같은 모양을 더 밝고 크게
     add('Mordekaiser_Base_Q_Impact_Mega', impact + [
-        em('MegaFlash', 'Mordekaiser_Base_Z_Flash', life=0.3, size=[300, 300, 300], pos=[0, 80, 0], spin=[120, 0, 0], color=flash(CYAN_W)),
+        em('MegaFlash', 'Mordekaiser_Base_Z_Flash', life=0.15, size=[120, 120, 120], pos=[0, 80, 0], spin=[120, 0, 0], color=flash(CYAN_W, 0.6)),
     ])
+    # 208차 비교: 대상 적중 섬광이 둥근 흰 공으로 내려찍기 별을 덮었다(공식은 땅의 별 모양 금빛이 주인공) - 작고 짧게
     add('Mordekaiser_Base_Q_Hit', [
-        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.25, size=[110, 110, 110], pos=[0, 90, 0], color=flash(CYAN_W)),
+        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.12, size=[60, 60, 60], pos=[0, 90, 0], color=flash(CYAN_W, 0.7)),
         sparks('Sparks', CYAN, 8, 320, 8),
     ])
     add('Mordekaiser_Base_Q_Hit_Empowered', [
-        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.3, size=[150, 150, 150], pos=[0, 90, 0], color=flash(CYAN_W)),
-        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.35, size=[130, 130, 130], pos=[0, 90, 0], color=flash(GREEN, 0.8)),
+        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.12, size=[70, 70, 70], pos=[0, 90, 0], color=flash(CYAN_W, 0.7)),
+        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.25, size=[70, 70, 70], pos=[0, 90, 0], color=flash(GREEN, 0.5)),
         sparks('Sparks', CYAN, 14, 380, 9),
     ])
 
@@ -169,26 +182,37 @@ def build():
     ])
     # 손아귀 구덩이(공식 E1 영상 0.45~1.2초): 대상 쪽 끝에서 모데카이저 쪽으로 길쭉한 초록 캡슐(원작 E_Ground_B·_Glow·_Edge),
     #   안은 밝은 초록에 어두운 그물 무늬, 테두리는 진한 초록 - 판정 직사각형(길이 800·폭 200)보다 조금 넓게 보인다
+    # 208차 비교: 공식은 손에서 나간 초록 구슬을 따라 구덩이가 먼 끝까지 펼쳐지고(0.2초), 먼 끝에서 손톱 손이 솟아(0.55~0.8초)
+    #   끌어당길 때 모데카이저 쪽으로 쓸려 오며 구덩이가 사라진다(0.85~1.0초). 녹화는 구덩이가 한 번에 다 깔리고 손톱이 처음부터 있었고
+    #   끌어당긴 뒤에도 0.5초 남았다 - 길이 방향으로 펼치고(0.17초), 손톱은 0.3초 늦게, 수명 0.7초(판정 0.5초 + 쓸려 가는 0.2초)
     add('Mordekaiser_Base_E_aoe', [
-        gquad('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', 125, 430, life=1.0, color=COL([(0, GREEN + [0]), (0.12, GREEN + [0.95]), (0.55, GREEN + [0.85]), (1, GREEN + [0])])),
+        gquad('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', 125, 430, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.95]), (0.75, GREEN + [0.85]), (1, GREEN + [0])])),
         # 167차: 어두운 그물(E_Ground_B 빼기)은 텍스처 바탕까지 빼서 구덩이 밖으로 네모난 어두운 판이 보였다 - 뺐다(Glow 텍스처에 어두운 무늬가 있다)
-        gquad('Edge', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 435, life=1.0, color=COL([(0, CYAN + [0]), (0.12, CYAN + [1]), (0.6, GREEN + [0.8]), (1, GREEN + [0])])),
+        gquad('Edge', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 435, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, CYAN + [0]), (0.1, CYAN + [1]), (0.75, GREEN + [0.8]), (1, GREEN + [0])])),
         # 167차: 공식은 테두리가 또렷한 진한 초록 - 같은 테두리를 한 겹 더, 안쪽 고른 초록 바탕
-        gquad('Edge2', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 435, life=1.0, color=COL([(0, GREEN + [0]), (0.12, GREEN + [1]), (0.6, GREEN + [0.9]), (1, GREEN + [0])])),
-        gquad('Base', 'Mordekaiser_Z_SoftSphere', 120, 420, life=1.0, color=COL([(0, GREEN_D + [0]), (0.12, GREEN_D + [0.5]), (0.6, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
-        # 먼 끝(시스템 앞이 모데카이저 쪽이라 -z)에서 뻗는 손톱 모양 손 - 원작 손 텍스처가 공개되지 않아 Q 바닥 금(손가락처럼 갈라진 모양)을 초록으로 쓴다
+        gquad('Edge2', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 435, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, GREEN + [1]), (0.75, GREEN + [0.9]), (1, GREEN + [0])])),
+        gquad('Base', 'Mordekaiser_Z_SoftSphere', 120, 420, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN_D + [0]), (0.1, GREEN_D + [0.5]), (0.75, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
+        # 먼 끝(시스템 앞이 모데카이저 쪽이라 -z)에서 솟는 손톱 모양 손 - 원작 손 텍스처가 공개되지 않아 Q 바닥 금(손가락처럼 갈라진 모양)을 초록으로 쓴다
         em('Claws', 'Mordekaiser_Q_GroundHit', prim='quad', size=[150, 160, 150], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 2, -320],
-           life=1.0, scale=[(0, [0.6] * 3), (0.25, [1] * 3), (1, [1] * 3)], color=COL([(0, GREEN + [0]), (0.15, GREEN + [1]), (0.6, GREEN + [0.9]), (1, GREEN + [0])])),
+           delay=0.3, life=0.22, scale=[(0, [0.5] * 3), (0.6, [1] * 3), (1, [1.1] * 3)], color=COL([(0, GREEN + [0]), (0.3, GREEN + [1]), (1, GREEN + [0.9])])),
         em('ClawsDark', 'Mordekaiser_Q_GroundHit', blend=1, prim='quad', size=[145, 155, 145], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 1, -320],
-           life=1.0, color=COL([(0, [0.02, 0.15, 0.08, 0]), (0.15, [0.02, 0.15, 0.08, 0.6]), (0.6, [0.02, 0.15, 0.08, 0.5]), (1, [0.02, 0.15, 0.08, 0])])),
-        em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.6, life=0.6, size=[35, 35, 35], sphere=180,
+           delay=0.3, life=0.22, scale=[(0, [0.5] * 3), (0.6, [1] * 3), (1, [1.1] * 3)], color=COL([(0, [0.02, 0.15, 0.08, 0]), (0.3, [0.02, 0.15, 0.08, 0.6]), (1, [0.02, 0.15, 0.08, 0.5])])),
+        em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.5, life=0.5, size=[35, 35, 35], sphere=180,
            vel=[0, 90, 0], color=fade(GREEN, 0.7, 0.1, 0.4)),
+    ])
+    # 208차: 손에서 먼 끝으로 날아가는 초록 구슬(공식 E1 영상 0.15~0.35초) - 이 저장소의 이름(정의 공개 안 됨)
+    add('Mordekaiser_Base_E_Cast_Orb', [
+        em('Head', 'Mordekaiser_Z_SoftSphere', life=5, size=[80, 80, 80], bind=1, linger=0.05, pos=[0, 60, 0], color=COL([(0, CYAN + [1]), (1, CYAN + [1])])),
+        em('Trail', 'Mordekaiser_Base_E_Cast_Trail', single=False, rate=60, life=0.2, size=[55, 55, 55], prim='trail', rot=[90, 0, 0], local=True,
+           cutoff=400, tile=400, linger=0.2, pos=[0, 40, 0], color=COL([(0, CYAN_W + [0.9]), (1, GREEN + [0])])),
     ])
     # 끌어당기는 혼(공식 E1 영상 1.0~1.2초): 구덩이 끝에서 모데카이저 쪽으로 초록 혼이 빠르게 날아간다
     add('Mordekaiser_Base_E_Spirit', [
-        em('Head', 'Mordekaiser_Z_SoftSphere', life=5, size=[90, 90, 90], bind=1, linger=0.05, pos=[0, 70, 0], color=COL([(0, GREEN + [0.9]), (1, GREEN + [0.9])])),
-        em('Core', 'Mordekaiser_Base_Z_Flash', life=5, size=[60, 60, 60], bind=1, linger=0.05, pos=[0, 70, 0], spin=[300, 0, 0], color=COL([(0, CYAN_W + [1]), (1, CYAN_W + [1])])),
-        em('Trail', 'Mordekaiser_Base_E_Cast_Trail', single=False, rate=60, life=0.3, size=[70, 70, 70], prim='trail', rot=[90, 0, 0], local=True,
+        # 208차 비교: 공식은 둥근 혼이 아니라 먼 끝의 손톱 손이 바닥을 쓸며 모데카이저 쪽으로 온다(뒤에 초록 잔상) - 손톱 판을 진행 방향으로 눕혀 끌고 온다
+        em('Claw', 'Mordekaiser_Q_GroundHit', prim='quad', size=[150, 170, 150], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 3, 0],
+           life=5, bind=1, linger=0.08, color=COL([(0, GREEN + [1]), (1, GREEN + [1])])),
+        em('ClawGlow', 'Mordekaiser_Z_SoftSphere', life=5, size=[110, 60, 110], nonuniform=True, bind=1, linger=0.08, pos=[0, 40, 0], color=COL([(0, GREEN + [0.7]), (1, GREEN + [0.7])])),
+        em('Trail', 'Mordekaiser_Base_E_Cast_Trail', single=False, rate=60, life=0.3, size=[130, 130, 130], prim='trail', rot=[90, 0, 0], local=True,
            cutoff=500, tile=500, linger=0.3, pos=[0, 40, 0], color=COL([(0, GREEN + [0.9]), (1, GREEN_D + [0])])),
     ])
     add('Mordekaiser_Base_E_aoe_Splash', [

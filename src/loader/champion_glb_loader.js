@@ -1803,6 +1803,6 @@ function animate() {
   }
   if (typeof markFlatDecalsSinglePass === 'function') markFlatDecalsSinglePass(scene, __gcRealNow()); // 153차: 납작한 반투명 표시는 한 번에 그린다
   renderer.render(scene, camera);
-  renderLabels(scene, camera); // 208차: 숨겨진 유닛의 체력 바·이름표는 그리지 않는다
+  renderLabels(scene, camera); // 209차: 숨겨진 유닛의 체력 바·이름표는 그리지 않는다
 }
 animate();
