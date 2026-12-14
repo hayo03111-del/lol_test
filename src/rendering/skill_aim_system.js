@@ -31,6 +31,7 @@ const SKILL_AIM_STYLE = {
 //       rectAtPoint(지점에서 시전자 쪽으로 직사각형) | cone | trapezoid | dash(고정 거리 돌진) | blink(지점 이동) |
 //       wall(야스오 W) | unit(적 대상) | ally(아군 대상, 없으면 자기 시전) | selfAim(자기 중심 원 + 방향) | charge(바루스 Q)
 // instantIf(c): 재시전 등으로 지금은 조준 없이 바로 나가는 상태.
+// aimFirst: 205차 - 일반 시전에서도 바로 쏘지 않고 조준 표시 → 좌클릭(거리를 골라 쓰는 스킬, 올라프 Q).
 // 107차: 아트록스 Q 다음 시전 단계(1~3) - 조준·사거리 표시가 단계별 모양을 따른다.
 // 126차: 오른 R 재시전(박치기) 창인가 - ornn.js 없이도(테스트) 돈다
 function ornnAimRecast(c) { return !!(c && c._ornn && c._ornn.r && c._ornn.r.recastable); }
@@ -115,8 +116,10 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
-  olaf: { // 185차 - Q 도끼 425~1000×90 직선, W·R 즉시, E 적 대상 325
-    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+  olaf: { // 185차 - W·R 즉시, E 적 대상 325
+    // 205차: Q는 원작처럼 원하는 거리로 던진다 - 커서까지 직선(폭 180), 떨어지는 거리 = 최소 425·목표 +50·최대 1000(olaf.js와 같은 규칙),
+    //   끝에 떨어질 때 판정 원(100), 최대 사거리 원을 함께 띄운다
+    Q: { type: 'lineToPoint', range: (c, d) => d.range, width: (c, d) => d.width, landLol: (c, d, want) => (typeof olafQLandDistLol === 'function' ? olafQLandDistLol(d, want) : Math.min(d.range, Math.max(d.minRange || 0, want))), endRadius: (c, d) => d.impactRadius || 0, showRange: true, aimFirst: true },
     W: { type: 'instant' },
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'instant' },
@@ -234,7 +237,11 @@ function computeSkillAim(c, slot, point) {
     }
     case 'lineToPoint': {
       aim.rangeWorld = W(V('range'));
-      aim.segments = [{ len: Math.min(rawDist, aim.rangeWorld), width: W(V('width')) }];
+      // 205차: 실제로 떨어지는 거리를 그대로 그린다 - landLol(c, d, 커서 거리 LoL)이 있으면 그 값(올라프 Q: 최소 425, +50, 최대 1000)
+      const lenWorld = spec.landLol ? W(spec.landLol(c, d, worldDistanceToLol(rawDist))) : Math.min(rawDist, aim.rangeWorld);
+      aim.segments = [{ len: lenWorld, width: W(V('width')) }];
+      if (spec.endRadius) { aim.center = aim.origin.clone().addScaledVector(dir, lenWorld); aim.radiusWorld = W(V('endRadius')); }
+      aim.showRange = !!spec.showRange;
       break;
     }
     case 'charge': {
@@ -348,7 +355,7 @@ class SkillAimSystem {
     const yaw = Math.atan2(aim.dir.x, aim.dir.z);
     // 114차: 원작은 지점·대상 지정·자기 중심 스킬에만 사거리 원을 띄운다 - 부채꼴·스킬샷·돌진은 그 모양 자체가 사거리다(다리우스 E 영상 대조).
     const ringTypes = { circleAt: 1, blink: 1, unit: 1, ally: 1, selfAim: 1, wall: 1 };
-    if (ringTypes[aim.type] && aim.rangeWorld > 0 && aim.rangeWorld <= lolRangeToWorld(SKILL_AIM_MAX_DRAW_LOL)) this._texCircle('circularrangeindicator.png', aim.origin, aim.rangeWorld / SKILL_AIM_TEXGEO.ring, 0.9);
+    if ((ringTypes[aim.type] || aim.showRange) && aim.rangeWorld > 0 && aim.rangeWorld <= lolRangeToWorld(SKILL_AIM_MAX_DRAW_LOL)) this._texCircle('circularrangeindicator.png', aim.origin, aim.rangeWorld / SKILL_AIM_TEXGEO.ring, 0.9);
     const maxDraw = lolRangeToWorld(SKILL_AIM_MAX_DRAW_LOL);
     switch (aim.type) {
       case 'line': case 'lineToPoint': case 'charge': case 'dash': case 'rectAtPoint': {
@@ -359,6 +366,7 @@ class SkillAimSystem {
           this._texSkillshot(aim.origin, yaw, z0, z1, s.width, i === last); // 114차: 원작 스킬샷 몸통·머리
           z = z0 + s.len;
         });
+        if (aim.center && aim.radiusWorld > 0) this._texCircle('aoe.png', aim.center, aim.radiusWorld / SKILL_AIM_TEXGEO.aoe, 0.95); // 205차: 떨어지는 자리 판정(올라프 Q 반경 100)
         break;
       }
       case 'circleAt': case 'blink':

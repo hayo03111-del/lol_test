@@ -839,7 +839,9 @@ function onSkillKeyDown(slot, code, mousePoint) {
   // 나간다(사용자 요청). 대상 지정 스킬은 커서 아래에 대상이 있으면 바로, 없으면 지금처럼 조준 표시 → 대상 클릭.
   const targeted = spec && (spec.type === 'unit' || spec.type === 'ally');
   const targetUnderCursor = targeted && skillAim.pickUnit(controller, slot, mousePoint, lastPointerClient);
-  if (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && (!targeted || targetUnderCursor))) {
+  // 205차: 거리를 골라 쓰는 스킬(aimFirst - 올라프 Q)은 일반 시전에서도 원작처럼 키 → 사거리·떨어질 자리 표시 → 좌클릭으로 던진다
+  const aimFirst = !!(spec && spec.aimFirst);
+  if (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && !aimFirst && (!targeted || targetUnderCursor))) {
     if (skillAim.aiming && skillAim.mode === 'normal') skillAim.cancel();
     skillAim.cast(controller, slot, mousePoint, lastPointerClient);
     return;

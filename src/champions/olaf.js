@@ -189,6 +189,11 @@ function olafPassiveLifeSteal(c) {
 }
 
 /* ---------------- Q - 역류 ---------------- */
+// 도끼가 떨어지는 거리(LoL) - 커서 거리 want에서. 조준 표시(skill_aim_system.js)도 같은 규칙으로 그린다.
+// 202차(공식 위키): 최소 사거리보다 가까우면 최소까지, 최대 사거리보다 가깝게 던지면 목표보다 약 50 더 날아간다(최대 1000)
+function olafQLandDistLol(q, want) {
+  return want < q.minRange ? q.minRange : Math.min(q.range, want + (want < q.range ? (q.landExtraDist || 0) : 0));
+}
 CharacterController.prototype._olafCastQ = function(mouseWorldPoint, free = false) {
   if (!this._olafCastGate()) return;
   const q = this._champData().Q;
@@ -196,7 +201,7 @@ CharacterController.prototype._olafCastQ = function(mouseWorldPoint, free = fals
   const dir = to && to.lengthSq() > 1e-8 ? to.clone().normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0).normalize();
   const wantLol = to ? worldDistanceToLol(to.length()) : q.range;
   // 202차(공식 위키): 최대 사거리보다 가깝게 던지면 목표보다 약 50 더 날아간다
-  const distLol = wantLol < q.minRange ? q.minRange : Math.min(q.range, wantLol + (wantLol < q.range ? (q.landExtraDist || 0) : 0));
+  const distLol = olafQLandDistLol(q, wantLol);
   if (!this._payCost('Q', free)) return;
   const lvl = Math.max(1, this.skillLevels.Q || 1);
   const s = this._olaf;
