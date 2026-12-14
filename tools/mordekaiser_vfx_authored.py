@@ -224,28 +224,51 @@ def build():
     add('Mordekaiser_Base_E_aoe_Enemy', S['Characters/Mordekaiser/Skins/Skin0/Particles/Mordekaiser_Base_E_aoe']['complexEmitterDefinitionData'])
 
     # ---------- R 죽음의 세계 ----------
-    # 시전(공식 R1 영상 0.9초): 모데카이저에게 검은 연기와 초록 빛
+    # 215차: 공식 R1 영상 프레임 대조로 다시 만든다.
+    #   시전·혼령: 흰 섬광이 아니라 모데카이저에서 대상까지 이어지는 어두운 연기 꼬리 + 가는 청록 줄기, 앞머리는 원작 R_Wispy(2×2 플립북) 청록 혼.
+    #   적중: 대상 발밑에 들쭉날쭉한 청록 튐(둥근 빛 Z_SoftSphere를 원작 R_Ground_A_Errode로 깎는다)과 소용돌이(R_Malestrom·R_Tendrils), 흰빛은 작게.
+    def wispy(e, fps=12):
+        e['texDiv'] = [2.0, 2.0]; e['numFrames'] = 4; e['frameRate'] = float(fps); e['isRandomStartFrame'] = True
+        return e
+
+    def erode(e, a0=0.1, a1=0.9, feather=0.12):
+        e['alphaErosionDefinition'] = {'erosionMapName': ez.tex('Mordekaiser_R_Ground_A_Errode'),
+                                       'erosionDriveCurve': {'dynamics': {'times': [0.0, 1.0], 'values': [a0, a1], '__type': 'VfxAnimatedFloatVariableData'}, '__type': 'ValueFloat'},
+                                       'erosionMapChannelMixer': {'constantValue': [1.0, 0.0, 0.0, 0.0], '__type': 'ValueColor'},
+                                       'erosionFeatherIn': feather, 'erosionFeatherOut': feather, '__type': 'VfxAlphaErosionDefinitionData'}
+        return e
+
+    def splash(life, hw, a0=0.05):
+        return [
+            erode(gquad('Splash', 'Mordekaiser_Z_SoftSphere', hw, hw, life=life, scale=[(0, [0.5] * 3), (0.2, [1] * 3), (1, [1.1] * 3)],
+                        color=COL([(0, CYAN + [0]), (0.08, [0.45, 1.6, 1.3, 1]), (0.6, CYAN + [0.9]), (1, CYAN + [0])])), a0, 0.95),
+            erode(gquad('SplashFill', 'Mordekaiser_Z_SoftSphere', hw * 0.8, hw * 0.8, blend=1, life=life,
+                        color=COL([(0, [0.1, 0.55, 0.48, 0]), (0.1, [0.1, 0.55, 0.48, 0.7]), (0.6, [0.1, 0.55, 0.48, 0.5]), (1, [0.1, 0.55, 0.48, 0])])), a0, 0.9),
+        ]
     add('Mordekaiser_Base_R_Cast', [
-        em('Dark', 'Mordekaiser_Base_Z_darkFuzz', blend=2, life=0.6, size=[160, 160, 160], pos=[0, 110, 0], color=fade(DARK, 0.9, 0.1, 0.5)),
-        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.5, size=[140, 140, 140], pos=[0, 130, 0], color=fade(GREEN, 0.7, 0.1, 0.5)),
-        em('Smoke', 'Mordekaiser_Base_R_Wispy', single=False, rate=30, lifetime=0.4, life=0.8, size=[60, 60, 60], sphere=60, pos=[0, 100, 0],
-           vel=[0, 80, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(GREEN_D, 0.6, 0.1, 0.4)),
+        em('Dark', 'Mordekaiser_Base_Z_darkFuzz', blend=2, life=0.7, size=[170, 200, 170], nonuniform=True, pos=[0, 110, 0], color=fade(DARK, 1.0, 0.1, 0.5)),
+        wispy(em('Smoke', 'Mordekaiser_Base_R_Wispy', single=False, rate=26, lifetime=0.45, life=0.8, size=[70, 70, 70], sphere=60, pos=[0, 100, 0],
+                 vel=[0, 70, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(CYAN, 0.55, 0.1, 0.4))),
     ])
-    # 혼령 탄(공식 R1 영상 1.0~1.1초): 모데카이저에서 대상까지 청록 혼(원작 R_Wispy)이 검은 꼬리를 끌며 날아간다
     add('Mordekaiser_Base_R_Wraith', [
-        em('Head', 'Mordekaiser_Z_SoftSphere', life=5, size=[100, 100, 100], bind=1, linger=0.05, pos=[0, 110, 0], color=COL([(0, CYAN + [0.9]), (1, CYAN + [0.9])])),
-        em('Wisp', 'Mordekaiser_Base_R_Wispy', life=5, size=[80, 80, 80], bind=1, linger=0.05, pos=[0, 110, 0], spin=[360, 0, 0], color=COL([(0, CYAN_W + [1]), (1, CYAN_W + [1])])),
-        em('Trail', 'Mordekaiser_Base_E_Cast_Trail', single=False, rate=60, life=0.3, size=[55, 55, 55], prim='ctrail', cutoff=400, tile=400,
-           linger=0.3, pos=[0, 110, 0], color=COL([(0, CYAN + [0.9]), (1, GREEN_D + [0])])),
-        em('DarkTrail', 'Mordekaiser_Base_Z_darkFuzz', blend=2, single=False, rate=40, life=0.4, size=[60, 60, 60], pos=[0, 100, 0],
-           color=fade(DARK, 0.7, 0.05, 0.4)),
+        wispy(em('Head', 'Mordekaiser_Base_R_Wispy', life=5, size=[95, 95, 95], bind=1, linger=0.05, pos=[0, 100, 0], color=COL([(0, CYAN + [1]), (1, CYAN + [1])]))),
+        em('Core', 'Mordekaiser_Z_SoftSphere', life=5, size=[40, 40, 40], bind=1, linger=0.05, pos=[0, 100, 0], color=COL([(0, CYAN_W + [0.8]), (1, CYAN_W + [0.8])])),
+        em('Trail', 'Mordekaiser_Base_E_Cast_Trail', single=False, rate=60, life=0.35, size=[22, 22, 22], prim='ctrail', cutoff=500, tile=500,
+           linger=0.35, pos=[0, 100, 0], color=COL([(0, CYAN_W + [1]), (0.5, CYAN + [0.8]), (1, CYAN + [0])])),
+        em('DarkTrail', 'Mordekaiser_Base_Z_darkFuzz', blend=2, single=False, rate=70, life=0.7, size=[110, 110, 110], size_rnd=[[0.7, 1.2], None, None],
+           pos=[0, 80, 0], sphere=25, color=fade(DARK, 1.0, 0.05, 0.6)),
+        em('DarkWisp', 'Mordekaiser_Base_Z_darkFuzz', blend=1, single=False, rate=40, life=0.6, size=[80, 80, 80], pos=[0, 90, 0], sphere=30,
+           color=COL([(0, [0.03, 0.12, 0.1, 0]), (0.1, [0.03, 0.12, 0.1, 0.55]), (1, [0.03, 0.12, 0.1, 0])])),
     ])
-    # 적중(공식 R1 영상 1.1~1.4초): 대상에 커다란 청록·흰빛 별 섬광
-    add('Mordekaiser_Base_R_Wraith_Impact', [
-        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.4, size=[240, 240, 240], pos=[0, 100, 0], spin=[90, 0, 0], color=flash(CYAN_W)),
-        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.6, size=[230, 230, 230], pos=[0, 100, 0], color=flash(CYAN, 0.9)),
-        em('Star', 'Mordekaiser_Q_GroundHitGlow', prim='quad', life=0.4, size=[110, 150, 110], nonuniform=True, pos=[0, 100, 0], color=flash(CYAN_W)),
-        sparks('Sparks', CYAN, 16, 420, 10, life=0.7),
+    add('Mordekaiser_Base_R_Wraith_Impact', splash(0.9, 150) + [
+        gquad('Vortex', 'Mordekaiser_Base_R_Malestrom', 120, 120, life=0.8, spin=[0, 0, 0], color=fade(CYAN, 0.8, 0.1, 0.5)),
+        em('Swirl', 'Mordekaiser_Base_R_Tendrils', prim='quad', life=0.7, size=[150, 70, 150], nonuniform=True, pos=[0, 80, 0], spin=[300, 0, 0],
+           color=fade(CYAN, 0.55, 0.1, 0.6)),
+        wispy(em('Wisps', 'Mordekaiser_Base_R_Wispy', rate=8, single=False, lifetime=0.2, life=0.8, size=[90, 90, 90], sphere=50, pos=[0, 90, 0], vel=[0, 60, 0],
+                 rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(CYAN, 1, 0.1, 0.5))),
+        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.7, size=[200, 220, 200], nonuniform=True, pos=[0, 100, 0], color=flash(CYAN, 0.8)),
+        em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.25, size=[110, 110, 110], pos=[0, 100, 0], color=flash(CYAN_W, 0.7)),
+        sparks('Sparks', CYAN, 10, 320, 8, life=0.6),
     ])
     # 세계 안(공식 R1 영상 1.4~6.6초): 두 챔피언을 밑에서 비추는 청록 빛 기둥 - 바닥 빛(원작 R_Spotlight)과 몸을 감싸는 빛, 피어오르는 혼
     def realm_aura(bright):
@@ -256,7 +279,13 @@ def build():
             em('Wisps', 'Mordekaiser_Base_R_Wispy', single=False, rate=10, life=1.2, size=[50, 50, 50], sphere=70, pos=[0, 40, 0], vel=[0, 90, 0],
                rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(CYAN, 0.6, 0.15, 0.5)),
         ]
-    add('Mordekaiser_Base_R_Morde_Aura_Self', realm_aura(0.8))
+    add('Mordekaiser_Base_R_Morde_Aura_Self', realm_aura(0.35) + [
+        # 215차: 공식 영상의 모데카이저는 세계 안에서 검은 연기에 덮인 어두운 혼령이다
+        em('DarkBody', 'Mordekaiser_Base_Z_darkFuzz', blend=2, life=60, size=[150, 220, 150], nonuniform=True, pos=[0, 120, 0], linger=0.3,
+           color=COL([(0, DARK + [0]), (0.003, DARK + [0.7]), (1, DARK + [0.7])])),
+        em('DarkSmoke', 'Mordekaiser_Base_Z_darkFuzz', blend=1, single=False, rate=8, life=1.4, size=[90, 90, 90], sphere=60, pos=[0, 80, 0], vel=[0, 50, 0],
+           color=COL([(0, [0.03, 0.1, 0.09, 0]), (0.2, [0.03, 0.1, 0.09, 0.45]), (1, [0.03, 0.1, 0.09, 0])])),
+    ])
     add('Mordekaiser_Base_R_Victim_Aura_Enemy', realm_aura(1.0))
     # 나올 때(공식 R1 영상 6.6~7.2초): 하늘로 솟는 청록 빛줄기(원작 R_BeamMult) + 섬광
     ex = [
@@ -267,9 +296,11 @@ def build():
            color=fade(CYAN_W, 1, 0.05, 0.5)),
         em('BaseGlow', 'Mordekaiser_Z_SoftSphere', life=0.6, size=[120, 160, 120], nonuniform=True, pos=[0, 60, 0], color=flash(CYAN_W, 0.9)),
         # 167차: E_Ground_Shockwave는 고리 메시용 띠 텍스처라 판에 깔면 줄무늬 네모가 돼 둥근 빛(R_Spotlight)을 쓴다
-        gquad('Splash', 'Mordekaiser_R_Spotlight', 140, 140, life=0.6, scale=[(0, [0.4] * 3), (0.4, [1] * 3), (1, [1.2] * 3)], color=flash(GREEN, 1)),
+        gquad('SplashGlow', 'Mordekaiser_R_Spotlight', 140, 140, life=0.6, scale=[(0, [0.4] * 3), (0.4, [1] * 3), (1, [1.2] * 3)], color=flash(GREEN, 1)),
         gquad('SplashDark', 'Mordekaiser_Q_GroundHit', 120, 120, blend=1, life=0.9, color=COL([(0, [0.02, 0.15, 0.08, 0.8]), (0.5, [0.02, 0.15, 0.08, 0.6]), (1, [0.02, 0.15, 0.08, 0])])),
         sparks('SplashBits', GREEN, 14, 380, 10, life=0.6),
+        # 215차: 공식 영상은 나올 때도 발밑에 들쭉날쭉한 청록 튐이 펼쳐진다
+    ] + splash(0.8, 170) + [
         em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.3, size=[180, 180, 180], pos=[0, 90, 0], color=flash(CYAN_W)),
         sparks('Bits', CYAN, 12, 200, 9, life=0.8, up=120),
     ]

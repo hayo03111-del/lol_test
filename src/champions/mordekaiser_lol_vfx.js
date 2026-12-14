@@ -49,7 +49,9 @@ function mordeLolFx(c, name, at = 'unit', opts = {}) {
     let attach = null, position, quaternion, visible = null, attachModel = null;
     const u = opts.unit || c;
     if (at === 'unit' || at === 'model') {
-      attach = () => { const p = getWorldPosition(u) || c.root.position; return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
+      // 215차: opts.bone이면 그 뼈 위치(몸 방향은 유닛 그대로)에 둔다 - 원작 W_Shields는 가슴 뼈 기준 오프셋(-40·-80)이라 발밑에 두면 빛이 발 아래로 내려간다
+      const ob = opts.bone ? mordeLolBone(u, opts.bone) : null, bp = new THREE.Vector3();
+      attach = () => { const p = ob ? ob.getWorldPosition(bp) : (getWorldPosition(u) || c.root.position); return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
       visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
       if (at === 'model') attachModel = u.model || null;
     } else if (at === 'bone') { // 원작 애니메이션 이벤트: 뼈(철퇴·손·발)에 붙는다. 몸 기준 뼈(Layout·Root)는 발밑·몸 방향

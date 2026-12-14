@@ -160,7 +160,7 @@ CharacterController.prototype._mordeWOnCast = function() {
     this._morde.dealtBank = 0;
     this._morde.shieldStartAmount = shieldAmt;
     // 164차: 원작 W_Shields(몸을 덮는 초록 빛·가슴 섬광·투구 불꽃) - 보호막이 줄어드는 시간 동안
-    _mordeLolPlay(this, 'Mordekaiser_Base_W_Shields', 'model', { key: 'wShield', stopAfter: w.shieldDecayDuration });
+    _mordeLolPlay(this, 'Mordekaiser_Base_W_Shields', 'model', { key: 'wShield', stopAfter: w.shieldDecayDuration, bone: 'C_Buffbone_Glb_Chest_Loc' });
   
 };
 
@@ -172,7 +172,7 @@ CharacterController.prototype._mordeWOnRecast = function() {
     const wPortion = removeShield(this, 'mordeW'); // W 보호막 남은 몫만 회복으로 전환(제거)
     // 164차: 원작 W_Shield_Consume(몸에서 터지는 초록 빛·빛살·치유 물결)
     _mordeLolStop(this, 'wShield', false);
-    _mordeLolPlay(this, 'Mordekaiser_Base_W_Shield_Consume', 'model');
+    _mordeLolPlay(this, 'Mordekaiser_Base_W_Shield_Consume', 'model', { bone: 'C_Buffbone_Glb_Chest_Loc' });
     const heal = wPortion * (skillVal(w.recastHealPercentByLevel, lvl) / 100);
     // 공용 회복 배율(정령의형상 증폭 + 그리버스 감소) - 보호막을 체력으로
     // "전환"하는 것도 결과적으로는 체력 회복이라 적용 대상이다(보호막
