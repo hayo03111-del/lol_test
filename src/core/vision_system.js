@@ -216,6 +216,14 @@ class VisionSystem {
     return out;
   }
 
+  // 시야 때문에 화면에서 숨긴 유닛인가(다른 코드가 몸을 다시 켜지 않게 묻는다)
+  isRenderHidden(unit) { return this._renderHidden.has(unit); }
+  _rootShown(unit) {
+    if (VISION_CONFIG.fogMode === 'dim') return false;
+    const root = unit.root && unit.root.isObject3D ? unit.root : (unit.mesh || unit.model || unit.group);
+    return !!(root && root.visible);
+  }
+
   _setUnitVisible(unit, visible) {
     if (!unit) return;
     if (VISION_CONFIG.fogMode === 'dim') {
@@ -283,7 +291,8 @@ class VisionSystem {
     const nowHidden = new Set();
     for (const u of others) if (!seen.has(u)) nowHidden.add(u);
     for (const u of this._renderHidden) if (!nowHidden.has(u)) this._setUnitVisible(u, true);
-    for (const u of nowHidden) if (!this._renderHidden.has(u)) this._setUnitVisible(u, false);
+    // 209차: 이미 숨긴 유닛도 다른 코드가 몸을 다시 켰으면 또 숨긴다(시야가 화면 표시의 기준 - 예: 미니언 갱신·동작 코드가 켠 경우)
+    for (const u of nowHidden) if (!this._renderHidden.has(u) || this._rootShown(u)) this._setUnitVisible(u, false);
     this._renderHidden = nowHidden;
     // 보는 팀 쪽 유닛은 항상 보인다(빨강 시점에서 돌아왔을 때 등).
     if (this._fogCtx) this._renderFogTexture(this._teamSources[viewer]);

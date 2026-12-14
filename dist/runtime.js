@@ -6127,7 +6127,8 @@ const championAbilityDatabase = {
       animationNames: ['Spell3_Cast.anm'], moveAnimationNames: ['Spell3_Cast_Walk.anm'],
       animationPatterns: [/spell3/i, /death.?s?[_ ]?grasp/i],
       subStateAnimationNames: { W: { idle: ['Spell3_Cast_from_Spell2.anm'], move: ['Spell3_Cast_Walk_from_Spell2.anm'] } },
-      exitClips: { base: { idle: 'Spell3_Cast_to_Idle.anm', move: 'Spell3_Cast_Walk_to_Run.anm' } },
+      // 208차: 멈춰 있으면 Spell3_Cast를 끝까지 튼다(0.8초 잡아당기기 → 대기 복귀, 공식 E1 영상). 이동 중이면 예전처럼 종료 클립
+      exitClips: { base: { idle: 'Spell3_Cast_to_Idle.anm', move: 'Spell3_Cast_Walk_to_Run.anm', continueIdle: true } },
     },
     R: {
       animationNames: ['Spell4'], animationPatterns: [/spell4/i, /realm[_ ]?of[_ ]?death/i],
@@ -7101,6 +7102,26 @@ labelRenderer.domElement.style.position = 'absolute';
 labelRenderer.domElement.style.top = '0px';
 labelRenderer.domElement.style.pointerEvents = 'none';
 container.appendChild(labelRenderer.domElement);
+// 209차: 머리 위 표시(체력 바·이름표 - CSS2DObject)는 조상이 숨겨져 있으면 그리지 않는다.
+// three.js CSS2DRenderer는 그 물체 자신의 visible만 보고 부모는 보지 않는다. 그래서 시야(vision_system.js)가 부쉬·안개 속 상대의
+// 몸(root)을 숨겨도, 다른 코드(예: 죽음 화면 처리의 "살아 있으면 체력 바 보이기")가 체력 바의 visible을 다시 켜면 몸 없이 바만 보였다.
+// 그리기 직전에 숨겨진 조상 아래의 CSS2D만 잠깐 끄고, 그린 뒤 되돌린다(다른 코드가 정한 값은 바꾸지 않는다).
+const _labelHiddenTmp = [];
+function _collectLabelsUnderHidden(o, hidden) {
+  const ch = o.children;
+  for (let i = 0; i < ch.length; i++) {
+    const c = ch[i], h = hidden || !c.visible;
+    if (h && c.isCSS2DObject && c.visible) { c.visible = false; _labelHiddenTmp.push(c); }
+    if (c.children.length) _collectLabelsUnderHidden(c, h);
+  }
+}
+function renderLabels(sceneObj, cam) {
+  _labelHiddenTmp.length = 0;
+  _collectLabelsUnderHidden(sceneObj, false);
+  labelRenderer.render(sceneObj, cam);
+  for (const c of _labelHiddenTmp) c.visible = true;
+  _labelHiddenTmp.length = 0;
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d1117);
@@ -12820,6 +12841,14 @@ class VisionSystem {
     return out;
   }
 
+  // 시야 때문에 화면에서 숨긴 유닛인가(다른 코드가 몸을 다시 켜지 않게 묻는다)
+  isRenderHidden(unit) { return this._renderHidden.has(unit); }
+  _rootShown(unit) {
+    if (VISION_CONFIG.fogMode === 'dim') return false;
+    const root = unit.root && unit.root.isObject3D ? unit.root : (unit.mesh || unit.model || unit.group);
+    return !!(root && root.visible);
+  }
+
   _setUnitVisible(unit, visible) {
     if (!unit) return;
     if (VISION_CONFIG.fogMode === 'dim') {
@@ -12887,7 +12916,8 @@ class VisionSystem {
     const nowHidden = new Set();
     for (const u of others) if (!seen.has(u)) nowHidden.add(u);
     for (const u of this._renderHidden) if (!nowHidden.has(u)) this._setUnitVisible(u, true);
-    for (const u of nowHidden) if (!this._renderHidden.has(u)) this._setUnitVisible(u, false);
+    // 209차: 이미 숨긴 유닛도 다른 코드가 몸을 다시 켰으면 또 숨긴다(시야가 화면 표시의 기준 - 예: 미니언 갱신·동작 코드가 켠 경우)
+    for (const u of nowHidden) if (!this._renderHidden.has(u) || this._rootShown(u)) this._setUnitVisible(u, false);
     this._renderHidden = nowHidden;
     // 보는 팀 쪽 유닛은 항상 보인다(빨강 시점에서 돌아왔을 때 등).
     if (this._fogCtx) this._renderFogTexture(this._teamSources[viewer]);
@@ -15963,6 +15993,19 @@ class CharacterController {
         else if (angleDeg >= 135) bucket = '180';
         else bucket = '-180';
         clipName = exit.directional[bucket] || exit.directional['0'];
+      }
+    }
+    // 208차: continueIdle - 멈춰 있으면 종료 클립으로 바꾸지 않고 지금 스킬 클립을 끝까지 튼다(클립 안에 후속 동작·대기 복귀가 들어 있는 경우).
+    //   모데카이저 E: Spell3_Cast는 손을 내민 채 있다가 0.8초에 잡아당기고 대기 자세로 돌아오는데, 시전 0.25초 뒤 종료 클립으로 바꿔 잡아당기는 동작이 안 나왔다.
+    //   이 동안에도 행동은 끝난 상태라 이동·평타·스킬은 바로 된다(이동하면 이동 동작이 덮는다).
+    if (!moving && group.continueIdle) {
+      const a = this.currentAction, clip = a && a.getClip ? a.getClip() : null;
+      const remain = clip ? (clip.duration - a.time) / Math.max(0.05, Math.abs(a.timeScale || 1)) : 0;
+      if (clip && a.isRunning() && remain > 0.1) {
+        // 끝까지 튼 뒤에만 대기로 돌린다 - 그 사이 이동·다른 행동이 클립을 바꿨으면 손대지 않는다(이동 중에 부르면 이동이 멈췄다)
+        const t = setTimeout(() => { if (this.currentAction === a && !this.currentActionKey) this._resumeAfterAction(); }, Math.max(0, remain - 0.05) * 1000);
+        this._actionTimers.push(t);
+        return true;
       }
     }
     if (!clipName) clipName = moving ? (group.move || group.idle) : (group.idle || group.move);
@@ -29226,6 +29269,13 @@ CharacterController.prototype._mordeQTelegraph = function(dir) {
   const q = this._champData().Q;
   _mordeLolPlay(this, 'Mordekaiser_Base_Q_IndicatorTrap', 'fixed', { position: this.root.position.clone().addScaledVector(dir, lolRangeToWorld(q.range * 0.5)), dir });
   _mordeLolPlay(this, 'Mordekaiser_Base_Q_Charge_Body', 'unit', {}); // 167차: 내려찍기 직전 몸을 감싸는 큰 초록 구(공식 Q1 영상)
+  // 208차: 철퇴가 머리 위에서 땅으로 내려오는 동안 철퇴를 따라 초록 자국(공식 Q1 영상 0.70~0.83초). 클립을 판정 시각에 맞춰 틀므로
+  //   내려오기 시작(클립 0.70초)은 판정 0.5초 × 0.70/0.80 ≈ 0.44초
+  const t = (typeof SKILL_TIMING_DATABASE !== 'undefined' && SKILL_TIMING_DATABASE.mordekaiser && SKILL_TIMING_DATABASE.mordekaiser.Q && SKILL_TIMING_DATABASE.mordekaiser.Q.eventTime) || 0.5;
+  this._champTimeout(() => {
+    if (!/^q(Left|Right|Forward|Back)$/.test(this.currentActionKey || '')) return; // 기절 등으로 끊겼으면 내지 않는다
+    _mordeLolPlay(this, 'Mordekaiser_Base_Q_Swing', 'bone', { bone: 'Buffbone_Glb_Mace_Loc', stopAfter: 0.1 });
+  }, t * (0.7 / CHAMPION_ACTION_DATA_HOOKS.mordekaiser.qClipImpactSec) * 1000 - 20);
 };
 
 // Extracted from CharacterController: _mordeQOnCast
@@ -29364,7 +29414,7 @@ CharacterController.prototype._mordeEOnCast = function(target) {
     const pullDist = gap > 0.05 ? Math.min(lolRangeToWorld(e.pullDistance || 250), Math.max(0, gap - this.collisionRadius - getCollisionRadius(target))) : 0;
     if (gap > 0.05) dir.normalize();
     const to = from.clone().addScaledVector(dir, pullDist);
-    target._pullState = { from, to, duration: 0.4, elapsed: 0 };
+    target._pullState = { from, to, duration: 0.25, elapsed: 0 }; // 208차: 공식 E1 영상에서 끌려오는 데 약 0.25초(0.85~1.1초) - 예전 0.4
     const dmg = skillVal(e.damageByLevel, lvl) + e.apRatio * this.stats.abilityPower;
     const dealt = applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, magicPenPercent: this.magicPenPercent, source: this }) || 0;
     this._mordeOnDealtHit(target, dealt);
@@ -29618,6 +29668,8 @@ CharacterController.prototype._mordeEOnFire = function(ctx) {
         const lenW = lolRangeToWorld(cd.E.areaLength || 800), far = dist + lolRangeToWorld(cd.E.areaFarExtra || 0);
         const back = dir.clone().negate(), farPt = origin.clone().addScaledVector(dir, far);
         _mordeLolPlay(this, 'Mordekaiser_Base_E_Cast_Ground', 'fixed', { position: origin, dir });
+        // 208차: 손에서 먼 끝으로 초록 구슬이 날아가고 그 뒤로 구덩이가 펼쳐진다(공식 E1 영상 0.15~0.35초)
+        _mordeLolPlay(this, 'Mordekaiser_Base_E_Cast_Orb', 'path', { position: origin, to: farPt, speed: Math.max(far, 1e-3) / 0.18, stopAfter: 0.18 });
         _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe', 'fixed', { position: origin.clone().addScaledVector(dir, far - lenW * 0.5), dir: back });
         this._champTimeout(() => {
           _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe_Splash', 'fixed', { position: farPt, dir: back });
@@ -29705,8 +29757,18 @@ CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
 
 // ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
 // Q는 방향별 본체 모션이 없다. GLB의 Spell1_Torun_* 계열은 Q 본체가 아니라 Q 종료 후 이동 전환(exit) 클립이라 항상 Spell1을 쓴다.
+// 208차: Spell1 클립은 철퇴가 땅에 닿는 순간이 0.80초(브라우저에서 철퇴 뼈 위치를 프레임마다 재서 찾았다 - 앞으로 가장 멀고 가장 낮다)인데
+//   판정·내려찍기 이펙트는 시전 0.5초라, 이펙트가 철퇴보다 0.3초 먼저 터졌다. 공식 Q1 영상은 시전 시작(0.267초)에서
+//   철퇴가 땅에 닿기(0.80초)까지 0.53초다 - 클립을 빠르게 틀어 철퇴가 판정 순간에 땅에 닿게 한다(약 1.6배).
 CHAMPION_ACTION_DATA_HOOKS.mordekaiser = {
+  qClipImpactSec: 0.8, // Spell1에서 철퇴가 땅에 닿는 클립 시각
   qDirectionalClips() { return ['Spell1']; },
+  adjust(data) {
+    // adjust는 공식 시전 시간(SKILL_TIMING_DATABASE)을 덮기 전에 불린다 - 판정 시각은 표에서 직접 읽는다
+    const t = typeof SKILL_TIMING_DATABASE !== 'undefined' && SKILL_TIMING_DATABASE.mordekaiser && SKILL_TIMING_DATABASE.mordekaiser.Q;
+    const fireAt = t && t.eventTime > 0.05 ? t.eventTime : 0.5;
+    for (const k of ['qLeft', 'qRight', 'qForward', 'qBack']) if (data[k]) data[k].timeScale = this.qClipImpactSec / fireAt;
+  },
 };
 
 /* ===== src/champions/mordekaiser_lol_vfx.js ===== */
@@ -44010,7 +44072,8 @@ function minionOnScreen(minion) {
 }
 function updateDyingMinions(dt) { for (const m of dyingMinions) safeMixerUpdate(m.mixer, dt, `dyingMinion:${m.team}:${m.type}`); }
 function updateMinionCombat(minion, dt) {
-  if (minion.mesh) minion.mesh.visible = true;
+  // 209차: 시야가 숨긴 미니언(안개 속 적)은 다시 켜지 않는다 - 예전엔 매 프레임 켜서 안개 속 적 미니언이 몸째 보였다(시야는 바뀔 때만 숨긴다)
+  if (minion.mesh && !(typeof visionSystem !== 'undefined' && visionSystem && visionSystem.isRenderHidden && visionSystem.isRenderHidden(minion))) minion.mesh.visible = true;
   if (minion.mixer) {
     // 151차(최적화): 화면 밖 미니언은 애니메이션을 4프레임에 한 번(지난 시간을 모아서) 갱신한다 - 31마리 믹서 갱신이 미니언 시간의 절반이었다
     minion._animAcc = (minion._animAcc || 0) + dt;
@@ -52471,7 +52534,10 @@ function tickDeathScreen() {
   const units = typeof listEntities === 'function' ? listEntities() : [controller];
   for (const u of units) {
     const lbl = u && u._hpLabel3d; if (!lbl) continue;
-    const show = !_unitIsDead(u);
+    // 209차: 시야가 숨긴 유닛(부쉬·안개 - 몸 root가 꺼짐)의 바는 켜지 않는다. 예전엔 매 프레임 "살아 있으면 보이기"로 시야가 끈 바를 되살려
+    // 부쉬에 숨은 상대의 체력 바가 몸 없이 보였다. 다시 보이게 되면 시야(vision_system.js _setUnitVisible)가 켠다.
+    const owner = u.root && u.root.isObject3D ? u.root : null;
+    const show = !_unitIsDead(u) && !(owner && owner.visible === false);
     if (lbl.visible !== show) { lbl.visible = show; if (lbl.element) lbl.element.style.display = show ? '' : 'none'; }
   }
 }
@@ -54411,7 +54477,7 @@ function animate() {
   }
   if (typeof markFlatDecalsSinglePass === 'function') markFlatDecalsSinglePass(scene, __gcRealNow()); // 153차: 납작한 반투명 표시는 한 번에 그린다
   renderer.render(scene, camera);
-  labelRenderer.render(scene, camera);
+  renderLabels(scene, camera); // 209차: 숨겨진 유닛의 체력 바·이름표는 그리지 않는다
 }
 animate();
 
@@ -55513,12 +55579,7 @@ function _netFxInstall(st) {
 function _netFxUninstall(st) { if (st && st.fxRestore) { for (const r of st.fxRestore) r(); st.fxRestore = null; } }
 // 참가자: 내 팀 시야 안의 점인가(연출 거르기). 시야 시스템을 끈 경우는 전부 보인다.
 function _netPointVisibleToMe(p) {
-  if (!p || typeof visionSystem === 'undefined' || !visionSystem || !visionSystem.enabled) return true;
-  const team = (controller && controller.team) || 'BLUE';
-  const src = visionSystem._teamSources && visionSystem._teamSources[team];
-  if (!src) return true;
-  for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;
-  return false;
+  return _netPointVisibleForTeam((controller && controller.team) || 'BLUE', p); // 209차: 부쉬 규칙 포함(방장 쪽 거르기와 같은 판정)
 }
 function _netFxPlay(list) {
   const objs = _netFxTargets();
@@ -57044,6 +57105,8 @@ function netMirror(obj, opts = {}) {
 }
 function _netPointVisibleForTeam(team, p) {
   if (!p || typeof visionSystem === 'undefined' || !visionSystem || !visionSystem.enabled) return true;
+  // 209차: 시야 시스템의 점 판정(부쉬 규칙 포함)을 쓴다 - 예전엔 반경만 봐서 부쉬 속 상대가 낸 연출이 참가자에게 그려졌다
+  if (typeof visionSystem.isPointVisibleTo === 'function') return visionSystem.isPointVisibleTo(team, p);
   const src = visionSystem._teamSources && visionSystem._teamSources[team];
   if (!src) return true;
   for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;

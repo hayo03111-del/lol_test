@@ -36,6 +36,26 @@ labelRenderer.domElement.style.position = 'absolute';
 labelRenderer.domElement.style.top = '0px';
 labelRenderer.domElement.style.pointerEvents = 'none';
 container.appendChild(labelRenderer.domElement);
+// 209차: 머리 위 표시(체력 바·이름표 - CSS2DObject)는 조상이 숨겨져 있으면 그리지 않는다.
+// three.js CSS2DRenderer는 그 물체 자신의 visible만 보고 부모는 보지 않는다. 그래서 시야(vision_system.js)가 부쉬·안개 속 상대의
+// 몸(root)을 숨겨도, 다른 코드(예: 죽음 화면 처리의 "살아 있으면 체력 바 보이기")가 체력 바의 visible을 다시 켜면 몸 없이 바만 보였다.
+// 그리기 직전에 숨겨진 조상 아래의 CSS2D만 잠깐 끄고, 그린 뒤 되돌린다(다른 코드가 정한 값은 바꾸지 않는다).
+const _labelHiddenTmp = [];
+function _collectLabelsUnderHidden(o, hidden) {
+  const ch = o.children;
+  for (let i = 0; i < ch.length; i++) {
+    const c = ch[i], h = hidden || !c.visible;
+    if (h && c.isCSS2DObject && c.visible) { c.visible = false; _labelHiddenTmp.push(c); }
+    if (c.children.length) _collectLabelsUnderHidden(c, h);
+  }
+}
+function renderLabels(sceneObj, cam) {
+  _labelHiddenTmp.length = 0;
+  _collectLabelsUnderHidden(sceneObj, false);
+  labelRenderer.render(sceneObj, cam);
+  for (const c of _labelHiddenTmp) c.visible = true;
+  _labelHiddenTmp.length = 0;
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d1117);

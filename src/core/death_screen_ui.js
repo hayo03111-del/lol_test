@@ -43,7 +43,10 @@ function tickDeathScreen() {
   const units = typeof listEntities === 'function' ? listEntities() : [controller];
   for (const u of units) {
     const lbl = u && u._hpLabel3d; if (!lbl) continue;
-    const show = !_unitIsDead(u);
+    // 209차: 시야가 숨긴 유닛(부쉬·안개 - 몸 root가 꺼짐)의 바는 켜지 않는다. 예전엔 매 프레임 "살아 있으면 보이기"로 시야가 끈 바를 되살려
+    // 부쉬에 숨은 상대의 체력 바가 몸 없이 보였다. 다시 보이게 되면 시야(vision_system.js _setUnitVisible)가 켠다.
+    const owner = u.root && u.root.isObject3D ? u.root : null;
+    const show = !_unitIsDead(u) && !(owner && owner.visible === false);
     if (lbl.visible !== show) { lbl.visible = show; if (lbl.element) lbl.element.style.display = show ? '' : 'none'; }
   }
 }

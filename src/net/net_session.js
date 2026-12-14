@@ -396,12 +396,7 @@ function _netFxInstall(st) {
 function _netFxUninstall(st) { if (st && st.fxRestore) { for (const r of st.fxRestore) r(); st.fxRestore = null; } }
 // 참가자: 내 팀 시야 안의 점인가(연출 거르기). 시야 시스템을 끈 경우는 전부 보인다.
 function _netPointVisibleToMe(p) {
-  if (!p || typeof visionSystem === 'undefined' || !visionSystem || !visionSystem.enabled) return true;
-  const team = (controller && controller.team) || 'BLUE';
-  const src = visionSystem._teamSources && visionSystem._teamSources[team];
-  if (!src) return true;
-  for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;
-  return false;
+  return _netPointVisibleForTeam((controller && controller.team) || 'BLUE', p); // 209차: 부쉬 규칙 포함(방장 쪽 거르기와 같은 판정)
 }
 function _netFxPlay(list) {
   const objs = _netFxTargets();
@@ -1927,6 +1922,8 @@ function netMirror(obj, opts = {}) {
 }
 function _netPointVisibleForTeam(team, p) {
   if (!p || typeof visionSystem === 'undefined' || !visionSystem || !visionSystem.enabled) return true;
+  // 209차: 시야 시스템의 점 판정(부쉬 규칙 포함)을 쓴다 - 예전엔 반경만 봐서 부쉬 속 상대가 낸 연출이 참가자에게 그려졌다
+  if (typeof visionSystem.isPointVisibleTo === 'function') return visionSystem.isPointVisibleTo(team, p);
   const src = visionSystem._teamSources && visionSystem._teamSources[team];
   if (!src) return true;
   for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;
