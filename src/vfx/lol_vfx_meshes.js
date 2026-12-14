@@ -59,6 +59,18 @@ const lolMeshTorus = (R, r, segs = 32, tube = 8) => _lolMeshGrid(tube, segs, (a,
 // 111차: 단면을 따라 늘인 기둥(검 날·손잡이처럼 위아래로 긴 조각). secs = [[y, 반폭 x, 반두께 z], ...](위 → 아래),
 // 단면은 마름모(양 날 + 앞뒤 등줄기) - u는 왼날 u0 → 등줄기 (u0+u1)/2 → 오른날 u1(앞), 뒤는 거울. v는 v0(첫 단면) → v1(끝 단면).
 // box면 단면이 직사각형(손잡이·코등이). axis 'x'면 Y 대신 X 방향으로 늘인다(가로로 누운 검).
+// 둥근 창 고리(노틸러스 W): 반지름 R 둘레에 바깥을 보는 세운 정사각 판 n장(반폭 h), 가운데 높이 0. 판마다 uv 0~1.
+function lolMeshPortholes(n, R, h) {
+  const pos = [], uv = [];
+  for (let k = 0; k < n; k++) {
+    const ang = (k / n) * Math.PI * 2, cx = Math.sin(ang) * R, cz = Math.cos(ang) * R, tx = Math.cos(ang), tz = -Math.sin(ang);
+    const L = [cx - tx * h, cz - tz * h], Rr = [cx + tx * h, cz + tz * h];
+    const cols = k === 0 ? [[L, 0], [Rr, 1]] : [[L, 1], [L, 0], [Rr, 1]];
+    for (const [[x, z], u] of cols) { pos.push([x, -h, z]); uv.push([u, 1]); }
+  }
+  const top = pos.map(([x, , z]) => [x, h, z]), utop = uv.map(([u]) => [u, 0]);
+  return { rows: 1, cols: pos.length - 1, pos: pos.concat(top), uv: uv.concat(utop), alpha: null };
+}
 function lolMeshPrism(secs, u0, u1, v0, v1, box = false, axis = 'y', flip = false) {
   const rows = secs.length - 1, cols = 4, pos = [], uv = [], um = (u0 + u1) / 2;
   const y0 = secs[0][0], y1 = secs[rows][0];
@@ -319,6 +331,13 @@ const _vexStandPlane = (hx, h0, h1, tilt = 50) => _lolMeshGrid(1, 1, (a, b) => {
 });
 // 원작 에미터의 birthRotation0(도, Z→X→Y)을 미리 되돌린 모양: 아래 모양은 "회전이 끝난 뒤의 모습"(+Z 앞, Y 위)으로 그리고,
 // 원작 정의가 메시를 돌리는 각도(ang)의 역회전을 꼭짓점에 먼저 걸어 둔다. 원작 메시는 대개 Z가 위인 좌표로 만들어져 -90°X로 세운다.
+// 160차: 벡스 R 탄 - 앞(v 0)이 가시 spikes개로 갈라지고 뒤로 갈수록 가늘고 흐려지는 판(공식 R1 영상의 그림자 창 모양 [추정])
+function _vexClaw(hw, zFront, zBack, spikes, depth, y) {
+  return _lolMeshGrid(6, spikes * 6, (a, b) => {
+    const zf = zFront - depth * (1 - Math.abs(Math.sin(spikes * Math.PI * a)));
+    return { p: [(a - 0.5) * 2 * hw * (1 - 0.7 * b), y, zf + (zBack - zf) * b], uv: [a, b], a: 1 - Math.pow(b, 1.5) };
+  });
+}
 function _vexPre(shape, ang) {
   if (!shape || typeof lolVfxEulerZXY !== 'function') return shape;
   const m = lolVfxEulerZXY(ang), inv = (v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
@@ -367,9 +386,9 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   teemo_skin08_r_praxis: () => lolMeshRing(120, 160, 48),
   vex_base_spell3_missile: () => lolMeshFromData('vex_base_spell3_missile'),
   // R 탄(영상 R1: 귀 달린 보라 창 - 폭 약 100·길이 약 350): 바닥과 나란한 판, 텍스처 위(귀)가 앞
-  vex_base_r1_missile_plane_v2: () => _vexPre(_lolMeshGrid(1, 1, (a, b) => ({ p: [-11 + 22 * a, 12, 14 - 46 * b], uv: [a, b] })), [-90, 0, 180]),
+  vex_base_r1_missile_plane_v2: () => _vexPre(_vexClaw(10, 26, -48, 2, 22, 12), [-90, 0, 180]), // 160차: 사각판 → 가시 창(길이 46 → 74, 폭 22 → 20, 앞 갈고리 2개)
   vex_base_r_missile_plane_v2_eyes: () => _vexPre(_lolMeshGrid(1, 1, (a, b) => ({ p: [-12 + 24 * a, 16, 14 - 24 * b], uv: [a, b] })), [-90, 0, 180]),
-  vex_r_r1_mis_top: () => _vexPre(_lolMeshGrid(1, 1, (a, b) => ({ p: [-14 + 28 * a, 10, 16 - 28 * b], uv: [a, b] })), [-90, 0, 180]),
+  vex_r_r1_mis_top: () => _vexPre(_vexClaw(11, 28, -26, 2, 18, 10), [-90, 0, 180]),
   vex_base_r_missilecapsule: () => _vexPre(_vexEllipsoid(20, 10, 24, 10), [90, 0, 0]),
   vex_base_r_target_shadowmesh: () => _vexStandPlane(40, 0, 80),
   vex_base_r_target_shadowmesh_eyes: () => _vexStandPlane(25, 40, 65),
@@ -384,6 +403,121 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   shyvana_skin08_r_dash_half_sphere: () => _ornnMeshDome(100, 1), // 눈덩이 폭발 반구
   shyvana_skin08_dash_half_sphere: () => _ornnMeshDome(100, 1),
 });
+// 161차: 그웬(원작 정의 - tools/gwen_vfx_authored.py). .scb는 공개되지 않아 근사 모양 - 크기는 원작 birthScale과 공식 영상(Q·W·E·R)에 맞춤.
+// 팔각형(W 안개 - 공식 W1 영상: 안개 테두리가 팔각형) 둘레의 점: a 0 → 1 한 바퀴, R = 꼭짓점까지 반지름
+function _gwenOct(a, R) {
+  const t = a * 8, k = Math.min(7, Math.floor(t)), f = t - k, a0 = (k * 45 + 22.5) * _lolDeg, a1 = ((k + 1) * 45 + 22.5) * _lolDeg;
+  return [Math.sin(a0) * R * (1 - f) + Math.sin(a1) * R * f, Math.cos(a0) * R * (1 - f) + Math.cos(a1) * R * f];
+}
+// 팔각 벽: 아래 반지름 r0(y 0) → 위 r1(y h), u = 둘레(segU번 반복), v = 위 0 → 아래 1, 위아래 끝은 투명
+const _gwenOctWall = (r0, r1, h, segU = 1, fadeTop = true) => _lolMeshGrid(3, 64, (a, b) => {
+  const r = r1 + (r0 - r1) * b, [x, z] = _gwenOct(a, r);
+  return { p: [x, h * (1 - b), z], uv: [a * segU, b], a: fadeTop ? Math.sin(Math.min(1, b * 1.15) * Math.PI * 0.5 + 0.0001) : 1 };
+});
+// 팔각 돔(안개 덮개): 반지름 R, 높이 H - 가운데가 낮게 보이게 위는 거의 투명(공식 영상: 테두리 쪽이 진한 푸른 막)
+const _gwenOctDome = (R, H) => _lolMeshGrid(8, 64, (a, b) => {
+  const [x, z] = _gwenOct(a, R * b), y = H * Math.cos(b * Math.PI * 0.5);
+  return { p: [x, y, z], uv: [x / (2 * R) + 0.5, z / (2 * R) + 0.5], a: 0.25 + 0.75 * b * b };
+});
+// 가위 날 부채꼴 한 쌍(Q): u = 그웬 0 → 날끝 1(원작 UV 흐름이 텍스처를 바깥으로 밀어 날끝 호가 밝다 - 공식 Q1 영상의 초승달),
+//   v = 각도 edge0(v 0, 텍스처 위쪽 밝은 줄) → edge1. 왼날은 거울.
+const _gwenBlades = (R, edge0, edge1, y) => ({ parts: [1, -1].map((sd) => _lolMeshGrid(4, 16, (a, b) => {
+  const ang = sd * (edge0 + (edge1 - edge0) * b) * _lolDeg, r = R * (0.06 + 0.94 * a);
+  return { p: [Math.sin(ang) * r, y * a, Math.cos(ang) * r], uv: [a, b], a: Math.min(1, a * 4) };
+})) });
+// 끈 고리(가로 고리, 높이 h의 띠): u = 둘레, v = 위 0 → 아래 1
+const _gwenRingWall = (R, h, y0 = 0, rep = 1) => _lolMeshGrid(1, 48, (a, b) => {
+  const ang = a * Math.PI * 2;
+  return { p: [Math.sin(ang) * R, y0 + h * (0.5 - b), Math.cos(ang) * R], uv: [a * rep, b], a: 1 };
+});
+// 바늘(R): +Z로 뾰족한 가는 방추(길이 L, 굵기 w) - 세로 판 두 장을 엇갈려 어느 방향에서나 보이게
+const _gwenNeedle = (L, w) => ({ parts: [0, 1].map((k) => _lolMeshGrid(1, 8, (a, b) => {
+  const z = -L * 0.5 + L * a, wid = w * Math.sin(Math.min(1, a * 1.15) * Math.PI) * (b - 0.5) * 2;
+  return { p: k ? [wid, 0, z] : [0, wid, z], uv: [a, b] };
+})) });
+// 긴 끈(E 돌진·평타 적중·R 탄 꼬리): +Z 뒤로 길게(앞 0 → 뒤 -L), 가로 판
+const _gwenStrand = (L, w) => _lolMeshGrid(1, 12, (a, b) => ({ p: [w * (b - 0.5) * 2, 0, -L * a], uv: [a, b], a: Math.sin(Math.max(0.03, a) * Math.PI) ** 0.6 }));
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  // Q 가위(×1.5·3·2.7 → 길이 약 510, 끝 폭 약 ±280): 원점은 그웬 뒤 50(원작 생성 위치 z -50 - 판정 사다리꼴도 뒤 50 ~ 앞 465, 끝 폭 360).
+  //   OPEN은 벌어진 날(바깥 날 끝이 밝다), CLOSE는 닫히는 날(가운데 줄이 밝다)
+  gwen_base_q_atk01_open: () => _gwenBlades(190, 40, 4, 12),
+  gwen_base_q_atk01_close: () => _gwenBlades(190, 2, 40, 4),
+  gwen_base_q_boxthread: () => _lolMeshGrid(1, 32, (a, b) => { // 가위질 자리 둘레의 사각 실(×2·3·1.5)
+    const t = a * 4, k = Math.min(3, Math.floor(t)), f = t - k, c = [[-1, 1], [1, 1], [1, -1], [-1, -1], [-1, 1]];
+    const x = (c[k][0] + (c[k + 1][0] - c[k][0]) * f) * 75, z = (c[k][1] + (c[k + 1][1] - c[k][1]) * f) * 75 + 75, w = 4 * (b - 0.5);
+    return { p: [x * (1 + w / 75), 2, z + w], uv: [a * 4, b] };
+  }),
+  gwen_base_r_strandring: () => _gwenRingWall(110, 24, 0, 2), // Q 가위질 위아래로 감기는 실 고리(원작 90° 돌림 - 세로 고리)
+  // 요네 W 휘두름(그웬 Q가 빌려 씀): 띠 Glow(×3·0·7 → 앞 약 450), Core(×0.4·0·0.6 → 반지름 약 360)
+  gwen_borrow_yone_base_w_swipe_mesh_glow: () => lolMeshBand(45, 66, -55, 55, 24),
+  gwen_borrow_yone_base_w_swipe_mesh_core: () => lolMeshBand(150, 600, -45, 45, 20),
+  // W 안개: 원작 게임 데이터 ZoneRadius 370(gwen.bin GwenW) - 공식 W1 영상의 팔각 테두리도 반경 약 350~370.
+  //   팀 고리 벽(×4.45 → 370), 처음 실(×2), 덮개(×2.2), 엮인 실(×2), 바깥 벽(×1.8), 모서리 고리(×3.15), 전체 막(×1)
+  gwen_borrow_common_global_teamring_mesh: () => lolMeshFrustum(83, 83, 10, 64),
+  gwen_base_w_birthstrandsmesh: () => _gwenOctWall(185, 185, 30, 4),
+  gwen_base_w_birthcastmesh02: () => _gwenOctDome(168, 40),
+  gwen_base_w_birthcastmeshweaving01: () => _gwenOctWall(185, 182, 25, 8),
+  gwen_base_w_outeredgemesh001: () => _gwenOctWall(206, 202, 55, 3),
+  gwen_base_w_wraparound_strands: () => _gwenOctWall(206, 202, 120, 4),
+  gwen_base_w_ringmesh01: () => _lolMeshGrid(2, 64, (a, b) => { // 팔각 테두리 띠(면마다 u 0 → 1 - 모서리 무늬 텍스처)
+    const [x, z] = _gwenOct(a, 118 - 8 * b);
+    return { p: [x, 1, z], uv: [(a * 8) % 1 || (a > 0 ? 1 : 0), b] };
+  }),
+  gwen_w_fullmesh: () => _gwenOctDome(370, 90),
+  gwen_base_w_castspiral: () => lolMeshDisc(132, 48, 6, 'polar', 0, 0.5),
+  gwen_borrow_vladimir_skin21_e_disc_2: () => lolMeshRing(17, 23, 48),
+  gwen_borrow_kayn_base_q_spikes: () => lolMeshFrustum(185, 215, 80, 40),
+  gwen_borrow_kayn_base_q_weaponswipe_edge: () => lolMeshBand(230, 260, -180, 180, 48),
+  gwen_borrow_kassadin_skin14_common_vlad_bloodking_torus: () => lolMeshTorus(260, 45, 40, 8),
+  // E·R·평타 끈(긴 실), R 바늘, R 시전 실 감기, 적중 충격파
+  gwen_base_e_energyrush: () => _gwenStrand(100, 12),
+  gwen_base_r_needlemesh: () => _vexPre(_gwenNeedle(90, 7), [-90, 90, 0]), // 원작 돌림(-90·90·0)을 미리 되돌려 바늘이 날아가는 쪽(+Z)을 향하게
+  gwen_base_r_windupmesh01: () => _vexRibbon(Array.from({ length: 9 }, (_, i) => { const t = (-120 + 240 * i / 8) * _lolDeg; return [Math.sin(t) * 60, 30 + 10 * Math.sin(t * 2), Math.cos(t) * 60]; }), 14, 4),
+  gwen_base_r_windupmesh02: () => _vexRibbon(Array.from({ length: 9 }, (_, i) => { const t = (120 - 240 * i / 8) * _lolDeg; return [Math.sin(t) * 50, 45, Math.cos(t) * 50]; }), 10, 3),
+  gwen_base_r_windupmesh03: () => _vexRibbon(Array.from({ length: 9 }, (_, i) => { const t = (-160 + 320 * i / 8) * _lolDeg; return [Math.sin(t) * 70, 20 + 30 * i / 8, Math.cos(t) * 70]; }), 12, 3),
+  gwen_borrow_irelia_skin18_vfx_cone_md: () => lolMeshFrustum(0, 120, 160, 24),
+  gwen_borrow_irelia_skin18_sk: () => lolMeshRing(20, 32, 40),
+  gwen_base_r_billmesh: () => lolMeshRing(60, 100, 40),
+  // 평타 휘두름(×1·3·2.7 → 앞 약 220, 원작 평타 사거리 150 + 몸)
+  //   원작 돌림(0·180·0)을 미리 되돌려 앞(대상 쪽)을 향하게
+  gwen_base_ba_atkswipe01_b: () => _vexPre(lolMeshBand(25, 80, -85, 85, 24, 12), [0, 180, 0]),
+  gwen_base_ba_atkswipe02_a: () => _vexPre(lolMeshBand(25, 80, 85, -85, 24, 12), [0, 180, 0]),
+  gwen_base_ba_atkswipe03_a: () => _vexPre(lolMeshBand(20, 85, -110, 110, 28, 12), [0, 180, 0]),
+});
+// 164차: 모데카이저(원작 정의 + 손으로 쓴 정의 - tools/mordekaiser_vfx_authored.py). .scb는 공개되지 않아 근사 모양.
+// 크기: 패시브 오라 반경 325(위키) - 공식 P1 영상의 반투명 초록 돔이 반경 약 340, 높이는 낮다(위에서 보면 타원 띠).
+// 돔(위가 뚫린 그릇을 엎은 모양): 아래 반지름 R(y 0) → 위 0.35R(y H), u = 둘레, v = 위 0 → 아래 1, 위로 갈수록 투명
+const _mordeDome = (R, H) => _lolMeshGrid(6, 64, (a, b) => {
+  const ang = a * Math.PI * 2, r = R * (0.35 + 0.65 * Math.sin(b * Math.PI * 0.5)), y = H * Math.cos(b * Math.PI * 0.5);
+  return { p: [Math.sin(ang) * r, y, Math.cos(ang) * r], uv: [a, b], a: Math.pow(b, 4) }; // 위에서 보면 가운데가 비치고 테두리가 진하다(공식 P1 영상)
+});
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  mordekaiser_passive_cyclone: () => _mordeDome(360, 150), // ×0.95·1.5(CycloneDark) → 반경 340, 높이 225
+  mordekaiser_passive_cyclone_b: () => _mordeDome(370, 70), // 가장자리 가시 소용돌이(×1.1)
+  mordekaiser_passive_ring: () => lolMeshRing(320, 370, 64), // 바닥 테두리
+  mordekaiser_passive_rippleedge: () => lolMeshFrustum(355, 372, 60, 64), // ×1.15 바깥 물결 벽
+  // 오라 안 바닥 구덩이(Passive_Pit_B·Pit_A_Cap)는 원작이 스텐실로 바닥을 파내 그린다 - 이 엔진은 스텐실을 못 그려 불투명한 원판만 남아서 모양을 두지 않는다(그리지 않음)
+  // 흩날리는 쇳조각(공식 P1 영상의 푸른 삼각 조각, ×0.5 → 약 25)
+  mordekaiser_base_w_active_piece1: () => _lolMeshGrid(1, 1, (a, b) => ({ p: [(a - 0.5) * 50 * (1 - b), 0, (b - 0.5) * 50], uv: [a, b] })),
+  mordekaiser_base_w_aura_ring_mesh: () => lolMeshFrustum(60, 64, 24, 40), // 몸 둘레 쇠 고리(×2.5)
+  mordekaiser_base_r_smoke_a: () => lolMeshFrustum(250, 120, 700, 32), // W 불기둥(×0.22·0.32 → 반경 55, 높이 225 - 공식 W1 영상)
+  // 평타 휘두름(손으로 쓴 정의): 앞 반원 띠, 몸 높이 100, 반경 40 → 230(평타 사거리 175 + 몸)
+  mordekaiser_ha_swipe_l2r: () => lolMeshBand(40, 230, -100, 100, 24, 100),
+  mordekaiser_ha_swipe_r2l: () => lolMeshBand(40, 230, 100, -100, 24, 100),
+});
+// 170차: 노틸러스(원작 정의 4개 + 손으로 쓴 정의 - tools/nautilus_vfx_authored.py). .scb는 공개되지 않아 근사 모양.
+//   닻(Nautilus_Base_Q_anchor*.scb)은 모양을 두지 않는다 - 게임 모델의 닻을 떼어 그린다(nautilus_lol_vfx.js).
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  nautilus_base_w_shield_sphere: () => lolMeshSphere(11, 32, 16), // W 보호막 공: 원작 배율 (11.5, 10, 10) → 반지름 약 125(공식 W1 영상 몸을 감싸는 청록 공)
+  // W 보호막 둥근 창(원작 common_viewport_shield_03.scb 근사): 몸 둘레 반지름 R에 바깥을 보는 세운 판 n장(한 변 2h).
+  //   판 사이는 같은 자리 꼭짓점을 겹쳐 넓이 0으로 잇고, 틈 칸은 u = 1(텍스처 가장자리 - 투명)만 읽어 보이지 않는다.
+  nautilus_w_portholes: () => lolMeshPortholes(6, 72, 28),
+  nautilus_w_portholes_glow: () => lolMeshPortholes(6, 74, 40),
+  // 평타 휘두름(손으로 쓴 정의): 앞 반원 띠, 높이 110, 반경 50 → 220(평타 사거리 175 + 몸)
+  nautilus_ha_swing_l: () => lolMeshBand(50, 220, -100, 100, 24, 110),
+  nautilus_ha_swing_r: () => lolMeshBand(50, 220, 100, -100, 24, 110),
+  nautilus_ha_swing_down: () => lolMeshBand(40, 240, -40, 40, 16, 60), // 패시브·R 내려찍기: 앞쪽 좁은 부채꼴
+});
 const _lolMeshCache = new Map();
 function lolVfxMeshShape(path) {
   if (!path) return null;
@@ -393,3 +527,150 @@ function lolVfxMeshShape(path) {
   _lolMeshCache.set(key, shape);
   return shape;
 }
+// 177차: 세트(원작 정의 40개). .scb는 공개되지 않아 근사 모양 - 크기는 원작 정의의 birthScale0·scale0와 공식 스킬 영상으로 정했다.
+//   휘두름 메시는 한 바퀴 띠로 두고(원작 uvScale 0.5 → 텍스처가 반 바퀴만 덮는다) 방향은 텍스처 흐름이 맡는다.
+const _settSaucer = (R, h) => _lolMeshGrid(4, 32, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * R * b, h * b, Math.cos(t) * R * b], uv: [a, b], a: Math.sin(Math.min(1, b * 1.15) * Math.PI * 0.5) }; });
+const _settComet = (r, L) => _lolMeshGrid(8, 16, (a, b) => { const t = a * Math.PI * 2, k = Math.sqrt(1 - b) * r; return { p: [Math.sin(t) * k, Math.cos(t) * k, -L * b], uv: [a, b] }; });
+// R 구덩이: 원작 메시는 움푹한 그릇이지만 이 게임 바닥에 묻히면 테두리만 짙은 고리로 보여(177차 점검) 바닥 바로 위 원판으로 둔다.
+//   텍스처(금 간 구덩이)는 불투명이라 바깥 30%에서 투명하게 흐린다. uv는 위에서 본 평면 투영.
+const _settCrater = (R, h) => _lolMeshGrid(6, 40, (a, b) => { const t = a * Math.PI * 2, x = Math.sin(t) * R * b, z = Math.cos(t) * R * b; return { p: [x, h, z], uv: [0.5 + x / (2 * R), 0.5 - z / (2 * R)], a: Math.min(1, Math.max(0, (1 - b) / 0.3)) }; });
+// W 바닥 사다리꼴(+X 방향 길이 L, 시작 반폭 w0 → 끝 반폭 w1): u = 가로, v = 세트 0 → 끝 1
+const _settTrapX = (L, w0, w1) => _lolMeshGrid(4, 4, (a, b) => { const w = w0 + (w1 - w0) * b; return { p: [L * b, 0, (a - 0.5) * 2 * w], uv: [a, b] }; });
+const _settTrapZ = (L, w0, w1) => _lolMeshGrid(4, 4, (a, b) => { const w = w0 + (w1 - w0) * b; return { p: [(a - 0.5) * 2 * w, 0, L * b], uv: [a, b] }; });
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  sett_base_ba_01_mesh: () => lolMeshBand(100, 170, 0, 360, 48, 0), // 평타 왼손: 배율 (0.7, 0, 0.3) → 가로 약 120 × 앞뒤 50 납작한 고리, 높이 160
+  sett_base_ba_swipe_02: () => lolMeshBand(60, 140, 0, 360, 48, 110), // 오른손(패시브) 강타: 몸 높이 110
+  sett_base_q_swipe_a_mesh: () => lolMeshBand(70, 160, 0, 360, 48, 110), // Q 왼손 훅(배율 1.2 → 반경 84~192)
+  sett_base_q_swipe_b_mesh: () => lolMeshBand(70, 160, 360, 0, 48, 110), // Q 오른손 훅(반대로 돈다)
+  sett_base_saucer_mesh: () => _settSaucer(10, 4), // 공기 압력 고리(접시): 배율 10~50 → 반경 100~500
+  sett_base_comet_mesh: () => _settComet(10, 100), // 혜성 꼬리: 머리 반경 10, 뒤(−Z)로 100
+  sett_base_air_mesh: () => _ornnMeshDome(50, 1), // E 공기 덮개: 배율 (2.4, 2.5, 3) → 120~150
+  sett_base_plane: () => lolMeshPlane(25, 25), // E 바닥 판: 배율 9 × 8 → 450 × 400
+  sett_base_w_ground_layer: () => _settTrapX(60, 12.5, 26), // W 바닥 사다리꼴: 배율 13 × 12 → 길이 780, 폭 300 → 620
+  sett_base_w_ground_cone: () => _settTrapZ(527, 150, 310), // W 사다리꼴 테두리: 배율 (1, 1, 1.5) → 길이 790
+  sett_base_r_crater: () => _settCrater(1, 0.01), // R 구덩이: 배율 300 → 반경 300, 바닥 위 약 3
+  sett_base_r_ring: () => lolMeshFrustum(10, 11, 3, 40), // R 충격 벽: 배율 50 × 0.32~0.56 → 반경 160~280
+  sett_base_r_taurus: () => lolMeshFrustum(100, 110, 30, 40), // R 톱니 고리 벽: 배율 3 × 0.8~1.25 → 반경 240~375
+  sett_base_r_cas_shockwave: () => lolMeshRing(60, 100, 48), // R 바닥 충격파: 배율 4 × 0.24~1.2 → 반경 96~480
+  sett_base_r_cylinder: () => lolMeshFrustum(5, 5, 20, 24), // R 돌진 바람 원통: 배율 15 → 반경 75
+});
+// 178차: 블리츠크랭크 패시브 보호막 - 원작 메시 이름(이름표 P_Shield_01)은 공개되지 않아 구 둘로 근사한다.
+//   공식 영상: 몸을 감싸는 금빛 격자 구(반지름 약 150). 격자 텍스처(Z_ShieldGrid)는 세로줄이라 한 구는 u = 둘레(세로줄 → 경선),
+//   다른 구는 u = 위아래(세로줄 → 위선)로 입혀 격자를 만든다. 텍스처를 둘레에 3번 되풀이(줄 간격을 영상과 맞춤).
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  blitzcrank_base_p_shield: () => _lolMeshGrid(12, 32, (a, b) => {
+    const th = a * Math.PI * 2, ph = b * Math.PI, R = 150;
+    return { p: [Math.sin(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R], uv: [a * 3, b] };
+  }),
+  blitzcrank_base_p_shield_lat: () => _lolMeshGrid(12, 32, (a, b) => {
+    const th = a * Math.PI * 2, ph = b * Math.PI, R = 148;
+    return { p: [Math.sin(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R], uv: [b * 1.5, a] };
+  }),
+});
+// 183차: 리산드라(원작 정의 36개). .skn 셋(E 손·R 얼음 첨탑·R 바닥 조각)은 원작 OBJ(lol_vfx_mesh_data.js), .scb는 공개되지 않아 근사 모양.
+//   크기는 원작 정의의 birthScale0·scale0와 공식 스킬 영상(ability_0127_*)으로 정했다. 방향은 엔진의 회전 순서(Z → X → Y)로 원작 birthRotation0을
+//   거친 뒤의 모습을 기준으로 잡았다 - 원작 메시의 실제 축은 알 수 없어 [추정]이다.
+// 마름모 단면 결정 기둥(Y축으로 늘임): secs = [[y, 반폭 x, 반두께 z], ...], 텍스처 영역 u0~u1·v0~v1. alongU면 길이 방향이 u(가로로 그린 창 텍스처).
+function _lissCrystal(secs, u0, u1, v0, v1, alongU = false) {
+  const n = secs.length - 1, y0 = secs[0][0], y1 = secs[n][0], ring = [[-1, 0], [0, 1], [1, 0], [0, -1], [-1, 0]], across = [0, 0.5, 1, 0.5, 0];
+  return _lolMeshGrid(n, 4, (a, b) => {
+    const [y, hx, hz] = secs[Math.round(b * n)], k = Math.round(a * 4), t = (y - y0) / (y1 - y0 || 1);
+    const along = alongU ? u0 + (u1 - u0) * t : v0 + (v1 - v0) * t, ac = alongU ? v0 + (v1 - v0) * across[k] : u0 + (u1 - u0) * across[k];
+    return { p: [ring[k][0] * hx, y, ring[k][1] * hz], uv: alongU ? [along, ac] : [ac, along] };
+  });
+}
+// 여러 결정을 한 모양으로(위치·기울기를 준 결정 기둥 묶음) - parts의 각 모양을 삼각형으로 합친다
+function _lissMerge(parts) {
+  const pos = [], uv = [], idx = [];
+  for (const { g, dx = 0, dz = 0, tilt = 0, yaw = 0 } of parts) {
+    const base = pos.length, ct = Math.cos(tilt * _lolDeg), st = Math.sin(tilt * _lolDeg), cy = Math.cos(yaw * _lolDeg), sy = Math.sin(yaw * _lolDeg);
+    for (let i = 0; i < g.pos.length; i++) {
+      let [x, y, z] = g.pos[i];
+      [x, y] = [x * ct + y * st, -x * st + y * ct]; // 바깥(+X)으로 기울임
+      [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+      pos.push([x + dx, y, z + dz]); uv.push(g.uv[i]);
+    }
+    for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+      const p0 = base + r * (g.cols + 1) + c, p1 = p0 + 1, q0 = p0 + g.cols + 1, q1 = q0 + 1;
+      idx.push(p0, q0, p1, p1, q0, q1);
+    }
+  }
+  return { pos, uv, idx };
+}
+// 원뿔(+Y로 높이 h, 밑 반지름 r): u = 둘레, v = 끝 0 → 밑 1 / along 'negx'면 -X로 눕힌다
+const _lissCone = (r, h, axis = 'y') => _lolMeshGrid(4, 24, (a, b) => {
+  const t = a * Math.PI * 2, rr = r * b, x = Math.sin(t) * rr, z = Math.cos(t) * rr, y = h * (1 - b);
+  return { p: axis === 'negx' ? [-y, x, z] : [x, y, z], uv: [a, b], a: Math.min(1, (1 - b) * 3) };
+});
+// Z축 나선 원통(바람 소용돌이): 반지름 r, z 0 → L, 둘레 u, 길이 v
+const _lissHelix = (r, L) => _lolMeshGrid(6, 24, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * r, Math.cos(t) * r, L * b], uv: [a, b], a: Math.sin(b * Math.PI) }; });
+// 얼음 덩어리(자신 R): 육각 결정 기둥 여럿 - 가운데 큰 기둥(반지름 60, 높이 150)과 둘레의 기울어진 작은 기둥 6개(높이 90~120)
+const _lissIceBlock = (k = 1) => _lissMerge([
+  { g: _lissCrystal([[0, 55 * k, 55 * k], [110 * k, 60 * k, 60 * k], [150 * k, 8 * k, 8 * k]], 0.05, 0.42, 0.45, 0.05) },
+  ...[0, 60, 120, 180, 240, 300].map((yaw, i) => ({ g: _lissCrystal([[0, 26 * k, 26 * k], [(70 + 15 * (i % 3)) * k, 22 * k, 22 * k], [(95 + 15 * (i % 3)) * k, 4 * k, 4 * k]], 0.55, 0.98, 0.85, 0.45),
+    dx: Math.cos(yaw * _lolDeg) * 48 * k, dz: -Math.sin(yaw * _lolDeg) * 48 * k, tilt: 28, yaw })),
+]);
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  // Q 얼음창: 회전 (270, 180, 0)을 거치면 +Y가 앞(+Z)이 된다. 배율 (0.49, 0.56, 0.64) → 길이 약 190·폭 30(공식 영상: 챔피언 키만 한 창).
+  //   텍스처 아래쪽 밝은 가로 창(u 0.15~0.95, v 0.76~0.92 - 밝은 띠)을 길이 방향으로 입힌다 - 왼쪽(u 0.15)이 뾰족한 끝.
+  lissandra_q_spike_01: () => _lissCrystal([[-170, 6, 5], [-100, 22, 16], [60, 26, 18], [140, 12, 8], [170, 1, 1]], 0.95, 0.15, 0.76, 0.92, true),
+  // Q 파편 폭발 원뿔(다른 챔피언과 같이 쓰는 이즈리얼 총구 원뿔) - 끝이 -X(회전 (0, 90, 0)을 거치면 앞)로 벌어진다고 보았다[추정].
+  //   배율 (7, 17, 7) × 최대 (7, 10, 7) → 길이 약 200, 반지름 50. E 시전(배율 12 × 4)에서는 길이 60의 작은 섬광.
+  common_ezreal_pulsefire_muzzle_cone: () => _lissCone(0.7, 1.2, 'negx'),
+  // 얼음 결정 조각(평타·적중·패시브 폭발): 길이 12·폭 6 → 배율 2~6이면 24~72
+  lissandra_ba_crystal: () => _lissCrystal([[-6, 0.5, 0.5], [-2, 3, 2.5], [3, 2.5, 2], [6, 0.4, 0.4]], 0.0, 0.6, 0.05, 0.45), // 어두운 남색 면 + 왼쪽 밝은 모서리(공식 영상: 검푸른 조각)
+  // W 속박 결정: 원작은 바닥 50 아래(EmitterPosition)에서 50° 기울여 솟는다. 배율은 5.5 × 붙은 대상 크기 배율(0.005 × 130 = 0.65) ≈ 3.6이고
+  //   수명이 무한(-1)이라 높이 배율이 처음 값(0.5)에 머문다 → 길이 방향 약 1.8. 길이 105면 땅 위로 약 70(공식 영상: 허리 높이 결정이 발을 둘러싼다).
+  lissandra_crystal_root: () => _lissCrystal([[0, 9, 6], [65, 7, 5], [105, 0.5, 0.5]], 0.0, 0.45, 1, 0),
+  // E 갈퀴 뒤 얼음 가시: 가로 0.4 × 높이 0.35 십자 판 → 배율 140이면 56 × 49(공식 영상: 갈퀴 뒤로 낮고 가는 검은 자국), 텍스처 위쪽 줄(가시)
+  lissandra_e_crystal: () => _lissMerge([
+    { g: _lolMeshGrid(1, 1, (a, b) => ({ p: [-0.2 + 0.4 * a, 0.35 * (1 - b), 0], uv: [a, 0.02 + 0.46 * b] })) },
+    { g: _lolMeshGrid(1, 1, (a, b) => ({ p: [0, 0.35 * (1 - b), -0.2 + 0.4 * a], uv: [a, 0.52 + 0.46 * b] })) },
+  ]),
+  // E 도착 소용돌이: 반지름 40 → 55, 높이 70(배율 1.1 × 최대 (0.5, 3, 0.5))
+  lissandra_e_swirl: () => lolMeshFrustum(40, 55, 70, 32),
+  // 패시브 노예 주위 바람 나선: Z축 원통 - 회전 X 90 + 배율 -5로 위로 선다. 반지름 1.6 × 48 = 77, 길이 24 × 5 = 120
+  lissandra_base_windhelix: () => _lissHelix(1.6, 24),
+  // 자신 R 얼음 덩어리(배율 (1.3, 1.3, 1.5) → 높이 약 200, 폭 약 200)·번쩍임 덮개
+  lissandra_r_iceblock: () => _lissIceBlock(1),
+  lissandra_r_iceblock_flash: () => _lissIceBlock(1.04),
+  lissandra_r_selfcast_swhoosh: () => lolMeshFrustum(70, 50, 150, 32), // 자신 R 휘감는 바람(배율 1.8·1.4 → 반지름 90~125, 높이 210)
+  // W: 바닥 금(배율 4 → 반지름 450), 퍼지는 오로라 벽(배율 3 × 0.5 → 2: 반지름 110 → 450), 얼음 물결 고리(배율 7 → 반지름 450)
+  lissandra_w_cracks: () => lolMeshRing(8, 112, 48),
+  lissandra_w_cloud_geo: () => lolMeshFrustum(75, 80, 18, 48),
+  lissandra_w_praxiswave_geo: () => lolMeshFrustum(64, 64, 10, 48),
+  // R 검은 얼음 테두리 빛(배율 9 → 반지름 550)
+  lissandra_r_groundchunks_growflat: () => lolMeshDisc(61, 48, 6, 'polar'),
+  lissandra_r_mark_swirl: () => lolMeshFrustum(40, 46, 40, 32), // R 대상 표식 소용돌이(배율 0.75 × 2~3 → 반지름 60~90)
+  // 원작 .skn(OBJ): E 얼음 손, R 얼음 첨탑, R 바닥 얼음 조각
+  // E 손: 원작은 땅 아래(-119)에서 손 애니메이션(Lissandra_E_Hand.anm)으로 끌어올린다 - 애니메이션이 없어 묶인 자세를 위로 옮긴다.
+  //   회전 (-90, 180, 0)을 거치면 메시 +Z가 위라 +Z로 180(× 0.75 = 135) 올려 손가락이 땅 위로 나오게 했다[추정].
+  lissandra_e_hand: () => { const g = lolMeshFromData('lissandra_e_hand'); if (g) g.pos = g.pos.map(([x, y, z]) => [x, y, z + 180]); return g; },
+  lissandra_ult: () => lolMeshFromData('lissandra_ult'),
+  lissandra_r_groundchunks_rig: () => lolMeshFromData('lissandra_r_groundchunks_rig'),
+  // Q 부서지는 창(.skn이지만 꼭짓점 7천 개라 넣지 않았다): 원작처럼 Z축으로 길이 4.4·폭 0.6 → 배율 75면 길이 330(Q 창과 같은 텍스처)
+  lissandraspearshatter: () => { const g = _lissCrystal([[-2.2, 0.05, 0.05], [-1.2, 0.3, 0.2], [1.2, 0.3, 0.2], [2.2, 0.05, 0.05]], 0.95, 0.15, 0.68, 0.93, true); g.pos = g.pos.map(([x, y, z]) => [x, z + 0.25, y]); return g; },
+});
+// 192차: 오공(tools/wukong_vfx_authored.py - 스킨 5번 정의의 구조를 기본 텍스처로). .scb는 공개되지 않아 근사 모양.
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  // 평타 휘두름(배율 1, 회전 Y 180, 발밑 기준): 앞 반원 띠. UV는 u 방향으로 흐른다(particleUVScrollRate -12 → -2.4) - 반경 40 → 220(평타 사거리 175 + 몸), 높이 90
+  wukong_base_ba_01_swipe: () => lolMeshBand(40, 220, 80, -80, 24, 90),
+  wukong_base_ba_02_swipe: () => lolMeshBand(40, 220, -80, 80, 24, 100),
+  wukong_base_ba_03_swipe: () => lolMeshBand(40, 200, 40, -140, 24, 60), // E 내려찍기(Spell3): 위에서 앞으로 - 낮게
+  // E 근두운 양옆 구름결(배율 (3, 15, 5), 회전 Y 90): 낮은 원뿔대 → 길이 약 150·폭 약 90·높이 60[추정]
+  wukong_base_nimbussides: () => lolMeshFrustum(22, 30, 4, 32),
+  // E 돌진 바람 나선(배율 (9, 9, -18)): Z축 나선 반지름 8 → 72, 길이 10 → 180(뒤로)
+  monkeyking_base_e_airhelix: () => _lissHelix(8, 10),
+});
+// 197차: 가렌 R(tools/garen_vfx_authored.py - 스킨 6번 정의를 기본 텍스처로). .scb는 공개되지 않아 근사 모양[추정].
+// 검 판: 세로 판 두 장(X·Z 방향 십자 - 어느 쪽에서 봐도 보이게), 중심이 원점. 배율 3 → 폭 190·높이 780(에미터 높이 400이라 칼끝이 바닥에 닿는다)
+const _garenSwordPlane = () => ({ parts: [0, 1].map((k) => _lolMeshGrid(1, 1, (a, b) => {
+  const s = -32 + 64 * a, y = 130 - 260 * b;
+  return { p: k ? [0, y, s] : [s, y, 0], uv: [a, b] };
+})) });
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  garen_base_r_sword_plane: _garenSwordPlane,
+  garen_ezreal_pulsefire_muzzle_cone: () => _lissCone(0.7, 1.2, 'negx'), // 공용 원뿔(이즈리얼 메시) - 이미 있는 근사와 같게
+  garen_ha_ap_sphere_geo: () => lolMeshSphere(35, 24, 12, 0), // 폭발 구: 배율 2.5~3 × (0.5 → 1.4) → 반지름 약 45 → 150
+  garen_base_r_praxis: () => lolMeshFrustum(40, 50, 30, 40), // 바닥에서 솟는 금빛 고리 벽: 배율 3 × (0.3 → 1) → 반지름 36 → 150
+});

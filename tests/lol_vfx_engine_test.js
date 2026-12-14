@@ -382,4 +382,10 @@ const cam = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0
   assert(cov.some((m) => /VfxPrimitiveMesh/.test(m)) && cov.some((m) => /왜곡/.test(m)) && !cov.some((m) => /침식/.test(m)), '재현 못 하는 기능(모양 없는 메시·왜곡)을 목록으로 알리고, 107차에 넣은 침식은 빠진다');
   assert(C.lolVfxCoverage(sysQ, reg).length === 0, '지원 기능만 쓰는 정의는 빈 목록');
 }
+// 168차: 몸 덮개의 reflectionDefinition.fresnel - 입자 색을 가장자리 쪽으로만(없으면 몸 전체 단색 덩어리 - 요네 E 표식·오른 W 취약)
+{
+  const att = fs.readFileSync(path.join(__dirname, '..', 'src/vfx/lol_vfx_attached.js'), 'utf8');
+  assert(/if \(useFres > 0\.5\) \{ float g = pow\(clamp\(1\.0 - abs\(dot\(normalize\(vN\), normalize\(vV\)\)\), 0\.0, 1\.0\), fresPow\); c\.rgb \*= g; c\.a \*= g; \}/.test(att), '몸 덮개 셰이더: 색 × (1-|N·V|)^fresnel');
+  assert(/useFres: \{ value: rd && typeof rd\.fresnel === 'number' \? 1 : 0 \}/.test(att), 'fresnel 값이 있을 때만 켠다(닐라처럼 값이 없는 덮개는 예전과 같다)');
+}
 console.log(`\n${pass}개 통과`);

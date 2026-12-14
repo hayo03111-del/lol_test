@@ -53,6 +53,8 @@ function applyStatus(target, effect) {
   // 같은 규칙. 예전엔 다리우스 출혈처럼 source 없이 건 지속 피해가 틱마다 "출처 없음"이 돼, 봇이 건 출혈이 처치·관통에 잡히지 않았다.
   // 126차: 오른 W(불꽃 풀무질) 중 저지 불가 - 남이 건 군중 제어를 받지 않는다(세트 R과 같은 방식)
   if (CC_TYPES.has(effect.type) && effect.source !== target && typeof ornnIsUnstoppable === 'function' && ornnIsUnstoppable(target)) return null;
+  // 185차: 올라프 R(라그나로크) - 남이 건 이동 불가·방해 효과에 면역(둔화·방어력 감소는 받는다)
+  if (effect.source !== target && typeof olafIsCcImmune === 'function' && olafIsCcImmune(target, effect.type)) return null;
   // 126차: 오른 불안정 - 이동 불가 효과가 걸리면 지속 +30%·추가 마법 피해(한 번). 출처를 채우기 전에 본다(강제 이동은 출처가 없다).
   if (typeof ornnBrittleOnImmobilize === 'function' && target.statusEffects.length) effect = ornnBrittleOnImmobilize(target, effect);
   if (!effect.source && typeof combatPerspective === 'function') { const a = combatPerspective(); if (a && a !== target) effect = { ...effect, source: a }; }

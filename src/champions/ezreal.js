@@ -16,6 +16,19 @@
    해석 방식(배열 인덱싱 규칙 등)은 그 파일 상단 주석 참고.
    ============================================================ */
 
+// 162차: 원작 형식 이펙트(ezreal_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _ezLolPlay = (c, name, at, opts) => typeof ezrealLolPlay === 'function' && ezrealLolPlay(c, name, at, opts);
+const _ezLolOn = () => typeof ezrealLolVfxActive === 'function' && ezrealLolVfxActive();
+const _ezLolStop = (c, key, hard) => { if (typeof ezrealLolStop === 'function') ezrealLolStop(c, key, hard); };
+const _ezHitPos = (t) => (getWorldPosition(t) || t.mesh.position).clone();
+// 투사체를 원작 형식 탄으로 그린다: 화살 모양을 숨기고 기본 적중 섬광을 끈다(스킬이 자기 적중 이펙트를 낸다)
+function _ezLolProjectile(c, proj, name, dir) {
+  if (!proj || !_ezLolPlay(c, name, 'proj', { proj, dir })) return false;
+  if (proj.mesh && proj.mesh.parent) proj.mesh.parent.remove(proj.mesh);
+  proj.quietHit = true;
+  return true;
+}
+
 // 패시브(치솟는 마력): Q/W/E/R 스킬이 적을 적중시킬 때마다 공격속도 중첩을
 // 얻는다(최대 5중첩, 적중마다 지속시간 갱신). 상태이상 시스템의 범용
 // AS_BUFF 타입 하나(단일 id)로 표현해서, 매 프레임 이미 돌고 있는
@@ -66,7 +79,7 @@ CharacterController.prototype._ezrealCastQ = function(mouseWorldPoint, free = fa
       applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, source: this });
       // 91차: 원작 Q는 적중 시 효과를 적용하고 주문 검(광휘의 검 계열)도 발동한다(룬의 평타 효과는 제외).
       if (typeof itemOnBasicAttackHit === 'function' && t.hp > 0) itemOnBasicAttackHit(this, t, false, { fromAbility: true, allowSpellblade: true });
-      vfx.spawn('ezrealQHit', getWorldPosition(t)?.clone() || t.mesh.position.clone());
+      if (!_ezLolPlay(this, 'Ezreal_Base_Q_tar', 'fixed', { position: _ezHitPos(t), dir })) vfx.spawn('ezrealQHit', getWorldPosition(t)?.clone() || t.mesh.position.clone());
       debugSkillHit('Ezreal Q', t);
       this._ezrealGainPassiveStack();
       // Q가 W 표식 대상을 맞히면 표식이 함께 터진다(스킬로 터뜨린 경우 - 이 Q의 마나 소모량 + 60 환불).
@@ -82,7 +95,7 @@ CharacterController.prototype._ezrealCastQ = function(mouseWorldPoint, free = fa
       }
     },
   });
-  vfx.spawn('ezrealQ', this.root.position.clone(), dir, { range: worldRange, speed: lolRangeToWorld(q.missileSpeed || 2000), follow: qProj });
+  if (!_ezLolProjectile(this, qProj, 'Ezreal_Base_Q_mis', dir)) vfx.spawn('ezrealQ', this.root.position.clone(), dir, { range: worldRange, speed: lolRangeToWorld(q.missileSpeed || 2000), follow: qProj });
 
   };
   const __castTimer = this._champTimeout(() => { if (this.currentActionKey === 'ezrealQ') { __fire(); if (this.currentActionKey === 'ezrealQ') { this.currentPhase = 'RECOVERY'; this.phaseCancelable = true; if (this.pendingMove || this.targetPos) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); } } } }, (q.castTimeSec != null ? q.castTimeSec : 0.25) * 1000); // 28차: W와 같이 이동 중이면 발사 직후 이동 재개
@@ -127,10 +140,11 @@ CharacterController.prototype._ezrealCastW = function(mouseWorldPoint, free = fa
   // 구체는 하늘색/시안 계열 광선이다(피격 지점에 남는 표식 링만 골드색 -
   // 아래 표식 vfx는 그대로 골드 유지). 예전엔 이 둘이 뒤바뀌어서 구체
   // 자체가 골드로 나가고 있었다.
-  vfx.spawn('w', origin.clone().addScaledVector(dir, 1.0), dir);
+  const wLol = _ezLolOn();
+  if (!wLol) vfx.spawn('w', origin.clone().addScaledVector(dir, 1.0), dir);
 
   // 45차: 피할 수 있는 직선 스킬샷 - 미니언 등은 통과하고 챔피언·구조물에만 반응(_ezrealWCanHit). 속도는 데이터(위키 1700).
-  projectiles.spawn({
+  const wProj = projectiles.spawn({
     from: origin, speed: lolRangeToWorld(w.missileSpeed || 1700), damage: 0,
     color: 0xbdf6ff, realmId: this.realmId,
     line: { dir, maxDist: lolRangeToWorld(w.range), halfWidth, filter: (u) => this._ezrealWCanHit(u),
@@ -139,7 +153,8 @@ CharacterController.prototype._ezrealCastW = function(mouseWorldPoint, free = fa
       // 표식만 남긴다 - 이 시점엔 피해가 없다(폭발은 _ezrealDetonateMark에서).
       // vfx 시스템엔 별도 'mark' 이펙트가 없으므로 W 고유 색상의 'hit'
       // 버스트로 대체해 "표식이 붙었다"는 것을 시각적으로 구분한다.
-      vfx.spawn('hit', getWorldPosition(t)?.clone() || t.mesh.position.clone(), undefined, { color: 0xffd27a });
+      if (!_ezLolPlay(this, t.isChampion || !(t.isTurret || t.isInhibitor || t.isNexus) ? 'Ezreal_Base_W_tar' : 'Ezreal_Base_W_tar_objects', 'unit', { unit: t, key: 'wMark', stopAfter: w.markDuration || 4 }))
+        vfx.spawn('hit', getWorldPosition(t)?.clone() || t.mesh.position.clone(), undefined, { color: 0xffd27a });
       debugSkillHit('Ezreal W (mark)', t);
       this._ezrealGainPassiveStack();
       this._ezreal.markTarget = t;
@@ -147,6 +162,7 @@ CharacterController.prototype._ezrealCastW = function(mouseWorldPoint, free = fa
       this._ezreal.markWLevel = Math.max(1, this.skillLevels.W || 1);
     },
   });
+  if (wLol) _ezLolProjectile(this, wProj, 'Ezreal_Base_W_mis', dir);
 
   };
   // 28차(요청 "W 쓸 때 멈출 때가 있음"): 발사 뒤 남은 모션은 후딜이라, 이동 중에 썼거나 시전 중 이동 명령을 넣었으면
@@ -182,7 +198,8 @@ CharacterController.prototype._ezrealDetonateMark = function(target, by, ability
   // 91차: 구조물에 붙은 표식도 피해를 준다(원작 - 포탑 철거용). 예전엔 공용 진입점이 스킬 피해라며 막았다.
   const onStructure = !!(target.isTurret || target.isInhibitor || target.isNexus);
   applyDamage(target, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this, canDamageStructures: onStructure });
-  vfx.spawn('hit', getWorldPosition(target)?.clone() || target.mesh.position.clone());
+  _ezLolStop(this, 'wMark', true);
+  if (!_ezLolPlay(this, onStructure ? 'Ezreal_Base_W_hit_Objects' : 'Ezreal_Base_W_hit', 'fixed', { position: _ezHitPos(target) })) vfx.spawn('hit', getWorldPosition(target)?.clone() || target.mesh.position.clone());
   debugSkillHit('Ezreal W (detonate)', target, { by });
   if (by === 'ability' && abilityManaCost != null) {
     this.mp = Math.min(this.maxMp, this.mp + abilityManaCost + (w.manaRefundOnDetonate || 60));
@@ -227,11 +244,12 @@ CharacterController.prototype._ezrealCastE = function(mouseWorldPoint, free = fa
   this.playFirstAvailable([clipName, 'Spell3_0'], { loop: THREE.LoopOnce, fade: 0.04, clampWhenFinished: true });
   // 버그 수정: 예전엔 즉시 순간이동했다 - PC 위키 시전 시간 0.25초 뒤 순간이동 + 유도탄.
   const __fire = () => {
+  _ezLolPlay(this, 'Ezreal_Base_E_cas', 'fixed', { position: this.root.position.clone() }); // 162차: 출발 자리 반짝이
   const blinkPos = this.root.position.clone().add(blinkOffset);
   // 28차: 벽·맵 밖을 찍으면 그 안으로 들어가 갇히지 않게 가장 가까운 이동 가능 지점으로 당긴다(죽음의 세계 경계 포함).
   if (typeof constrainUnitPosition === 'function') constrainUnitPosition(this, blinkPos);
   this.root.position.copy(blinkPos);
-  vfx.spawn('e', blinkPos.clone());
+  if (!_ezLolPlay(this, 'Ezreal_Base_E_end', 'unit')) vfx.spawn('e', blinkPos.clone());
 
   const boltRange = lolRangeToWorld(e.boltRange || (e.range * 2));
   let best = null; let bestScore = Infinity;
@@ -247,7 +265,7 @@ CharacterController.prototype._ezrealCastE = function(mouseWorldPoint, free = fa
     const lvl = Math.max(1, this.skillLevels.E || 1);
     const raw = skillVal(e.damageByLevel, lvl) + (e.bonusAdRatio || 0) * this._getBonusAD() + (e.apRatio || 0) * (this.stats.abilityPower || 0);
     const from = this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0));
-    projectiles.spawn({
+    const eProj = projectiles.spawn({
       from, target: best, speed: lolRangeToWorld(2000), damage: 0, // 80차: 유도탄 속도 2600 → 2000(PC 위키)
       // 정정(레퍼런스 영상 ability_0081_E1.webm 프레임 대조): 실제 비전
       // 이동 유도탄은 금색/노란색 화살이다(예전엔 시안색으로 잘못 나갔음 -
@@ -255,13 +273,14 @@ CharacterController.prototype._ezrealCastE = function(mouseWorldPoint, free = fa
       color: 0xfff08a, realmId: this.realmId,
       onHit: (t) => {
         applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
-        vfx.spawn('hit', getWorldPosition(t)?.clone() || t.mesh.position.clone());
+        if (!_ezLolPlay(this, 'Ezreal_Base_E_tar', 'fixed', { position: _ezHitPos(t) })) vfx.spawn('hit', getWorldPosition(t)?.clone() || t.mesh.position.clone());
         debugSkillHit('Ezreal E', t);
         this._ezrealGainPassiveStack();
         // E 유도탄이 W 표식 대상을 맞히면 표식도 함께 터진다(이 E의 마나 소모량 + 60 환불).
         this._ezrealDetonateMark(t, 'ability', e.mana);
       },
     });
+    _ezLolProjectile(this, eProj, 'Ezreal_Base_E_mis', new THREE.Vector3().subVectors(getWorldPosition(best) || best.mesh.position, from));
   } else {
     debugSkillMiss('Ezreal E', 'no target in bolt range');
   }
@@ -304,7 +323,7 @@ CharacterController.prototype._ezrealCastR = function(mouseWorldPoint, free = fa
   // 잠깐 나타났다가 광선이 발사되는 순간 사라진다. GLB에는 이 활에
   // 해당하는 별도 메시/본이 없어(순수 VFX 파티클) 이즈리얼 전용 절차적
   // 지오메트리로 재현한다 - _ezrealRBow, nilah_vfx_assets_and_runtime.js.
-  vfx.spawn('ezrealRBow', this.root.position.clone(), dir, { duration: castTime });
+  if (!_ezLolOn()) vfx.spawn('ezrealRBow', this.root.position.clone(), dir, { duration: castTime }); // 162차: 원작 형식이면 애니메이션 이벤트(R_bow_01·R_Gauntlet_Glow)가 낸다
 
   const fireTimer = this._champTimeout(() => { __aim.apply(dir);
     if (this.currentActionKey !== 'ezrealR') return;
@@ -319,13 +338,15 @@ CharacterController.prototype._ezrealCastR = function(mouseWorldPoint, free = fa
     // 자체가 눈에 보이며 화면을 가로질러야 한다. 발사 순간 금색 섬광은
     // 그대로 두되('hit' 재사용, 골드 컬러), 진행 궤적은 아래
     // _ezrealTickRTravel에서 매 틱 금색 잔상을 따라 찍어 시각화한다.
-    vfx.spawn('hit', origin.clone(), undefined, { color: 0xfff08a });
+    const rMax = lolRangeToWorld(r.range || 20000), rSpeed = lolRangeToWorld(r.missileSpeed || 2000);
+    const rLol = _ezLolPlay(this, 'Ezreal_Base_R_mis', 'path', { position: origin.clone(), dir, speed: rSpeed, length: rMax, stopAfter: rMax / Math.max(1e-6, rSpeed) });
+    if (!rLol) vfx.spawn('hit', origin.clone(), undefined, { color: 0xfff08a });
     this._ezreal.rTravel = {
       dir: dir.clone(), pos: origin.clone(),
       maxDist: lolRangeToWorld(r.range || 20000),
       halfWidth: lolRangeToWorld(r.width || 160) * 0.5,
       speed: lolRangeToWorld(r.missileSpeed || 2000), // PC 위키: 속도 2000(예전 5000)
-      traveled: 0, hitSet: new Set(), hitCount: 0, vfxAccum: 0,
+      traveled: 0, hitSet: new Set(), hitCount: 0, vfxAccum: 0, lol: rLol,
     };
   }, castTime * 1000);
   this._actionTimers.push(fireTimer);
@@ -352,7 +373,7 @@ CharacterController.prototype._ezrealTickRTravel = function(dt) {
   // 가로지르는 금색 궤적). 매 프레임 찍으면 너무 잦고 무거우므로 약
   // 0.05초 간격으로만 잔상을 남긴다.
   travel.vfxAccum = (travel.vfxAccum || 0) + dt;
-  if (travel.vfxAccum >= 0.05) {
+  if (travel.vfxAccum >= 0.05 && !travel.lol) {
     travel.vfxAccum = 0;
     vfx.spawn('hit', travel.pos.clone(), undefined, { color: 0xfff08a });
   }
@@ -377,7 +398,7 @@ CharacterController.prototype._ezrealTickRTravel = function(dt) {
       // isMinion만으로 판정한다.
       if (u.isMinion) dmg = minionDmg != null ? minionDmg : dmg * (r.minionDamageMultiplier != null ? r.minionDamageMultiplier : 1); // 111차: 위키의 미니언 전용 피해
       applyDamage(u, { isUltimate: true, rawDamage: dmg, damageType: r.damageType === 'MAGICAL' ? DAMAGE_TYPE.MAGICAL : DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, source: this });
-      vfx.spawn('hit', getWorldPosition(u)?.clone() || u.mesh.position.clone());
+      if (!_ezLolPlay(this, 'Ezreal_Base_R_tar', 'fixed', { position: _ezHitPos(u), dir: travel.dir })) vfx.spawn('hit', getWorldPosition(u)?.clone() || u.mesh.position.clone());
       debugSkillHit('Ezreal R', u, { dmg: dmg.toFixed(1) });
       this._ezrealGainPassiveStack();
       // R이 W 표식 대상을 맞히면 표식도 함께 터진다(이 R의 마나 소모량 + 60 환불).
@@ -392,7 +413,30 @@ CharacterController.prototype._ezrealTickRTravel = function(dt) {
 CharacterController.prototype._ezrealUpdate = function(dt) {
   if (this.championId !== 'ezreal' || !this._ezreal) return;
   this._ezrealTickRTravel(dt);
-  if (this._ezreal.markTarget && performance.now() > this._ezreal.markExpiresAt) {
+  if (this._ezreal.markTarget && (performance.now() > this._ezreal.markExpiresAt || this._ezreal.markTarget.hp <= 0)) {
     this._ezreal.markTarget = null; this._ezreal.markExpiresAt = 0;
+    _ezLolStop(this, 'wMark'); // 162차: 표식이 끝나면(시간·대상 죽음) 고리도 끈다
   }
+  if (typeof ezrealLolVfxTick === 'function') ezrealLolVfxTick(this); // 162차: 원작 애니메이션 이벤트(손 섬광·Q 장갑 빛·W 반짝이·R 활)
+};
+
+// 162차: 평타 - 원작 형식 금빛 탄(치명타면 crit 탄)과 적중 섬광. controller_combat.js에서 원거리 평타 투사체를 만든 직후 부른다.
+CharacterController.prototype._ezrealBasicAttackFx = function(proj, crit) {
+  if (!proj || !_ezLolProjectile(this, proj, crit ? 'Ezreal_Base_BA_crit_mis' : 'Ezreal_Base_BA_mis')) return;
+  const onHit = proj.onHit, self = this;
+  proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ezLolPlay(self, crit ? 'Ezreal_Base_BA_crit_tar' : 'Ezreal_Base_BA_tar', 'fixed', { position: _ezHitPos(t) }); return r; };
+};
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ezreal = {
+  // 기본 공격이 W(정수의 흐름) 표식 대상을 맞히면 표식이 터진다(마나 환불은 스킬로 터뜨렸을 때만).
+  onHit(c, target) { c._ezrealDetonateMark(target, 'attack'); },
+  onStructureHit(c, target) { c._ezrealDetonateMark(target, 'attack'); }, // 91차: 구조물의 W 표식도 평타로 터진다
+  attackProjectileFx(c, proj, crit) { if (typeof c._ezrealBasicAttackFx === 'function') c._ezrealBasicAttackFx(proj, crit); }, // 162차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 이즈리얼 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.ezreal = {
+  update(c, dt) { c._ezrealUpdate(dt); },
 };

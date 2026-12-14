@@ -1,8 +1,8 @@
 # 새 챔피언 추가 가이드 (템플릿)
 
 이 문서는 애쉬(Ashe)를 추가할 때 실제로 밟았던 모든 연결 지점을 그대로
-체크리스트로 옮긴 것이다. 챔피언 하나를 추가하려면 **필수 5개 파일**
-(그중 `character_controller.js`는 6곳)을 건드려야 하고, 모션/범위
+체크리스트로 옮긴 것이다(189·191·193·195·196차 코드 정리에 맞춰 고쳤다). 챔피언 하나를 추가하려면 **필수 5개 파일**을
+건드려야 하고, 모션/범위
 표시를 깔끔하게 다듬으려면 선택 항목 몇 개를 더 건드리면 된다.
 순서대로 따라가면 된다.
 
@@ -15,10 +15,11 @@
   `champion_data.js`의 `CHAMPION_DATA.<id>`에만 두고, 로직은
   `src/champions/<id>.js`의 `CharacterController.prototype` 확장
   함수로 둔다. 튜닝하고 싶으면 데이터 파일만 고치면 되게 만든다.
-- **공용 Controller 코드(`character_controller.js`)는 "분기 추가"로만
-  건드린다**: 기존 챔피언의 로직을 재배치/삭제하지 않는다. 항상
-  `if (this.championId === '<id>') { ... }` 형태로 맨 앞이나 기존
-  분기들 사이에 새 분기 하나를 추가하는 식으로만 손댄다.
+- **공용 Controller 코드에 챔피언 이름 비교를 늘리지 않는다**(189차부터 정리 중): 시전 입력은
+  `CHAMPION_CAST_RULES`, 공용 스킬 흐름은 `CHAMPION_SKILL_HOOKS`(controller_casting.js),
+  캐릭터 본체(능력치·행동 권한·매 프레임)와 사망·피격·귀환은 `CHAMPION_CONTROLLER_HOOKS`(character_controller.js 196차,
+  controller_lifecycle.js 197차)에 챔피언 파일 쪽에서 등록한다. 평타는 `CHAMPION_ATTACK_HOOKS`(controller_combat.js, 195차)에 등록한다.
+  아직 표가 없는 파일만 예전처럼 `if (this.championId === '<id>') { ... }` 분기를 추가한다.
 - **수치를 지어내지 않는다**: 공식 수치를 확인하지 못한 값은 반드시
   "근사값"이라고 주석에 명시한다(이 프로젝트 전체의 원칙 - README의
   각 챔피언 섹션 참고).
@@ -97,7 +98,7 @@ myChamp: {
 자세한 내부 패턴(상태이상/투사체/히트 디텍션/시야/전 맵 사거리
 궁극기)은 아래 "10. 공용 유틸리티 레퍼런스"를 참고.
 
-## 4. (필수) CharacterController 연결 - 6곳(+선택 1곳)
+## 4. (필수) CharacterController 연결
 
 CharacterController는 여러 파일로 나뉘어 있다(전부 같은 클래스의 메서드):
 
@@ -105,13 +106,12 @@ CharacterController는 여러 파일로 나뉘어 있다(전부 같은 클래스
 |---|---|
 | `src/core/character_controller.js` | 클래스 본체 - 생성자, `_freshChampionStates()`, `applyChampionData()`, 스탯/레벨, 애니메이션 헬퍼, 행동 권한, `update(dt)` |
 | `src/core/controller_movement.js` | 이동/대상 선택/추적 |
-| `src/core/controller_combat.js` | `_onBasicAttackHit()`, 공격 오버라이드, 평타 스윙, 스킬 비용, 재생 |
-| `src/core/controller_casting.js` | `castAbility()`, 시전 라우팅 표(`CHAMPION_DIRECT_CASTS`/`CHAMPION_SLOT_CASTS`), 공용 `_castQ/W/E/R` |
-| `src/core/controller_lifecycle.js` | 귀환, `takeDamage()`, `_die()`, 부활 |
+| `src/core/controller_combat.js` | 평타 훅 표 `CHAMPION_ATTACK_HOOKS`(195차), 공격 오버라이드, 평타 스윙, 스킬 비용, 재생 |
+| `src/core/controller_casting.js` | `castAbility()`, 시전 입력 규칙 표(`CHAMPION_CAST_RULES`), 시전 라우팅 표(`CHAMPION_DIRECT_CASTS`/`CHAMPION_SLOT_CASTS`), 공용 `_castQ/W/E/R` |
+| `src/core/controller_lifecycle.js` | 귀환, `takeDamage()`, `_die()`, 부활(챔피언별 동작은 `CHAMPION_CONTROLLER_HOOKS`, 197차) |
 
-전부 "기존 챔피언 분기 바로 옆에 한 줄/한 블록 추가"다. 자리를 찾을 때는
-가장 최근에 추가된 챔피언(현재는 `ashe`)의 분기를 `grep -n "championId === 'ashe'"`로
-찾아서 그 바로 옆에 같은 패턴으로 추가하면 된다.
+표가 있는 곳(4-3, 4-4, 4-4-1, 4-5, 4-6, 4-7)은 챔피언 파일에서 등록한다. 나머지는 가장 최근에 추가된
+챔피언의 분기를 `grep -n "championId === 'wukong'"`로 찾아 그 옆에 같은 패턴으로 추가한다.
 
 ### 4-1. `_freshChampionStates()` - 챔피언 전용 상태 초기화(한 곳)
 
@@ -133,29 +133,72 @@ this._myChamp = {
 (아리 여우불/모데카이저 인터벌 정리 옆)에 추가한다. 단순 데이터만 들고 있으면
 이 단계는 필요 없다.
 
-### 4-3. `_onBasicAttackHit(target, overrideId, wouldKill, attackHand, isCritical)` 맨 앞 (controller_combat.js)
+### 4-3. 평타 훅 표 `CHAMPION_ATTACK_HOOKS` (챔피언 파일 안, 195차)
 
-패시브가 평타에 묻어나는 챔피언이면:
+패시브가 평타에 묻어나거나 평타 스윙/결과를 바꾸는 챔피언이면
+`controller_combat.js`에 `if (this.championId === ...)` 줄을 넣지 말고(195차부터),
+챔피언 파일 끝에 훅을 등록한다. 표는 `controller_combat.js`에 정의돼 있고
+빌드 순서상 모든 챔피언 파일보다 앞에 있어서 바로 쓸 수 있다.
 
 ```js
-if (this.championId === 'myChamp') this._myChampOnBasicAttackHit(target, isCritical);
+CHAMPION_ATTACK_HOOKS.myChamp = {
+  // 평타 적중(챔피언 대상). ctx = { overrideId, wouldKill, attackHand, isCritical }
+  onHit(c, target, ctx) { c._myChampOnBasicAttackHit(target, ctx.isCritical); },
+};
 ```
 
-### 4-4. `castAbility(slot, ...)` - 비애니메이션 유틸 스킬이면(선택, controller_casting.js)
+자주 쓰는 칸(전체 목록은 `controller_combat.js`의 표 위 주석):
+
+| 칸 | 쓰임 |
+|---|---|
+| `onHit(c, target, ctx)` | 평타 적중 시 패시브/표식/강화 평타 효과 |
+| `deferOverrideConsume: ['Q']` | 강화 평타 오버라이드를 스윙 시작이 아니라 적중 확정 때 소모 |
+| `onStructureHit` / `structureOverrideBonus` | 포탑/억제기 등 구조물 평타 |
+| `attackHandIndex` / `comboAttackData` / `attackWindup` | 평타 손 순서, 콤보 모션, 선딜 변경 |
+| `onAttackRelease` / `replaceAttackRelease` | 평타 발사 시점 처리(예: 애쉬 Q 연사) |
+| `adjustAttackResult` / `attackProjectileFx` | 피해 계산 결과 보정, 원거리 투사체 이펙트 |
+
+`tests/attack_hooks_test.js`가 모르는 칸 이름을 쓰면 실패하므로 칸을 새로
+만들었다면 표 위 주석과 테스트의 목록에 함께 추가한다.
+
+### 4-4. 시전 입력 규칙 표 `CHAMPION_CAST_RULES` - 비애니메이션 유틸 스킬이면(선택, controller_casting.js)
 
 스킬에 별도 시전 모션이 없고(가렌/다리우스/모데카이저 W, 애쉬 Q 같은
 "즉시 상태 전환"형) 평타/다른 행동 중에도 즉시 쓸 수 있어야 하면,
-행동 잠금 게이트를 우회하는 분기를 추가한다:
+`castAbility()`에 `if` 분기를 넣지 말고(189차부터) `CHAMPION_CAST_RULES`에
+챔피언 칸을 추가한다:
 
 ```js
-if (this.championId === 'myChamp' && slot === 'Q') {
-  this._dispatchCast(slot, mouseWorldPoint, false);
-  return;
-}
+myChamp: { bypassGate: { Q: true, R: (c) => c._myChamp && c._myChamp.recastReady } },
 ```
 
+- `bypassGate`: 행동 잠금 게이트 없이 바로 시전(값이 함수면 참일 때만).
+- `bypassAll`: 기절·속박 중에도 바로 시전(올라프 R).
+- `beforeGate` / `afterAttackCheck`: 조건이 복잡한 규칙(처리했으면 true).
+- `skillCancelsBasicAttack`, `basicAttackKeyPrefix`, `approachCanCast`, `clearStaleAction`: 표 위 설명 참고.
+
+규칙을 넣으면 `tests/cast_rules_test.js`에 확인 한 줄을 더한다.
 시전 모션이 있는 평범한 스킬이면 이 단계는 건너뛴다(공용 게이트 로직을
 그대로 탄다).
+
+### 4-4-1. 공용 Q/W/E/R 흐름에 끼어드는 동작 `CHAMPION_SKILL_HOOKS` (선택, 191차부터)
+
+강화 평타형 Q(`attackOverrideAnimationNames`), 방향 채널링 E(`directionalChannel`), 대상 지정 R(공용 `rCast`)처럼
+여러 챔피언이 같이 쓰는 공용 흐름을 타면서 "이 챔피언이면 이것도 한다"가 필요하면, 공용 `_castQ/W/E/R`에
+`if (championId === ...)`를 넣지 말고 챔피언 파일에서 칸을 채운다(가렌 예: `src/champions/garen.js` 끝).
+
+```js
+CHAMPION_SKILL_HOOKS.myChamp = {
+  empowerQCast(c) { c._myChampQOnCast(); },   // 강화 평타 Q 시전 직후
+  rOnHit(c, target) { c._myChampROnHit(target); }, // 대상 지정 R 판정
+};
+```
+
+칸 목록과 부르는 자리는 `controller_casting.js`의 `CHAMPION_SKILL_HOOKS` 위 설명에 있다.
+193차부터 공용 시전 파일에는 챔피언 이름 비교가 하나도 없다(`tests/four_champ_skill_hooks_test.js`가 지킨다).
+예: 공용 이펙트 대신 원작 이펙트를 쓰면 `ownVfx(c, slot)`, Q·E 입력을 잠시 막으면 `qeLocked(c)`,
+R 비용을 따로 내면 `rRecastCost(c, free)`(다리우스 `darius.js`, 모데카이저 `mordekaiser.js`, 세트 `sett.js` 끝 참고).
+스킬 하나를 통째로 직접 처리하면 아래 4-5의 라우팅 표를 쓴다(세트 W·E, 다리우스 W, 마스터 이 W가 그렇게 바뀌었다).
 
 ### 4-5. 시전 라우팅 표에 등록 (controller_casting.js)
 
@@ -176,23 +219,35 @@ myChamp: {
 공용 로직(가렌/다리우스형)에 맡기려면 대신 `CHAMPION_SLOT_CASTS.Q/W/E/R`에
 등록한다. 방향이 필요 없는 스킬은 `m`을 그냥 무시하면 된다.
 
-### 4-6. `_die()` - 사망 시 정리 (controller_lifecycle.js)
+### 4-6. 사망 시 정리 - `CHAMPION_CONTROLLER_HOOKS`의 `onDeath` (controller_lifecycle.js `_die()`, 197차부터)
 
-진행 중이던 지연 판정/버프/상태이상을 전부 끈다:
-
-```js
-if (this.championId === 'myChamp' && this._myChamp) {
-  // 예: this._myChamp.someBuffUntil = 0; clearStatus(this, 'myChampSomeBuff');
-}
-```
-
-### 4-7. `update(dt)` - 매 프레임 틱 호출 (character_controller.js)
-
-다른 챔피언들의 `this._xUpdate(dt);` 호출 옆에 한 줄 추가:
+진행 중이던 지연 판정/버프/상태이상을 전부 끈다. `controller_lifecycle.js`에는 챔피언 이름 비교를 넣지 않고,
+챔피언 파일 끝의 `CHAMPION_CONTROLLER_HOOKS.<id>`(4-7)에 칸을 채운다:
 
 ```js
-this._myChampUpdate(dt);
+  onDeath(c) { // 공용 타이머 정리 뒤, 몸에 걸린 효과·보호막을 지우기 전
+    // 예: c._myChamp.someBuffUntil = 0; clearStatus(c, 'myChampSomeBuff');
+  },
 ```
+
+피격 때 할 일은 `onTakeDamage(c, actualHpLoss, source, damageMeta)`(보호막 흡수 뒤 실제로 깎일 체력),
+귀환을 막을 상태는 `blocksRecall(c)`로 등록한다. 예: 바루스 `varus.js`, 아리 `ahri.js` 끝.
+
+### 4-7. 캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS` - 매 프레임·능력치·행동 권한 (character_controller.js, 196차부터)
+
+`character_controller.js`에는 챔피언 이름 비교를 넣지 않는다. 챔피언 파일 끝에서 필요한 칸만 채운다
+(`tests/controller_hooks_test.js`가 지킨다):
+
+```js
+CHAMPION_CONTROLLER_HOOKS.myChamp = {
+  update(c, dt) { c._myChampUpdate(dt); },                // 매 프레임(필수에 가깝다)
+  bonusAttackRangeLol(c) { return c._myChampRangeBonus(); }, // 강화 평타 사거리(LoL 단위)
+  adjustAttackDamage(c) { c.stats.attackDamage += 10; },   // 능력치 계산 중 공격력
+};
+```
+
+칸 목록(능력치 계산, 이동 속도·공격 속도·사거리, 행동 권한, 매 프레임 등)과 부르는 자리는
+`character_controller.js` 끝의 `CHAMPION_CONTROLLER_HOOKS` 위 설명에 있다. 예: 오공 `wukong.js`, 올라프 `olaf.js`, 닐라 `nilah.js` 끝.
 
 ## 5. (필수) `src/build_manifest.json`
 
@@ -292,6 +347,8 @@ this._myChampUpdate(dt);
 
 ## 11. 빌드 & 검증 절차
 
+0. **(182차) 모델 압축**: 새 `assets/champions/<id>.glb`를 넣었으면 `bash tools/compress_glb.sh assets/champions/<id>.glb`로
+   줄인다(텍스처 WebP·meshopt 압축, 보통 절반 이하). 압축 안 한 GLB가 있으면 `tests/loading_test.js`가 실패한다.
 1. `python3 tools/build.py` - `src/build_manifest.json` 순서대로 전부
    이어붙여 `dist/runtime.js`를 만든다.
 2. **문법 검증(중요)**: `node --check`는 파일이 `import`로 시작하면
@@ -314,9 +371,9 @@ this._myChampUpdate(dt);
 - [ ] `champion_data.js`에 `CHAMPION_DATA.<id>` 추가
 - [ ] `champion_ability_database.js`에 `championAbilityDatabase.<id>` 추가
 - [ ] `src/champions/<id>.js` 작성(`_TEMPLATE.js` 복사)
-- [ ] CharacterController 6~7곳: `_freshChampionStates()` / (필요 시) `applyChampionData()` 정리 /
-      `_onBasicAttackHit()`(combat) / (선택) `castAbility()` 우회(casting) / 시전 라우팅 표(casting) /
-      `_die()`(lifecycle) / `update()`
+- [ ] CharacterController 연결: `_freshChampionStates()` / (필요 시) `applyChampionData()` 정리 /
+      평타 훅 표 `CHAMPION_ATTACK_HOOKS`(챔피언 파일) / (선택) 시전 입력 규칙 표 `CHAMPION_CAST_RULES`(casting) / 시전 라우팅 표(casting) /
+      캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS`(챔피언 파일 끝, `update`·사망 정리 `onDeath` 등)
 - [ ] `build_manifest.json`에 파일 추가
 - [ ] (선택) `skill_timing_database.js`(캐스트 타임/모델 배율/별칭)
 - [ ] (선택) `action_timing.js`(평타/정지/이동 클립 강제)

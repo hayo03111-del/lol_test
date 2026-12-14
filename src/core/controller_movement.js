@@ -52,6 +52,7 @@ CharacterController.prototype.moveTo = function(point) {
       this.targetPos = point.clone();
       this.isChasing = false;
       this.currentTarget = null;
+      this.attackOrderActive = false; this.attackOrderAnchor = null; // 160차: 앞 공격 명령도 끝낸다(남아 있으면 추적이 같은 대상을 다시 잡았다)
       targetRing.clear();
       this.setState(STATE.MOVE);
       return;
@@ -70,6 +71,7 @@ CharacterController.prototype.moveTo = function(point) {
       this.targetPos = point.clone();
       this.isChasing = false;
       this.currentTarget = null;
+      this.attackOrderActive = false; this.attackOrderAnchor = null; // 160차: 앞 공격 명령도 끝낸다(남아 있으면 추적이 같은 대상을 다시 잡았다)
       targetRing.clear();
       this.setState(STATE.MOVE);
       return;
@@ -85,6 +87,7 @@ CharacterController.prototype.moveTo = function(point) {
       this.targetPos = point.clone();
       this.isChasing = false;
       this.currentTarget = null;
+      this.attackOrderActive = false; this.attackOrderAnchor = null; // 160차: 앞 공격 명령도 끝낸다(남아 있으면 추적이 같은 대상을 다시 잡았다)
       targetRing.clear();
       this.setState(STATE.MOVE);
       return;
@@ -124,6 +127,7 @@ CharacterController.prototype.moveTo = function(point) {
       this.targetPos = point.clone();
       this.isChasing = false;
       this.currentTarget = null;
+      this.attackOrderActive = false; this.attackOrderAnchor = null; // 160차: 앞 공격 명령도 끝낸다(남아 있으면 추적이 같은 대상을 다시 잡았다)
       targetRing.clear();
       this.moveDir.subVectors(this.targetPos, this.root.position).setY(0);
       if (this.moveDir.lengthSq() > 1e-6) this.moveDir.normalize();
@@ -434,6 +438,16 @@ CharacterController.prototype._tryEngageTarget = function() {
       return;
     }
     const inRange = this._isInAttackRangeWithBonus(this.currentTarget);
+    // 160차: 이동은 되고 평타는 안 되는 행동(가렌 E 회전·닐라 R·다리우스 Q) 중에는 평타를 시작하지 않는다 - 예전엔 대상을 잡은 채
+    // 가렌 E를 쓰면 0.4초 뒤 평타가 회전(eChannel)을 덮어써 회전이 끊기고 이동 명령도 먹지 않았다. 사거리 밖이면 대상 쪽으로 걷고,
+    // 끝나면(_endEChannel 등 → _resumeAfterAction) 평타를 잇는다.
+    if (this.currentActionKey === 'eChannel' || this.currentActionKey === 'nilahR' || this.currentActionKey === 'qChain') {
+      this.isChasing = !inRange;
+      if (inRange) { this.targetPos = null; return; }
+      this.targetPos = this.currentTarget.mesh.position.clone();
+      this.setState(STATE.MOVE); // moveTo의 같은 행동 분기와 같다(행동 키·애니메이션은 그대로)
+      return;
+    }
     if (!inRange) {
       this.targetPos = this.currentTarget.mesh.position.clone();
       this.isChasing = true;

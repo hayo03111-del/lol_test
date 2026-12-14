@@ -367,6 +367,7 @@ const CHAMPION_DATA = {
       // 112차: 위키 표의 5·6번째 값(1.025·1.05)은 19·20레벨 칸이다(18레벨까지만 오르는 협곡에선 쓰이지 않음). 예전엔 17·18레벨로 추정했다.
       // V25.17 패치 기록(초당 0.15/0.5/1/2, 1/6/11/16레벨)과도 같다.
       regenByLevelBreakpoints: { breakpoints: [1, 6, 11, 16], values: [0.15, 0.5, 1, 2] },
+      aramRegenMissingHpStep: 10, // 180차: 칼바람 나락은 잃은 체력 10%당(원작 SettPassive DataValuesModeOverride.ARAM MissingHealthUnit 0.02)
     },
     Q: {
       name: '주먹다짐', cooldown: [9, 8, 7, 6, 5], mana: 0,
@@ -375,11 +376,14 @@ const CHAMPION_DATA = {
       // 버그 수정: 예전엔 "공격력 100당 %"를 공격력 × 0.01~0.03 고정 피해로 계산했고, 기본 체력 비율도
       // 1~3%로 들어가 있었다(V14.5부터 전 레벨 1%).
       perHitFlatByLevel: [10, 20, 30, 40, 50], perHitMaxHpPercent: 1, perHitMaxHpPercentPer100AdByLevel: [1, 1.5, 2, 2.5, 3],
+      enhancedWindow: 4, monsterCapPerHit: 400, // 180차: 원작 sett.bin SettQ Duration 4, MonsterCap 400(타격당)
       damageType: 'PHYSICAL',
     },
     W: {
       name: '강펀치', cooldown: [18, 16.5, 15, 13.5, 12], mana: 0,
       gritMaxHpPercent: 50, gritDecayDelay: 4, gritDecayPercentPerSec: 30, shieldDuration: 3,
+      aram: { gritMaxHpPercent: 35, gritSpendPercent: 20 }, // 178차: 칼바람 나락 전용 값(원작 SettW DataValuesModeOverride.ARAM: StoredHealth 0.35, DamageConversionBase 0.20)
+      strongGritPercent: 80, // 178차: 투지 바 80% 이상이면 강한 동작(Spell2_Strong)·강한 이펙트 - 원작 애니메이션 bin(Spell2 ConditionFloat ParBarPercent 0.8)
       shieldDecayDelaySec: 0.75, // PC 위키: 보호막 3초, 0.75초 뒤부터 감소
       // PC 위키 Template:Data Sett/Haymaker: 80~160 + 소모한 투지의 (25% + 추가 공격력 100당 25%).
       // 버그 수정: 예전엔 추가 공격력 25%를 고정 피해로 더했다(투지 비율에 붙는 계수였음).
@@ -1041,6 +1045,206 @@ const CHAMPION_DATA = {
       recastDashRange: 450, recastDashSpeed: 1500, // [추정] 박치기 돌진 속도는 게임 데이터에 없다(거리 450은 OrnnRCharge 표시 사거리)
       wave2Speed: 1650, wave2Width: 400, wave2Travel: 3500, // [추정] 방향이 바뀐 정령이 가는 거리(OrnnRWave2 사거리 1랭크 값)
       stunFirstSec: 1, stunOtherSec: 0.5, damageType: 'MAGICAL',
+    },
+  },
+  blitzcrank: {
+    displayName: '블리츠크랭크',
+    // 175차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/blitzcrank/blitzcrank.bin - 기본 능력치·스킬 DataValues·
+    // 재사용 대기시간·사거리·투사체 속도·폭·시전 시간)와 Data Dragon ko_KR(마나·설명). 위키는 이 작업 환경에서 열리지 않아 대조하지 못했다.
+    // 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다. "mLineWidth"는 반폭이라 폭은 두 배로 적었다.
+    // 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 600, hpGrowth: 109, hpRegen: 7.5, hpRegenGrowth: 0.75,
+      ad: 62, adGrowth: 3.5, attackSpeed: 0.625, attackSpeedRatio: 0.625, attackSpeedGrowthPercent: 1.13, // 공격력 성장 3.5는 게임 데이터(Data Dragon은 0으로 적혀 있다)
+      armor: 37, armorGrowth: 4.7, mr: 32, mrGrowth: 2.05,
+      range: 125, moveSpeed: 325, mana: 267, manaGrowth: 40, manaRegen: 8.5, manaRegenGrowth: 0.8,
+      windupPercent: 0.27, // 게임 데이터 mAttackDelayCastOffsetPercent -0.03 → 0.3 - 0.03
+    },
+    passive: {
+      name: '마나 보호막',
+      desc: '체력이 30% 아래로 떨어지면 현재 마나의 35%만큼 10초 동안 보호막을 얻는다(재사용 대기시간 90초).',
+      hpThreshold: 0.30, manaPercent: 0.35, shieldDurationSec: 10, cooldownSec: 90, // 게임 데이터 ManaBarrierIcon: HealthThreshold·ManaPercent·ShieldDuration·Cooldown
+    },
+    Q: {
+      name: '로켓 손', cooldown: [20, 19, 18, 17, 16], mana: 100,
+      range: 1079, missileSpeed: 1800, width: 140, castTimeSec: 0.25, // 항상 사거리 끝까지 간다(게임 데이터 mProjectTargetToCastRange), 오른손 뼈(R_hand)에서 출발
+      damageByLevel: [110, 160, 210, 260, 310], apRatio: 1.2, damageType: 'MAGICAL',
+      // 178차: 끌어오는 속도는 게임 데이터·설명에 없다. 공식 Q1 영상을 프레임 단위로 재 보니 손이 나가는 데 약 0.33초, 끌려오는 데 약 0.3초로
+      //   같은 거리를 거의 같은 속도로 오간다 - 나가는 속도(1800)와 같게 둔다([추정], 영상 측정).
+      pullSpeed: 1800,
+      returnSpeed: 1800, // [추정] 빗나간 손이 돌아오는 속도(영상에 빗나가는 장면이 없다)
+      stunSec: 0.65, // [추정] 178차: 공식 Q1 영상에서 기절 표시가 맞은 순간부터 약 0.65초 보인다(끌려오는 시간 포함). 게임 데이터·설명에 값이 없다
+      selfLockAfterHitSec: 0.25, // 178차: 위키(검색 결과 요약) - 손이 날아가는 동안과 맞힌 뒤 0.25초는 움직이거나 공격할 수 없다
+    },
+    W: {
+      name: '폭주', cooldown: 15, mana: 75, durationSec: 5,
+      moveSpeedPercentByLevel: [60, 65, 70, 75, 80], moveSpeedMinPercent: 10, moveSpeedDecaySec: 2.5, // 2.5초에 걸쳐 10%까지 줄고 남은 시간은 10%
+      attackSpeedPercentByLevel: [30, 40, 50, 60, 70],
+      endSlowPercent: 30, endSlowSec: 1.5,
+      // 게임 데이터에 PercentHealthDamage 0.01도 있지만 설명(Data Dragon)·계산식(mSpellCalculations)에 쓰이지 않아 넣지 않았다(178차 다시 확인).
+    },
+    E: {
+      name: '강철 주먹', cooldown: [7, 6.5, 6, 5.5, 5], mana: 25,
+      totalAdRatio: 2.0, apRatio: 0.25, knockupSec: 1, damageType: 'PHYSICAL', // 평타 피해 = 총 공격력 200% + 주문력 25%(게임 데이터 TotalDamage)
+      durationSec: 5, // [추정] 강화가 유지되는 시간 - 게임 데이터·설명에 없다. 예전 설명 글(검색 결과)에 "5초 안의 다음 공격"이라고 적혀 있어 그대로 둔다
+    },
+    R: {
+      name: '정전기장', cooldown: [60, 40, 20], mana: 100, castTimeSec: 0.25, radius: 600,
+      damageByLevel: [275, 400, 525], apRatio: 1.0, silenceSec: 0.5, damageType: 'MAGICAL', // 맞은 적의 보호막을 없앤다
+      passiveDamageByLevel: [50, 100, 150], passiveApRatioByLevel: [0.3, 0.4, 0.5], passiveMaxManaRatio: 0.02, passiveDelaySec: 1,
+      // 기본 지속 효과의 마나 계수: 게임 데이터 계산식(PassiveDamage)은 최대 마나 × 0.02를 직접 적고(AbilityResourceByCoefficient), DataValue
+      //   PassiveManaRatio 0.05는 어느 계산식도 읽지 않는다(178차 확인) - 실제로 쓰이는 0.02를 따른다.
+    },
+  },
+  lissandra: {
+    displayName: '리산드라',
+    // 181차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/lissandra/lissandra.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리·투사체 속도·폭·시전 시간)와 Data Dragon ko_KR(이름·설명), 영어 설명(lol.stringtable).
+    // 위키 본문은 이 환경에서 열리지 않아 검색 결과 요약으로만 일부 대조했다. 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을
+    // 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 620, hpGrowth: 110, hpRegen: 7, hpRegenGrowth: 0.55, // 게임 데이터 초당 1.4·0.11 = 5초당 7·0.55
+      ad: 55, adGrowth: 2.7, attackSpeed: 0.656, attackSpeedRatio: 0.625, attackSpeedGrowthPercent: 1.5, // 공격력 성장 2.7은 게임 데이터(Data Dragon은 0)
+      armor: 22, armorGrowth: 4.2, mr: 30, mrGrowth: 1.3,
+      range: 550, moveSpeed: 325, mana: 475, manaGrowth: 30, manaRegen: 8, manaRegenGrowth: 0.4,
+      windupPercent: 0.1875, // 게임 데이터 mAttackDelayCastOffsetPercent -0.1125 → 0.3 - 0.1125
+    },
+    passive: {
+      name: '냉기의 지배',
+      desc: '리산드라 근처에서 적 챔피언이 죽으면 얼음 노예가 된다. 얼음 노예는 살아 있는 적을 쫓아가며 주변 적을 25% 둔화시키고, 4초 뒤 부서져 주변에 마법 피해를 준다.',
+      rangeLol: 1350, explosionDelaySec: 4, radius: 450, slowPercent: 25, // 게임 데이터 LissandraPassive: Range·ExplosionDelay·Radius·MoveSpeedMod
+      damageLevel1: 120, damagePerLevel: 20, damageBreakLevel: 13, damagePerLevelAfterBreak: 30, apRatio: 0.5, damageType: 'MAGICAL', // 레벨 1~18: 120~520(+주문력 50%)
+      slowRadius: 450, // [추정] 둔화 범위 - 게임 데이터에 따로 없어 폭발 반경과 같게 두었다
+      thrallSpeedStart: 150, thrallSpeedEnd: 350, // [추정] 노예 이동 속도 - "시간이 지날수록 빨라진다"(위키 검색 요약)만 있고 값이 없다
+    },
+    Q: {
+      name: '얼음 파편', cooldown: [7, 6, 5, 4, 3], mana: [55, 60, 65, 70, 75],
+      range: 725, width: 75, missileSpeed: 2200, castTimeSec: 0.25, // 사거리 725(게임 데이터 표시값·Data Dragon), 폭·속도는 LissandraQMissile
+      damageByLevel: [80, 115, 150, 185, 220], apRatio: 0.75, damageType: 'MAGICAL',
+      slowPercentByLevel: [20, 24, 28, 32, 36], slowSec: 1.5,
+      shardWidth: 90, shardSpeed: 2200, // 처음 맞은 적에게서 부서진 파편(LissandraQShards 폭 90·속도 2200)이 뒤쪽 적에게 같은 피해·둔화
+      shardTotalRange: 1050, // [추정] 파편이 닿는 거리(리산드라에서) - 게임 데이터의 LissandraQShards 사거리 1650은 쓰임을 확인하지 못했다
+    },
+    W: {
+      name: '서릿발', cooldown: [10, 9.5, 9, 8.5, 8], mana: 40, radius: 450, // 게임 데이터 castRange 450(자기 중심)
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.7, rootSecByLevel: [1.25, 1.35, 1.45, 1.55, 1.65], damageType: 'MAGICAL',
+      // 즉시 시전(시전 시간 없음)으로 다뤘다 - 게임 데이터 spellCastTime 0.25는 동작 길이 기준으로 보인다[추정]
+    },
+    E: {
+      name: '얼음갈퀴 길', cooldown: [24, 21, 18, 15, 12], mana: [80, 85, 90, 95, 100],
+      range: 1025, width: 125, missileSpeed: 850, castTimeSec: 0.25, // 사거리 1025(위키 검색 요약·LissandraEMissile), 폭 125(LissandraEMissile), 속도 850(LissandraE)
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.6, damageType: 'MAGICAL',
+      // 갈퀴가 날아가는 동안 다시 쓰면 갈퀴 자리로 순간이동한다(비용·시전 시간 없음)
+    },
+    R: {
+      name: '얼음 무덤', cooldown: [120, 100, 80], mana: 100, range: 550, castTimeSec: 0.25, // 사거리 550(Data Dragon·위키 검색 요약)
+      enemyStunSec: 1.5, selfStasisSec: 2.5,
+      healByLevel: [100, 150, 200], healApRatio: 0.55, healMissingHpPerPercent: 1, // 잃은 체력 1%당 회복량 1% 증가(최대 +100%)
+      damageByLevel: [150, 250, 350], apRatio: 0.75, damageType: 'MAGICAL',
+      iceRadius: 550, iceDurationSec: 3, slowPercentByLevel: [45, 60, 75], // 검은 얼음 반경 550(위키 검색 요약 - 게임 데이터 castRadius 690/710은 쓰임 미확인)
+      pickLol: 200, // 커서 근처의 적 챔피언을 대상으로 잡는 여유 거리(조작용) - 없으면 자신에게 쓴다
+    },
+  },
+  olaf: {
+    displayName: '올라프',
+    // 185차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/olaf/olaf.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리·투사체 속도·폭·시전 시간)와 CommunityDragon ko_kr 챔피언 설명(이름·설명). 게임 데이터 배열은
+    // 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 645, hpGrowth: 119, hpRegen: 6.5, hpRegenGrowth: 0.6, // 게임 데이터 초당 1.3·0.12 = 5초당 6.5·0.6
+      ad: 68, adGrowth: 4.7, attackSpeed: 0.72, attackSpeedRatio: 0.694, attackSpeedGrowthPercent: 2.7,
+      armor: 35, armorGrowth: 4.2, mr: 32, mrGrowth: 2.05,
+      range: 125, moveSpeed: 350, mana: 316, manaGrowth: 50, manaRegen: 7.5, manaRegenGrowth: 0.6, // 마나 재생 초당 1.5·0.12
+      windupPercent: 0.234375, // 게임 데이터 mAttackDelayCastOffsetPercent -0.065625 → 0.3 - 0.065625
+    },
+    passive: {
+      name: '광전사의 분노',
+      desc: '잃은 체력에 비례해 공격 속도와 생명력 흡수를 얻는다. 체력이 30% 이하일 때 최대(공격 속도 50~100%, 생명력 흡수 8~25% - 레벨에 따라).',
+      maxAttackSpeedStart: 0.5, maxAttackSpeedEnd: 1.0, maxLifeStealStart: 0.08, maxLifeStealEnd: 0.25, // 계산식 MaxAttackSpeed·MaxLifeSteal(레벨 1→18, 능력치 성장 곡선)
+      maxStatsThreshold: 0.3, // 체력 30% 이하에서 최대
+      // 잃은 체력에 "선형"으로 비례한다고 보았다[추정] - DataValue AttackSpeedPerMissingHPPerc 0.009는 어느 계산식도 읽지 않는다.
+    },
+    Q: {
+      name: '역류', cooldown: 9, mana: [50, 55, 60, 65, 70],
+      range: 1000, minRange: 425, width: 90, missileSpeed: 1600, castTimeSec: 0.25, // 커서가 425보다 가까워도 425까지 날아간다(MinimumRange)
+      damageByLevel: [70, 120, 170, 220, 270], bonusAdRatio: 1.0, damageType: 'PHYSICAL', // TotalDamage = BaseDamage + 추가 공격력 100%
+      slowPercentByLevel: [30, 35, 40, 45, 50], slowMinSec: 1, slowMaxSec: 3, slowMinDist: 400, slowMaxDist: 800, // 날아간 거리 400→1초, 800→3초
+      shredPercent: 20, shredSec: 4, // 맞은 적 챔피언 방어력 20% 감소 4초
+      pickupCooldownSec: 2.5, // 도끼를 주우면 재사용 대기시간이 "던진 뒤 2.5초"로 줄어든다(이미 지났으면 바로)
+      pickupRadius: 220, // [추정] 줍는 거리 - 게임 데이터 castRadius 220을 썼다(원작 값 미확인)
+      // 도끼는 Q 재사용 대기시간이 끝날 때까지 땅에 남는다(위키 검색 요약)
+    },
+    W: {
+      name: '버티기', cooldown: [16, 15, 14, 13, 12], mana: 50, durationSec: 5,
+      attackSpeedPercentByLevel: [40, 50, 60, 70, 80],
+      shieldByLevel: [10, 40, 70, 100, 130], shieldMissingHpRatio: 0.175, shieldSec: 2.5, shieldMaxThreshold: 0.3, // 잃은 체력의 17.5%(체력 30% 이하면 최대 - 잃은 체력 70%로 계산)
+      // 평타 초기화(게임 데이터 Trait_AttackReset). 시전 시간 없이 바로 쓴다(블리츠크랭크 W와 같은 처리)
+    },
+    E: {
+      name: '무모한 강타', cooldown: [11, 10, 9, 8, 7], mana: 0, range: 325,
+      castTimeSec: 0.25, castTimeMinSec: 0.175, castTimeAsCap: 1.25, // 추가 공격 속도 125%까지 시전 시간이 0.175초로 줄어든다(선형으로 보았다[추정])
+      damageByLevel: [70, 115, 160, 205, 250], adRatio: 0.5, damageType: 'TRUE', // TotalDamage = BaseDamage + 총 공격력 50%
+      healthCostPercent: 0.4, // 체력 소모 = 피해량의 40%, 대상을 처치하면 돌려받는다
+      attackRefreshSec: 1, monsterRefreshSec: 2, // 기본 공격 시 재사용 대기시간 1초(몬스터 2초) 감소
+    },
+    R: {
+      name: '라그나로크', cooldown: [100, 90, 80], mana: 100, castTimeSec: 0,
+      passiveResistByLevel: [10, 15, 20], // 기본 지속 효과: 방어력·마법 저항력
+      durationSec: 3, extendSec: 2.5, // 평타·무모한 강타로 챔피언을 맞히면 2.5초 연장
+      flatAdByLevel: [10, 20, 30], totalAdRatio: 0.25, // 활성 중 공격력 = 10/20/30 + 총 공격력 25%
+      hasteSec: 1, hastePercentByLevel: [20, 45, 70], // 처음 1초 동안 적 챔피언 쪽으로 이동할 때 이동 속도
+      // 시전 시 이동 불가·방해 효과(기절·속박·침묵·매혹·공포·도발·공중에 뜸·제압)를 지우고 지속 동안 면역. 둔화는 막지 않는다[추정 - 설명의 분류를 따름].
+    },
+  },
+  wukong: {
+    displayName: '오공',
+    // 186차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/monkeyking/monkeyking.bin - 기본 능력치·스킬 DataValues·계산식·
+    // 재사용 대기시간·마나·사거리)와 Data Dragon ko_KR(이름), 영어 설명(lol.stringtable). 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을
+    // 옮겼다(마나는 0번이 1랭크). 게임 데이터·설명에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 610, hpGrowth: 99, hpRegen: 5.5, hpRegenGrowth: 0.65, // 게임 데이터 초당 1.1·0.13 = 5초당 5.5·0.65
+      ad: 66, adGrowth: 3.5, attackSpeed: 0.69, attackSpeedRatio: 0.658, attackSpeedGrowthPercent: 3, // 공격력 성장 3.5는 게임 데이터(Data Dragon은 0)
+      armor: 31, armorGrowth: 4.7, mr: 28, mrGrowth: 2.05,
+      range: 175, moveSpeed: 340, mana: 330, manaGrowth: 65, manaRegen: 8, manaRegenGrowth: 0.8, // 마나 재생 초당 1.6·0.16
+      windupPercent: 0.2083, // 게임 데이터 mAttackDelayCastOffsetPercent -0.0917 → 0.3 - 0.0917
+    },
+    passive: {
+      name: '바위 피부',
+      desc: '방어력이 늘고 5초마다 최대 체력의 일부를 회복한다. 오공이나 분신이 평타·스킬로 적 챔피언을 맞힐 때마다 5초 동안 효과가 100%씩 커진다(최대 5중첩).',
+      armorLevel1: 4.5, armorLevel18: 10, // 게임 데이터 BonusArmor(레벨 1~18 사이 보간)
+      hpPercentPer5: 0.0035, stackMultiplier: 1, maxStacks: 5, stackDurationSec: 5, // HealthPercentPer5·StackMultiplier·MaxStacks·StackDuration
+      fallOffSec: 1, // 192차: FallOffRate 1 - 지속시간이 끝나면 1초마다 1중첩씩 사라진다(위키 Stone Skin "expire one by one every second").
+      // 192차: 피해를 줄 때마다(R 틱 하나하나 포함) 1중첩 - 위키 "damaging an enemy champion or monster with basic attacks or abilities".
+    },
+    Q: {
+      name: '파쇄격', cooldown: [8, 7.5, 7, 6.5, 6], mana: 20,
+      bonusDamageByLevel: [20, 45, 70, 95, 120], bonusAdRatio: 0.5, damageType: 'PHYSICAL', // 추가 공격력 50%(계산식 mStatFormula 2 = 추가)
+      rangeBonusByLevel: [135, 145, 155, 165, 175], armorShredByLevel: [10, 15, 20, 25, 30], shredSec: 3,
+      buffDurationSec: 6, cdReducePerHitSec: 0.5, // 오공·분신이 평타·스킬로 적을 맞힐 때마다 재사용 대기시간 0.5초 감소
+    },
+    W: {
+      name: '분신 전사', cooldown: [22, 21, 20, 19, 18], mana: [60, 55, 50, 45, 40],
+      range: 300, minRange: 100, dashSpeed: 900, stealthSec: 1, cloneSec: 4, // RangeClamp 300·MinRange 100·DashSpeed 900·StealthDuration·CloneDuration
+      cloneDamageByLevel: [35, 40, 45, 50, 55], // 분신의 피해(오공 피해의 %)
+      // 192차: 분신(위키 Pets - Decoy): 사거리 275, 처치 골드 25·경험치 44, 체력 = 시전 때 오공의 "현재" 체력, 방어력·마법 저항력 = 오공의 값,
+      // 대상 지정상 챔피언(적이 고르고 때릴 수 있다 - 아군은 대상으로 못 잡는다), 포탑 피해에 바로 죽는다, 움직이지 않는다.
+      // 평타 대상: 오공이 평타하는 대상 → 오공이 마지막으로 피해를 준 적 → 사거리 안 가장 가까운 유닛.
+      cloneRange: 275, cloneGold: 25, cloneExp: 44, cloneRadius: 65,
+    },
+    E: {
+      name: '근두운 급습', cooldown: [10, 9.25, 8.5, 7.75, 7], mana: [30, 35, 40, 45, 50],
+      range: 650, dashSpeed: 1050, endOffset: 75, extraTargets: 2, extraTargetRange: 700,
+      damageByLevel: [80, 120, 160, 200, 240], apRatio: 1.0, damageType: 'MAGICAL', // 계산식 StatByCoefficient(능력치 지정 없음) - 192차: 위키 "(+100% AP)"로 확인
+      attackSpeedByLevel: [40, 45, 50, 55, 60], attackSpeedSec: 5,
+    },
+    R: {
+      name: '회전격', cooldown: [130, 110, 90], mana: 100, // 게임 데이터(Data Dragon 130/120/110과 다르다 - 최신 게임 데이터를 따랐다)
+      radius: 315, spinSec: 2, tickSec: 0.25, knockupSec: 0.6, moveSpeedPercent: 20, // 반경 = 게임 데이터 표시 사거리 315
+      adRatioPerSec: 1.375, maxHpPercentPerSecByLevel: [4, 6, 8], damageType: 'PHYSICAL', // 2초 동안 총 공격력 275% + 대상 최대 체력 8/12/16%
+      // 192차(위키 Cyclone·게임 데이터): 회전 0.5초 뒤부터 다시 누르면 회전이 끝난다. 끝난 뒤 1초가 지나면 첫 사용 8초 안에 두 번째를 쓸 수 있다
+      // (두 번째는 비용 없음 - MonkeyKingSpinRecast에 마나 비용이 없다). 처음 0.3초는 다른 스킬을 못 쓰고, 그 뒤 쓰면 회전이 끊긴다(W는 분신에게 넘긴다).
+      // 도는 동안 유체화·평타 불가, E 공격 속도 지속시간이 새로 고쳐진다. 공중에 뜸은 같은 사용 안에서 오공·분신 통틀어 대상마다 한 번.
+      recastWindowSec: 8, recastLockSec: 1, endRecastAfterSec: 0.5, abilityLockSec: 0.3,
     },
   },
   leesin: {
@@ -1709,6 +1913,8 @@ const ARAM_BALANCE = {
 };
 // 칼바람 규칙(밸런스 보정·원거리 감소·남에게 주는 치유 50%)은 칼바람 맵이 깔렸을 때만 적용한다.
 function isAramRulesActive() { return typeof howlingAbyssStructuresSpawned !== 'undefined' && !!howlingAbyssStructuresSpawned; }
+// 178차: 세트 W 수치 - 칼바람 나락이면 원작 ARAM 전용 값(투지 상한·투지 비례 피해)을 덮어쓴다
+function settWStats(w) { return w && w.aram && isAramRulesActive() ? Object.assign({}, w, w.aram) : w; }
 function getAramBalance(unit) {
   if (!isAramRulesActive()) return null;
   const id = unit && typeof unit.championId === 'string' ? unit.championId : null;

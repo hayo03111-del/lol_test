@@ -14,6 +14,14 @@
    - R(최후의 섬광): 1초 시전 뒤 3400 직선 전체에 피해. 맞은 적의 표식을 먼저 터뜨리고 새 표식을 남긴다.
    ============================================================ */
 
+// 169차: 원작 형식 이펙트(lux_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _luxLolPlay = (c, name, at, opts) => typeof luxLolPlay === 'function' && luxLolPlay(c, name, at, opts);
+const _luxLolOn = () => typeof luxLolVfxActive === 'function' && luxLolVfxActive();
+const _luxLolStop = (c, key, hard) => { if (typeof luxLolStop === 'function') luxLolStop(c, key, hard); };
+let _luxFxSerial = 0;
+const _luxFxKey = (prefix, u) => prefix + ':' + (u._luxFxId || (u._luxFxId = ++_luxFxSerial)); // 대상마다 따로 끄는 이펙트(표식·보호막)
+const _luxFxY = () => BASE_UNIT * 0.8; // 탄 높이(예전 구체 메시와 같다)
+
 CharacterController.prototype._luxIsAlive = function() {
   return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
 };
@@ -32,13 +40,16 @@ CharacterController.prototype._luxSpellDamage = function(u, raw, isUltimate = fa
 /* ---------------- 패시브 - 광채 ---------------- */
 CharacterController.prototype._luxMark = function(u) {
   if (!u || u.hp <= 0 || u.isStructure) return;
+  const had = (this._lux.marks.get(u) || 0) > performance.now();
   this._lux.marks.set(u, performance.now() + this._champData().passive.durationSec * 1000);
+  if (!had) _luxLolPlay(this, 'Lux_Base_P_debuff', 'unit', { unit: u, key: _luxFxKey('p', u) }); // 169차: 머리 위 무지개 별
 };
 // 표식이 있으면 터뜨린다(추가 마법 피해). 기본 공격 적중과 R에서 부른다.
 CharacterController.prototype._luxDetonateMark = function(u, byBasicAttack = false) {
   const until = this._lux.marks.get(u);
   if (until == null) return false;
   this._lux.marks.delete(u);
+  if (u) _luxLolStop(this, _luxFxKey('p', u), true);
   if (until <= performance.now() || !u || u.hp <= 0) return false;
   const p = this._champData().passive;
   const lvl = Math.max(1, Math.min(18, this.champLevel || 1));
@@ -46,7 +57,7 @@ CharacterController.prototype._luxDetonateMark = function(u, byBasicAttack = fal
   // 91차: 평타로 터뜨리면 평타 추가 피해로 분류(스킬 증폭 제외). R 등 스킬로 터뜨리면 스킬 피해 그대로.
   if (byBasicAttack) { if (!u.isStructure) applyDamage(u, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this }); }
   else this._luxSpellDamage(u, raw);
-  if (typeof vfx !== 'undefined') vfx.spawn('hit', getWorldPosition(u).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.8, 0)), undefined, { color: 0xfff1a8 });
+  if (!_luxLolPlay(this, 'Lux_Base_P_tar', 'unit', { unit: u }) && typeof vfx !== 'undefined') vfx.spawn('hit', getWorldPosition(u).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.8, 0)), undefined, { color: 0xfff1a8 });
   return true;
 };
 CharacterController.prototype._luxOnBasicAttackHit = function(target) { this._luxDetonateMark(target, true); };
@@ -87,6 +98,8 @@ CharacterController.prototype._luxMakeOrb = function(color, size) {
   if (typeof netMirror === 'function') netMirror(m); // 100차: 온라인 대전 - 참가자 화면에도
   return m;
 };
+// 169차: 원작 형식 이펙트를 쓰면 구체 메시를 만들지 않는다(null)
+CharacterController.prototype._luxMakeOrbUnlessLol = function(color, size) { return _luxLolOn() ? null : this._luxMakeOrb(color, size); };
 CharacterController.prototype._luxDisposeMesh = function(m) {
   if (!m) return;
   if (m.parent) m.parent.remove(m);
@@ -103,7 +116,7 @@ CharacterController.prototype._luxCastQ = function(mouseWorldPoint, free = false
   this._luxBeginCast('Q', dir, q.castTimeSec, () => {
     const from = this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0));
     const raw = skillVal(q.damageByLevel, lvl) + q.apRatio * (this.stats.abilityPower || 0);
-    const orb = this._luxMakeOrb(0xfff0a0, 0.16);
+    const orb = this._luxMakeOrbUnlessLol(0xfff0a0, 0.16);
     const proj = projectiles.spawn({
       from, speed: lolRangeToWorld(q.missileSpeed), color: 0xfff0a0, realmId: this.realmId, hidden: true,
       line: { dir, maxDist: lolRangeToWorld(q.range), halfWidth: lolRangeToWorld(q.width) * 0.5, maxHits: q.maxTargets || 2,
@@ -113,11 +126,13 @@ CharacterController.prototype._luxCastQ = function(mouseWorldPoint, free = false
         this._luxSpellDamage(u, raw);
         if (u.hp > 0) {
           applyStatus(u, { id: 'luxQ_root', type: 'ROOT', duration: q.rootDurationSec, value: 1, source: this });
+          _luxLolPlay(this, 'Lux_Base_Q_tar', 'unit', { unit: u }); // 169차: 속박 고리(2초)
           this._luxMark(u);
         }
         debugSkillHit('Lux Q(빛의 속박)', u);
       },
     });
+    if (!orb && _luxLolPlay(this, 'Lux_Base_Q_mis', 'proj', { proj, dir })) proj.quietHit = true; // 169차: 원작 형식 탄(적중 이펙트는 Q_tar)
     this._lux.orbs.push({ mesh: orb, proj });
   });
 };
@@ -132,7 +147,9 @@ CharacterController.prototype._luxCastW = function(mouseWorldPoint, free = false
   this._luxBeginCast('W', dir, w.castTimeSec, () => {
     const origin = this.root.position.clone();
     const id = ++this._lux.serial;
-    const wand = { id, lvl, origin, dir: dir.clone(), pos: origin.clone(), leg: 0, hit: new Set(), maxDist: lolRangeToWorld(w.range), mesh: this._luxMakeOrb(0xa8f0ff, 0.13) };
+    const wand = { id, lvl, origin, dir: dir.clone(), pos: origin.clone(), leg: 0, hit: new Set(), maxDist: lolRangeToWorld(w.range), mesh: this._luxMakeOrbUnlessLol(0xa8f0ff, 0.13) };
+    const wSpeed = lolRangeToWorld(w.missileSpeed);
+    if (!wand.mesh) _luxLolPlay(this, 'Lux_Base_W_mis', 'path', { position: origin.clone().setY(origin.y + _luxFxY()), dir, speed: wSpeed, length: wand.maxDist, stopAfter: wand.maxDist / wSpeed }); // 169차
     this._luxShieldUnit(this, wand); // 던지는 순간 럭스 자신도 받는다
     wand.hit.add(this);
     this._lux.wands.push(wand);
@@ -143,7 +160,7 @@ CharacterController.prototype._luxShieldUnit = function(u, wand) {
   const amount = (skillVal(w.shieldByLevel, wand.lvl) + w.shieldApRatio * (this.stats.abilityPower || 0)) * getShieldReceivedMultiplier(u);
   addShield(u, `luxW:${wand.id}:${wand.leg}`, amount, w.shieldDurationSec); // 갈 때·올 때 보호막은 따로 쌓인다
   updateBars(u);
-  if (typeof vfx !== 'undefined') vfx.spawn('hit', getWorldPosition(u).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xbff4ff });
+  if (!_luxLolPlay(this, 'Lux_Base_W_tar_shield', 'unit', { unit: u, key: _luxFxKey('w', u), stopAfter: w.shieldDurationSec }) && typeof vfx !== 'undefined') vfx.spawn('hit', getWorldPosition(u).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xbff4ff }); // 169차: 무지개 → 금빛 거품
 };
 CharacterController.prototype._luxTickWands = function(dt) {
   const w = this._champData().W;
@@ -154,7 +171,10 @@ CharacterController.prototype._luxTickWands = function(dt) {
     if (wand.leg === 0) {
       const traveled = Math.min(wand.maxDist, prev.distanceTo(wand.origin) + speed * dt);
       wand.pos.copy(wand.origin).addScaledVector(wand.dir, traveled);
-      if (traveled >= wand.maxDist - 1e-6) { wand.leg = 1; wand.hit.clear(); }
+      if (traveled >= wand.maxDist - 1e-6) {
+        wand.leg = 1; wand.hit.clear();
+        if (!wand.mesh) _luxLolPlay(this, 'Lux_Base_W_mis_return', 'path', { position: wand.pos.clone().setY(this.root.position.y + _luxFxY()), toUnit: this, speed }); // 169차: 럭스를 쫓아 돌아온다
+      }
     } else {
       const to = this.root.position.clone().setY(prev.y);
       const d = to.clone().sub(prev); const len = d.length();
@@ -172,7 +192,7 @@ CharacterController.prototype._luxTickWands = function(dt) {
       wand.hit.add(a);
       this._luxShieldUnit(a, wand);
     }
-    wand.mesh.position.set(wand.pos.x, BASE_UNIT * 0.8, wand.pos.z);
+    if (wand.mesh) wand.mesh.position.set(wand.pos.x, BASE_UNIT * 0.8, wand.pos.z);
     if (wand.leg === 1 && wand.pos.distanceTo(this.root.position.clone().setY(wand.pos.y)) < 1e-4) {
       if (!wand.hit.has(this)) this._luxShieldUnit(this, wand); // 돌아와 럭스에게 닿으면 한 번 더
       this._luxDisposeMesh(wand.mesh);
@@ -201,8 +221,12 @@ CharacterController.prototype._luxCastE = function(mouseWorldPoint, free = false
     if (typeof constrainUnitPosition === 'function') constrainUnitPosition(this, end);
     this._lux.zone = {
       from, end, pos: from.clone(), lvl, ap: this.stats.abilityPower || 0, ready: false, expiresAt: Infinity, detonateOnArrival: false,
-      orb: this._luxMakeOrb(0xffe58a, 0.2), area: null,
+      orb: this._luxMakeOrbUnlessLol(0xffe58a, 0.2), area: null,
     };
+    if (!this._lux.zone.orb) { // 169차: 원작 형식 탄
+      const len = from.distanceTo(end), sp = lolRangeToWorld(e.missileSpeed);
+      if (len > 1e-6) _luxLolPlay(this, 'Lux_Base_E_mis', 'path', { position: from.clone().setY(from.y + _luxFxY() * 0.75), dir: end.clone().sub(from), speed: sp, length: len, key: 'eMis', stopAfter: len / sp + 0.05 });
+    }
   });
 };
 CharacterController.prototype._luxMakeZoneMesh = function(center, radiusWorld) {
@@ -224,12 +248,17 @@ CharacterController.prototype._luxTickZone = function(dt) {
     const total = z.from.distanceTo(z.end);
     const traveled = Math.min(total, z.pos.distanceTo(z.from) + lolRangeToWorld(e.missileSpeed) * dt);
     if (total > 1e-6) z.pos.copy(z.from).lerp(z.end, traveled / total); else z.pos.copy(z.end);
-    z.orb.position.set(z.pos.x, BASE_UNIT * 0.6, z.pos.z);
+    if (z.orb) z.orb.position.set(z.pos.x, BASE_UNIT * 0.6, z.pos.z);
     if (traveled >= total - 1e-6) {
       z.ready = true;
       z.expiresAt = performance.now() + e.zoneDurationSec * 1000;
-      z.area = this._luxMakeZoneMesh(z.end, lolRangeToWorld(e.radius));
-      z.orb.position.set(z.end.x, BASE_UNIT * 0.35, z.end.z);
+      if (z.orb) {
+        z.area = this._luxMakeZoneMesh(z.end, lolRangeToWorld(e.radius));
+        z.orb.position.set(z.end.x, BASE_UNIT * 0.35, z.end.z);
+      } else { // 169차: 파란 테두리·소용돌이 빛 영역(터지면 끈다)
+        _luxLolStop(this, 'eMis');
+        _luxLolPlay(this, 'Lux_Base_E_tar_aoe_green', 'fixed', { position: z.end.clone(), key: 'eZone' });
+      }
       if (z.detonateOnArrival) { this._luxDetonateE(); return; }
     }
     return;
@@ -258,10 +287,12 @@ CharacterController.prototype._luxDetonateE = function() {
       applyStatus(unit, { id: 'luxE_slow', type: 'SLOW', duration: e.slowLingerSec, value: slow, source: this });
       this._luxMark(unit);
     }
+    _luxLolPlay(this, 'Lux_Base_E_tar_hit', 'unit', { unit }); // 169차
     hits++;
   }
   this._luxDisposeMesh(z.orb); this._luxDisposeMesh(z.area);
-  if (typeof vfx !== 'undefined') vfx.groundShockwave(z.end.clone(), lolRangeToWorld(e.radius), 0xffe066, 0.4);
+  _luxLolStop(this, 'eZone', true); // 수명 60초 입자라 바로 지운다(폭발이 덮는다)
+  if (!_luxLolPlay(this, 'Lux_Base_E_tar_nova', 'fixed', { position: z.end.clone() }) && typeof vfx !== 'undefined') vfx.groundShockwave(z.end.clone(), lolRangeToWorld(e.radius), 0xffe066, 0.4); // 169차
   debugSkillHit('Lux E(광휘의 특이점) 폭발', this, { hits });
 };
 
@@ -274,7 +305,9 @@ CharacterController.prototype._luxCastR = function(mouseWorldPoint, free = false
   const lvl = Math.max(1, this.skillLevels.R || 1);
   const lenW = lolRangeToWorld(r.range), widthW = lolRangeToWorld(r.width);
   // 1초 동안 발사 예고(얇은 선) - 끝나면 굵은 섬광
-  if (typeof vfx !== 'undefined' && vfx.groundShapeFlash) vfx.groundShapeFlash(this.root.position.clone(), dir, { kind: 'line', length: lenW, width: widthW * 0.35, opacity: 0.35, hold: true }, 0xffc86b, r.castTimeSec);
+  const rLol = _luxLolPlay(this, 'Lux_Base_R_mis_beam_middle', 'fixed', { position: this.root.position.clone(), dir }); // 169차: 가운데 주황 선·양옆 연두 선 예고
+  if (rLol) _luxLolPlay(this, 'Lux_Base_R_cas', 'bone', { bone: 'BUFFBONE_CSTM_WEAPON_6' }); // 지팡이 끝에 모이는 빛
+  else if (typeof vfx !== 'undefined' && vfx.groundShapeFlash) vfx.groundShapeFlash(this.root.position.clone(), dir, { kind: 'line', length: lenW, width: widthW * 0.35, opacity: 0.35, hold: true }, 0xffc86b, r.castTimeSec);
   this._luxBeginCast('R', dir, r.castTimeSec, () => {
     const origin = this.root.position.clone();
     const raw = skillVal(r.damageByLevel, lvl) + r.apRatio * (this.stats.abilityPower || 0);
@@ -283,12 +316,13 @@ CharacterController.prototype._luxCastR = function(mouseWorldPoint, free = false
       if (!u || u.hp <= 0 || u.isStructure || !canRealmInteract(this, u)) continue;
       this._luxDetonateMark(u); // 이전 표식을 먼저 터뜨리고
       this._luxSpellDamage(u, raw, true); // 83차: 궁극기(칼바람 원거리 감소 제외)
+      _luxLolPlay(this, 'Lux_Base_R_tar', 'unit', { unit: u }); // 169차
       if (u.hp > 0) {
         this._luxMark(u); // 새 표식을 남긴다
         if (typeof visionSystem !== 'undefined' && visionSystem && visionSystem.revealUnit) visionSystem.revealUnit(u, r.revealSec, this.team);
       }
     }
-    if (typeof vfx !== 'undefined' && vfx.groundShapeFlash) vfx.groundShapeFlash(origin, dir, { kind: 'line', length: lenW, width: widthW }, 0xfff1b8, 0.4);
+    if (!_luxLolPlay(this, 'Lux_Base_R_mis_beam', 'fixed', { position: origin.clone(), dir }) && typeof vfx !== 'undefined' && vfx.groundShapeFlash) vfx.groundShapeFlash(origin, dir, { kind: 'line', length: lenW, width: widthW }, 0xfff1b8, 0.4); // 169차
     debugSkillHit('Lux R(최후의 섬광)', this, { hits: hits.length });
   });
 };
@@ -297,15 +331,16 @@ CharacterController.prototype._luxCastR = function(mouseWorldPoint, free = false
 CharacterController.prototype._luxUpdate = function(dt) {
   if (this.championId !== 'lux' || !this._lux) return;
   const now = performance.now();
-  for (const [u, t] of this._lux.marks) if (t <= now || !u || u.hp <= 0) this._lux.marks.delete(u);
+  for (const [u, t] of this._lux.marks) if (t <= now || !u || u.hp <= 0) { this._lux.marks.delete(u); if (u) _luxLolStop(this, _luxFxKey('p', u), true); }
   // Q 구체 모양: 투사체(line)를 따라가다 끝나면 지운다
   for (let i = this._lux.orbs.length - 1; i >= 0; i--) {
     const o = this._lux.orbs[i];
-    if (!o.proj.done) { o.mesh.position.copy(o.proj.mesh.position); continue; }
+    if (!o.proj.done) { if (o.mesh) o.mesh.position.copy(o.proj.mesh.position); continue; }
     this._luxDisposeMesh(o.mesh); this._lux.orbs.splice(i, 1);
   }
   this._luxTickWands(dt);
   this._luxTickZone(dt);
+  if (typeof luxLolVfxTick === 'function') luxLolVfxTick(this); // 169차: 원작 애니메이션 이벤트(Q 지팡이 끝 무지개 고리)
 };
 CharacterController.prototype._luxReset = function() {
   const s = this._lux;
@@ -313,6 +348,30 @@ CharacterController.prototype._luxReset = function() {
     for (const o of s.orbs || []) this._luxDisposeMesh(o.mesh);
     for (const w of s.wands || []) this._luxDisposeMesh(w.mesh);
     if (s.zone) { this._luxDisposeMesh(s.zone.orb); this._luxDisposeMesh(s.zone.area); }
+    for (const u of (s.marks ? s.marks.keys() : [])) if (u) _luxLolStop(this, _luxFxKey('p', u), true); // 169차: 원작 형식 이펙트도 끈다
+    _luxLolStop(this, 'eZone', true); _luxLolStop(this, 'eMis', true);
   }
   this._lux = { marks: new Map(), orbs: [], wands: [], zone: null, serial: 0 };
+};
+
+// 169차: 평타 - 원작 형식 흰빛 별 탄(치명타도 같은 탄)과 적중 섬광. controller_combat.js에서 원거리 평타 투사체를 만든 직후 부른다.
+CharacterController.prototype._luxBasicAttackFx = function(proj, crit) {
+  if (!proj || !_luxLolPlay(this, 'Lux_Base_BA_mis', 'proj', { proj })) return;
+  if (proj.mesh && proj.mesh.parent) proj.mesh.parent.remove(proj.mesh);
+  proj.quietHit = true;
+  const onHit = proj.onHit, self = this;
+  proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _luxLolPlay(self, crit ? 'Lux_Base_BA_tar_crit' : 'Lux_Base_BA_tar', 'fixed', { position: (getWorldPosition(t) || t.mesh.position).clone() }); return r; };
+};
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.lux = {
+  onHit(c, target) { c._luxOnBasicAttackHit(target); }, // 47차: 광채 표식 터뜨리기
+  attackProjectileFx(c, proj, crit) { if (typeof c._luxBasicAttackFx === 'function') c._luxBasicAttackFx(proj, crit); }, // 169차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.lux = {
+  update(c, dt) { c._luxUpdate(dt); },
+  onDeath(c) { if (typeof c._luxReset === 'function') c._luxReset(); }, // 197차에 옮김
 };

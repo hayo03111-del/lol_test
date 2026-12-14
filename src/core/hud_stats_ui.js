@@ -236,6 +236,14 @@ function getSkillRecastState(c, key) {
       const z = key === 'E' && c._lux && c._lux.zone; if (!z) return null;
       return z.ready ? win(z.expiresAt, cd.E.zoneDurationSec || 5) : { remaining: cd.E.zoneDurationSec || 5, total: cd.E.zoneDurationSec || 5 };
     }
+    case 'lissandra': { // 181차: E 갈퀴가 날아가는 동안(재사용 순간이동 창)
+      const m = key === 'E' && c._liss && c._liss.claw;
+      return m ? win(m.clawUntil || 0, (m.maxDist / Math.max(1e-6, m.speed)) || 1.2) : null;
+    }
+    case 'wukong': { // 186차: R 두 번째 사용 창(8초)
+      const r = key === 'R' && c._wukong && c._wukong.rCdSec > 0 && c._wukong.rWindowUntil > performance.now() ? c._wukong : null; // 192차: 첫 사용 뒤 8초 창
+      return r ? win(r.rWindowUntil, (c._champData().R.recastWindowSec) || 8) : null;
+    }
     case 'vex':
       return key === 'R' && c._vex && c._vex.recastTarget ? win(c._vex.recastReadyUntil, 4) : null;
     case 'rammus': {

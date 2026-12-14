@@ -327,7 +327,7 @@ function netApplyControlLock() {
 
 // ---------------- 연출 복제(방장 → 참가자) ----------------
 function _netIsUnit(v) {
-  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy);
+  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 192차: 오공 분신
 }
 function _netUnitByObject(o) {
   const champs = [typeof controller !== 'undefined' ? controller : null, ...(typeof enemyBots !== 'undefined' ? enemyBots : [])];
@@ -364,8 +364,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();
@@ -669,7 +669,7 @@ function _netHiddenFromGuest(u) { return _netHiddenFrom(u, 'RED'); }
 // 100차: 챔피언 내부 상태(재시전 창·충전·중첩·표식·아이템 재사용 대기 등) - 참가자 화면의 조준·스킬 칸·표식이 방장과 같게.
 // 110차: subStates(스킬 하위 상태 - 끝나는 시각)도 보낸다. 참가자 예측이 대기·걷기 동작을 고를 때 쓰는데(_idleClips·_moveClips), 예전엔 오지 않아
 // 아트록스 R 변신 중에도 참가자 화면의 내 챔피언이 평소 대기·달리기 동작을 했다(요네 Q·가렌 Q 등 하위 상태 이동 동작도 같다).
-const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
+const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|olaf|wukong|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
 function _netChampState(st, c) {
   const out = {}; let any = false;
   if (!st.csSent) st.csSent = new Map();
@@ -1932,9 +1932,9 @@ function _netPointVisibleForTeam(team, p) {
   for (const s of src) if (Math.hypot(s.position.x - p.x, s.position.z - p.z) <= lolRangeToWorld(s.lolRadius)) return true;
   return false;
 }
-function _netMirrorNodes(obj) { const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; }
+function _netMirrorNodes(obj, rootOnly = false) { if (rootOnly) return [obj]; const out = []; obj.traverse((o) => { if (out.length < 16) out.push(o); }); return out; } // 192차: rootOnly - 자기 애니메이션을 따로 트는 몸(오공 분신)은 맨 위 물체(위치·방향·보이기)만 맞춘다
 function _netMirrorJson(v, obj, opts) {
-  if (opts && opts.via) { const [unit, method, ...args] = opts.via; return { via: [entityId(unit), method, ...args.map((a) => _netSer(a))] }; }
+  if (opts && opts.via) { const [unit, method, ...args] = opts.via; return { via: [entityId(unit), method, ...args.map((a) => _netSer(a))], ro: opts.rootOnly ? 1 : 0 }; }
   let skinned = false; obj.traverse((o) => { if (o.isSkinnedMesh) skinned = true; });
   if (skinned) return null; // 스킨 모델은 모양을 옮기지 않는다(via로 보낸다)
   const copy = obj.clone(true);
@@ -1946,10 +1946,10 @@ function _netMirrorJson(v, obj, opts) {
   if (JSON.stringify(j).length > 400000) return null;
   return j;
 }
-function _netMirrorState(obj, team = 'RED') {
+function _netMirrorState(obj, team = 'RED', rootOnly = false) {
   const wp = obj.getWorldPosition(new THREE.Vector3());
   const seen = _netPointVisibleForTeam(team, wp);
-  return _netMirrorNodes(obj).map((o, i) => {
+  return _netMirrorNodes(obj, rootOnly).map((o, i) => {
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     return [_netRound(o.position.x), _netRound(o.position.y), _netRound(o.position.z), _netRound(o.quaternion.x), _netRound(o.quaternion.y), _netRound(o.quaternion.z), _netRound(o.quaternion.w),
       _netRound(o.scale.x), _netRound(o.scale.y), _netRound(o.scale.z), (o.visible && (i > 0 || seen)) ? 1 : 0, m && typeof m.opacity === 'number' ? _netRound(m.opacity, 100) : -1];
@@ -1966,7 +1966,7 @@ function _netMirrorSnapshot(st, full, v = st) {
     if (!m) { m = { created: false, skip: false, last: '' }; mir.set(rec.id, m); }
     if (!m.created) { m.created = true; const j = _netMirrorJson(v, obj, rec.opts); if (!j) { m.skip = true; continue; } a.push({ id: rec.id, j }); m.last = ''; }
     if (m.skip) continue;
-    const state = _netMirrorState(obj, v.team || 'RED'), sj = JSON.stringify(state);
+    const state = _netMirrorState(obj, v.team || 'RED', !!(rec.opts && rec.opts.rootOnly)), sj = JSON.stringify(state);
     if (full || sj !== m.last) { m.last = sj; u.push([rec.id, state]); }
   }
   return a.length || u.length || g.length ? { a, u, g } : null;
@@ -1993,7 +1993,7 @@ function _netMirrorApply(st, mi) {
     } catch (e) { console.warn('[NET] 연출 물체 만들기 실패', e); }
     if (!obj) continue;
     if (!obj.parent) scene.add(obj);
-    st.mirrors.set(id, { obj, nodes: _netMirrorNodes(obj) });
+    st.mirrors.set(id, { obj, nodes: _netMirrorNodes(obj, !!j.ro) });
   }
   for (const [id, state] of mi.u || []) {
     const rec = st.mirrors.get(id); if (!rec) continue;
@@ -2013,6 +2013,7 @@ function _netMirrorApply(st, mi) {
 function _netMirrorTick(st, dt) {
   if (!st.mirrors) return;
   for (const rec of st.mirrors.values()) { const mx = rec.obj && rec.obj.userData && rec.obj.userData.netMixer; if (mx && !mx._netFrozen) { mx.update(0); mx._netFrozen = true; } }
+  if (typeof wukongCloneNetTick === 'function') wukongCloneNetTick(dt); // 192차: 참가자 화면의 오공 분신 동작
 }
 if (typeof window !== 'undefined') window.netMirror = netMirror;
 

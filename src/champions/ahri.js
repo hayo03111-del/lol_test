@@ -19,15 +19,36 @@
    훅(_ahriUpdate)에서 계속 갱신되는 커스텀 트래블 패턴을 재사용한다.
    ============================================================ */
 
+// 163차: 원작 형식 이펙트(ahri_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _ahLolPlay = (c, name, at, opts) => typeof ahriLolPlay === 'function' && ahriLolPlay(c, name, at, opts);
+const _ahLolOn = () => typeof ahriLolVfxActive === 'function' && ahriLolVfxActive();
+const _ahLolStop = (c, key, hard) => { if (typeof ahriLolStop === 'function') ahriLolStop(c, key, hard); };
+const _ahHitPos = (t) => (getWorldPosition(t) || (t.mesh || t.root).position).clone();
+// 투사체를 원작 형식 탄으로 그린다: 기본 모양을 숨기고 기본 적중 섬광을 끈다(스킬이 자기 적중 이펙트를 낸다)
+function _ahLolProjectile(c, proj, name, dir) {
+  if (!proj || !_ahLolPlay(c, name, 'proj', { proj, dir })) return false;
+  if (proj.mesh && proj.mesh.parent) proj.mesh.parent.remove(proj.mesh);
+  proj.quietHit = true;
+  return true;
+}
+// 163차: 패시브 정기 - 처치한 대상에서 소용돌이가 일고, 하늘빛 정기가 아리에게 날아간다
+function _ahLolEssence(c, target, champ) {
+  if (!target || !_ahLolOn()) return;
+  const from = _ahHitPos(target).setY(c.root.position.y + BASE_UNIT * 0.6);
+  _ahLolPlay(c, champ ? 'Ahri_Base_P_tar_champion' : 'Ahri_Base_P_tar_minion', 'fixed', { position: _ahHitPos(target) });
+  _ahLolPlay(c, 'Ahri_Base_P_mis', 'home', { position: from, speed: lolRangeToWorld(500), accel: lolRangeToWorld(2600), speedMax: lolRangeToWorld(1600), height: BASE_UNIT * 0.9 });
+}
+
 // 패시브(정기 흡수): 미니언/몬스터를 MaxStacks(9)번 처치할 때마다 체력을
 // 회복한다(MinionHeal 공식). 적 챔피언 처치에 관여하면 스택과 무관하게
 // 즉시 더 큰 체력을 회복한다(ChampionHeal 공식) - 두 훅 모두 공용 파일의
 // 최소한의 championId 게이트(exp_level_system.js killMinion / 00_global_
 // constants.js applyDamage의 처형 판정)에서 호출된다(이즈리얼 W 표식 폭발이
 // applyDamage 경로에 한 줄만 걸어둔 것과 동일한 원칙).
-CharacterController.prototype._ahriOnMinionKill = function() {
+CharacterController.prototype._ahriOnMinionKill = function(minion) {
   const p = this._champData() && this._champData().passive;
   if (!p) return;
+  _ahLolEssence(this, minion, false); // 163차
   this._ahri.passiveStacks = (this._ahri.passiveStacks || 0) + 1;
   if (this._ahri.passiveStacks < (p.maxStacks || 9)) return;
   this._ahri.passiveStacks = 0;
@@ -39,7 +60,7 @@ CharacterController.prototype._ahriOnMinionKill = function() {
   // 버그 수정(레퍼런스 영상 ability_0103_P1.webm 픽셀 대조): 기존 색상
   // (0x8fffb0, 녹색 계열)은 실제 정기 흡수 VFX와 다르다 - 실측 결과 밝은
   // 시안/화이트 계열(#d0fdff 부근)이었다.
-  vfx.spawn('ahriOrbHit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xbdf7ff });
+  if (!_ahLolPlay(this, 'Ahri_Base_P_Heal_minion', 'unit')) vfx.spawn('ahriOrbHit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xbdf7ff });
   debugSkillHit('Ahri Passive (정기 흡수 - 미니언 처치 회복)', this);
 };
 CharacterController.prototype._ahriOnChampionTakedown = function(target) {
@@ -53,8 +74,10 @@ CharacterController.prototype._ahriOnChampionTakedown = function(target) {
     // "빨아들이는" 이펙트가 대상 위치에도 나타난다(아리 쪽 이펙트 하나만
     // 있던 기존 구현과 달리, 대상→아리 방향으로 정기를 흡수하는 연출).
     // target이 넘어오면 대상 위치에도 같은 시안 계열 이펙트를 추가로 띄운다.
+    if (_ahLolOn()) { _ahLolEssence(this, target, true); _ahLolPlay(this, 'Ahri_Base_P_Heal_champion', 'unit'); } else { // 163차
     if (target) vfx.spawn('ahriOrbHit', getWorldPosition(target)?.clone() || target.mesh?.position?.clone() || this.root.position.clone(), undefined, { color: 0xbdf7ff });
     vfx.spawn('ahriOrbHit', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xbdf7ff });
+    }
     debugSkillHit('Ahri Passive (정기 흡수 - 챔피언 처치 관여 회복)', this);
   }
   // R(혼령 질주) 처치 관여 재사용 - 지금 R이 쿨다운 중이면(=이미 최소 1번
@@ -145,7 +168,10 @@ CharacterController.prototype._ahriCastQ = function(mouseWorldPoint, free = fals
     speed: lolRangeToWorld(q.outSpeed || 1550), halfWidth, hitSet: new Set(),
     level: Math.max(1, this.skillLevels.Q || 1), orbMesh, elapsed: 0,
   };
-  vfx.spawn('ahriOrbHit', origin.clone(), undefined, { color: 0x7ff5ff });
+  // 163차: 원작 형식이면 스프라이트를 숨기고 나가는 구슬(Q_mis)을 같은 길로 그린다(참가자 화면도 같은 값으로)
+  const qSpeed = lolRangeToWorld(q.outSpeed || 1550);
+  if (_ahLolPlay(this, 'Ahri_Base_Q_mis', 'path', { position: origin.clone(), dir, speed: qSpeed, length: outDist, stopAfter: outDist / Math.max(1e-6, qSpeed), key: 'qOrb' })) orbMesh.visible = false;
+  else vfx.spawn('ahriOrbHit', origin.clone(), undefined, { color: 0x7ff5ff });
 
   };
   const __castTimer = this._champTimeout(() => { if (this.currentActionKey === 'ahriQ') { __fire(); if (this.currentActionKey === 'ahriQ') { this.currentPhase = 'RECOVERY'; this.phaseCancelable = true; } } }, (q.castTimeSec != null ? q.castTimeSec : 0.25) * 1000);
@@ -193,7 +219,7 @@ CharacterController.prototype._ahriQCheckHits = function(travel, q, leg) {
     const raw = (skillVal(q.damageByLevel, lvl) + (q.apRatio || 0) * (this.stats.abilityPower || 0)) * this._ahriCharmVulnMultiplier(u);
     const dtype = leg === 'out' ? DAMAGE_TYPE.MAGICAL : DAMAGE_TYPE.TRUE;
     applyDamage(u, { rawDamage: raw, damageType: dtype, isCritical: false, critMultiplier: 1, source: this });
-    vfx.spawn('ahriOrbHit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x7ff5ff });
+    if (!_ahLolPlay(this, leg === 'out' ? 'Ahri_Base_Q_tar' : 'Ahri_Base_Q_tar_02', 'fixed', { position: _ahHitPos(u), dir: travel.dir })) vfx.spawn('ahriOrbHit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x7ff5ff });
     debugSkillHit(`Ahri Q (${leg === 'out' ? '나갈 때 - 마법 피해' : '돌아올 때 - 고정 피해'})`, u);
   }
 };
@@ -204,6 +230,7 @@ CharacterController.prototype._ahriEndQTravel = function() {
     if (travel.orbMesh.material) travel.orbMesh.material.dispose();
   }
   this._ahri.qTravel = null;
+  _ahLolStop(this, 'qOrb'); // 163차
 };
 CharacterController.prototype._ahriTickQTravel = function(dt) {
   const travel = this._ahri.qTravel;
@@ -224,6 +251,9 @@ CharacterController.prototype._ahriTickQTravel = function(dt) {
       travel.phase = 'back';
       travel.hitSet = new Set();
       travel.speed = lolRangeToWorld(q.returnSpeed || 60);
+      // 163차: 돌아오는 구슬(Q_mis_02) - 지금 아리를 향해 같은 가속으로 날아온다
+      _ahLolPlay(this, 'Ahri_Base_Q_mis_02', 'home', { position: travel.pos.clone(), speed: travel.speed, accel: lolRangeToWorld(q.returnAccel || 1900),
+        speedMax: lolRangeToWorld(q.returnMaxSpeed || 2600), height: BASE_UNIT * 0.6, key: 'qOrb' });
     }
   } else {
     travel.speed = Math.min(lolRangeToWorld(q.returnMaxSpeed || 2600), travel.speed + lolRangeToWorld(q.returnAccel || 1900) * dt);
@@ -256,7 +286,7 @@ CharacterController.prototype._ahriCastW = function(mouseWorldPoint, free = fals
   // 뚝 끊기는 형태였다. decayLinear로 지속시간 동안 서서히 0%까지 줄어들게
   // 고쳤다.
   applyStatus(this, { id: 'ahriWSpeed', type: 'MS_BUFF', duration: w.moveSpeedDuration || 2, value: (w.moveSpeedPercent || 0) / 100, decayLinear: true });
-  vfx.spawn('ahriFoxfireCast', this.root.position.clone());
+  if (!_ahLolPlay(this, 'Ahri_Base_W_cas', 'unit')) vfx.spawn('ahriFoxfireCast', this.root.position.clone()); // 163차
 
   const lvl = Math.max(1, this.skillLevels.W || 1);
   const orbitRadius = lolRangeToWorld(w.orbitRadius || 150);
@@ -295,8 +325,11 @@ CharacterController.prototype._ahriSpawnFoxfire = function(index, orbitRadius, l
   sprite.scale.setScalar(0.34);
   scene.add(sprite);
   if (typeof netMirror === 'function') netMirror(sprite); // 100차
+  // 163차: 원작 형식 여우불(W_mis) - 스프라이트와 같은 궤도(_ahriTickFoxfires)를 값으로 그린다
+  const angleOffset = (index / 3) * Math.PI * 2, key = 'fox' + index;
+  if (_ahLolPlay(this, 'Ahri_Base_W_mis', 'orbit', { radius: orbitRadius, height: BASE_UNIT * 0.75, angle: angleOffset, angVel: 2.6, key })) sprite.visible = false;
   return {
-    sprite, angleOffset: (index / 3) * Math.PI * 2, orbitRadius, level: lvl,
+    sprite, key, angleOffset, orbitRadius, level: lvl,
     spawnedAt: startTime, priorityShotAt: startTime + (w.initialDelay || 0.25) * 1000,
     fallbackShotAt: startTime + (w.secondaryDelay || 0.4) * 1000,
     expiresAt: startTime + (w.flameDuration || 2.5) * 1000, fired: false, target: null,
@@ -304,7 +337,7 @@ CharacterController.prototype._ahriSpawnFoxfire = function(index, orbitRadius, l
   };
 };
 CharacterController.prototype._ahriClearFoxfires = function() {
-  for (const f of this._ahri.foxfires) { if (f && f.sprite) { scene.remove(f.sprite); if (f.sprite.material) f.sprite.material.dispose(); } }
+  for (const f of this._ahri.foxfires) { if (f && f.sprite) { scene.remove(f.sprite); if (f.sprite.material) f.sprite.material.dispose(); } if (f && f.key) _ahLolStop(this, f.key, true); }
   this._ahri.foxfires = [];
 };
 // 매 프레임 여우불 궤도 이동 + 단발 사격 판정. 위키 설명 그대로: "0.25초
@@ -325,7 +358,7 @@ CharacterController.prototype._ahriTickFoxfires = function(dt) {
   const ORBIT_ANGULAR_SPEED = 2.6; // 라디안/초 - 순수 시각 연출(실제 판정에는 영향 없음)
   for (let i = fires.length - 1; i >= 0; i--) {
     const f = fires[i];
-    if (f.fired || now >= f.expiresAt) { scene.remove(f.sprite); if (f.sprite.material) f.sprite.material.dispose(); fires.splice(i, 1); continue; }
+    if (f.fired || now >= f.expiresAt) { scene.remove(f.sprite); if (f.sprite.material) f.sprite.material.dispose(); if (f.key) _ahLolStop(this, f.key); fires.splice(i, 1); continue; }
     const t = (now - f.spawnedAt) / 1000;
     const angle = f.angleOffset + t * ORBIT_ANGULAR_SPEED;
     const pos = this.root.position.clone().add(new THREE.Vector3(Math.cos(angle) * f.orbitRadius, BASE_UNIT * 0.75, Math.sin(angle) * f.orbitRadius));
@@ -384,12 +417,13 @@ CharacterController.prototype._ahriFireFoxfireAt = function(f, target) {
   const hit = (t) => {
     if (!t || t.hp <= 0) return;
     applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
-    vfx.spawn('hit', getWorldPosition(t)?.clone() || t.mesh.position.clone(), undefined, { color: 0x7ff5ff });
+    if (!_ahLolPlay(this, 'Ahri_Base_W_tar', 'fixed', { position: _ahHitPos(t) })) vfx.spawn('hit', getWorldPosition(t)?.clone() || t.mesh.position.clone(), undefined, { color: 0x7ff5ff });
     debugSkillHit('Ahri W (여우불 공격)', t);
   };
   // 81차: 여우불은 속도 1400의 유도 투사체(PC 위키) - 여우불 위치에서 날아가 닿을 때 피해. 예전엔 즉시 피해.
   if (typeof projectiles !== 'undefined' && projectiles && projectiles.spawn && f.sprite) {
-    projectiles.spawn({ from: f.sprite.position.clone(), target, speed: lolRangeToWorld(w.missileSpeed || 1400), damage: 0, color: 0x7ff5ff, realmId: this.realmId, onHit: hit });
+    const fp = projectiles.spawn({ from: f.sprite.position.clone(), target, speed: lolRangeToWorld(w.missileSpeed || 1400), damage: 0, color: 0x7ff5ff, realmId: this.realmId, onHit: hit });
+    if (f.key) { _ahLolStop(this, f.key); _ahLolProjectile(this, fp, 'Ahri_Base_W_mis_02'); } // 163차: 날아가는 여우불
   } else hit(target);
 };
 
@@ -454,6 +488,10 @@ CharacterController.prototype._ahriCastE = function(mouseWorldPoint, free = fals
   scene.add(sprite);
   if (typeof netMirror === 'function') netMirror(sprite); // 100차
 
+  // 163차: 원작 형식 하트(E_mis) - 같은 직선을 같은 속도로 그린다
+  const eSpeed = lolRangeToWorld(e.speed || 1550);
+  if (_ahLolPlay(this, 'Ahri_Base_E_mis', 'path', { position: origin.clone(), dir, speed: eSpeed, length: worldRange, stopAfter: worldRange / Math.max(1e-6, eSpeed), key: 'eMis' })) sprite.visible = false;
+
   this._ahri.eTravel = {
     origin: origin.clone(), dir: dir.clone(), traveled: 0, maxDist: worldRange,
     speed: lolRangeToWorld(e.speed || 1550), halfWidth, sprite,
@@ -484,6 +522,7 @@ CharacterController.prototype._ahriEndETravel = function() {
     if (travel.sprite.material) travel.sprite.material.dispose();
   }
   this._ahri.eTravel = null;
+  _ahLolStop(this, 'eMis'); // 163차
 };
 // 매 프레임 E 이동 + 판정. 고정된 시전 시점 원점/방향에서 지금까지
 // 누적으로 이동한 거리 전체를 findFirstInLine()으로 매번 다시 검사한다 -
@@ -532,7 +571,8 @@ CharacterController.prototype._ahriTickETravel = function(dt) {
       hitUnit._clearActionTimers();
       hitUnit.currentActionKey = null; hitUnit.currentPhase = null;
     }
-    vfx.spawn('ahriOrbHit', getWorldPosition(hitUnit)?.clone() || hitUnit.mesh.position.clone(), undefined, { color: 0xff5fc9 });
+    if (_ahLolPlay(this, 'Ahri_Base_E_tar', 'fixed', { position: _ahHitPos(hitUnit), dir: travel.dir })) { _ahLolPlay(this, 'Ahri_Base_E_buf', 'unit', { unit: hitUnit, stopAfter: charmDuration, key: 'eBuf' }); this._ahri.eBufTarget = hitUnit; } // 163차: 매혹 중 표시
+    else vfx.spawn('ahriOrbHit', getWorldPosition(hitUnit)?.clone() || hitUnit.mesh.position.clone(), undefined, { color: 0xff5fc9 });
     debugSkillHit('Ahri E (매혹)', hitUnit);
     this._ahriEndETravel();
     return;
@@ -589,7 +629,9 @@ CharacterController.prototype._ahriCastR = function(mouseWorldPoint, free = fals
   if (typeof constrainUnitPosition === 'function') constrainUnitPosition(this, endPos); // 45차: 맵 밖·지형 너머로 돌진하지 않게(이즈리얼 E와 같은 처리)
 
   this.playFirstAvailable(['Spell4'], { loop: THREE.LoopOnce, fade: 0.04, clampWhenFinished: true });
-  vfx.spawn('r', startPos.clone());
+  // 163차: 떠난 자리 섬광(R_cas)과 돌진하는 동안 따라오는 꼬리(R_mis_02)
+  if (_ahLolPlay(this, 'Ahri_Base_R_cas', 'fixed', { position: startPos.clone(), dir })) _ahLolPlay(this, 'Ahri_Base_R_mis_02', 'unit', { stopAfter: dashDuration, key: 'rDash' });
+  else vfx.spawn('r', startPos.clone());
 
   // 버그 수정("R 피해 대상 위치가 잘못되어 있음" - 공식 설명 "Ahri dashes to
   // the target location and then fires essence bolts to up to 3 nearby
@@ -622,12 +664,14 @@ CharacterController.prototype._ahriCastR = function(mouseWorldPoint, free = fals
     if (!u || u.hp <= 0) return;
     const raw = baseRaw * this._ahriCharmVulnMultiplier(u);
     applyDamage(u, { isUltimate: true, rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
-    vfx.spawn('ahriOrbHit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x9fd7ff });
+    if (!_ahLolPlay(this, 'Ahri_Base_R_tar', 'fixed', { position: _ahHitPos(u) })) vfx.spawn('ahriOrbHit', getWorldPosition(u)?.clone() || u.mesh.position.clone(), undefined, { color: 0x9fd7ff });
     debugSkillHit('Ahri R (정기 탄환)', u);
   };
   for (const { u } of candidates) {
     if (typeof projectiles !== 'undefined' && projectiles && projectiles.spawn) {
-      projectiles.spawn({ from: here.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0)), target: u, speed: lolRangeToWorld(r.boltSpeed || 1400), damage: 0, color: 0x9fd7ff, realmId: this.realmId, onHit: boltHit });
+      const from = here.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0));
+      const bp = projectiles.spawn({ from, target: u, speed: lolRangeToWorld(r.boltSpeed || 1400), damage: 0, color: 0x9fd7ff, realmId: this.realmId, onHit: boltHit });
+      _ahLolProjectile(this, bp, 'Ahri_Base_R_mis', new THREE.Vector3().subVectors(_ahHitPos(u), from)); // 163차
     } else boltHit(u);
   }
   if (!candidates.length) debugSkillMiss('Ahri R', 'no target in range');
@@ -680,4 +724,46 @@ CharacterController.prototype._ahriUpdate = function(dt) {
       this._resumeAfterAction();
     }
   }
+  // 163차: R 재사용 대기(돌진 횟수가 남아 있는 동안) 발밑 소용돌이 - 횟수가 끝나거나(시간·사망) 다시 돌진하면 끈다
+  const rReady = this._ahri.rCharges > 0 && performance.now() < this._ahri.rReadyUntil && !this._ahri.rDash && this.hp > 0;
+  if (rReady && !this._ahri.rAuraOn && _ahLolOn()) { this._ahri.rAuraOn = true; _ahLolPlay(this, 'Ahri_Base_R_Ready_Aura', 'unit', { key: 'rAura' }); }
+  else if (!rReady && this._ahri.rAuraOn) { this._ahri.rAuraOn = false; _ahLolStop(this, 'rAura'); }
+  // 165차: 매혹이 일찍 풀리면(정화·대상 죽음) 매혹 중 표시도 끈다 - 예전엔 원래 매혹 시간까지 남았다
+  const eb = this._ahri.eBufTarget;
+  if (eb && (eb.hp <= 0 || !getStatus(eb, 'ahriCharm'))) { this._ahri.eBufTarget = null; _ahLolStop(this, 'eBuf'); }
+  if (typeof ahriLolVfxTick === 'function') ahriLolVfxTick(this); // 163차: 원작 애니메이션 이벤트(평타 손끝·Q 시전·E 시전)
+};
+
+// 163차: 평타 - 원작 형식 푸른 구슬 탄과 적중 섬광. controller_combat.js에서 원거리 평타 투사체를 만든 직후 부른다.
+CharacterController.prototype._ahriBasicAttackFx = function(proj) {
+  if (!proj || !_ahLolProjectile(this, proj, 'Ahri_Base_BA_mis')) return;
+  const onHit = proj.onHit, self = this;
+  proj.onHit = function(t) { const r = onHit ? onHit.apply(this, arguments) : undefined; if (t) _ahLolPlay(self, 'Ahri_Base_BA_tar', 'fixed', { position: _ahHitPos(t) }); return r; };
+};
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.ahri = {
+  // 여우불의 "아리가 공격한 적" 우선순위 판정에 쓸 마지막 평타 대상/시각을 기록한다(공식 설명 "3초 내 마지막 평타 대상").
+  onHit(c, target) { if (c._ahri) { c._ahri.lastAttackTarget = target; c._ahri.lastAttackAt = performance.now(); } },
+  attackProjectileFx(c, proj) { if (typeof c._ahriBasicAttackFx === 'function') c._ahriBasicAttackFx(proj); }, // 163차
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 아리 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.ahri = {
+  update(c, dt) { c._ahriUpdate(dt); },
+  // 197차: 사망 처리(controller_lifecycle.js)에서 옮겨 왔다. 버그 수정(예전 "아리 죽을 때 Q/W/R 상태 정리 누락"): Q 왕복 중이나
+  // W 여우불이 떠 있던 중에 죽으면 그 스프라이트가 남아 부활 지점으로 같이 딸려갔고, R 돌진/재사용 충전·재시전 창도 남아
+  // 부활 직후 궁을 공짜로 재시전할 수 있었다.
+  onDeath(c) {
+    if (!c._ahri) return;
+    c._ahriEndQTravel();
+    c._ahriEndETravel();
+    c._ahriClearFoxfires();
+    c._ahri.rDash = null;
+    c._ahri.rCharges = 0;
+    c._ahri.rReadyUntil = 0;
+    c._ahri.lastAttackTarget = null;
+    c._ahri.lastAttackAt = 0;
+  },
 };

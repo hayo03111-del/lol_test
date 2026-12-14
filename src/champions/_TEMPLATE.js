@@ -15,9 +15,9 @@
 
    이 패턴은 다른 모든 챔피언(바루스/이즈리얼/아리/애쉬 등)과 동일하다 -
    CharacterController.prototype 확장으로 챔피언 전용 메서드를 분리하고,
-   character_controller.js의 _onBasicAttackHit/castAbility/
-   _dispatchCast/_die()/update() 해당 지점에서 championId==='xxx'면
-   이 파일의 함수로 위임한다(공용 Controller 코드를 직접 뒤섞지 않는다).
+   평타는 CHAMPION_ATTACK_HOOKS.xxx(195차), 스킬은 시전 라우팅 표/
+   CHAMPION_SKILL_HOOKS.xxx에 이 파일의 함수를 등록해서 공용 코드가
+   부르게 한다(공용 Controller 코드에 championId 비교를 넣지 않는다).
    ============================================================ */
 
 /* ---------------------------------------------------------------
@@ -32,7 +32,8 @@ CharacterController.prototype._xxxIsAlive = function() {
    패시브
    ---------------------------------------------------------------
    패시브가 기본 공격마다 발동하면 _xxxOnBasicAttackHit에서 처리한다.
-   (character_controller.js의 _onBasicAttackHit() 맨 앞에서 호출됨)
+   (파일 끝에 CHAMPION_ATTACK_HOOKS.xxx = { onHit(c, target, ctx) {
+    c._xxxOnBasicAttackHit(target, ctx.isCritical); } } 로 등록한다)
    패시브가 시간 기반(예: 일정 시간마다 스택 감소)이면 _xxxUpdate(dt)에서
    처리한다. 둘 다 필요 없으면 이 섹션 전체를 지운다.
    --------------------------------------------------------------- */
@@ -49,8 +50,8 @@ CharacterController.prototype._xxxOnBasicAttackHit = function(target, isCritical
    ---------------------------------------------------------------
    아래는 "평범한 스킬샷"의 기본 골격이다. 패턴 선택 가이드:
    - 방향 없는 자기 자신 대상(상태 전환형, 애쉬 Q 같은 유형):
-     mouseWorldPoint 매개변수를 생략하고, character_controller.js의
-     castAbility()에 행동 잠금 우회 분기를 추가한다(가이드 4-4 참고).
+     mouseWorldPoint 매개변수를 생략하고, controller_casting.js의
+     CHAMPION_CAST_RULES에 행동 잠금 우회 규칙을 추가한다(가이드 4-4 참고).
    - 즉시 판정 스킬샷(애쉬 W/바루스 Q 등): 아래 골격 그대로 사용.
    - 챔피언 전용 자원(마나 아닌 것)을 쓰면 _payCost() 대신 직접
      소모량을 빼고 this.cooldowns.Q = abilityHasteCooldown(this, 쿨다운)을
@@ -146,7 +147,9 @@ CharacterController.prototype._xxxResolveQ = function(dir) {
 
 /* ---------------------------------------------------------------
    매 프레임 훅 - character_controller.js의 update()가 매 프레임 호출한다
-   (가이드 4-7: `this._xxxUpdate(dt);`를 다른 챔피언들 옆에 추가).
+   (가이드 4-7, 196차부터: 이 파일 끝에서
+   CHAMPION_CONTROLLER_HOOKS.xxx = { update(c, dt) { c._xxxUpdate(dt); } };로 등록한다).
+   사망 때 정리할 것은 같은 표에 onDeath(c) { ... }로 넣는다(가이드 4-6, 197차부터).
    ---------------------------------------------------------------
    지연 판정(qPending/wPending/...)이 있으면 여기서 dt만큼 카운트다운
    시키고, 0 이하가 되면 실제 효과를 발동시킨다. 발동 직전에는 항상

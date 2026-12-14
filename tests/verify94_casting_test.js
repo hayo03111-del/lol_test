@@ -323,3 +323,27 @@ function swingAt(c, target) {
   c._updateAttackTimerWait();
   assert(c.state === STATE.DEAD && c.targetPos == null, 'A5: 사망 뒤 대기 루프가 남은 명령으로 걸어가지 않는다');
 }
+
+// ===== 160차: 이동은 되고 평타는 안 되는 행동(가렌 E 회전 등) 중에는 평타를 시작하지 않는다 =====
+{
+  const c = makeChamp('garen');
+  const t = makeEnemy(0, 0.5);
+  let swings = 0; c._beginAttackSwing = () => { swings++; };
+  c.currentTarget = t; c.currentActionKey = 'eChannel'; c.currentPhase = 'ACTIVE'; c.state = STATE.E_CAST; c._attackReadyAt = 0;
+  c._tryEngageTarget();
+  assert(swings === 0 && c.currentActionKey === 'eChannel' && c.currentTarget === t, '160차: 가렌 E 회전 중 사거리 안 대상 - 평타를 시작하지 않고 회전·대상을 유지');
+  const far = makeEnemy(0, 30);
+  c.currentTarget = far; c._tryEngageTarget();
+  assert(swings === 0 && c.state === STATE.MOVE && c.isChasing === true && c.targetPos && c.currentActionKey === 'eChannel', '160차: 회전 중 사거리 밖 대상 - 회전을 유지한 채 대상 쪽으로 걷는다');
+  c.currentActionKey = null; c.currentPhase = null; c.state = STATE.IDLE; c.currentTarget = t;
+  c._tryEngageTarget();
+  assert(swings === 1, '160차: 회전이 끝나면 다시 평타를 시작한다');
+}
+{
+  const c = makeChamp('garen');
+  c._updateEChannelDirection = () => {};
+  c.currentTarget = makeEnemy(0, 0.5); c.attackOrderActive = true; c.attackOrderAnchor = c.currentTarget;
+  c.currentActionKey = 'eChannel'; c.currentPhase = 'ACTIVE'; c.state = STATE.E_CAST;
+  c.moveTo(P(2, 1));
+  assert(c.currentActionKey === 'eChannel' && c.currentTarget == null && c.attackOrderAnchor == null && !c.attackOrderActive && c.state === STATE.MOVE, '160차: 회전 중 이동 명령은 앞 공격 명령까지 끝낸다(추적이 같은 대상을 다시 잡지 않게)');
+}

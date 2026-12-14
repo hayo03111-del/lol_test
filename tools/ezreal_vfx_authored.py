@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""162차: 이즈리얼 이펙트 데이터 만들기 - 원작 정의를 손으로 다시 쓴다.
+
+이즈리얼은 다른 챔피언(그웬·벡스 등)과 달리 이펙트 정의(VfxSystemDefinitionData)가 CommunityDragon에 공개되지 않았다
+(skin0.bin이 가리키는 여러 스킨 공용 bin(Ezreal_Multi_Skins_...)이 내려받기 목록에 없다 - 최신·12~15 패치 모두 확인).
+공개된 것은 다음뿐이다:
+  - 원작 텍스처 36장(assets/characters/ezreal/skins/base/particles/*.png)
+  - 이펙트 이름표(skin0.bin의 mResourceResolver - Ezreal_Q_mis → Ezreal_Base_Q_mis 등)
+  - 애니메이션 이벤트(animations/skin0.bin - 클립별 이펙트·프레임·뼈)
+그래서 이름·텍스처·애니메이션 이벤트는 원작 그대로 쓰고, 에미터(크기·색·시간·움직임)는 공식 스킬 영상(ability_0081_Q1·W1·E1·R1)을
+보고 손으로 만든다. 같은 엔진(src/vfx/lol_vfx_engine.js)이 그리도록 원작 형식(VfxSystemDefinitionData)으로 쓴다.
+
+사용법: python3 tools/ezreal_vfx_authored.py <skin0.bin.json> <animations skin0.bin.json> assets/lolvfx/data/ezreal_skin0.json
+  입력: https://raw.communitydragon.org/latest/game/data/characters/ezreal/skins/skin0.bin.json
+        https://raw.communitydragon.org/latest/game/data/characters/ezreal/animations/skin0.bin.json
+"""
+import json
+import os
+import subprocess
+import sys
+
+TEX = 'ASSETS/Characters/Ezreal/Skins/Base/Particles/'
+
+
+def tex(name):
+    return TEX + name + '.tex'
+
+
+# ---------- 값 ----------
+def F(c, rnd=None):
+    v = {'constantValue': float(c), '__type': 'ValueFloat'}
+    if rnd:
+        v['dynamics'] = {'probabilityTables': [{'keyTimes': [0.0, 1.0], 'keyValues': list(map(float, rnd)), '__type': 'VfxProbabilityTableData'}],
+                         'times': [0.0], 'values': [float(c)], '__type': 'VfxAnimatedFloatVariableData'}
+    return v
+
+
+def V3(c, rnd=None):
+    c = [float(x) for x in c]
+    v = {'constantValue': c, '__type': 'ValueVector3'}
+    if rnd:
+        tabs = [({'keyTimes': [0.0, 1.0], 'keyValues': list(map(float, r)), '__type': 'VfxProbabilityTableData'} if r else {'__type': 'VfxProbabilityTableData'}) for r in rnd]
+        v['dynamics'] = {'probabilityTables': tabs, 'times': [0.0], 'values': [c], '__type': 'VfxAnimatedVector3fVariableData'}
+    return v
+
+
+def C3(keys):
+    """크기 곡선: [(t, [x, y, z]), ...] - 입자 수명 0~1."""
+    return {'dynamics': {'times': [float(t) for t, _ in keys], 'values': [[float(x) for x in v] for _, v in keys], '__type': 'VfxAnimatedVector3fVariableData'}, '__type': 'ValueVector3'}
+
+
+def COL(keys):
+    """색 곡선: [(t, [r, g, b, a]), ...] - 입자 수명 0~1."""
+    return {'dynamics': {'times': [float(t) for t, _ in keys], 'values': [[float(x) for x in v] for _, v in keys], '__type': 'VfxAnimatedColorVariableData'}, '__type': 'ValueColor'}
+
+
+def fade(rgb, a=1.0, inn=0.1, out=0.6):
+    """빨리 나타나 out부터 사라지는 색."""
+    return COL([(0, rgb + [0]), (inn, rgb + [a]), (out, rgb + [a * 0.8]), (1, rgb + [0])])
+
+
+def flash(rgb, a=1.0):
+    """태어나자마자 가장 밝고 곧 사라지는 색(섬광)."""
+    return COL([(0, rgb + [a]), (0.25, rgb + [a * 0.7]), (1, rgb + [0])])
+
+
+GOLD = [1.0, 0.82, 0.32]
+GOLD_W = [1.0, 0.93, 0.62]
+CYAN = [0.45, 0.92, 1.0]
+CYAN_W = [0.8, 0.98, 1.0]
+ORANGE = [1.0, 0.62, 0.16]
+
+
+def em(name, texture, **k):
+    """에미터 하나(원작 VfxEmitterDefinitionData 형식). 크기(birthScale0)는 화면 판의 반폭(LoL 단위)."""
+    e = {'emitterName': name, 'texture': tex(texture), 'blendMode': k.get('blend', 0),
+         'rate': F(k.get('rate', 1)), 'particleLifetime': F(k.get('life', 0.5), k.get('life_rnd')),
+         'birthScale0': V3(k.get('size', [50, 50, 50]), k.get('size_rnd')), 'isUniformScale': 0 if k.get('nonuniform') else 1,
+         'miscRenderFlags': 1, 'disableBackfaceCull': True, 'pass': k.get('pass', 10), '__type': 'VfxEmitterDefinitionData'}
+    if k.get('single', True):
+        e['isSingleParticle'] = 1
+    if 'lifetime' in k:
+        e['lifetime'] = float(k['lifetime'])
+    if 'delay' in k:
+        e['timeBeforeFirstEmission'] = float(k['delay'])
+    if 'scale' in k:
+        e['scale0'] = C3(k['scale']) if isinstance(k['scale'][0], tuple) else V3(k['scale'])
+    e['Color'] = k.get('color') or fade(GOLD)
+    if 'birth_color' in k:
+        e['birthColor'] = {'constantValue': [float(x) for x in k['birth_color']], '__type': 'ValueColor'}
+    if 'rot' in k:
+        e['birthRotation0'] = V3(k['rot'], k.get('rot_rnd'))
+    if 'spin' in k:
+        e['birthRotationalVelocity0'] = V3(k['spin'], k.get('spin_rnd'))
+    if 'vel' in k:
+        e['birthVelocity'] = V3(k['vel'], k.get('vel_rnd'))
+    if 'drag' in k:
+        e['birthDrag'] = V3(k['drag'])
+    if 'accel' in k:
+        e['birthAcceleration'] = V3(k['accel'])
+    if 'pos' in k:
+        e['EmitterPosition'] = V3(k['pos'])
+    if 'sphere' in k:
+        e['SpawnShape'] = {'radius': float(k['sphere']), 'flags': 1 if k.get('fill', True) else 0, '__type': 'VfxShapeSphere'}
+    if 'cyl' in k:
+        e['SpawnShape'] = {'radius': float(k['cyl'][0]), 'height': float(k['cyl'][1]), 'flags': 0, '__type': 'VfxShapeCylinder'}
+    if k.get('bind'):
+        e['bindWeight'] = F(k['bind'])
+    if k.get('linger') is not None:
+        e['particleLinger'] = float(k['linger'])
+    if k.get('dir'):
+        e['isDirectionOriented'] = 1
+    if k.get('local'):  # 시스템 방향(발사 방향)을 따라 눕힌 판
+        e['isLocalOrientation'] = 1
+        e['particleIsLocalOrientation'] = 1
+    if k.get('ground'):
+        e['isGroundLayer'] = 1
+    prim = k.get('prim')
+    if prim == 'quad':
+        e['primitive'] = {'__type': 'VfxPrimitiveArbitraryQuad'}
+    elif prim in ('trail', 'ctrail'):
+        tr = {'mMode': 0, 'mCutoff': float(k.get('cutoff', 200)), 'mBirthTilingSize': V3([k.get('tile', k.get('cutoff', 200)), 0, 0]), '__type': 'VfxTrailDefinitionData'}
+        e['primitive'] = {'mTrail': tr, '__type': 'VfxPrimitiveCameraTrail' if prim == 'ctrail' else 'VfxPrimitiveArbitraryTrail'}
+    return e
+
+
+def system(name, emitters, scale_note=''):
+    path = 'Characters/Ezreal/Skins/Skin0/Particles/' + name
+    return path, {'complexEmitterDefinitionData': emitters, 'visibilityRadius': 50000.0, 'particleName': name, 'particlePath': path,
+                  'flags': 197, 'objectPath': path, 'handAuthored': 1, '__type': 'VfxSystemDefinitionData'}
+
+
+def sparks(name, rgb, n, speed, size, life=0.45, texture='Ezreal_Base_Z_Glow', delay=None, up=0.0):
+    k = dict(rate=n, life=life, life_rnd=[0.6, 1.2], size=[size, size, size], size_rnd=[[0.5, 1.2], None, None], sphere=10,
+             vel=[speed, 0, 0], vel_rnd=[[0.4, 1.0], None, None], drag=[3, 3, 3], color=fade(rgb, 1, 0.05, 0.4))
+    if up:
+        k['accel'] = [0, up, 0]
+    if delay is not None:
+        k['delay'] = delay
+    return em(name, texture, **k)
+
+
+def build():
+    S = {}
+
+    def add(name, ems):
+        p, s = system(name, ems)
+        S[p] = s
+
+    # ---------- 평타 ----------
+    # 손끝 금빛 섬광(애니메이션 이벤트 Ezreal_BA_cas - 왼손 능력 뼈)
+    add('Ezreal_Base_BA_cas', [
+        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.22, size=[55, 55, 55], scale=[(0, [0.6] * 3), (1, [1.2] * 3)], color=flash(GOLD_W)),
+        em('Glow', 'Common_Glow-Soft', life=0.25, size=[40, 40, 40], color=flash(GOLD, 0.8)),
+    ])
+    # 금빛 탄(공식 영상 평타 - 노란 빛 덩이 + 짧은 꼬리)
+    add('Ezreal_Base_BA_mis', [
+        em('Core', 'Ezreal_Base_BA_Glow', life=3, size=[34, 34, 34], bind=1, linger=0.05, color=COL([(0, GOLD_W + [1]), (1, GOLD_W + [1])])),
+        em('Trail', 'Common_Glow-Soft', single=False, rate=60, life=0.18, size=[16, 16, 16], prim='ctrail', cutoff=150, tile=150, linger=0.18,
+           color=COL([(0, GOLD + [0.9]), (1, GOLD + [0])])),
+    ])
+    add('Ezreal_Base_BA_tar', [
+        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.25, size=[60, 60, 60], color=flash(GOLD_W)),
+        sparks('Sparks', GOLD, 6, 260, 7),
+    ])
+    add('Ezreal_Base_BA_crit_mis', S['Characters/Ezreal/Skins/Skin0/Particles/Ezreal_Base_BA_mis']['complexEmitterDefinitionData'])
+    add('Ezreal_Base_BA_crit_tar', [
+        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.3, size=[90, 90, 90], color=flash(GOLD_W)),
+        em('Ring', 'Ezreal_Base_Z_Ring', life=0.3, size=[30, 30, 30], scale=[(0, [1] * 3), (1, [3] * 3)], color=flash(GOLD, 0.9)),
+        sparks('Sparks', GOLD, 10, 340, 8),
+    ])
+
+    # ---------- Q 신비한 화살 ----------
+    # 시전: 왼손 장갑에 하늘색 빛(Ezreal_Q_bow01 - 왼손 뼈)
+    add('Ezreal_Base_Q_bow', [
+        em('Flare', 'Common_Flare-Rainbow_Blue_Green_02', life=0.35, size=[70, 70, 70], scale=[(0, [0.5] * 3), (0.3, [1] * 3), (1, [0.8] * 3)], color=fade(CYAN_W, 1, 0.15, 0.4)),
+        em('Glow', 'Common_Glow-Soft', life=0.35, size=[45, 45, 45], color=fade(CYAN, 0.8, 0.15, 0.4)),
+    ])
+    # 탄: 공식 Q1 영상 - 하늘색 빛 화살(길이 약 150)과 물결 꼬리(원작 꼬리 텍스처 Q_Mis_Trail), 머리에 십자 반짝임
+    add('Ezreal_Base_Q_mis', [
+        em('Glow', 'Common_Glow-Soft', single=False, rate=90, life=0.16, size=[30, 30, 30], prim='ctrail', cutoff=200, tile=200, linger=0.16,
+           color=COL([(0, CYAN + [0.9]), (1, CYAN + [0])])),
+        em('Trail', 'Ezreal_Base_Q_Mis_Trail', single=False, rate=90, life=0.16, size=[20, 20, 20], prim='ctrail', cutoff=170, tile=170, linger=0.16,
+           color=COL([(0, CYAN + [0.7]), (1, CYAN + [0])])),
+        em('Bolt', 'Common_Glow-Soft', prim='quad', life=5, size=[34, 125, 34], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+           color=COL([(0, CYAN + [1]), (1, CYAN + [1])])),
+        em('Core', 'Common_Glow-Soft', prim='quad', life=5, size=[15, 70, 15], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+           color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
+        em('Head', 'Common_Flare-Rainbow_Blue_Green_02', life=5, size=[42, 42, 42], bind=1, linger=0.05, spin=[400, 0, 0],
+           color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
+    ])
+    # 적중: 하늘색 섬광 + 사방으로 튀는 파편(원작 Q_Hit_Spark)
+    add('Ezreal_Base_Q_tar', [
+        em('Flash', 'Common_Crystal-Flash', life=0.3, size=[110, 110, 110], scale=[(0, [0.7] * 3), (1, [1.3] * 3)], color=flash(CYAN_W)),
+        em('Glow', 'Common_Glow-Soft', life=0.35, size=[80, 80, 80], color=flash(CYAN, 0.6)),
+        em('Spark', 'Ezreal_Base_Q_Hit_Spark', single=True, rate=22, life=0.4, life_rnd=[0.6, 1.2], size=[42, 42, 42], size_rnd=[[0.6, 1.2], None, None],
+           sphere=10, vel=[650, 0, 0], vel_rnd=[[0.4, 1], None, None], drag=[4, 4, 4], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(CYAN_W)),
+    ])
+
+    # ---------- W 정수의 흐름 ----------
+    # 시전: 손 둘레 금빛 반짝이(Ezreal_W_Cas)
+    add('Ezreal_Base_W_Cas', [
+        em('Glow', 'Ezreal_Base_W_Cas_Tex', life=0.4, size=[30, 60, 30], nonuniform=True, color=fade(GOLD_W, 1, 0.1, 0.4)),
+        sparks('Sparks', GOLD_W, 12, 220, 6, life=0.55),
+    ])
+    # 탄: 공식 W1 영상 - 금빛 구(지름 약 90) + 둘레를 도는 소용돌이·고리, 짧은 꼬리
+    add('Ezreal_Base_W_mis', [
+        em('Orb', 'Ezreal_Base_W_Orb', life=5, size=[44, 44, 44], bind=1, linger=0.05, color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
+        em('Spin', 'Ezreal_Base_W_SpinTex', life=5, size=[58, 58, 58], bind=1, linger=0.05, spin=[-540, 0, 0], color=COL([(0, GOLD_W + [1]), (1, GOLD_W + [1])])),
+        em('Ring', 'Ezreal_Base_W_RingGlow', life=5, size=[62, 62, 62], bind=1, linger=0.05, color=COL([(0, GOLD + [0.8]), (1, GOLD + [0.8])])),
+        em('Trail', 'Common_Glow-Soft', single=False, rate=60, life=0.22, size=[26, 26, 26], prim='ctrail', cutoff=170, tile=170, linger=0.22,
+           color=COL([(0, GOLD + [0.8]), (1, GOLD + [0])])),
+        em('Bits', 'Ezreal_Base_Z_Glow', single=False, rate=30, life=0.5, size=[6, 6, 6], sphere=40, vel=[0, 40, 0], color=fade(GOLD_W, 1, 0.1, 0.4)),
+    ])
+    # 표식(4초): 공식 W1 영상 - 대상 허리 둘레의 노란 고리(반지름 약 70)와 그 위를 도는 금빛 조각
+    add('Ezreal_Base_W_tar', [
+        em('Ring', 'Ezreal_Base_Z_Ring', prim='quad', life=-1, size=[72, 72, 72], rot=[90, 0, 0], pos=[0, 70, 0], linger=0.2,
+           color=COL([(0, GOLD + [1]), (1, GOLD + [1])])),
+        em('RingGlow', 'Ezreal_Base_W_RingGlow', prim='quad', single=False, rate=2.5, life=0.8, size=[82, 82, 82], rot=[90, 0, 0], pos=[0, 70, 0],
+           scale=[(0, [0.9] * 3), (1, [1.08] * 3)], color=fade(GOLD_W, 0.9, 0.3, 0.6)),
+        em('Lines', 'Ezreal_Base_W_MeshLines', prim='quad', life=-1, size=[64, 64, 64], rot=[90, 0, 0], spin=[0, 120, 0], pos=[0, 70, 0], linger=0.2,
+           color=COL([(0, GOLD + [0.5]), (1, GOLD + [0.5])])),
+        em('Bits', 'Ezreal_Base_Z_Glow', single=False, rate=12, life=0.7, size=[7, 7, 7], cyl=[74, 30], pos=[0, 55, 0], vel=[0, 45, 0], color=fade(GOLD_W, 1, 0.1, 0.4)),
+    ])
+    add('Ezreal_Base_W_tar_objects', S['Characters/Ezreal/Skins/Skin0/Particles/Ezreal_Base_W_tar']['complexEmitterDefinitionData'])
+    # 폭발: 공식 W1 영상 - 큰 금빛 섬광(지름 약 250) + 하늘색 파편(터뜨린 Q의 빛), 바닥에 퍼지는 고리
+    add('Ezreal_Base_W_hit', [
+        em('Flash', 'Ezreal_Base_Z_GlowFlare', life=0.35, size=[150, 150, 150], scale=[(0, [0.6] * 3), (0.3, [1] * 3), (1, [1.1] * 3)], color=flash(GOLD_W)),
+        em('Ball', 'Ezreal_Base_Z_Ball01', life=0.3, size=[110, 110, 110], pos=[0, 40, 0], color=flash(GOLD_W)),
+        em('Sun', 'Ezreal_Base_Z_Flare-Sun', life=0.4, size=[130, 130, 130], color=flash(GOLD)),
+        em('Wave', 'EZVGU_Tristana_Skin12_BA_Rings', prim='quad', life=0.45, size=[40, 40, 40], rot=[90, 0, 0], pos=[0, 10, 0], ground=True,
+           scale=[(0, [1] * 3), (1, [3.6] * 3)], color=flash(GOLD, 0.9)),
+        sparks('Sparks', GOLD_W, 18, 420, 8, life=0.6),
+        sparks('Slivers', CYAN_W, 10, 360, 18, life=0.35, texture='Ezreal_Base_Z_Sliver'),
+    ])
+    add('Ezreal_Base_W_hit_Objects', S['Characters/Ezreal/Skins/Skin0/Particles/Ezreal_Base_W_hit']['complexEmitterDefinitionData'])
+
+    # ---------- E 비전 이동 ----------
+    # 출발 자리: 공식 E1 영상 - 떠난 자리에 큰 금빛 별 섬광(지름 약 120)이 남고 반짝이가 흩어진다
+    add('Ezreal_Base_E_cas', [
+        em('Star', 'Ezreal_Base_Z_Flare-Sun', life=0.45, size=[120, 120, 120], pos=[0, 80, 0], scale=[(0, [0.6] * 3), (0.2, [1] * 3), (1, [0.7] * 3)], color=flash(GOLD_W)),
+        em('Glow', 'Ezreal_Base_Z_Glow', life=0.45, size=[85, 85, 85], pos=[0, 80, 0], color=flash(GOLD, 0.9)),
+        sparks('Sparks', GOLD_W, 16, 200, 7, life=0.9, up=60),
+    ])
+    # 도착 자리: 공식 E1 영상 - 이즈리얼 둘레에 금빛 반짝이 고리와 작은 섬광
+    add('Ezreal_Base_E_end', [
+        em('Glow', 'Ezreal_Base_Z_GlowFlare', life=0.4, size=[70, 70, 70], pos=[0, 80, 0], scale=[(0, [0.6] * 3), (1, [1.6] * 3)], color=flash(GOLD_W, 0.8)),
+        em('Ring', 'Ezreal_Base_Z_Glow', single=True, rate=18, life=0.9, life_rnd=[0.6, 1], size=[7, 7, 7], cyl=[70, 120], vel=[0, 60, 0], color=fade(GOLD_W, 1, 0.05, 0.5)),
+    ])
+    # 유도탄: 공식 E1 영상 - 길쭉한 금빛 화살(길이 약 90) + 꼬리
+    add('Ezreal_Base_E_mis', [
+        em('Bolt', 'Common_Glow-Soft', prim='quad', life=5, size=[24, 80, 24], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05, color=COL([(0, GOLD + [1]), (1, GOLD + [1])])),
+        em('Core', 'Common_Glow-Soft', prim='quad', life=5, size=[11, 42, 11], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05, color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
+        em('Head', 'Ezreal_Base_Z_Flare-Sun', life=5, size=[38, 38, 38], bind=1, linger=0.05, color=COL([(0, GOLD_W + [1]), (1, GOLD_W + [1])])),
+        em('Trail', 'Common_Glow-Soft', single=False, rate=60, life=0.2, size=[14, 14, 14], prim='ctrail', cutoff=170, tile=170, linger=0.2,
+           color=COL([(0, GOLD + [0.9]), (1, GOLD + [0])])),
+    ])
+    add('Ezreal_Base_E_tar', [
+        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.3, size=[80, 80, 80], color=flash(GOLD_W)),
+        sparks('Sparks', GOLD, 10, 300, 7),
+    ])
+
+    # ---------- R 정조준 일격 ----------
+    # 시전(1초): 공식 R1 영상 - 이즈리얼 둘레에 흰빛·하늘빛 활 줄기(원작 R_Bow_Tex)가 휘어 모였다가 금빛으로 바뀐다
+    bow = []
+    for i, (x, z, r) in enumerate([(-70, 20, -25), (70, 20, 25), (-45, -40, -60), (45, -40, 60), (0, 75, 0)]):
+        bow.append(em('Bow%d' % i, 'Ezreal_Base_R_Bow_Tex', life=1.0, size=[26, 80, 26], nonuniform=True, pos=[x, 90, z], rot=[r, 0, 0], delay=i * 0.04,
+                      scale=[(0, [0.4, 0.4, 0.4]), (0.25, [1, 1, 1]), (1, [0.8, 1.2, 1])],
+                      color=COL([(0, CYAN_W + [0]), (0.15, CYAN_W + [1]), (0.6, GOLD_W + [1]), (1, GOLD + [0])])))
+    add('Ezreal_Base_R_bow', bow + [
+        em('Glow', 'Common_Glow-Soft', life=1.0, size=[110, 110, 110], pos=[0, 80, 0], color=fade(GOLD, 0.5, 0.3, 0.8)),
+        sparks('Sparks', GOLD_W, 14, 120, 6, life=0.9, up=80),
+    ])
+    # 왼손 장갑 빛(Ezreal_R_Gauntlet_Glow - 14프레임)
+    add('Ezreal_Base_R_Gauntlet_Glow', [
+        em('Flare', 'Ezreal_Base_Z_Flare-Sun', life=0.5, size=[80, 80, 80], scale=[(0, [0.4] * 3), (0.3, [1] * 3), (1, [0.6] * 3)], color=fade(GOLD_W, 1, 0.1, 0.5)),
+        em('Glow', 'Ezreal_Base_Z_Glow', life=0.5, size=[60, 60, 60], color=fade(GOLD, 0.9, 0.1, 0.5)),
+    ])
+    # 탄: 공식 R1 영상 - 진행 방향으로 볼록한 큰 주황 초승달(폭 약 320, 원작 R_Mis_Glow)과 금빛 꼬리, 흩날리는 불티
+    add('Ezreal_Base_R_mis', [
+        em('Under', 'Common_Glow-Soft', prim='quad', life=60, size=[170, 120, 170], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+           color=COL([(0, GOLD + [0.7]), (1, GOLD + [0.7])])),
+        em('Crescent', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[185, 185, 185], rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+           color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
+        em('Core', 'Ezreal_Base_W_Orb', life=60, size=[70, 70, 70], bind=1, linger=0.05, color=COL([(0, [1, 0.9, 0.6, 1]), (1, [1, 0.9, 0.6, 1])])),
+        em('Trail', 'Common_Glow-Soft', single=False, rate=60, life=0.35, size=[95, 95, 95], prim='trail', rot=[90, 0, 0], local=True, cutoff=520, tile=520, linger=0.35,
+           color=COL([(0, ORANGE + [0.9]), (1, ORANGE + [0])])),
+        em('Tail', 'Ezreal_Base_R_Tail_Tex', single=False, rate=60, life=0.3, size=[55, 55, 55], prim='trail', rot=[90, 0, 0], local=True, cutoff=380, tile=190, linger=0.3,
+           color=COL([(0, GOLD_W + [0.8]), (1, GOLD_W + [0])])),
+        em('Embers', 'Ezreal_Base_Z_Glow', single=False, rate=70, life=0.8, life_rnd=[0.5, 1], size=[8, 8, 8], size_rnd=[[0.5, 1.3], None, None], sphere=110,
+           vel=[40, 30, 0], color=fade(GOLD_W, 1, 0.05, 0.4)),
+    ])
+    add('Ezreal_Base_R_tar', [
+        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.4, size=[120, 120, 120], color=flash(GOLD_W)),
+        em('Glow', 'Common_Glow-Soft', life=0.45, size=[100, 100, 100], color=flash(ORANGE, 0.8)),
+        sparks('Sparks', GOLD_W, 16, 320, 8, life=0.6),
+    ])
+    return S
+
+
+def main(skin_path, anim_path, out_path):
+    here = os.path.dirname(os.path.abspath(__file__))
+    tmp = out_path + '.tmp'
+    # 원작 이펙트 이름표(mResourceResolver)와 애니메이션 이벤트는 공개 bin에서 그대로 뽑는다(정의는 0개로 나온다)
+    subprocess.run([sys.executable, '-I', os.path.join(here, 'extract_lol_vfx.py'), skin_path, anim_path, tmp], check=True)
+    data = json.load(open(tmp, encoding='utf8'))
+    os.remove(tmp)
+    data['vfx'].update(build())
+    with open(out_path, 'w', encoding='utf8') as f:
+        json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+    n = sum(1 for v in data['vfx'].values() if v.get('__type') == 'VfxSystemDefinitionData')
+    print(f'손으로 쓴 정의 {n}개 → {out_path}')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 4:
+        print(__doc__)
+        sys.exit(1)
+    main(*sys.argv[1:])

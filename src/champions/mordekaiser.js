@@ -1,3 +1,12 @@
+// 164차: 원작 형식 이펙트(mordekaiser_lol_vfx.js) - 읽혔으면 true, 못 읽었으면 예전 단순 이펙트를 그린다
+function _mordeLolPlay(c, name, at, opts) { return typeof mordeLolPlay === 'function' && mordeLolPlay(c, name, at, opts); }
+function _mordeLolOn() { return typeof mordeLolVfxActive === 'function' && mordeLolVfxActive(); }
+function _mordeLolStop(c, key, hard) { if (typeof mordeLolStop === 'function') mordeLolStop(c, key, hard); }
+// 사망·챔피언 교체: 오래 가는 이펙트(패시브 오라·W 보호막·R 세계 빛)를 끈다
+CharacterController.prototype._mordeLolStopAll = function() {
+  for (const k of ['pAura', 'wShield', 'rAuraSelf', 'rAuraVictim']) _mordeLolStop(this, k, true); // 수명이 끝없는 입자가 있어 바로 지운다
+};
+
 // Extracted from CharacterController: _mordeOnDealtHit
 // 패시브(암흑 탄생) 중첩 + W(불멸) 잠재 보호막 저장. dealt는 실제로 입힌 피해(방어 적용 후).
 // PC 위키: 중첩은 "적 챔피언/대형 몬스터를 평타·기본 스킬로 맞힐 때마다" 1, 4초 지속(적중 시 갱신), 최대 3.
@@ -14,6 +23,8 @@ CharacterController.prototype._mordeOnDealtHit = function(target, dealt, opts = 
       this._morde.hitStacks = Math.min(p.hitsForAura, (this._morde.hitStacks || 0) + 1);
       this._morde.stacksExpireAt = now + (p.stackDuration || 4) * 1000;
       if (this._morde.hitStacks >= p.hitsForAura) {
+        // 164차: 오라가 새로 켜질 때 원작 오라(Passive_buf_AOE - 반투명 초록 돔·쇳조각)
+        if (!(now < (this._morde.auraExpiresAt || 0)) && _mordeLolPlay(this, 'Mordekaiser_Base_Passive_buf_AOE', 'model', { key: 'pAura' })) { /* 3번째 적중 섬광(Passive_Hit_Streak)은 원작 텍스처가 사각형으로 보여 쓰지 않는다 */ }
         this._morde.auraExpiresAt = this._morde.stacksExpireAt;
         this._morde.auraCenter = target;
       }
@@ -29,7 +40,12 @@ CharacterController.prototype._mordePassiveAuraTick = function(dt) {
     const cd = this._champData();
     if (!cd || this.championId !== 'mordekaiser') return;
     const p = cd.passive;
-    if (performance.now() >= this._morde.auraExpiresAt) return;
+    if (performance.now() >= this._morde.auraExpiresAt) {
+      // 164차: 오라가 꺼지면 원작 끝 이펙트(Passive_Buff_End - 돔이 줄어들며 사라짐)
+      // 오라 입자는 수명이 끝없는(-1) 것이라 바로 지운다(hard)
+      if (typeof mordeLolHasKey === 'function' && mordeLolHasKey(this, 'pAura')) { _mordeLolStop(this, 'pAura', true); _mordeLolPlay(this, 'Mordekaiser_Base_Passive_Buff_End', 'unit'); }
+      return;
+    }
     this._morde._auraAccum = (this._morde._auraAccum || 0) + dt;
     const tick = p.auraTickSec || 1;
     // 대상 최대 체력 1%→5%(레벨 비례, 선형 보간 - 곡선 미공개).
@@ -48,6 +64,14 @@ CharacterController.prototype._mordePassiveAuraTick = function(dt) {
   
 };
 
+// 164차: Q 이펙트 자리(LoL 단위) - 공식 Q1 영상에서 철퇴 머리가 땅에 닿는 곳(모데카이저 앞 약 430). 예고 판의 가운데는 사거리의 반.
+const MORDE_LOL_Q_IMPACT_DIST = 430;
+CharacterController.prototype._mordeQTelegraph = function(dir) {
+  const q = this._champData().Q;
+  _mordeLolPlay(this, 'Mordekaiser_Base_Q_IndicatorTrap', 'fixed', { position: this.root.position.clone().addScaledVector(dir, lolRangeToWorld(q.range * 0.5)), dir });
+  _mordeLolPlay(this, 'Mordekaiser_Base_Q_Charge_Body', 'unit', {}); // 167차: 내려찍기 직전 몸을 감싸는 큰 초록 구(공식 Q1 영상)
+};
+
 // Extracted from CharacterController: _mordeQOnCast
 CharacterController.prototype._mordeQOnCast = function(origin, dir) { 
     const cd = this._champData(); if (!cd) return;
@@ -64,8 +88,12 @@ CharacterController.prototype._mordeQOnCast = function(origin, dir) {
       const t = Math.max(0, Math.min(1, along / Math.max(qRange, 1e-6)));
       return lateral <= lolRangeToWorld(wStart + (wEnd - wStart) * t) * 0.5 + getCollisionRadius(unit);
     }).map((unit) => ({ unit }));
+    // 164차: 내려찍기(손으로 쓴 Q_Impact - 별 모양 청록 섬광·바닥 금). 대상이 하나면 더 큰 Q_Impact_Mega(원작 단일 대상 강화)
+    const impactAt = origin.clone().addScaledVector(dir, Math.min(qRange, lolRangeToWorld(MORDE_LOL_Q_IMPACT_DIST)));
+    _mordeLolPlay(this, hits.length === 1 ? 'Mordekaiser_Base_Q_Impact_Mega' : 'Mordekaiser_Base_Q_Impact', 'fixed', { position: impactAt, dir });
     if (!hits.length) { debugSkillMiss('Mordekaiser Q', 'no target in impact area'); return; }
     const isSingle = hits.length === 1;
+    for (const h of hits) _mordeLolPlay(this, isSingle ? 'Mordekaiser_Base_Q_Hit_Empowered' : 'Mordekaiser_Base_Q_Hit', 'unit', { unit: h.unit });
     // 챔피언 레벨(스킬 레벨과 별개) 보너스 고정 피해 - 10레벨부터 매
     // 레벨 +5, 18레벨에 45로 최대. base와 함께 더해서 단일 대상 배율에도
     // 같이 곱해지도록 한다(요청에서 준 "최대 마법피해"의 +67.5=45×1.5와
@@ -96,7 +124,7 @@ CharacterController.prototype._mordeCastW = function(free) {
       // 재시전(2타): 남은 보호막을 즉시 회복으로 전환.
       this._mordeWOnRecast();
       this._morde.wShieldActiveUntil = 0;
-      vfx.spawn('w', this.root.position.clone());
+      if (!_mordeLolOn()) vfx.spawn('w', this.root.position.clone()); // 164차: 원작 이펙트는 _mordeWOnRecast
       // 요청: 모데카이저 W는 모션 없이 효과만 발동한다 - 캐릭터 애니메이션을
       // 재생하지 않는다(이펙트/게임로직은 그대로 유지).
       debugSkillHit('Mordekaiser W (재시전 - 회복)', this);
@@ -106,7 +134,7 @@ CharacterController.prototype._mordeCastW = function(free) {
     this._mordeWOnCast();
     this._morde.wShieldActiveUntil = now + w.shieldDecayDuration * 1000;
     this._morde.wRecastReadyAt = now + (w.recastMinDelaySec ?? 0.5) * 1000;
-    vfx.spawn('w', this.root.position.clone());
+    if (!_mordeLolOn()) vfx.spawn('w', this.root.position.clone()); // 164차: 원작 이펙트는 _mordeWOnCast
     // 요청: 모데카이저 W는 모션 없이 효과만 발동한다 - 캐릭터 애니메이션을
     // 재생하지 않는다(보호막 전환 등 게임로직은 그대로 유지).
     debugSkillHit('Mordekaiser W (보호막 전환)', this);
@@ -124,6 +152,8 @@ CharacterController.prototype._mordeWOnCast = function() {
     addShield(this, 'mordeW', shieldAmt, w.shieldDecayDuration, { decay: true });
     this._morde.dealtBank = 0;
     this._morde.shieldStartAmount = shieldAmt;
+    // 164차: 원작 W_Shields(몸을 덮는 초록 빛·가슴 섬광·투구 불꽃) - 보호막이 줄어드는 시간 동안
+    _mordeLolPlay(this, 'Mordekaiser_Base_W_Shields', 'model', { key: 'wShield', stopAfter: w.shieldDecayDuration });
   
 };
 
@@ -133,6 +163,9 @@ CharacterController.prototype._mordeWOnRecast = function() {
     const w = cd.W;
     const lvl = Math.max(1, this.skillLevels.W || 1);
     const wPortion = removeShield(this, 'mordeW'); // W 보호막 남은 몫만 회복으로 전환(제거)
+    // 164차: 원작 W_Shield_Consume(몸에서 터지는 초록 빛·빛살·치유 물결)
+    _mordeLolStop(this, 'wShield', false);
+    _mordeLolPlay(this, 'Mordekaiser_Base_W_Shield_Consume', 'model');
     const heal = wPortion * (skillVal(w.recastHealPercentByLevel, lvl) / 100);
     // 공용 회복 배율(정령의형상 증폭 + 그리버스 감소) - 보호막을 체력으로
     // "전환"하는 것도 결과적으로는 체력 회복이라 적용 대상이다(보호막
@@ -232,12 +265,23 @@ CharacterController.prototype._mordeROnHit = function(target) {
     this.realmId = realmId;
     target.realmId = realmId;
     showDeathRealmBoundary(realm.center, realm.radius);
+    // 164차: 시전(R_Cast) → 혼령 탄(R_Wraith, 대상까지) → 적중 섬광(R_Wraith_Impact) → 두 챔피언을 비추는 청록 빛(세계가 끝날 때까지)
+    if (_mordeLolPlay(this, 'Mordekaiser_Base_R_Cast', 'unit')) {
+      const from = this.root.position.clone(), to = getWorldPosition(target) || from;
+      const travel = Math.max(0.08, Math.min(0.35, from.distanceTo(to) / lolRangeToWorld(MORDE_LOL_R_WRAITH_SPEED)));
+      _mordeLolPlay(this, 'Mordekaiser_Base_R_Wraith', 'path', { position: from, toUnit: target, speed: lolRangeToWorld(MORDE_LOL_R_WRAITH_SPEED), stopAfter: travel });
+      this._champTimeout(() => { if (this._morde.rTarget === target) _mordeLolPlay(this, 'Mordekaiser_Base_R_Wraith_Impact', 'unit', { unit: target }); }, travel * 1000);
+      _mordeLolPlay(this, 'Mordekaiser_Base_R_Morde_Aura_Self', 'unit', { key: 'rAuraSelf' });
+      _mordeLolPlay(this, 'Mordekaiser_Base_R_Victim_Aura_Enemy', 'unit', { unit: target, key: 'rAuraVictim' });
+    }
     activateDeathRealmAtmosphere();
     this._mordeGhostOutsiders();
     const szPct = (r.sizeStealPercent != null ? r.sizeStealPercent : 10) / 100; // PC 위키: 자기 크기 +10%, 대상 자기 크기 -10%
     this._mordeStartSizeAnim(target, 1 + szPct, 1 - szPct);
     console.log('[MORDE R] Death Realm 진입', { target: unitLabel(target), durationSec: r.duration, realmId, steal });
 };
+
+const MORDE_LOL_R_WRAITH_SPEED = 2500; // 164차: 혼령 탄 속도(LoL 단위/초) - 공식 R1 영상에서 약 0.1초에 대상에 닿는다 [추정]
 
 // 대상 쪽 능력치 증감(sign=-1 훔침, +1 돌려줌). 최대 체력은 호출부가 따로 다룬다.
 CharacterController.prototype._mordeApplyStealToTarget = function(target, steal, sign) {
@@ -336,6 +380,10 @@ CharacterController.prototype._mordeEndDeathRealm = function(reason) {
     if (target) target.realmId = 'main';
     removeDeathRealm(realmId);
     hideDeathRealmBoundary();
+    // 164차: 세계 빛을 끄고, 살아 있는 쪽은 하늘로 솟는 청록 빛줄기로 돌아온다(원작 R_Morde_Exit·R_Victim_Exit)
+    _mordeLolStop(this, 'rAuraSelf', true); _mordeLolStop(this, 'rAuraVictim', true); // 빛 입자 수명이 60초라 바로 지운다(나오는 빛줄기가 덮는다)
+    if (this.hp > 0) _mordeLolPlay(this, 'Mordekaiser_Base_R_Morde_Exit', 'unit');
+    if (target && target.hp > 0 && !target.destroyed) _mordeLolPlay(this, 'Mordekaiser_Base_R_Victim_Exit', 'unit', { unit: target });
     deactivateDeathRealmAtmosphere();
     clearDeathRealmGhosts();
     // 83차(PC 위키): 모데카이저는 효과가 끝나면 0.25초에 걸쳐 작아진다 - 대상이 안에서 죽어 능력치를 들고 있으면
@@ -374,3 +422,127 @@ CharacterController.prototype._mordeUpdateR = function() {
     this._mordeGhostOutsiders();
 };
 
+
+// ---------------- 193차: 공용 시전 파일(controller_casting.js)에서 옮겨 온 코드 ----------------
+// Q(말살) 판정: 전방 직사각형. 공용 방향 Q가 부른다.
+CharacterController.prototype._mordeQOnFire = function(dir, mouseWorldPoint) {
+    // 모데카이저 Q(말살)는 스킬샷이 아니라 "지정한 지점"에 내리찍는
+    // 지역 판정(Point-target Area)이다 - 직선이 아니라 사거리 안에서
+    // 마우스가 가리킨 지점(범위를 넘으면 사거리로 clamp)을 중심으로
+    // 반경 판정을 한다.
+    // PC 위키: 지점 원형이 아니라 전방 직사각형(사거리 625, 폭 90~150) 판정.
+    // 94차(원작 25.12 "커서 쪽으로"): 시전 중 점멸 등으로 자리가 바뀌었으면 새 자리에서 처음 조준한 지점 쪽으로 내리친다.
+    let qDir = dir.clone();
+    if (mouseWorldPoint) { const nd = new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0); if (nd.lengthSq() > 1e-4) qDir = nd.normalize(); }
+    this._mordeQOnCast(this.root.position.clone(), qDir);
+};
+
+// E(죽음의 손아귀): 예고·원작 형식 이펙트, 0.5초 뒤 직사각형 안 모든 적을 끌어온다. 공용 콤보형 E가 부른다.
+CharacterController.prototype._mordeEOnFire = function(ctx) {
+    const facing = ctx.facing, mouseWorldPoint = ctx.mouseWorldPoint;
+      // 모데카이저 E(죽음의 손아귀)는 "투사체가 아닌 장판형" 스킬이라
+      // 다리우스 E와 달리 직선이 아니라 지정 지점 중심의 범위 판정이다.
+      // PC 위키: 시전 사거리 700, 지정 지점에서 모데카이저 쪽으로 길이 800·폭 200 직사각형에 맞은
+      // 모든 적을 250 끌어당긴다. 버그 수정: 예전엔 지점 반경 150 원 안의 "첫 대상 하나"만 끌어왔다.
+      const cd = this._champData();
+      const dir = facing || new THREE.Vector3(0, 0, 1);
+      const worldRange = lolRangeToWorld(cd.E.range);
+      const rawDist = mouseWorldPoint ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0).length() : worldRange;
+      const dist = Math.min(rawDist, worldRange);
+      // PC 위키: 시전 0.25초가 끝나면 행동 가능, 판정(피해·끌어오기)은 그 0.5초 뒤(모데카이저가 죽어도 발동).
+      // 예전엔 판정 시점(0.5초)까지 행동을 잠갔고, 판정 위치도 그 시점의 현재 위치였다.
+      // 0.5초는 위키 서술 관례대로 시전 종료 기준으로 해석(시작 기준이면 총 0.5초 - 미확인).
+      const origin = ctx.origin;
+      // 손아귀 예고: 판정 직사각형(지정 지점에서 모데카이저 쪽으로 길이 800·폭 200)을 판정까지 표시한다.
+      // PC 위키: 손아귀는 적 시야 안으로 300 이상 들어와야 적에게 보인다(visibility insetLol 300).
+      // 164차: 원작 형식 이펙트 - 손 빛(E_HandGlow)·발밑(E_Cast_Ground)·구덩이(E_aoe, 판정 직사각형 가운데), 판정 때 끝 폭발(E_aoe_Splash)과
+      //   모데카이저 쪽으로 날아오는 혼(E_Spirit). 나오면 예전 직사각형 예고는 그리지 않는다.
+      const lolE = typeof _mordeLolPlay === 'function' && _mordeLolPlay(this, 'Mordekaiser_Base_E_HandGlow', 'bone', { bone: 'L_Buffbone_Glb_Hand_Loc' });
+      if (lolE) {
+        const lenW = lolRangeToWorld(cd.E.areaLength || 800), far = dist + lolRangeToWorld(cd.E.areaFarExtra || 0);
+        const back = dir.clone().negate(), farPt = origin.clone().addScaledVector(dir, far);
+        _mordeLolPlay(this, 'Mordekaiser_Base_E_Cast_Ground', 'fixed', { position: origin, dir });
+        _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe', 'fixed', { position: origin.clone().addScaledVector(dir, far - lenW * 0.5), dir: back });
+        this._champTimeout(() => {
+          _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe_Splash', 'fixed', { position: farPt, dir: back });
+          _mordeLolPlay(this, 'Mordekaiser_Base_E_Spirit', 'path', { position: farPt, to: origin.clone().addScaledVector(dir, far - lenW), speed: lolRangeToWorld(3200), stopAfter: 0.3 });
+        }, (cd.E.effectDelaySec ?? 0.5) * 1000);
+      }
+      if (!lolE && typeof skillTelegraphs !== 'undefined') {
+        const lenW = lolRangeToWorld(cd.E.areaLength || 800);
+        const start = origin.clone().addScaledVector(dir, dist - lenW);
+        skillTelegraphs.spawn({ shape: 'rect', center: start, dir: dir.clone(), length: cd.E.areaLength || 800, width: cd.E.areaWidth || 200, duration: cd.E.effectDelaySec ?? 0.5, color: 0x5dff7a, team: this.team, owner: this, visibility: { insetLol: 300 }, opacity: 0.55, pulse: true });
+      }
+      this._champTimeout(() => {
+        const hits = this._mordeEAreaHits(origin, dir, dist);
+        if (hits.length) hits.forEach((u) => this._mordeEOnCast(u));
+        else debugSkillMiss('Mordekaiser E', 'no target in impact area');
+      }, (cd.E.effectDelaySec ?? 0.5) * 1000);
+};
+
+// R(죽음의 세계) 판정: 적 챔피언에게만.
+CharacterController.prototype._mordeROnFire = function(lockedRTarget) {
+    // 버그 수정(명세 2/3절 "R 유효 대상은 적 챔피언만 - 미니언/
+    // 몬스터 등에는 발동되지 않아야 한다"): 이 데모의 유일한 상시
+    // 테스트 대상인 허수아비는 이미 isChampion:true로 생성되지만
+    // (세트 R과 동일한 이유), 나중에 미니언/몬스터 유닛이 추가될
+    // 경우를 대비해 여기서도 명시적으로 재검증한다 - currentTarget
+    // 판정만 믿지 않고 실제 유닛 속성을 확인한다는 이 시스템의
+    // 기존 원칙(논타겟 Hit Detection)과 일치한다.
+    if (lockedRTarget.isChampion) { this._mordeROnHit(lockedRTarget); debugSkillHit('Mordekaiser R', lockedRTarget); }
+    else debugSkillMiss('Mordekaiser R', 'target is not a champion');
+};
+
+// 공용 Q·E·R 흐름 안의 모데카이저 동작(controller_casting.js CHAMPION_SKILL_HOOKS 설명 참고). W는 _mordeCastW로 따로 간다.
+CHAMPION_SKILL_HOOKS.mordekaiser = {
+  ownVfx: () => typeof mordeLolVfxActive === 'function' && mordeLolVfxActive(), // 164차: 원작 형식 이펙트가 준비됐으면 공용 이펙트를 내지 않는다
+  qCastStart(c, dir) { if (typeof c._mordeQTelegraph === 'function') c._mordeQTelegraph(dir); }, // 164차: 철퇴가 떨어질 자리 예고(원작 Q_IndicatorTrap)
+  qOnFire(c, dir, mouseWorldPoint) { c._mordeQOnFire(dir, mouseWorldPoint); return true; },
+  eOnFire(c, ctx) { c._mordeEOnFire(ctx); },
+  // 명세 27절: 이미 죽음의 세계에 들어가 있는 동안 R 재입력으로 새 R을 만들지 않는다(비용도 내지 않는다). 모션 테스트(free)는 예외.
+  rBlocked(c, free) {
+    if (!free && c._morde.isInDeathRealm) { debugSkillMiss('R', '이미 죽음의 세계 상태 (재시전 불가)'); return true; }
+    return false;
+  },
+  rOnHit(c, target) { c._mordeROnFire(target); },
+};
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.mordekaiser = {
+  onHit(c, target) {
+    const cd = c._champData();
+    // 패시브: 기본 공격에 주문력 40% 추가 마법 피해(이 데모는 AP 아이템이 없어 0으로 기여).
+    const bonus = cd.passive.apRatio * c.stats.abilityPower;
+    const aaDealt = target._lastDamageTakenAmount != null ? target._lastDamageTakenAmount : c.stats.attackDamage;
+    let bonusDealt = 0;
+    if (bonus > 0 && !target.isTurret) bonusDealt = applyDamage(target, { rawDamage: bonus, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, magicPenPercent: c.magicPenPercent, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: c }) || 0; // 91차: 평타 추가 피해로 분류
+    c._mordeOnDealtHit(target, aaDealt + bonusDealt); // 실제 입힌 피해 기준
+    if (typeof _mordeLolPlay === 'function') { c._mordeLolBaN = (c._mordeLolBaN || 0) + 1; _mordeLolPlay(c, c._mordeLolBaN % 2 ? 'Mordekaiser_Base_BA_tar_L2R' : 'Mordekaiser_Base_BA_tar_R2L', 'unit', { unit: target }); } // 164차: 평타 적중
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 모데카이저 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
+  bonusAttackSpeedPercent(c) { return c._morde ? (c._morde.rStolenAsBonus || 0) : 0; }, // R로 훔친 공격 속도
+  update(c, dt) {
+    // E 기본 지속 효과(마법 관통): E를 찍은 순간부터 적용된다 - 매 프레임 지금 E 레벨로 다시 계산한다.
+    const cd = c._champData();
+    const eLvl = c.skillLevels && c.skillLevels.E;
+    c.magicPenPercent = (cd && eLvl >= 1) ? skillVal(cd.E.magicPenPercentByLevel, eLvl) / 100 : 0;
+    c._mordePassiveAuraTick(dt);
+    c._mordeUpdateR(); // R(죽음의 세계) 지속시간 만료·대상 사망 감지
+    if (typeof mordeLolVfxTick === 'function') mordeLolVfxTick(c); // 164차: 원작 이펙트 읽기·애니메이션 이벤트(평타 휘두름·철퇴 빛·발자국)
+  },
+  // 197차: 사망·피격 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  onTakeDamage(c, actualHpLoss) { // W: 받은 피해 축적(실제 HP 피해 기준)
+    const cd = c._champData();
+    c._morde.dealtBank = (c._morde.dealtBank || 0) + actualHpLoss * (cd.W.takenDamageBankPercent / 100);
+  },
+  onDeath(c) {
+    // 버그 수정(명세 16절 "모데카이저 사망 시 R 즉시 종료"): 지속시간 tick(_mordeUpdateR)은 다음 프레임에야 도는데, 사망 시에는
+    // 기다리지 않고 즉시 정리한다(스탯 훔치기 원상복구 포함) - "죽었는데 아직 상대 스탯을 들고 있는" 프레임이 없도록.
+    if (c._morde && c._morde.isInDeathRealm) c._mordeEndDeathRealm('self-death');
+    if (typeof c._mordeLolStopAll === 'function') c._mordeLolStopAll(); // 164차
+  },
+};

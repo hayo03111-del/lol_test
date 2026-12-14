@@ -269,5 +269,49 @@ const CHAMPION_ICON_META = {
    "R": "대장장이 신의 부름"
   },
   "iconVariants": []
+ },
+ "blitzcrank": {
+  "passiveName": "마나 보호막",
+  "passiveDesc": "체력이 낮아지면 블리츠크랭크가 마나에 비례하여 보호막을 얻습니다.",
+  "spellNames": {
+   "Q": "로켓 손",
+   "W": "폭주",
+   "E": "강철 주먹",
+   "R": "정전기장"
+  },
+  "iconVariants": []
+ },
+ "lissandra": {
+  "passiveName": "냉기의 지배",
+  "passiveDesc": "리산드라 주변의 적 챔피언이 쓰러지면 얼음 노예가 됩니다. 얼음 노예는 주변의 적을 모두 둔화시키고 잠시 후 극도로 차가운 냉기에 의해 폭발하며 마법 피해를 입힙니다.",
+  "spellNames": {
+   "Q": "얼음 파편",
+   "W": "서릿발",
+   "E": "얼음갈퀴 길",
+   "R": "얼음 무덤"
+  },
+  "iconVariants": []
+ },
+ "olaf": {
+  "passiveName": "광전사의 분노",
+  "passiveDesc": "올라프가 잃은 체력에 비례해 공격 속도와 생명력 흡수를 얻습니다.",
+  "spellNames": {
+   "Q": "역류",
+   "W": "버티기",
+   "E": "무모한 강타",
+   "R": "라그나로크"
+  },
+  "iconVariants": []
+ },
+ "wukong": {
+  "passiveName": "바위 피부",
+  "passiveDesc": "오공이 챔피언 및 몬스터와 싸우는 동안 방어력이 점점 높아지며 최대 체력 재생 효과를 얻습니다.",
+  "spellNames": {
+   "Q": "파쇄격",
+   "W": "분신 전사",
+   "E": "근두운 급습",
+   "R": "회전격"
+  },
+  "iconVariants": []
  }
 };

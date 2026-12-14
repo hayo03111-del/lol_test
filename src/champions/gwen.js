@@ -24,6 +24,11 @@
    거리(1000)도 추정. 안개 밖에서 이미 날아오던 미니언 투사체도 막는다(원작은 미니언 투사체는 맞는다).
    ============================================================ */
 
+// 161차: 원작 형식 이펙트(gwen_lol_vfx.js) - 읽혔으면 true, 못 읽었으면 예전 단순 도형을 그린다
+function _gwenLolPlay(c, name, at, opts) { return typeof gwenLolPlay === 'function' && gwenLolPlay(c, name, at, opts); }
+function _gwenLolOn() { return typeof gwenLolVfxActive === 'function' && gwenLolVfxActive(); }
+function _gwenLolStop(c, key, hard) { if (typeof gwenLolStop === 'function') gwenLolStop(c, key, hard); }
+const GWEN_LOL_MIST_RADIUS = 370; // 161차: 원작 안개 이펙트의 반경(게임 데이터 GwenW ZoneRadius)
 const GWEN_SNIP_CLOSE_SEC = 0.165; // GLB Spell1_0·Spell1_B·Spell1_C에서 가위 날이 닫히는 시각(뼈 각도로 잰 값)
 CharacterController.prototype._gwenIsAlive = function() {
   return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
@@ -72,8 +77,12 @@ CharacterController.prototype._gwenOnBasicAttackHit = function(target) {
     s.snips = Math.min(d.Q.maxStacks, ((s.snipsUntil || 0) > now ? s.snips : 0) + 1);
     s.snipsUntil = now + d.Q.stackDurationSec * 1000;
     this._gwenPassiveProc(target, true);
+    // 161차: 평타 적중(원작 BA_Impact01~03 번갈아) - 휘두름·가위 궤적은 애니메이션 이벤트(gwenLolVfxTick)
+    const n = (this._gwenFx.baN = ((this._gwenFx.baN || 0) % 3) + 1);
+    _gwenLolPlay(this, 'Gwen_Base_BA_Impact0' + n, 'unit', { unit: target });
   }
   if ((s.eUntil || 0) > now && target.hp > 0 && !target.isStructure) {
+    _gwenLolPlay(this, 'Gwen_Base_E_Impact01', 'unit', { unit: target }); // 161차: E 강화 평타 적중
     applyDamage(target, { rawDamage: d.E.onHitDamage + d.E.onHitApRatio * (this.stats.abilityPower || 0), damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, isOnHitBonus: true, isAbility: false, source: this });
   }
   if ((s.eUntil || 0) > now && s.eRefundPending) { // 지속 시간 안의 첫 적중이 E 재사용 대기시간을 돌려준다
@@ -124,6 +133,8 @@ CharacterController.prototype._gwenCastQ = function(mouseWorldPoint, free = fals
   this.targetPos = null; this.isChasing = false;
   this.currentActionKey = 'gwenQ'; this.currentPhase = 'STARTUP'; this.phaseCancelable = false;
   this.setState(STATE.Q_CAST);
+  // 161차: 첫 가위질(원작 Q_ATK_Q1 - 날이 벌어졌다가 0.12초에 닫힌다: 첫 판정 0.13초와 맞는다)
+  _gwenLolPlay(this, 'Gwen_Base_Q_ATK_Q1', 'follow', { dir });
   // 가위질 시각: 첫 0.13초, 중첩 수만큼 0.45·0.4·0.35·0.23초, 마지막(강한 가위질)은 시전 끝(위키).
   const closes = [q.firstSnipSec, ...q.bonusSnipTimesSec.slice(0, stacks).sort((a, b) => a - b), q.castTimeSec];
   // 동작: GLB의 가위질 클립은 시작 0.165초에 날이 닫힌다(Spell1_0 첫 가위질, Spell1_B 추가 가위질, Spell1_C 마지막 - 닫힌 채 마무리).
@@ -132,7 +143,7 @@ CharacterController.prototype._gwenCastQ = function(mouseWorldPoint, free = fals
   closes.forEach((t, idx) => {
     const final = idx === closes.length - 1;
     const timer = this._champTimeout(() => {
-      this._gwenQSnip(cast, final);
+      this._gwenQSnip(cast, final, idx);
       if (this.currentActionKey !== 'gwenQ' || this._dashState) return;
       if (!final) {
         const gap = Math.max(0.03, closes[idx + 1] - t);
@@ -155,13 +166,16 @@ CharacterController.prototype._gwenCastQ = function(mouseWorldPoint, free = fals
   this._actionTimers.push(done);
   debugSkillHit('Gwen Q(싹둑싹둑!)', this, { stacks, snips: closes.length });
 };
-CharacterController.prototype._gwenQSnip = function(cast, final) {
+CharacterController.prototype._gwenQSnip = function(cast, final, idx = 0) {
   if (this.championId !== 'gwen' || !this._gwenIsAlive() || !this._gwen || this._gwen.q !== cast || this.currentActionKey !== 'gwenQ') return; // 기절 등으로 끊기면 남은 가위질은 없다
   const q = this._champData().Q, ap = this.stats.abilityPower || 0;
   const raw = final ? skillVal(q.finalDamageByLevel, cast.lvl) + q.finalApRatio * ap : skillVal(q.snipDamageByLevel, cast.lvl) + q.snipApRatio * ap;
   const dir = new THREE.Vector3(cast.dirX, 0, cast.dirZ);
   const minionHit = this._gwenFx.qMinionHit || (this._gwenFx.qMinionHit = new Set());
+  // 161차: 추가 가위질은 Q_ATK_Q3_Mini(0.05초에 닫힘), 마지막 강한 가위질은 Q_ATK_Q2(바닥 자국·빛), 맞은 대상마다 Q_Impact
+  const lolFx = final ? _gwenLolPlay(this, 'Gwen_Base_Q_ATK_Q2', 'follow', { dir }) : idx > 0 ? _gwenLolPlay(this, 'Gwen_Base_Q_ATK_Q3_Mini', 'follow', { dir }) : _gwenLolOn();
   for (const { unit: u, center } of this._gwenQHits(this.root.position, dir)) {
+    if (lolFx) _gwenLolPlay(this, final || center ? 'Gwen_Base_Q_Impact02' : 'Gwen_Base_Q_Impact01', 'unit', { unit: u });
     if (u.isMinion && !minionHit.has(u)) {
       minionHit.add(u);
       if (u.hp < (u.maxHp || 0) * q.minionExecuteThreshold) { // 체력 20% 미만 미니언은 첫 피해에 처치(위키)
@@ -177,7 +191,7 @@ CharacterController.prototype._gwenQSnip = function(cast, final) {
       this._gwenPassiveProc(u, false);
     }
   }
-  if (typeof vfx !== 'undefined') {
+  if (!lolFx && typeof vfx !== 'undefined') {
     const at = this.root.position.clone().addScaledVector(dir, lolRangeToWorld(final ? 300 : 220)).add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0));
     vfx.spawn('hit', at, undefined, { color: final ? 0xd9f4ff : 0x9fdcff });
   }
@@ -235,6 +249,9 @@ CharacterController.prototype._gwenCastW = function(mouseWorldPoint, free = fals
   const p = this.root.position;
   s.mist = { x: p.x, z: p.z, lvl, activeUntil: now + w.durationSec * 1000, recastAt: now + w.recastDelaySec * 1000, recastUsed: false, moveTo: null, cdSec: free ? 0 : skillVal(w.cooldown, lvl) };
   if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
+  // 161차: 안개(원작 W_MistArea - 팔각 안개 막·테두리 실·바닥 빛)는 안개 중심을 따라가고, 시전 소용돌이(W_GlobalVisual_01)는 그웬에
+  //   원작 안개 모양은 반경 370(게임 데이터 ZoneRadius·공식 W1 영상)으로 만들어 두고, 판정 반경(w.radius)에 맞춰 늘린다 - 보이는 안개 = 판정 범위.
+  if (_gwenLolPlay(this, 'Gwen_Base_W_MistArea', 'mist', { key: 'wMist', scale: w.radius / GWEN_LOL_MIST_RADIUS })) _gwenLolPlay(this, 'Gwen_Base_W_GlobalVisual_01', 'unit', { key: 'wCast', stopAfter: 1 });
   this._gwenTickMist(0);
   debugSkillHit('Gwen W(신성한 안개)', this, { radius: w.radius });
 };
@@ -246,11 +263,17 @@ CharacterController.prototype._gwenRecastW = function(point) {
   const dx = point.x - z.x, dz = point.z - z.z, d = Math.hypot(dx, dz), over = lolRangeToWorld(w.recastOvershoot);
   z.moveTo = d > 1e-6 ? { x: point.x + dx / d * over, z: point.z + dz / d * over } : { x: point.x, z: point.z };
   z.recastUsed = true;
+  _gwenLolPlay(this, 'Gwen_Base_W_Mist_MovingCast', 'mist', { key: 'wMove', stopAfter: 1.5, scale: w.radius / GWEN_LOL_MIST_RADIUS }); // 161차: 안개를 부를 때 모서리 바늘·실
   return true;
 };
 CharacterController.prototype._gwenEndMist = function() {
   const s = this._gwen; if (!s || !s.mist) return;
   const z = s.mist; s.mist = null;
+  // 161차: 안개가 걷힌다(원작 W_MistArea_DecayVis) - 지속 막은 바로 지운다(바닥 빛 입자가 9초짜리라 그냥 두면 오래 남는다)
+  if (_gwenLolOn()) {
+    _gwenLolStop(this, 'wMist', true); _gwenLolStop(this, 'wMove', true); _gwenLolStop(this, 'wUnt', false);
+    if (this._gwenIsAlive()) _gwenLolPlay(this, 'Gwen_Base_W_MistArea_DecayVis', 'fixed', { position: new THREE.Vector3(z.x, this.root.position.y, z.z), scale: this._champData().W.radius / GWEN_LOL_MIST_RADIUS });
+  }
   if (z.cdSec > 0) this.cooldowns.W = abilityHasteCooldown(this, z.cdSec, 'W');
   clearStatus(this, 'gwenW_ghost');
   if (s.wInside) { s.wInside = false; if (typeof this.recomputeStats === 'function') this.recomputeStats(); }
@@ -290,11 +313,15 @@ CharacterController.prototype._gwenTickMist = function(dt) {
   }
   const covered = gwenInsideMist(this);
   if (covered) applyStatus(this, { id: 'gwenW_ghost', type: 'GHOST', duration: 0.25, value: 1, source: this });
-  if (covered !== !!s.wInside) { s.wInside = covered; if (typeof this.recomputeStats === 'function') this.recomputeStats(); }
-  const mesh = this._gwenEnsureMistMesh();
+  if (covered !== !!s.wInside) {
+    s.wInside = covered; if (typeof this.recomputeStats === 'function') this.recomputeStats();
+    if (covered) _gwenLolPlay(this, 'Gwen_Base_W_Untarget_01', 'unit', { key: 'wUnt' }); else _gwenLolStop(this, 'wUnt', false); // 161차: 안개 안(대상 지정 불가) 표시
+  }
+  const lolOn = _gwenLolOn(); // 161차: 원작 안개가 나오면 예전 원판·고리는 숨긴다
+  const mesh = lolOn ? this._gwenFx.mist : this._gwenEnsureMistMesh();
   if (mesh) {
     mesh.position.set(z.x, me.y + 0.03, z.z);
-    mesh.visible = true;
+    mesh.visible = !lolOn;
     if (typeof netMirror === 'function') netMirror(mesh);
   }
 };
@@ -340,12 +367,15 @@ CharacterController.prototype._gwenCastE = function(mouseWorldPoint, free = fals
     const clip = this.findAnimation('Spell3_Dash');
     this.playFirstAvailable(['Spell3_Dash'], { loop: THREE.LoopOnce, fade: 0.03, clampWhenFinished: true, timeScale: clip ? clip.duration / duration : 1 });
   }
+  _gwenLolPlay(this, 'Gwen_Base_E_DashVisual', 'follow', { dir, stopAfter: duration + 0.1 }); // 161차: 돌진 끈·잔상
   this._dashState = { from, to, duration, elapsed: 0, faceDir: dir.clone(),
     onArrive: () => {
       if (this.championId !== 'gwen' || !this._gwen) return;
       const now = performance.now();
       this._gwen.eUntil = now + e.buffDurationSec * 1000; this._gwen.eLvl = lvl; this._gwen.eRefundPending = true;
       applyStatus(this, { id: 'gwenE_as', type: 'AS_BUFF', duration: e.buffDurationSec, value: skillVal(e.bonusAttackSpeedPercentByLevel, lvl) / 100, source: this });
+      // 161차: 착지(원작 E_End_Buff_Cast) + 강화 지속 동안 가위에 도는 빛(E_ATKSPD_Buff)
+      if (_gwenLolPlay(this, 'Gwen_Base_E_End_Buff_Cast', 'unit', { stopAfter: 1 })) _gwenLolPlay(this, 'Gwen_Base_E_ATKSPD_Buff', 'model', { key: 'eBuff', stopAfter: e.buffDurationSec });
       if (this.currentActionKey === 'gwenE') {
         this.currentActionKey = null; this.currentPhase = null; this.setState(STATE.IDLE);
         // 이동·공격 명령이 있으면 바로 이어 간다(평타 초기화 - 착지하자마자 강화 평타). 아무 명령도 없을 때만 착지 동작.
@@ -382,6 +412,11 @@ CharacterController.prototype._gwenFireR = function(idx, dir, lvl) {
   const rd = this._champData().R;
   if (!this.currentActionKey && !this._dashState && !this.targetPos) this.playFirstAvailable([idx === 0 ? 'Spell4_0' : 'Spell4.anm'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
   this.faceDirectionInstant(dir);
+  // 161차: 시전(원작 R_Cast01~03 - 손에서 실을 감아 뽑는다) + 남은 재시전 표시(R_BonusNeedles 버프: 1번째 뒤 3개, 2번째 뒤 5개)
+  if (_gwenLolPlay(this, 'Gwen_Base_R_Cast0' + (idx + 1), 'follow', { dir })) {
+    if (idx < 2) _gwenLolPlay(this, idx === 0 ? 'Gwen_Base_R_BonusNeedles_Buff01' : 'Gwen_Base_R_BonusNeedles02_Buff01', 'unit', { key: 'rBuff', stopAfter: rd.recastWindowSec });
+    else _gwenLolStop(this, 'rBuff', false);
+  }
   const slowed = new Set(); // 이 시전에서 이미 첫 둔화를 받은 대상
   const delays = rd.needleDelaysSec[idx] || rd.needleDelaysSec[0];
   let origin = null;
@@ -406,6 +441,7 @@ CharacterController.prototype._gwenSpawnNeedle = function(origin, dir, lvl, slow
       if (this.championId !== 'gwen' || !u || !(u.hp > 0)) return;
       const raw = skillVal(rd.damageByLevel, lvl) + rd.apRatio * (this.stats.abilityPower || 0);
       applyDamage(u, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, isAbility: true, isUltimate: true, source: this });
+      _gwenLolPlay(this, 'Gwen_Base_R_Impact_Target_Generic', 'unit', { unit: u }); // 161차
       if (u.hp > 0) this._gwenPassiveProc(u, false);
       if (u.hp > 0) {
         if (!slowed.has(u)) { slowed.add(u); applyStatus(u, { id: 'gwenR_slow', type: 'SLOW', duration: rd.slowDurationSec, value: skillVal(rd.slowPercentByLevel, lvl) / 100, source: this }); }
@@ -414,12 +450,16 @@ CharacterController.prototype._gwenSpawnNeedle = function(origin, dir, lvl, slow
     },
   });
   this._gwenFx.needles.push(proj);
+  // 161차: 원작 바늘(R_Missile - 가운데, R_Missile02 - 옆 바늘). 보이는 출발점만 옆으로 벌린 같은 직선을 같은 속도로 난다.
+  const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(lolRangeToWorld(visualOffsetLol));
+  const flySec = rd.range / rd.missileSpeed;
+  if (_gwenLolPlay(this, visualOffsetLol ? 'Gwen_Base_R_Missile02' : 'Gwen_Base_R_Missile', 'path', { position: origin.clone().add(side), dir: dir.clone(), speed: lolRangeToWorld(rd.missileSpeed), length: lolRangeToWorld(rd.range), stopAfter: flySec })) return;
   if (typeof scene !== 'undefined') {
     const len = lolRangeToWorld(70), mesh = new THREE.Mesh(new THREE.CylinderGeometry(lolRangeToWorld(2), lolRangeToWorld(4), len, 6), new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.95, depthWrite: false }));
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
     mesh.name = 'gwenNeedle';
     scene.add(mesh);
-    this._gwenFx.needleViz.push({ proj, mesh, side: new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(lolRangeToWorld(visualOffsetLol)) });
+    this._gwenFx.needleViz.push({ proj, mesh, side });
   }
 };
 // 바늘 폭은 0.5초 날아갈 때마다 140씩 준다(240 → 30, 위키) - 매 프레임 투사체 판정 폭을 줄인다.
@@ -452,7 +492,8 @@ CharacterController.prototype._gwenUpdate = function(dt) {
   const s = this._gwen, now = performance.now();
   if (s.snips > 0 && (s.snipsUntil || 0) <= now) { s.snips = 0; s.snipsUntil = 0; }
   if (s.eUntil && s.eUntil <= now) { s.eUntil = 0; s.eRefundPending = false; }
-  if (s.r && now >= (s.r.windowUntil || 0)) s.r = null;
+  if (s.r && now >= (s.r.windowUntil || 0)) { s.r = null; _gwenLolStop(this, 'rBuff', false); }
+  if (typeof gwenLolVfxTick === 'function') gwenLolVfxTick(this); // 161차: 원작 이펙트 읽기·애니메이션 이벤트(평타 휘두름·가위 궤적)
   if (s.q && this.currentActionKey !== 'gwenQ') s.q = null; // 끊긴 Q가 다음 Q를 막지 않게
   this._gwenTickMist(dt);
   this._gwenTickNeedles();
@@ -462,6 +503,7 @@ CharacterController.prototype._gwenOnDeath = function() {
   this._gwenEndMist();
   const s = this._gwen;
   s.q = null; s.r = null; s.snips = 0; s.snipsUntil = 0; s.eUntil = 0; s.eRefundPending = false;
+  _gwenLolStop(this, 'eBuff', false); _gwenLolStop(this, 'rBuff', false); // 161차
   if (this._gwenFx.mist) this._gwenFx.mist.visible = false;
 };
 CharacterController.prototype._gwenReset = function() {
@@ -473,4 +515,18 @@ CharacterController.prototype._gwenReset = function() {
   }
   this._gwenFx = { mist: null, needles: [], needleViz: [], qMinionHit: null, eCdTotal: 0, qSerial: 0 };
   this._gwen = { snips: 0, snipsUntil: 0, q: null, mist: null, wInside: false, eUntil: 0, eLvl: 1, eRefundPending: false, r: null };
+};
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.gwen = {
+  onHit(c, target) { c._gwenOnBasicAttackHit(target); }, // 107차: 가위 난도질·가위질 중첩·E 강화 평타
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 그웬 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.gwen = {
+  bonusResists(c) { return c._gwenMistResist(); }, // 107차: W 안개 안 방어력·마법 저항력
+  bonusAttackRangeLol(c) { return c._gwenRangeBonusLol(); }, // 107차: E 강화 평타 사거리 +75
+  update(c, dt) { c._gwenUpdate(dt); },
+  onDeath(c) { if (typeof c._gwenOnDeath === 'function') c._gwenOnDeath(); }, // 107차: 안개·재시전 창 정리(197차에 옮김)
 };

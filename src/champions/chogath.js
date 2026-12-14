@@ -274,3 +274,17 @@ CharacterController.prototype._tickSizeScale = function(dt) {
   const next = Math.abs(target - cur) < 1e-3 ? target : cur + (target - cur) * Math.min(1, (dt || 0) * 8);
   setUnitSizeMod(this, 'chogathFeast', next);
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.chogath = {
+  onHit(c, target, ctx) {
+    c._chogathEOnHit(target); // E 활성화 중이면 이 평타에 가시 피해 추가
+    if (ctx.wouldKill) c._chogathOnKill(target); // 패시브(육식)는 평타로 처치해도 발동
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 초가스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.chogath = {
+  bonusAttackRangeLol(c) { return chogathFeastBonus(c).attackRangeLol; }, // 81차: 포식 중첩 평타 사거리
+};

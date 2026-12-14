@@ -23,7 +23,7 @@ function _champOverheadBarState(ch) {
     resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = 'rage';
   } else if (ch.championId === 'sett') {
     const cd = ch._champData ? ch._champData() : null;
-    const maxFlow = cd ? ch.maxHp * (cd.W.gritMaxHpPercent / 100) : 0;
+    const maxFlow = cd ? ch.maxHp * (settWStats(cd.W).gritMaxHpPercent / 100) : 0;
     const flow = (ch._sett && ch._sett.grit) || 0;
     resourcePct = maxFlow ? Math.max(0, Math.min(100, flow / maxFlow * 100)) : 0;
     resourceMode = maxFlow > 0 ? 'flow' : 'hidden';
@@ -91,7 +91,7 @@ function updateBars(ch) {
   } else if (ch.championId === 'sett') {
     if (_hudLast.mpFlow !== true) { mpFill.classList.add('flow'); _hudLast.mpFlow = true; }
     const cd = ch._champData ? ch._champData() : null;
-    const maxFlow = cd ? ch.maxHp * (cd.W.gritMaxHpPercent / 100) : 0;
+    const maxFlow = cd ? ch.maxHp * (settWStats(cd.W).gritMaxHpPercent / 100) : 0;
     const flow = (ch._sett && ch._sett.grit) || 0;
     const mpWidth = maxFlow ? `${(flow / maxFlow) * 100}%` : '0%';
     if (_hudLast.mpWidth !== mpWidth) { mpFill.style.width = mpWidth; _hudLast.mpWidth = mpWidth; }

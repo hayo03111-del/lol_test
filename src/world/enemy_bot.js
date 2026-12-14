@@ -6,13 +6,8 @@
  * 게임 초기화·챔피언 교체 때도 남아 있고(초기화는 처음 상태로 되살림), "적 챔피언 AI 전부 제거"로 지운다.
  */
 // enemyBots 배열은 00_global_constants.js에 있다(메인 루프가 이 파일보다 먼저 돌기 시작한다).
-const _botGlbCache = new Map();
 function _botFetchGlb(id) {
-  if (!_botGlbCache.has(id)) {
-    _botGlbCache.set(id, fetch(CHAMPION_MODEL_DIR + id + '.glb').then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); })
-      .catch((e) => { _botGlbCache.delete(id); throw e; }));
-  }
-  return _botGlbCache.get(id);
+  return championGlbFetch(id); // 180차: 플레이어 모델과 같은 저장소(한 번만 받는다)
 }
 function _botChampionName(id) {
   const row = CHAMPION_MODEL_LIBRARY.find(([k]) => k === id);

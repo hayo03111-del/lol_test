@@ -491,3 +491,10 @@ CharacterController.prototype._rammusReset = function() {
   }
   this._rammus = { roll: null, wUntil: 0, wStartedAt: 0, wArmor: 0, wMr: 0, jump: null, aftershocks: null, spin: null };
 };
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.rammus = {
+  update(c, dt) { c._rammusUpdate(dt); },
+  onTakeDamage(c, actualHpLoss, source, damageMeta) { c._rammusOnTakeDamage(source, damageMeta); }, // 38차: W 반사 피해(197차에 옮김)
+  onDeath(c) { if (typeof c._rammusReset === 'function') c._rammusReset(); }, // 197차에 옮김
+};

@@ -125,6 +125,10 @@ const CHAMPION_UNIT_SIZE_LOL = {
   rammus:      { pathing: 35, selection: 120, skinScale: 1.5, verified: true },
   shen:        { gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
   gwen:        { gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
+  olaf:        { pathing: 35, selection: 111.1, skinScale: 1.2, verified: true }, // 185차: CommunityDragon olaf.bin(이동 35·선택 111 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
+  lissandra:   { pathing: 35, selection: 120, skinScale: 1.12, verified: true }, // 181차: CommunityDragon lissandra.bin(이동 35·선택 120 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.12)
+  wukong:      { pathing: 35, selection: 100, skinScale: 1.2, verified: true }, // 186차: CommunityDragon monkeyking.bin(이동 35·선택 100 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
+  blitzcrank:  { gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
   ornn:        { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
   aatrox:      { gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
   lux:         { pathing: 35, selection: 100, skinScale: 1.5, verified: true }, // 47차: LeagueSandbox Lux.json SkinScale 1.5(기본 1.0이라 작아 보였다)
@@ -346,6 +350,13 @@ function getWorldPosition(entity) {
 }
 // Collision Radius ≠ Mesh Scale. collisionRadius가 명시적으로 없으면
 // 기존에 쓰이던 radius 필드(더미의 bodyRadius 등)로 안전하게 폴백한다.
+// 180차: 유닛의 추가 체력(기본 체력 밖의 최대 체력). 챔피언은 bonusHealth 칸이 없어 예전 코드(세트·리 신 R)는 늘 0으로 계산했다.
+//   챔피언은 최대 체력 계산(character_controller.js recomputeStats)에 더하는 세 값을 합치고, 허수아비처럼 bonusHealth가 있으면 그 값을 쓴다.
+function getUnitBonusHealth(u) {
+  if (!u) return 0;
+  if (typeof u.bonusHealth === 'number') return Math.max(0, u.bonusHealth);
+  return Math.max(0, (u.bonusMaxHp || 0) + (u.itemBonusMaxHp || 0) + (u.runeMaxHp || 0));
+}
 function getCollisionRadius(entity) {
   if (!entity) return 0;
   if (entity.collisionRadius != null) return entity.collisionRadius;
@@ -494,7 +505,7 @@ function isRangedAttacker(unit) {
   return lol > 300;
 }
 // 평타 투사체 속도(LoL 단위/초 - 위키 기본 공격 미사일 속도). 목록에 없으면 2000.
-const BASIC_ATTACK_MISSILE_SPEED_LOL = { ashe: 2000, varus: 2000, ezreal: 2000, ahri: 1750, vex: 1600, lux: 1400 }; // 럭스 1400은 추정
+const BASIC_ATTACK_MISSILE_SPEED_LOL = { ashe: 2000, varus: 2000, ezreal: 2000, ahri: 1750, vex: 1600, lux: 1400, lissandra: 2200 }; // 181차: 리산드라 2200은 게임 데이터 LissandraBasicAttack // 럭스 1400은 추정
 function basicAttackMissileSpeedWorld(unit) {
   return lolRangeToWorld(BASIC_ATTACK_MISSILE_SPEED_LOL[unit && unit.championId] || 2000);
 }
@@ -585,6 +596,9 @@ function resolveDamageSource(source, target) {
 }
 // 95차: 적 챔피언 봇 목록(world/enemy_bot.js가 채운다) - 메인 루프가 그 파일보다 먼저 시작하므로 여기서 만든다.
 const enemyBots = [];
+// 192차: 오공 분신(W) 유닛 - 적이 대상으로 잡고 때릴 수 있다(wukong.js). 적 대상 목록·적 봇·미니언·포탑·시야·온라인 식별자가 이 목록을 본다.
+const wukongCloneUnits = [];
+function liveWukongClones() { return wukongCloneUnits.filter((u) => u && u.hp > 0 && u.mesh && u.mesh.parent); }
 // 95차: 지금 판정하는 쪽 - 적 챔피언 봇이 행동 중이면 그 봇(00_game_clock.js의 전투 행위자), 아니면 플레이어(전역 controller).
 function combatPerspective() {
   const a = typeof __combatActor !== 'undefined' ? __combatActor : null;
@@ -789,9 +803,10 @@ function applyDamage(target, result) {
   // 원칙 - killMinion()의 전역 controller 참조 참고).
   const dmgSource = resolveDamageSource(result.source, target);
   // 59차 도움 요청: 적 챔피언이 아군 챔피언(허수아비 포함)에게 피해를 주면 근처 포탑·미니언이 그 챔피언을 노린다.
-  if (target.isChampion && dmgSource && dmgSource !== target && (dmgSource.isChampion || typeof dmgSource.championId === 'string')
+  // 192차: 오공 분신(isWukongClone)은 대상 지정상 챔피언이지만 실제 챔피언이 아니다 - 도움 요청·처치 관여·처치 효과를 일으키지 않는다.
+  if (target.isChampion && !target.isWukongClone && dmgSource && dmgSource !== target && (dmgSource.isChampion || typeof dmgSource.championId === 'string')
       && typeof notifyChampionAttackedChampion === 'function') notifyChampionAttackedChampion(dmgSource, target);
-  if (target.isChampion && typeof recordChampionContribution === 'function') recordChampionContribution(target, dmgSource); // 95차: 처치·어시스트 관여
+  if (target.isChampion && !target.isWukongClone && typeof recordChampionContribution === 'function') recordChampionContribution(target, dmgSource); // 95차: 처치·어시스트 관여
   // 83차: 흡혈은 대상의 피해 감소까지 적용된 피해(보호막 흡수 전) 기준. takeDamage가 있는 대상(플레이어)은 피해 감소를
   // takeDamage 안에서 곱하므로 여기서 같은 비율로 맞춘다(예전엔 감소 전 피해로 흡혈해 과다 회복).
   let vampBase = finalDmg;
@@ -819,7 +834,7 @@ function applyDamage(target, result) {
   if (typeof leesinOmnivampOnDamage === 'function') leesinOmnivampOnDamage(dmgSource, target, vampBase, result); // 94차: 리 신 W2 모든 피해 흡혈
   if (typeof aatroxOnDamageDealt === 'function') aatroxOnDamageDealt(dmgSource, target, vampBase, result); // 107차: 아트록스 E 기본 지속(챔피언 피해 회복)
   const lethal = hpBefore > 0 && (target.hp <= 0 || (target.isTrainingDummy && !wasFloored && isFlooredTrainingDummy(target) && finalDmg >= hpBefore));
-  if (lethal) {
+  if (lethal && !target.isWukongClone) {
     markExecute(target, finalDmg);
     // 아리 패시브(정기 흡수) 챔피언 처치 관여 회복 + R 재사용 횟수 회복.
     if (result.source && result.source.championId === 'ahri' && typeof result.source._ahriOnChampionTakedown === 'function') result.source._ahriOnChampionTakedown(target);

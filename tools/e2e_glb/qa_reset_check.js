@@ -82,7 +82,8 @@ const startServer = require('./server.js');
     const E = window.__e2e, c = window.controller;
     const ts = E.turrets.filter((t) => t.type !== 'NEXUS_WELL');
     ts[0].hp = Math.round(ts[0].maxHp * 0.3); E.applyDamageToTurret(ts[2], { rawDamage: 1e7, damageType: 'TRUE' }, { source: c });
-    E.dummies[0].mesh.position.set(3, 0, 3); E.dummies[0].hp = 5; c.gold += 3000; c.champLevel = 11; c.recomputeStats(); c.cooldowns.R = 50;
+    // 135차부터 로비 시작(실전 규칙)은 허수아비를 치운다 - 남아 있을 때만 옮긴다
+    if (E.dummies[0]) { E.dummies[0].mesh.position.set(3, 0, 3); E.dummies[0].hp = 5; } c.gold += 3000; c.champLevel = 11; c.recomputeStats(); c.cooldowns.R = 50;
     if (E.placeWard) E.placeWard(c, c.root.position.clone().add(new E.THREE.Vector3(1, 0, 1)));
     c.score.kills = 4;
   });

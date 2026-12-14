@@ -50,10 +50,10 @@ function lolVfxCoverage(sys, registry) {
       if (e.emissionMeshName && !(typeof lolVfxMeshShape === 'function' && lolVfxMeshShape(e.emissionMeshName) && lolVfxMeshShape(e.emissionMeshName).idx)) missing.add('emissionMeshName(메시 표면 생성)');
       if (e.emissionSurfaceDefinition) missing.add('emissionSurfaceDefinition(스킨 표면 생성)');
       if (e.FlexShapeDefinition) missing.add('FlexShapeDefinition(붙은 대상 크기 배율 - opts.boundObject를 준 경우만)');
-      if (e.uvMode && e.uvMode !== 0) missing.add(`uvMode ${e.uvMode}`);
+      if (e.uvMode && e.uvMode !== 0 && e.uvMode !== 2) missing.add(`uvMode ${e.uvMode}`); // 183차: 2는 알파 고정[추정]으로 그린다
       if (e.sliceTechniqueRange > 0) missing.add('sliceTechniqueRange(슬라이스 셰이더)');
       if (e.stencilMode) missing.add('stencilMode');
-      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 원래 몸을 숨김 - 텍스처 바꾸기는 아직)');
+      if (e.materialOverrideDefinitions && e.materialOverrideDefinitions.length) missing.add('materialOverrideDefinitions(붙은 모델을 넘기면 덮어쓰기 텍스처가 투명하면 원래 몸을 숨기고, 내용이 있으면 몸 텍스처를 바꿈 - 서서히 바뀌는 전환은 아직)');
       if (e.uvParallaxScale) missing.add('uvParallaxScale');
       if (e.flexBirthUVOffset || e.flexBirthUVScrollRate || e.flexBirthRotationalVelocity0) missing.add('flex UV/회전 값');
       const c = e.childParticleSetDefinition;
@@ -78,7 +78,7 @@ const LOL_VFX_FRAG = `
 uniform sampler2D map; uniform sampler2D colorMap; uniform float useColorMap; uniform float addressMode; uniform float alphaRef;
 uniform sampler2D multMap; uniform float useMult; uniform float multAddr;
 uniform sampler2D erosionMap; uniform float useErosion; uniform vec4 erosionMixer; uniform float featherIn; uniform float featherOut; uniform float erosionAddr;
-uniform sampler2D paletteMap; uniform float usePalette; uniform vec4 paletteMix;
+uniform sampler2D paletteMap; uniform float usePalette; uniform vec4 paletteMix; uniform float lockAlpha;
 varying vec4 vColor; varying vec2 vUv; varying vec4 vCell; varying vec2 vLookup; varying vec2 vUv2; varying vec4 vExtra;
 float lolAddrM(float x, float m){
   if (m < 0.5) return fract(x);
@@ -91,6 +91,8 @@ void main(){
   vec2 c = vCell.xy + vec2(lolAddr(vUv.x), lolAddr(vUv.y)) * vCell.zw; // 원작 UV는 v가 아래로 - 텍스처는 위가 v=1이라 뒤집어 읽는다
   vec2 g = vec2(vUv.x, -vUv.y) * vCell.zw; // 감기 전 좌표의 미분으로 밉맵을 고른다(fract 경계에서 가장 작은 밉이 찍혀 생기는 선 방지)
   vec4 tex = textureGrad(map, vec2(c.x, 1.0 - c.y), dFdx(g), dFdy(g));
+  // 183차 uvMode 2(알파 고정 [추정]): 알파는 이동·스크롤 전 UV(vUv2)로 읽는다 - 무늬만 흐르고 모양(알파)은 제자리
+  if (lockAlpha > 0.5) { vec2 c2 = vCell.xy + vec2(lolAddr(vUv2.x), lolAddr(vUv2.y)) * vCell.zw; vec2 g2 = vec2(vUv2.x, -vUv2.y) * vCell.zw; tex.a = textureGrad(map, vec2(c2.x, 1.0 - c2.y), dFdx(g2), dFdy(g2)).a; }
   // 107차 팔레트: 원본 텍스처의 밝기(palleteSrcMixColor 가중)로 팔레트 줄(vExtra.y = 줄의 v)에서 색을 고른다. 알파는 원본 알파.
   if (usePalette > 0.5) { float l = clamp(dot(tex, paletteMix) + vExtra.z, 0.0, 1.0); vec4 pc = texture2D(paletteMap, vec2(l, 1.0 - vExtra.y)); tex = vec4(pc.rgb, tex.a * pc.a); }
   vec4 col = vColor * tex;
@@ -127,6 +129,7 @@ class LolVfxTextureCache {
   }
 }
 // 원작 텍스처가 없을 때 쓰는 "투명한 검정"(문서: 이름이 비었거나 못 읽으면 투명 검정을 묶는다)
+const LOL_VFX_QUAD_UV = [[0, 0], [1, 0], [1, 1], [0, 1]]; // 183차: 알파 고정(uvMode 2)용 쿼드 기본 UV
 const LOL_VFX_BLACK = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); t.needsUpdate = true; return t; })();
 const LOL_VFX_WHITE = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();
 
@@ -141,7 +144,7 @@ function lolVfxMakeMaterial(em, map, colorMap, extra = {}) {
       multMap: { value: extra.mult || LOL_VFX_WHITE }, useMult: { value: extra.mult ? 1 : 0 }, multAddr: { value: extra.multAddr || 0 },
       erosionMap: { value: extra.erosion || LOL_VFX_WHITE }, useErosion: { value: extra.erosion ? 1 : 0 }, erosionMixer: { value: mixer },
       featherIn: { value: ero.erosionFeatherIn ?? 0.1 }, featherOut: { value: ero.erosionFeatherOut ?? 0.1 }, erosionAddr: { value: ero.erosionMapAddressMode ?? 2 },
-      paletteMap: { value: extra.palette || LOL_VFX_WHITE }, usePalette: { value: extra.palette ? 1 : 0 }, paletteMix: { value: pmix } },
+      paletteMap: { value: extra.palette || LOL_VFX_WHITE }, usePalette: { value: extra.palette ? 1 : 0 }, paletteMix: { value: pmix }, lockAlpha: { value: extra.lockAlpha ? 1 : 0 } },
     // 112차: 섞지 않는 에미터(blendMode 3)도 transparent 목록에 둔다. three.js는 불투명 물체를 언제나 투명한 것보다 먼저 그려서,
     //   원작 순서(pass)대로 "더하기 겹(먼저) → 불투명 몸(나중, 덮어씀)"이 거꾸로 됐다(쉔 검: 몸 위에 겹이 더해져 하얗게 떴다). 섞기는 NoBlending 그대로.
     vertexShader: LOL_VFX_VERT, fragmentShader: LOL_VFX_FRAG, transparent: true, side: THREE.DoubleSide,
@@ -246,10 +249,13 @@ class LolVfxEmitter {
     this.ero = ero && ero.erosionMapName ? ero : null;
     const pal = e.paletteDefinition ? lolVfxWithDefaults(e.paletteDefinition, 'VfxPaletteDefinitionData') : null;
     this.pal = pal && pal.paletteTexture ? pal : null;
+    // 183차: uvMode 2 = 알파 고정[추정] - 원작 데이터에서 무작위 UV 이동·스크롤을 쓰는 연기·먼지 낱장에 붙어 있다(리산드라·초가스·오른·닐라 등).
+    //   이동한 UV로 알파까지 읽으면 텍스처 가장자리(투명)가 낱장 안으로 들어와 네모 모서리가 보였다. 둘째 층(textureMult)이 있는 것·띠·빔은 그대로.
+    this.lockAlpha = e.uvMode === 2 && !this.tm && !this.isTrail && !['VfxPrimitiveBeam', 'VfxPrimitiveAttachedMesh', 'VfxPrimitiveCameraSegmentBeam'].includes(this.primType);
     this.material = lolVfxMakeMaterial(e, map, colorMap, {
       mult: this.tm ? tc.get(this.tm.textureMult) : null, multAddr: this.tm ? this.tm.texAddressModeMult || 0 : 0,
       erosion: this.ero ? tc.get(this.ero.erosionMapName) : null, erosionDef: this.ero,
-      palette: this.pal ? tc.get(this.pal.paletteTexture) : null, paletteDef: this.pal });
+      palette: this.pal ? tc.get(this.pal.paletteTexture) : null, paletteDef: this.pal, lockAlpha: this.lockAlpha });
     // 107차: 메시 입자 - 원작 .scb는 공개 자료에 없어 이름별 근사 모양(lol_vfx_meshes.js)으로 그린다. 모양이 없으면 그리지 않는다.
     // 108차: 붙은 대상 몸에 그리는 이펙트 - 붙은 챔피언 모델(opts.attachModel)이 있을 때만(lol_vfx_attached.js)
     let attModel = system.opts.attachModel || system.opts.meshOwner; // 병합: 동료 쪽(요네)은 같은 것을 meshOwner(모델 또는 모델을 돌려주는 함수)로 넘긴다
@@ -258,7 +264,7 @@ class LolVfxEmitter {
     this.attached = this.primType === 'VfxPrimitiveAttachedMesh' && attModel && typeof LolVfxAttachedOverlay === 'function'
       ? new LolVfxAttachedOverlay(this, attModel) : null;
     this.matOverride = (e.materialOverrideDefinitions || []).length && attModel && typeof LolVfxMaterialOverride === 'function'
-      ? new LolVfxMaterialOverride(attModel) : null;
+      ? new LolVfxMaterialOverride(attModel, e.materialOverrideDefinitions[0], tc) : null;
     this.isDistortion = !!(e.distortionDefinition && (e.distortionDefinition.distortionMode ?? 1) !== 0);
     this.meshShape = null;
     if (this.primType === 'VfxPrimitiveMesh') {
@@ -309,7 +315,9 @@ class LolVfxEmitter {
         for (let k = 0; k < n; k++) {
           if (this.particles.length >= LOL_VFX_MAX_PARTICLES) break;
           const f = n > 1 ? (k + 1) / n : 1; // 한 단계 안에 고르게 - 먼저 난 입자는 조금 더 늙고 시스템 이동 경로상 앞 위치
-          const p = this.spawn(sysT - dt * (1 - f), phase, prevSysPos ? lolV.add(prevSysPos, lolV.mul(lolV.sub(sys.pos, prevSysPos), f)) : sys.pos);
+          // 183차: 단계 안의 입자마다 자기 태어난 시각의 단계값(phase)을 쓴다 - 예전엔 한 단계에 난 입자들이 같은 값을 받아
+          //   시간에 따라 도는 생성 각도(리산드라 W 결정 고리: 0.1초 동안 0 → 360°)가 단계 수(3개)만큼만 나뉘어 겹쳤다.
+          const p = this.spawn(sysT - dt * (1 - f), n > 1 ? Math.max(0, lolVfxEmitterPhase(ed, sysT - dt * (1 - f))) : phase, prevSysPos ? lolV.add(prevSysPos, lolV.mul(lolV.sub(sys.pos, prevSysPos), f)) : sys.pos);
           if (p) { this.simulate(p, dt * (1 - f), sysT); p.bornStep = true; this.particles.push(p); }
         }
       }
@@ -566,7 +574,7 @@ class LolVfxEmitter {
     const xf = (v) => { const x = v[0] * S[0], y = v[1] * S[1], z = v[2] * S[2]; return [P[0] + R[0] * x + R[1] * y + R[2] * z, P[1] + R[3] * x + R[4] * y + R[5] * z, P[2] + R[6] * x + R[7] * y + R[8] * z]; };
     const ex = this.extraOf(p);
     for (const sh of this.meshShape.parts || [this.meshShape]) { // 111차: 여러 조각으로 된 모양(쉔 검: 날·코등이·손잡이·머리)
-    const W = sh.cols + 1, pts = sh.pos.map(xf), uvs = sh.uv.map((q) => this.uvTransform(p, q, sysT)), uv2 = this.tm ? sh.uv.map((q) => this.uv2Transform(p, q, sysT)) : null;
+    const W = sh.cols + 1, pts = sh.pos.map(xf), uvs = sh.uv.map((q) => this.uvTransform(p, q, sysT)), uv2 = this.tm ? sh.uv.map((q) => this.uv2Transform(p, q, sysT)) : this.lockAlpha ? sh.uv : null;
     if (sh.idx) { // 113차: 원작 메시(삼각형 목록) - 삼각형마다 마지막 꼭짓점을 겹친 쿼드 하나
       for (let t = 0; t + 2 < sh.idx.length; t += 3) {
         const i = [sh.idx[t], sh.idx[t + 1], sh.idx[t + 2], sh.idx[t + 2]];
@@ -652,7 +660,7 @@ class LolVfxEmitter {
       if (type === 'VfxPrimitivePlanarProjection') { const pd = this.prim.mProjection; if (pd && pd.colorModulate) color = lolVfxSample(pd.colorModulate, p.t || 0, null, [1, 1, 1, 1]); }
       if (type === 'VfxPrimitiveBeam') { const bd = this.prim.mBeam || {}; if (bd.mIsColorBindedWithDistance) { const k = lolVfxSample(bd.mAnimatedColorWithDistance, this.beamLen || 0, null, [1, 1, 1, 1]); color = color.map((x, i) => x * k[i]); } }
       const uvF = type === 'VfxPrimitiveBeam' ? this.beamUv(p, uvq) : uvq;
-      b.quad(corners, uvF, [color], cell, lk, this.tm ? [[0, 0], [1, 0], [1, 1], [0, 1]].map((q) => this.uv2Transform(p, q, sysT)) : null, this.extraOf(p));
+      b.quad(corners, uvF, [color], cell, lk, this.tm ? [[0, 0], [1, 0], [1, 1], [0, 1]].map((q) => this.uv2Transform(p, q, sysT)) : this.lockAlpha ? LOL_VFX_QUAD_UV : null, this.extraOf(p));
     }
     b.end();
   }
@@ -673,6 +681,10 @@ class LolVfxEmitter {
     // 빔: 텍스처 v가 빔 길이 방향, u가 폭 방향. 반복 수 = 폭/x, 길이/y(0 이하면 한 번). UV 변환의 첫 축이 길이 방향.
     const tl = p.tiling || [0, 0, 0];
     const ru = tl[0] > 0 ? this.beamWidth / tl[0] : 1, rv = tl[1] > 0 ? this.beamFull / tl[1] : 1;
+    // 170차: 정의가 판을 X축으로 90° 돌린 빔(노틸러스 닻줄·벡스 - 세로 텍스처)은 UV 축이 길이·폭으로 바뀐다.
+    //   예전엔 돌림을 무시해 세로 사슬이 빔을 가로질러(빗 모양) 그려졌다. 이제 길이 방향으로 이어지고 스크롤(u)도 길이를 따라 흐른다.
+    const rx = ((this.def.birthRotation0 || {}).constantValue || [0])[0] || 0;
+    if (Math.abs(Math.abs(rx) - 90) < 1) uvq = [uvq[0], uvq[3], uvq[2], uvq[1]];
     return uvq.map(([u, v]) => [v * ru, u * rv]);
   }
   drawTrail(cam, sysT) {

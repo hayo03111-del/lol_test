@@ -25,6 +25,8 @@ function openLobby() {
   lobbyState.spells = s; lobbyState.activeSpellSlot = 0;
   ov.classList.add('show');
   renderLobby();
+  if (typeof championGlbPrefetch === 'function') championGlbPrefetch(lobbyState.champ); // 180차: 고른 챔피언 모델을 미리 받는다
+  if (typeof renderLoadProgress === 'function') renderLoadProgress();
 }
 function closeLobby() { const ov = _lobbyEl('lobbyOverlay'); if (ov) ov.classList.remove('show'); }
 function isLobbyOpen() { const ov = _lobbyEl('lobbyOverlay'); return !!(ov && ov.classList.contains('show')); }
@@ -46,6 +48,8 @@ function _renderLobbyChamps() {
     b.innerHTML = `<img src="assets/champion_icons/${id}/icon.png" alt=""><span>${name}</span>`;
     b.addEventListener('click', () => {
       lobbyState.champ = id; lobbyState.page = runePageFor(id); renderLobby();
+      if (typeof championGlbPrefetch === 'function') championGlbPrefetch(id);
+      if (typeof renderLoadProgress === 'function') renderLoadProgress();
     });
     grid.appendChild(b);
   }
@@ -200,4 +204,5 @@ if (typeof document !== 'undefined') {
   const open = _lobbyEl('openLobbyBtn'); if (open) open.addEventListener('click', openLobby);
   const params = new URLSearchParams(location.search);
   if (!params.get('champ') && !params.has('nolobby')) openLobby();
+  else if (!params.get('champ')) { const ge = _lobbyEl('glbEntry'); if (ge) ge.classList.add('show'); } // 180차: 로비 없이 열면 예전 시작 화면(파일 고르기)
 }

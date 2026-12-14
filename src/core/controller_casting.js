@@ -52,6 +52,22 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._aatroxCastQ(m, f), W: (c, m, f) => c._aatroxCastW(m, f),
     E: (c, m, f) => c._aatroxCastE(m, f), R: (c, m, f) => c._aatroxCastR(m, f),
   },
+  olaf: { // 185차
+    Q: (c, m, f) => c._olafCastQ(m, f), W: (c, m, f) => c._olafCastW(m, f),
+    E: (c, m, f) => c._olafCastE(m, f), R: (c, m, f) => c._olafCastR(m, f),
+  },
+  lissandra: { // 181차
+    Q: (c, m, f) => c._lissCastQ(m, f), W: (c, m, f) => c._lissCastW(m, f),
+    E: (c, m, f) => c._lissCastE(m, f), R: (c, m, f) => c._lissCastR(m, f),
+  },
+  wukong: { // 186차
+    Q: (c, m, f) => c._wukongCastQ(m, f), W: (c, m, f) => c._wukongCastW(m, f),
+    E: (c, m, f) => c._wukongCastE(m, f), R: (c, m, f) => c._wukongCastR(m, f),
+  },
+  blitzcrank: { // 175차
+    Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
+    E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
+  },
   ornn: { // 126차
     Q: (c, m, f) => c._ornnCastQ(m, f), W: (c, m, f) => c._ornnCastW(m, f),
     E: (c, m, f) => c._ornnCastE(m, f), R: (c, m, f) => c._ornnCastR(m, f),
@@ -75,11 +91,14 @@ const CHAMPION_SLOT_CASTS = {
     ahri: (c, m, f) => c._ahriCastW(m, f), yasuo: (c, m, f) => c._yasuoCastW(m, f), yone: (c, m, f) => c._yoneCastW(m, f),
     chogath: (c, m, f) => c._chogathCastW(f, m), leesin: (c, m, f) => c._leesinCastW(f, m), mordekaiser: (c, m, f) => c._mordeCastW(f),
     ezreal: (c, m, f) => c._ezrealCastW(m, f), varus: (c, m, f) => c._varusCastW(m, f),
+    garen: (c, m, f) => c._garenCastW(f), // 191차: 공용 _castW 안에 있던 가렌 W를 garen.js로
+    sett: (c, m, f) => c._settCastW(m, f), darius: (c, m, f) => c._dariusCastW(f), masteryi: (c, m, f) => c._masteryiCastW(f), // 193차
   },
   E: {
     ahri: (c, m, f) => c._ahriCastE(m, f), yasuo: (c, m, f) => c._yasuoCastE(m, f), yone: (c, m, f) => c._yoneCastE(m, f),
     chogath: (c, m, f) => c._chogathCastE(f), masteryi: (c, m, f) => c._masteryiCastE(f), leesin: (c, m, f) => c._leesinCastE(f),
     ezreal: (c, m, f) => c._ezrealCastE(m, f), varus: (c, m, f) => c._varusCastE(m, f),
+    sett: (c, m, f) => c._settCastE(m, f), // 193차
   },
   // 요네 R은 보통 위 CHAMPION_DIRECT_CASTS에서 마우스 방향과 함께 먼저 처리된다 -
   // 여기는 우회 호출 대비 안전망(정면 방향으로 나감).
@@ -88,6 +107,274 @@ const CHAMPION_SLOT_CASTS = {
     chogath: (c, m, f) => c._chogathCastR(f), leesin: (c, m, f) => c._leesinCastR(f), sett: (c, m, f) => c._settCastR(f),
   },
 };
+
+// 189차: 챔피언별 시전 입력 규칙 - 예전엔 castAbility(_castAbilityImpl)·_approachCanCast·_resumeAfterAction에
+// "if (championId === 'x' && slot === 'Q') ..." 사슬로 흩어져 있던 것을 챔피언별로 모았다(동작 동일).
+// castAbility는 아래 순서로 확인한다. 한 챔피언의 규칙끼리는 같은 칸을 두 번 다루지 않으므로, 단계 안의 순서는 결과에 영향이 없다.
+//  1. bypassAll            기절·속박 확인보다 먼저: 이 칸은 행동 불가 상태·행동 게이트와 상관없이 바로 시전한다.
+//  2. (공용) 기절·속박이면 거부, 속박 중 이동 스킬 거부
+//  3. bypassGate           행동 게이트(canStartNewAction)를 거치지 않고 바로 시전한다. 값이 true면 항상, 함수면 참일 때만.
+//                          시전 시간 없는 자기 강화·재시전처럼 진행 중인 행동을 건드리지 않는 스킬. 실제 사용 가능 여부
+//                          (침묵·쿨다운·마나)는 각 시전 함수가 확인한다.
+//     beforeGate(c, slot, m)  같은 자리의 복잡한 규칙. 처리했으면 true를 돌려준다.
+//  4. basicAttackKeyPrefix 평타 행동 이름이 attack*/crit가 아닌 챔피언(레넥톤 renektonAA1·2)
+//     skillCancelsBasicAttack  평타 중 스킬 입력이 평타를 끊고 바로 시전한다(쓸 수 있을 때만).
+//  5. afterAttackCheck(c, slot, m, isBasicAttackAction)  평타 판정 뒤의 규칙. 처리했으면 true.
+//  6. (공용) 후딜 끊기·선입력·거부
+// 그 밖에 approachCanCast(c, slot)는 "대상까지 걸어가서 시전"을 시작할지(undefined면 공용 판정),
+// clearStaleAction(c)는 선입력을 다시 볼 때 남아 있는 이상 상태를 정리했는지(true면 다시 시전)를 정한다.
+const CHAMPION_CAST_RULES = {
+  // 185차: 올라프 R(라그나로크)은 기절·침묵 중에도 쓸 수 있는 즉시 시전(게임 데이터 canCastWhileDisabled) - 행동을 끊지 않는다.
+  // W(버티기)도 시전 시간 없는 자기 강화라 평타 중에 바로 쓴다(기절 중에는 아님).
+  olaf: { bypassAll: { R: true, W: (c) => !isCrowdControlled(c) } },
+
+  // 벡스 R 재시전은 1차 R 적중 후 쿨다운 중에도 허용된다. 일반적인 쿨다운 게이트보다 먼저 처리한다.
+  vex: { bypassGate: { R: (c) => !c._vex.dashActive && c._vex.recastTarget && performance.now() < c._vex.recastReadyUntil } },
+
+  varus: {
+    // 94차(원작): 바루스 W(오한의 화살통 사용)는 시전 시간이 없어 Q를 충전하는 중에도 바로 쓴다(W → Q 충전 발사 연계).
+    bypassGate: { W: true },
+    // 바루스 Q(꿰뚫는 화살)는 눌러서 충전하고 다시 누르면(또는 최대 충전시간에 자동으로) 발사한다. 이 엔진은 keyup을 스킬에
+    // 전달하지 않으므로 "충전 중 Q 재입력"을 원작의 릴리즈로 취급한다. 이미 비용을 낸 충전이라 쿨다운·마나 게이트보다 먼저 처리한다.
+    beforeGate(c, slot, m) {
+      if (slot !== 'Q' || c.currentActionKey !== 'varusQCharge') return false;
+      // 원작: 충전 중에도 조준을 바꿀 수 있고 놓는 순간의 커서 방향으로 발사한다(예전엔 충전 시작 방향에 고정).
+      if (m && c._varus.qCharge) {
+        const d = new THREE.Vector3(m.x - c.root.position.x, 0, m.z - c.root.position.z);
+        if (d.lengthSq() > 1e-6) { c._varus.qCharge.dir = d.normalize(); c.faceDirectionInstant(d); }
+      }
+      c._varusReleaseQ();
+      return true;
+    },
+  },
+
+  ahri: {
+    bypassGate: {
+      // 94차: 아리 W(여우불)는 시전 동작이 없어 Q·E 시전 중에도 바로 쓴다(원작).
+      W: true,
+      // 아리 R(혼령 질주): 첫 시전에서만 쿨다운·마나를 내고(_ahriCastR), 남은 돌진 횟수가 있고 재시전 창 안이면
+      // 쿨다운이 흐르고 있어도 추가 비용 없이 재시전한다(공식 설명 "기본 3회 사용 가능").
+      R: (c) => c._ahri.rCharges > 0 && performance.now() < c._ahri.rReadyUntil,
+    },
+  },
+
+  masteryi: {
+    // 마스터 이 E(우주류 검술)·R(최후의 전사)은 시전 애니메이션이 없는 순수 버프라, 무엇을 하고 있든(평타, Q 알파 스트라이크
+    // 도중까지) 진행 중인 행동을 끊지 않고 바로 적용된다. 사용 가능 여부는 _masteryiCastE/_masteryiCastR이 확인한다.
+    bypassGate: { E: true, R: true },
+    beforeGate(c, slot, m) {
+      // W(명상) 중 Q: 쓸 수 있으면 명상을 끊고 바로 Q(알파 스트라이크). 마나가 모자라면 명상을 그대로 둔다.
+      if (slot === 'Q' && c.currentActionKey === 'masteryiW') {
+        if (!c._canAffordAbility('Q')) { c._payCost('Q', false); return true; }
+        c._clearActionTimers();
+        c._masteryiEndMeditate('cast');
+        c._dispatchCast('Q', m, false);
+        return true;
+      }
+      if (slot !== 'W') return false;
+      // W(명상)는 평타 중에도 바로 쓴다. 명상 중에 W를 다시 누르면 비용 없이 바로 취소한다(명캔).
+      if (c.currentActionKey === 'masteryiW') {
+        c._clearActionTimers();
+        c._masteryiEndMeditate('cancelled');
+        console.log('[Master Yi W] 명캔 - 명상 즉시 취소');
+        return true;
+      }
+      const inAttack = c.currentActionKey && (c.currentActionKey.startsWith('attack') || c.currentActionKey === 'crit');
+      // 평타가 아직 적중 전(STARTUP)이면 끊지 않고 적중 직후로 W를 예약한다(피해 보장).
+      if (inAttack && c.currentPhase === 'STARTUP') {
+        c._masteryi.pendingWAfterHit = true;
+        console.log('[Master Yi W] 평타 HIT 판정 전 - HIT 이후로 W 예약 (판정 보장)');
+        return true;
+      }
+      // 적중 뒤 후딜이면 W를 쓸 수 있을 때만 평타를 끊고 시전한다.
+      if (inAttack) {
+        if (!c._canAffordAbility('W')) { c._payCost('W', false); return true; }
+        c._clearActionTimers();
+        c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      }
+      c._dispatchCast(slot, m, false);
+      return true;
+    },
+    // 알파 스트라이크가 끝났는데 행동 이름이 남은 경우 정리하고 다시 시전한다.
+    clearStaleAction(c) {
+      if (c.currentActionKey !== 'masteryiQ' || c._masteryi?.alpha) return false;
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c.isUntargetable = false;
+      if (c.model) c.model.visible = true;
+      return true;
+    },
+  },
+
+  garen: {
+    // 가렌 W(용기)는 E 채널링을 포함해 어떤 행동 중에도 바로 쓰는 독립 버프다.
+    // 가렌 Q(결단)도 다음 평타 강화 예약이라 E 회전을 방해하지 않는다(_castQ는 평타일 때만 끊는다).
+    bypassGate: { Q: true, W: true },
+    // 스킬 우선순위: 평타 중 스킬 입력은 평타를 끊고 바로 시전한다.
+    skillCancelsBasicAttack: true,
+    // PC 위키(Judgment): 회전 중 Q/W는 쓸 수 있고, R(데마시아의 정의)은 회전을 끊는다. 회전을 끝낸 뒤 일반 R 경로로 진행한다.
+    afterAttackCheck(c, slot) {
+      if (slot !== 'R' || c.currentActionKey !== 'eChannel') return false;
+      const t = c.currentTarget, rd = c._champData() && c._champData().R;
+      if (t && t.hp > 0 && rd && isInRange(c, t, rd.range) && !isSilenced(c) && c._canAffordAbility('R')) c._endEChannel();
+      return false; // 아래 공용 경로로 계속
+    },
+  },
+
+  // 모데카이저 W(불멸): 보호막·회복 모두 모션이 없는 스킬이라 어떤 행동 중에도 바로 쓴다.
+  // _mordeCastW()는 행동 상태를 건드리지 않으므로 게이트를 건너뛰어도 진행 중인 행동이 망가지지 않는다.
+  mordekaiser: { bypassGate: { W: true } },
+
+  renekton: {
+    // 94차: 레넥톤 Q 직후 0.25초 동안도 W(무자비한 포식자)는 바로 쓴다(원작 Q→W 연계 - 잠기는 것은 평타·E·R뿐).
+    bypassGate: { W: (c) => c.currentActionKey === 'renektonQ' },
+    // 평-W-R: W 피해·기절 판정이 끝난 뒤 남은 후딜만 R 모션으로 끊는다. R을 쓸 수 없으면 W 후딜을 그대로 잇는다.
+    beforeGate(c, slot, m) {
+      if (slot !== 'R' || c.currentActionKey !== 'renektonW') return false;
+      if (!c._canAffordAbility('R')) { c._payCost('R', false); return true; }
+      c._clearActionTimers();
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      c._dispatchCast('R', m, false);
+      return true;
+    },
+    // 레넥톤만 평타 행동 이름이 renektonAA1·renektonAA2다(_renektonBeginAttackSwing).
+    basicAttackKeyPrefix: 'renektonAA',
+    skillCancelsBasicAttack: true,
+  },
+
+  // 세트 Q(주먹다짐)는 다음 2회 평타 강화 예약이라 W(강펀치)·E(안면강타) 도중에도 바로 쓴다.
+  sett: { bypassGate: { Q: true } },
+
+  darius: {
+    // 다리우스 W(제압)는 다음 평타 강화라 Q·E·R 도중에도 바로 쓴다(_castW는 평타일 때만 끊는다).
+    bypassGate: { W: true },
+    skillCancelsBasicAttack: true,
+    // R 재시전 창에서는 쿨다운과 상관없이 마나만 보고 걸어간다.
+    approachCanCast(c, slot) {
+      if (slot !== 'R' || !c._rRecastReadyUntil || performance.now() >= c._rRecastReadyUntil) return undefined;
+      const info = c._skillCostFor('R');
+      return c.mp >= (info ? info.mana : 0);
+    },
+    // Q 체인 시퀀스가 끝났는데 행동 이름이 남은 경우 정리하고 다시 시전한다.
+    clearStaleAction(c) {
+      if (c.currentActionKey !== 'qChain' || c.sequencePlayer.isPlaying) return false;
+      c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+      return true;
+    },
+  },
+
+  nilah: {
+    // 94차(원작): 닐라 R(환희)은 E(미끄러지기) 돌진 중에도 쓸 수 있다.
+    bypassGate: { R: (c) => c.currentActionKey === 'nilahE' && c._nilah && c._nilah.eDash },
+    afterAttackCheck(c, slot, m, isBasicAttackAction) {
+      // E 돌진 중 Q는 돌진을 끊지 않고 같은 경로에 겹쳐 쓴다.
+      if (slot === 'Q' && c.currentActionKey === 'nilahE' && c.currentPhase === 'ACTIVE') {
+        c._dispatchCast('Q', m, false); return true;
+      }
+      // 평Q평·평E평: 평타 적중 전이면 예약했다가 적중 뒤 쓰고, 적중 뒤 후딜이면 후딜을 건너뛰고 바로 쓴다(쓸 수 있을 때만).
+      if ((slot === 'Q' || slot === 'E') && isBasicAttackAction) {
+        if (c.currentPhase === 'RECOVERY') {
+          if (!c._canAffordAbility(slot)) { c._payCost(slot, false); return true; }
+          c._clearActionTimers(); c.currentActionKey = null; c.currentPhase = null; c.phaseCancelable = false;
+          c._dispatchCast(slot, m, false);
+          // 시전 함수가 아무 행동도 시작하지 않았으면 그 자리에 멈추지 않게 이동·재교전으로 돌려놓는다.
+          if (c.currentActionKey === null) c._resumeAfterAction();
+          return true;
+        }
+        c.pendingCast = { slot, mouseWorldPoint: m };
+        console.log(`[Nilah ${slot}] 평타 HIT 판정 전 - HIT 이후로 ${slot} 예약 (판정 보장, 평${slot}캔)`);
+        return true;
+      }
+      return false;
+    },
+    // E 충전이 없으면 걸어가지 않는다.
+    approachCanCast(c, slot) {
+      if (slot !== 'E') return undefined;
+      if (c._nilahRestoreECharges) c._nilahRestoreECharges(performance.now());
+      return !!(c._nilah && c._nilah.eCharges > 0) && (c.skillLevels.E || 0) >= 1;
+    },
+  },
+
+  // 애쉬 Q(궁사의 집중)는 시전 모션 없는 상태 스킬이라 무엇을 하고 있든 바로 쓴다. 4중첩·침묵은 _asheCastQ가 확인한다.
+  ashe: { bypassGate: { Q: true } },
+  // 노틸러스 W(타이탄의 분노)는 시전 모션 없는 즉시 보호막이라 평타 중에도 바로 쓴다.
+  nautilus: { bypassGate: { W: true } },
+  // 38차: 람머스 Q(대회전 - 구르기 시작·재사용 종료)와 W(웅크리기)는 시전 모션 없이 상태만 바꾼다 - 평타 중에도 바로.
+  rammus: { bypassGate: { Q: true, W: true } },
+  // 105차: 쉔 Q(검 불러들이기)·W(피난처)는 시전 시간이 없다 - 평타 중에도 바로.
+  shen: { bypassGate: { Q: true, W: true } },
+  // 107차(위키): 그웬 W(시전 시간 없음)·E(다른 스킬 도중에도 쓰고 끊지 않음)·R(시전 중 이동 가능, 재시전),
+  // 아트록스 E(Q·W 도중에도)·R(시전 중 이동 가능)은 행동 게이트를 거치지 않는다.
+  gwen: { bypassGate: { W: true, E: true, R: true } },
+  aatrox: { bypassGate: { E: true, R: true } },
+
+  // 126차: 오른 R 재시전(박치기)은 비용·시전 모션 없이 바로 - 행동 게이트를 거치지 않는다.
+  ornn: {
+    beforeGate(c, slot, m) {
+      if (slot !== 'R' || typeof ornnRRecastable !== 'function' || !ornnRRecastable(c)) return false;
+      // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다.
+      if ((c.currentActionKey && /^ornn[QWE]$/.test(c.currentActionKey)) || c._dashState) { c.pendingCast = { slot, mouseWorldPoint: m, at: performance.now() }; return true; }
+      c._dispatchCast(slot, m, false);
+      return true;
+    },
+  },
+
+  // 181차: 리산드라 W(서릿발)는 시전 시간 없는 자기 중심 범위, E 재사용(갈퀴 자리로 순간이동)은 비용·재사용 대기시간 없이 바로.
+  lissandra: { bypassGate: { W: true, E: (c) => c._liss && c._liss.claw } },
+  // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+  // 192차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
+  wukong: { bypassGate: { Q: true, R: true, W: (c) => c.currentActionKey === 'wukongW', E: (c) => c.currentActionKey === 'wukongW' } },
+  // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
+  blitzcrank: { bypassGate: { W: true, E: true } },
+  // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
+  lux: { bypassGate: { E: (c) => c._lux && c._lux.zone } },
+
+  yasuo: {
+    // PC 위키: 야스오 Q·R은 E(질풍검) 돌진 중에도 쓸 수 있다.
+    afterAttackCheck(c, slot, m) {
+      if ((slot === 'Q' || slot === 'R') && c.currentActionKey === 'yasuoE' && c.currentPhase === 'ACTIVE') { c._dispatchCast(slot, m, false); return true; }
+      return false;
+    },
+    // 27차: 야스오 E는 같은 대상 재사용 대기 중이면 걸어가지 않는다(예전엔 걸어간 뒤 시전이 무시됐다).
+    approachCanCast(c, slot) {
+      if (slot === 'E' && c._yasuoETargetLockLeft && c._yasuoETargetLockLeft(c.currentTarget) > 0) return false;
+      return undefined;
+    },
+  },
+};
+// 191차: 챔피언별 스킬 동작 연결 지점 - 공용 _castQ/W/E/R 흐름(강화 평타 Q, E 회전, 대상 지정 R)은 여러 챔피언이 같이 쓰고,
+// 그 안에서 "이 챔피언이면 이것도 한다"는 부분만 챔피언 파일(src/champions/<id>.js)이 이 표에 자기 칸으로 채운다.
+// 예전엔 공용 함수 안에 if (championId === 'garen') ... 분기로 들어 있었다. 칸 이름:
+//  empowerQCast(c)            강화 평타 Q(attackOverrideAnimationNames) 시전 직후 - 이동 속도 버프·이펙트 등
+//  empowerQUsesDataWindow     강화 평타 유효 시간을 CHAMPION_DATA.<id>.Q.enhancedWindow로(없으면 6초)
+//  empowerQResumeIfIdle       평타를 끊고 Q를 쓴 뒤 행동이 없으면 바로 재교전(강화 평타가 곧바로 나가게)
+//  eChannelStart(c)           E 회전(directionalChannel) 시작 - 지속시간·타격 수가 정해진 뒤
+//  eChannelTick(c, eData)     E 회전 타격 한 번(없으면 공용 임시 피해)
+//  rCastStart(c, target)      대상 지정 R(공용 rCast 경로) 시작 - 대상 고정 직후
+//  rOnHit(c, target)          R 판정 - 대상이 살아 있을 때(없으면 공용 임시 피해)
+// 193차에 더한 칸(세트·다리우스·모데카이저):
+//  ownVfx(c, slot)            true면 그 칸의 공용 이펙트(vfx.spawn)를 내지 않는다(챔피언 이펙트를 따로 씀) - Q·E·R 공용 경로
+//  qeLocked(c)                true면 Q·E 입력을 버린다(다리우스: R 뒤 0.25초)
+//  empowerQArmed(c)           강화 평타 Q가 걸린 직후(세트: 평타 후딜을 끊고 바로 강화 평타)
+//  qChainWindup(c)            Q 연속 동작(castChain) 시작 예고 - true면 공용 바닥 고리를 그리지 않는다
+//  qChainSwing(c)             Q 연속 동작 타격 순간 이펙트 - true면 공용 'q' 이펙트를 내지 않는다
+//  qChainImpact(c)            Q 연속 동작 판정(없으면 공용 임시 피해)
+//  qCastStart(c, dir)         방향 Q(공용 qForward 등 경로) 시작 - 예고 표시 등
+//  qOnFire(c, dir, mouse)     방향 Q 판정 - true면 공용 임시 피해를 주지 않는다
+//  eOnFire(c, ctx)            콤보형 E(e1/e2) 판정(없으면 공용 임시 피해). ctx = { facing, mouseWorldPoint, origin(시전 시작 위치) }
+//  eChannelEnd(c)             E 회전이 끝날 때
+//  rBlocked(c, free)          true면 R을 쓰지 않는다(비용·사거리 확인 전)
+//  rRecastCost(c, free)       R 비용을 챔피언이 따로 낸다 - true 냄, false 못 냄(시전 안 함), undefined 공용 비용
+// 통째로 다른 W·E(다리우스·마스터 이·세트 W, 세트 E)는 위 CHAMPION_SLOT_CASTS로 챔피언 파일의 시전 함수로 보낸다.
+const CHAMPION_SKILL_HOOKS = {};
+CharacterController.prototype._skillHooks = function() {
+    return CHAMPION_SKILL_HOOKS[this.championId] || NO_SKILL_HOOKS;
+};
+const NO_SKILL_HOOKS = Object.freeze({});
+// 규칙 표의 한 칸(true 또는 조건 함수)이 지금 참인가.
+function castRuleMatches(table, slot, c) {
+  const v = table && table[slot];
+  return v === true || (typeof v === 'function' && !!v(c));
+}
 
 /* ---------------- generic ability entry point (추가 수정사항 17) ---------------- */
 // 이동 중 스킬 시전(원작): 시전 시간 동안만 멈추고, 시전이 끝나면 원래 이동 목적지로 계속 간다. 예전엔 이동 명령이
@@ -144,15 +431,10 @@ CharacterController.prototype._approachRangeLol = function(slot, spec) {
 };
 CharacterController.prototype._approachCanCast = function(slot) {
     if (isSilenced(this) || isCrowdControlled(this) || isRooted(this)) return false;
-    if (this.championId === 'nilah' && slot === 'E') {
-      if (this._nilahRestoreECharges) this._nilahRestoreECharges(performance.now());
-      return !!(this._nilah && this._nilah.eCharges > 0) && (this.skillLevels.E || 0) >= 1;
-    }
-    // 27차: 야스오 E는 같은 대상 재사용 대기 중이면 걸어가지 않는다(예전엔 걸어간 뒤 시전이 무시됐다).
-    if (this.championId === 'yasuo' && slot === 'E' && this._yasuoETargetLockLeft && this._yasuoETargetLockLeft(this.currentTarget) > 0) return false;
-    if (this.championId === 'darius' && slot === 'R' && this._rRecastReadyUntil && performance.now() < this._rRecastReadyUntil) {
-      const info = this._skillCostFor('R');
-      return this.mp >= (info ? info.mana : 0);
+    const rules = CHAMPION_CAST_RULES[this.championId];
+    if (rules && rules.approachCanCast) {
+      const r = rules.approachCanCast(this, slot);
+      if (r !== undefined) return r;
     }
     return typeof this._canAffordAbility !== 'function' || this._canAffordAbility(slot);
 };
@@ -216,246 +498,28 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
     // 요청(귀환 캔슬): 귀환 중 QWER 입력 -> 귀환 모션부터 중단(Idle로 정리)한
     // 다음, 평소와 동일한 캐스트 가능 여부 판정(canStartNewAction)을 거친다.
     if (this.state === STATE.RECALL) { this.cancelRecall(); this.setState(STATE.IDLE); }
+    const rules = CHAMPION_CAST_RULES[this.championId] || {};
+    // 1단계: 기절·속박과 상관없이 바로 시전하는 칸(올라프 R 등).
+    if (castRuleMatches(rules.bypassAll, slot, this)) { this._dispatchCast(slot, mouseWorldPoint, false); return; }
     if (isCrowdControlled(this)) { const m = `${slot} - 기절/속박 상태`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; } // 기획안 8절: 기절/속박 중에는 스킬을 쓸 수 없다
     // PC 위키(Crowd control - Root): 속박 중에는 이동 스킬(모든 돌진·점멸, 귀환)을 쓸 수 없다. 다른 스킬은 쓸 수 있다.
     // 예전엔 속박이 걷기만 막아 돌진 스킬로 그대로 빠져나갈 수 있었다.
     if (isRooted(this) && this._isMovementAbility(slot)) { const m = `${slot} - 속박 중에는 이동 스킬 불가`; console.log(`[SKILL BLOCKED] ${m}`); showSkillToast(m); return; }
-    // 벡스 R 재시전은 1차 R 적중 후 쿨다운 중에도 허용된다. 일반적인 cooldown 게이트보다 먼저 처리한다.
-    if (this.championId === 'vex' && slot === 'R' && !this._vex.dashActive && this._vex.recastTarget && performance.now() < this._vex.recastReadyUntil) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 바루스 Q(꿰뚫는 화살)는 눌러서 충전하고 다시 누르면(또는 최대
-    // 충전시간 도달 시 자동으로) 발사하는 홀드형 스킬샷이다. 이 엔진은
-    // keyup을 스킬에 전달하지 않으므로(전역 keydown 핸들러만 존재,
-    // global_system_instances.js), "이미 충전 중일 때 Q를 다시 누르는
-    // 입력"을 원작의 릴리즈(keyup)로 취급한다 - 마스터 이 W(명상)를 다시
-    // 누르면 즉시 종료하는 것과 동일한 패턴(재입력 자체가 하나의 의미
-    // 있는 액션). 일반 쿨다운/마나 게이트보다 먼저 처리해야 한다 - 이미
-    // 비용을 지불하고 충전 중인 스킬이므로 재입력은 추가 비용 없이 항상
-    // 통과되어야 한다.
-    if (this.championId === 'varus' && slot === 'Q' && this.currentActionKey === 'varusQCharge') {
-      // 원작: 충전 중에도 조준을 바꿀 수 있고 놓는 순간의 커서 방향으로 발사한다(예전엔 충전 시작 방향에 고정).
-      if (mouseWorldPoint && this._varus.qCharge) {
-        const d = new THREE.Vector3(mouseWorldPoint.x - this.root.position.x, 0, mouseWorldPoint.z - this.root.position.z);
-        if (d.lengthSq() > 1e-6) { this._varus.qCharge.dir = d.normalize(); this.faceDirectionInstant(d); }
-      }
-      this._varusReleaseQ();
-      return;
-    }
-    // 아리 R(혼령 질주)도 벡스 R과 동일한 이유로 일반 쿨다운/마나 게이트보다
-    // 먼저 처리한다 - 첫 시전에서만 실제 쿨다운/마나를 지불하고(_ahriCastR),
-    // 그 뒤 남은 돌진 횟수(rCharges)가 있고 재시전 창(rReadyUntil) 안이면
-    // 실제 쿨다운이 그대로 흐르고 있어도(스킬 슬롯 표시상 "쿨다운 중") 추가
-    // 비용 없이 즉시 재시전을 허용한다(공식 스킬 설명 "기본 3회 사용 가능").
-    if (this.championId === 'ahri' && slot === 'R' && this._ahri.rCharges > 0 && performance.now() < this._ahri.rReadyUntil) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 스킬 우선순위 문서(4) 섹션 4/5/17/18: 마스터 이 E(우주류 검술)/R(최후의
-    // 전사)는 별도 시전 애니메이션이 없는 순수 버프라, 지금 무엇을 하고
-    // 있든(평타 WINDUP/RECOVERY, 심지어 Q Alpha Strike 도중까지) 진행 중인
-    // 행동을 절대 끊지 않고 즉시 적용되어야 한다. 그래서 이 둘만 공용
-    // canStartNewAction() 게이트를 거치지 않는다 - 실제 사용 가능 여부(CC/
-    // 침묵/쿨다운/마나)는 각 _masteryiCastE/_masteryiCastR 내부에서 그대로
-    // 확인한다.
-    if (this.championId === 'masteryi' && (slot === 'E' || slot === 'R')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
+    // 3단계: 행동 게이트(canStartNewAction)를 거치지 않는 칸 - 시전 시간 없는 강화·재시전(CHAMPION_CAST_RULES 설명 참고).
+    if (castRuleMatches(rules.bypassGate, slot, this)) { this._dispatchCast(slot, mouseWorldPoint, false); return; }
+    if (rules.beforeGate && rules.beforeGate(this, slot, mouseWorldPoint)) return;
 
-    // 마스터 이 W(명상) 중 Q 입력: W를 즉시 강제 중지하고 같은 입력의 Q를 바로 실행한다.
-    // Spell2_Loop 애니메이션을 즉시 끊고 E/R 일시정지 시간을 복구한 뒤 Alpha Strike로 전환한다.
-    if (this.championId === 'masteryi' && slot === 'Q' && this.currentActionKey === 'masteryiW') {
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 명상을
-      // 취소하기 전에 실제로 Q를 쓸 수 있는지 먼저 확인한다.
-      if (!this._canAffordAbility('Q')) { this._payCost('Q', false); return; }
-      this._clearActionTimers();
-      this._masteryiEndMeditate('cast');
-      this._dispatchCast('Q', mouseWorldPoint, false);
-      return;
-    }
-
-    // 마스터 이 W(명상)는 평타 진행 중에도 즉시 사용할 수 있다.
-    if (this.championId === 'masteryi' && slot === 'W') {
-      // 버그 수정(요청 4/11 "명캔의 두 번째 절반" - W 취소): 지금까지
-      // 이미 명상 중(currentActionKey==='masteryiW')에 W를 다시 누르면
-      // 그냥 _dispatchCast로 흘러들어가 처음부터 다시 시전(비용 재지불,
-      // 타이머 재시작)하고 있었다 - "즉시 W 취소"가 아니라 "명상 재시작"
-      // 이었다. 이제 이미 명상 중일 때 W를 또 누르면 그 즉시 취소로
-      // 처리한다(비용을 또 지불하지 않음).
-      if (this.currentActionKey === 'masteryiW') {
-        this._clearActionTimers();
-        this._masteryiEndMeditate('cancelled');
-        console.log('[Master Yi W] 명캔 - 명상 즉시 취소');
-        return;
-      }
-      const inAttack = this.currentActionKey && (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit');
-      // 버그 수정(요청 2/3 "공격 판정 이전에는 명캔이 되면 안 된다"):
-      // 예전엔 평타가 아직 WINDUP(적중 전)이어도 무조건 _clearActionTimers()로
-      // 끊어버려서, 데미지가 한 번도 적용되지 않은 채로 공격이 사라졌다.
-      // 이제 STARTUP(적중 전)이면 공격을 끊지 않고 그대로 진행시켜서 HIT가
-      // 반드시 먼저 발생하게 하고, W는 "HIT 직후 예약"으로만 처리한다.
-      if (inAttack && this.currentPhase === 'STARTUP') {
-        this._masteryi.pendingWAfterHit = true;
-        console.log('[Master Yi W] 평타 HIT 판정 전 - HIT 이후로 W 예약 (판정 보장)');
-        return;
-      }
-      // RECOVERY(이미 HIT 끝남) 중이거나 공격 중이 아니면: 바로 취소하고 W 시작.
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 평타를
-      // 취소하기 전에 실제로 W를 쓸 수 있는지 먼저 확인한다.
-      if (inAttack) {
-        if (!this._canAffordAbility('W')) { this._payCost('W', false); return; }
-        this._clearActionTimers();
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-      }
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 가렌 W(용기)는 E 채널링을 포함해 현재 어떤 행동 중이어도 즉시 사용할 수 있는
-    // 독립 버프다. 캐스트 모션/행동 상태를 점유하지 않으므로 공용 canStartNewAction()
-    // 게이트를 우회하고 즉시 디스패치한다.
-    if (this.championId === 'garen' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 버그 수정(모데카이저 W(불멸) 2단계 시스템 명세 1/4/6/11절): W는
-    // 1차(보호막)/2차(회복) 모두 별도 모션이 없는 논애니메이션 스킬이라,
-    // 가렌 W/세트 Q/다리우스 W와 동일한 이유로 평타·Q·E·이동 등 현재 어떤
-    // 행동 중이어도 즉시 통과되어야 한다. 그런데 이 championId==='mordekaiser'
-    // && slot==='W' 예외 분기가 빠져 있어서, 다른 행동 중에는 아래 일반
-    // canStartNewAction() 게이트에 걸려 "다른 행동 중이라 캐스트 불가"로
-    // 씹혔다(_mordeCastW()가 아예 호출되지 않음) - 애니메이션이 전혀 없는
-    // 스킬인데도 마치 모션이 있는 스킬처럼 차단된 것. _mordeCastW()는
-    // currentActionKey/currentPhase/runAction을 전혀 건드리지 않으므로,
-    // 게이트를 우회해도 진행 중이던 다른 행동의 상태를 손상시키지 않는다.
-    if (this.championId === 'mordekaiser' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "가렌 E 시전 중에 Q 시전 가능". 가렌 Q(결단)도 W와 마찬가지로
-    // 캐스트 모션이 없는 순간 발동 버프(다음 평타 강화 예약)라 E 채널링을
-    // 방해하지 않는다 - _castQ 내부의 취소 로직도 이미 "현재 진행 중인 게
-    // 기본 공격일 때만" 끊도록 되어 있어서(코드 확인 완료), E 채널은 그대로
-    // 유지된 채 Q만 얹힌다.
-    // 94차: 레넥톤 Q 직후 0.25초 동안도 W(무자비한 포식자)는 바로 쓴다(원작 Q→W 연계 - 잠기는 것은 평타·E·R뿐).
-    if (this.championId === 'renekton' && slot === 'W' && this.currentActionKey === 'renektonQ') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    if (this.championId === 'renekton' && slot === 'R' && this.currentActionKey === 'renektonW') {
-      // 평-W-R: W 피해/기절 판정은 이미 끝난 뒤 남은 후딜레이만 R 모션으로 캔슬한다.
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): W를 취소하기
-      // 전에 실제로 R을 쓸 수 있는지(마나/쿨다운) 먼저 확인한다 - 못 쓰면
-      // W 후딜 애니메이션을 그대로 이어간다.
-      if (!this._canAffordAbility('R')) { this._payCost('R', false); return; }
-      this._clearActionTimers();
-      this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-      this._dispatchCast('R', mouseWorldPoint, false);
-      return;
-    }
-
-    if (this.championId === 'garen' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "세트 W나 E 시전 중에 Q 시전 가능". 세트 Q(주먹다짐)도 캐스트
-    // 모션이 없는 순수 버프(다음 2회 평타 강화 예약)라 W(강펀치)/E(안면강타)
-    // 진행 중에도 즉시 사용할 수 있어야 한다 - _castQ의 취소 로직 역시
-    // 기본 공격일 때만 끊도록 되어 있어 W/E는 그대로 계속 진행된다.
-    if (this.championId === 'sett' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 요청: "다리우스 Q E R 시전 중에 W 시전 가능". 다리우스 W(제압) 역시
-    // 캐스트 모션 없이 다음 평타만 강화하는 순수 버프다. 아래 _castW의
-    // 다리우스 분기에서 "지금 진행 중인 게 기본 공격일 때만" 취소하도록
-    // 별도로 고쳤다(예전엔 무조건 _clearActionTimers()를 불러서 Q 체인/E/R이
-    // 진행 중이었어도 그걸 함께 끊어버렸다).
-    if (this.championId === 'darius' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 애쉬 Q(궁사의 집중)도 동일한 이유로 게이트를 우회한다 - 실제 게임에서
-    // 별도 시전 모션이 없는 순수 상태 스킬(집중 스택 소모 + 공격 속도
-    // 버프 + 다음 평타 강화 예약)이라, 무엇을 하고 있든(평타 WINDUP/
-    // RECOVERY 등) 즉시 사용 가능해야 한다. _asheCastQ는 currentActionKey/
-    // currentPhase를 전혀 건드리지 않으므로, 게이트를 우회해도 진행 중이던
-    // 다른 행동의 상태를 손상시키지 않는다(가렌/모데카이저/다리우스 W와
-    // 동일한 안전성 근거). 실제 사용 가능 여부(4중첩 확보/침묵)는
-    // _asheCastQ 내부에서 그대로 확인한다.
-    // 94차(원작): 바루스 W(오한의 화살통 사용)는 시전 시간이 없어 Q를 충전하는 중에도 바로 쓴다(W → Q 충전 발사 연계).
-    if (this.championId === 'varus' && slot === 'W') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    // 94차: 아리 W(여우불)도 시전 동작이 없어 Q·E 시전 중에도 바로 쓴다(원작).
-    if (this.championId === 'ahri' && slot === 'W') { this._dispatchCast('W', mouseWorldPoint, false); return; }
-    // 94차(원작): 닐라 R(환희)은 E(미끄러지기) 돌진 중에도 쓸 수 있다.
-    if (this.championId === 'nilah' && slot === 'R' && this.currentActionKey === 'nilahE' && this._nilah && this._nilah.eDash) { this._dispatchCast('R', mouseWorldPoint, false); return; }
-    if (this.championId === 'ashe' && slot === 'Q') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 노틸러스 W(타이탄의 분노)도 시전 모션 없는 즉시 보호막이라 평타 중에도
-    // 바로 쓸 수 있다(애쉬 Q와 같은 이유 - 진행 중 행동 상태를 건드리지 않음).
-    if (this.championId === 'nautilus' && slot === 'W') {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 38차: 람머스 Q(대회전 - 구르기 시작·재사용 종료)와 W(웅크리기 - 즉시 버프)도 시전 모션 없이 상태만 바꾼다 - 평타 중에도 바로.
-    if (this.championId === 'rammus' && (slot === 'Q' || slot === 'W')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 105차: 쉔 Q(검 불러들이기)·W(피난처)는 시전 시간이 없다 - 평타 중에도 바로.
-    if (this.championId === 'shen' && (slot === 'Q' || slot === 'W')) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 107차: 그웬 W(시전 시간 없음)·E(다른 스킬 도중에도 쓰고 그 스킬을 끊지 않는다)·R(시전 중 이동 가능, 재시전), 아트록스 E(Q·W 도중에도)·
-    // R(시전 중 이동 가능)은 행동 게이트를 거치지 않는다(위키). 사용 가능 여부(군중 제어·침묵·비용)는 각 시전 함수가 확인한다.
-    if ((this.championId === 'gwen' && (slot === 'W' || slot === 'E' || slot === 'R')) || (this.championId === 'aatrox' && (slot === 'E' || slot === 'R'))) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 126차: 오른 R 재시전(박치기)은 비용·시전 모션 없이 바로 - 행동 게이트를 거치지 않는다.
-    if (this.championId === 'ornn' && slot === 'R' && typeof ornnRRecastable === 'function' && ornnRRecastable(this)) {
-      // 128차: 오른의 다른 스킬(E 준비·돌진, Q·W 시전) 도중에 누르면 그 스킬을 끊지 않고 기억했다가 끝나면 쓴다(예전엔 E가 취소됐다).
-      if ((this.currentActionKey && /^ornn[QWE]$/.test(this.currentActionKey)) || this._dashState) { this.pendingCast = { slot, mouseWorldPoint, at: performance.now() }; return; }
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-    // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
-    if (this.championId === 'lux' && slot === 'E' && this._lux && this._lux.zone) {
-      this._dispatchCast(slot, mouseWorldPoint, false);
-      return;
-    }
-
-    // 스킬 우선순위: 다리우스/가렌도 기본 공격보다 스킬을 우선한다.
-    // 기본 공격 계열(attack*/crit) 진행 중에 Q/W/E/R 입력이 들어오면
-    // 평타의 남은 타이머/상태를 즉시 정리하고 스킬을 바로 시작한다.
-    // 현재 액션이 스킬 자체라면 이 예외를 적용하지 않아 스킬끼리 취소하지 않는다.
-    // 버그 수정(핵심 - "레넥톤은 평타가 스킬보다 우선시된다"): 다른
-    // 챔피언들의 평타 액션 키는 'attack1'/'attack2'/'crit' 형태인데,
-    // 레넥톤만 _renektonBeginAttackSwing()에서 'renektonAA1'/'renektonAA2'
-    // 같은 별도 이름을 쓴다(위 코드 참고). 그런데 "지금 평타 중인가"를
-    // 판단하는 이 공용 조건은 'attack'으로 시작하는 이름만 인식하고
-    // 있어서, 레넥톤은 실제로 평타 중이어도 항상 isBasicAttackAction이
-    // false로 나왔다 - 그래서 평타 중 스킬을 누르면(아래 큐잉 로직도
-    // isBasicAttackAction에 의존) 큐에 쌓이지도 않고 그냥 "다른 행동 중"
-    // 으로 거부만 당했다(평타가 끝날 때까지 스킬 자체가 씹힘).
+    // 4단계: 지금 평타 중인가. 평타 행동 이름은 보통 attack1~4/crit이고, 레넥톤만 renektonAA1·2다.
+    // (예전엔 레넥톤 평타를 평타로 보지 못해 평타 중 스킬이 큐에 쌓이지도 않고 거부됐다.)
+    const key = this.currentActionKey;
     const isBasicAttackAction = !!(
-      this.currentActionKey &&
-      (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit' ||
-       (this.championId === 'renekton' && this.currentActionKey.startsWith('renektonAA')))
+      key &&
+      (key.startsWith('attack') || key === 'crit' ||
+       (rules.basicAttackKeyPrefix && key.startsWith(rules.basicAttackKeyPrefix)))
     );
-    if ((this.championId === 'darius' || this.championId === 'garen' || this.championId === 'renekton') && isBasicAttackAction) {
-      // 버그 수정("마나 부족하면 모션이 기본으로 돌아간다"): 실제로 쓸 수
-      // 있는 스킬인지(스킬포인트/쿨다운/마나) 먼저 확인하고, 그럴 때만
-      // 평타를 취소한다 - 어차피 못 쓸 스킬 때문에 진행 중인 평타 모션을
-      // 망가뜨리지 않는다. 못 쓰는 경우엔 기존과 동일한 차단 메시지만
-      // 띄우고 평타는 그대로 이어간다.
+    // 스킬 우선순위(다리우스·가렌·레넥톤): 평타 중 스킬 입력은 평타를 끊고 바로 시전한다. 현재 행동이 스킬이면 끊지 않는다.
+    if (rules.skillCancelsBasicAttack && isBasicAttackAction) {
+      // 쓸 수 있는 스킬(스킬 포인트·쿨다운·마나)일 때만 평타를 끊는다 - 못 쓰면 차단 메시지만 띄우고 평타를 잇는다.
       if (!this._canAffordAbility(slot)) { this._payCost(slot, false); return; }
       this._clearActionTimers();
       this.currentActionKey = null;
@@ -468,50 +532,8 @@ CharacterController.prototype._castAbilityImpl = function(slot, mouseWorldPoint)
       if (!this.currentActionKey && !this._dashState && this.state === STATE.ATTACK) this._resumeAfterAction();
       return;
     }
-
-    if (this.championId === 'yasuo' && slot === 'Q' && this.currentActionKey === 'yasuoE' && this.currentPhase === 'ACTIVE') { this._dispatchCast(slot, mouseWorldPoint, false); return; }
-    // PC 위키: 야스오 R은 E(질풍검) 돌진 중에도 쓸 수 있다.
-    if (this.championId === 'yasuo' && slot === 'R' && this.currentActionKey === 'yasuoE' && this.currentPhase === 'ACTIVE') { this._dispatchCast(slot, mouseWorldPoint, false); return; }
-    // PC 패치 기록(V1.0.0.97 이후): 가렌은 E(심판) 회전 중에도 모든 스킬을 쓸 수 있고 회전은 계속된다.
-    // Q/W는 원래 허용돼 있었고, R도 회전을 끊지 않는 전용 경로로 처리한다(예전엔 막혀 있었다).
-    // PC 위키(Judgment): 회전 중 Q/W는 쓸 수 있고, R(데마시아의 정의)은 회전을 끊는다. 예전엔 회전을 유지한 채 R 피해만
-    // 따로 넣었다(_garenCastRDuringE). 이제 회전을 끝내고 일반 R 경로(시전 시간·모션 포함)로 진행한다.
-    if (this.championId === 'garen' && slot === 'R' && this.currentActionKey === 'eChannel') {
-      const t = this.currentTarget, rd = this._champData() && this._champData().R;
-      if (t && t.hp > 0 && rd && isInRange(this, t, rd.range) && !isSilenced(this) && this._canAffordAbility('R')) this._endEChannel();
-    }
-    // 닐라 E 돌진 중 Q는 같은 돌진 경로에 Q를 겹쳐서 사용할 수 있다. E의
-    // 돌진 액션을 끊지 않고 Q만 별도로 실행한다.
-    if (this.championId === 'nilah' && slot === 'Q' && this.currentActionKey === 'nilahE' && this.currentPhase === 'ACTIVE') {
-      this._dispatchCast('Q', mouseWorldPoint, false); return;
-    }
-    // 요청("닐라는 평Q평, 평E평 같은 평캔이 작동하게 해줘"): Q/E 둘 다
-    // 같은 규칙으로 다룬다 -
-    //  - STARTUP/ACTIVE(아직 적중 전): 평타 판정을 절대 훼손하면 안 되므로
-    //    취소하지 않고 큐에 저장한다. 적중이 끝나면 자동으로 나간다.
-    //  - RECOVERY(이미 적중 끝남, 후딜만 남음): 후딜을 스킵하고 즉시
-    //    스킬로 넘어간다 - 이게 진짜 "평캔"이다(데미지는 이미 보장된 채
-    //    후딜만 스킵해서 다음 행동을 앞당김).
-    // 두 경우 모두 실제로 스킬을 쓸 수 있는지(마나/쿨다운) 먼저 확인해서,
-    // 못 쓰는 스킬 때문에 평타 모션이 망가지지 않게 한다.
-    if (this.championId === 'nilah' && (slot === 'Q' || slot === 'E') && isBasicAttackAction) {
-      if (this.currentPhase === 'RECOVERY') {
-        if (!this._canAffordAbility(slot)) { this._payCost(slot, false); return; }
-        this._clearActionTimers(); this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this._dispatchCast(slot, mouseWorldPoint, false);
-        // 버그 수정("E 충전이 없으면 아예 멈춘다"와 동일한 원인 방지): 위에서
-        // 평타 Recovery 상태를 이미 지운 뒤 시전을 시도하는데, 시전 함수가
-        // (대상 없음 등 다른 이유로) 아무 상태도 새로 만들지 않고 조용히
-        // return하면 캐릭터가 이동/재교전으로 복귀하지 못하고 그 자리에서
-        // 멈춘 것처럼 보인다. 실제로 스킬이 나갔으면 currentActionKey가
-        // 바뀌어 있으므로 이 조건은 실행되지 않는다.
-        if (this.currentActionKey === null) this._resumeAfterAction();
-        return;
-      }
-      this.pendingCast = { slot, mouseWorldPoint };
-      console.log(`[Nilah ${slot}] 평타 HIT 판정 전 - HIT 이후로 ${slot} 예약 (판정 보장, 평${slot}캔)`);
-      return;
-    }
+    // 5단계: 평타 판정 뒤의 챔피언 규칙(야스오 E 중 Q·R, 가렌 E 중 R, 닐라 평캔 등).
+    if (rules.afterAttackCheck && rules.afterAttackCheck(this, slot, mouseWorldPoint, isBasicAttackAction)) return;
     // 닐라 E는 어떤 평타든 Windup 이전의 타격 판정을 훼손하면 안 되므로,
     // STARTUP 중에는 기존 공통 큐 규칙을 그대로 따른다.
     // 버그 수정("WQ 콤보가 안 된다"): 이즈리얼의 Q/W/E/R 전용 캐스트 함수
@@ -766,16 +788,9 @@ CharacterController.prototype._resumeAfterAction = function() {
         if (!nothingHappened) return;
       } else {
       // 특수 Q 상태가 비정상적으로 남아 있는 경우 한 번 더 정리한 뒤
-      // 같은 입력을 재평가한다. 실제 CC/쿨다운/마나 제한은 건드리지 않는다.
-      if (this.currentActionKey === 'qChain' && this.championId === 'darius' && !this.sequencePlayer.isPlaying) {
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this.castAbility(c.slot, c.mouseWorldPoint);
-        return;
-      }
-      if (this.currentActionKey === 'masteryiQ' && this.championId === 'masteryi' && !this._masteryi?.alpha) {
-        this.currentActionKey = null; this.currentPhase = null; this.phaseCancelable = false;
-        this.isUntargetable = false;
-        if (this.model) this.model.visible = true;
+      // 같은 입력을 재평가한다. 실제 CC/쿨다운/마나 제한은 건드리지 않는다(다리우스 Q 체인, 마스터 이 Q).
+      const rules = CHAMPION_CAST_RULES[this.championId];
+      if (rules && rules.clearStaleAction && rules.clearStaleAction(this)) {
         this.castAbility(c.slot, c.mouseWorldPoint);
         return;
       }
@@ -857,8 +872,8 @@ CharacterController.prototype._resumeAfterAction = function() {
 CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
     const slotCast = CHAMPION_SLOT_CASTS.Q[this.championId];
     if (slotCast) { slotCast(this, mouseWorldPoint, free); return; }
-    // PC 위키(Noxian Guillotine): R 시전 시간이 끝난 뒤 0.25초 동안 Q/E 사용 불가.
-    if (this.championId === 'darius' && performance.now() < (this._dariusRQeLockUntil || 0)) return;
+    const hooks = this._skillHooks();
+    if (hooks.qeLocked && hooks.qeLocked(this)) return; // 다리우스: R 뒤 0.25초 Q·E 불가
     const db = this._championAbilityDbEntry();
     // 업데이트(다리우스 Q 문서 1~11절): Q가 방향별 단일 클립이 아니라
     // "웜업 클립 → 실제 공격 클립"을 강제로 연속 재생해야 하는 챔피언을 위한
@@ -923,7 +938,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
         if (startedMoving) chainClips.forEach((c) => this._beginTransientMoveClip(c.name));
         // 학살 예고(원작 패치 기록: 0.75초 지연 동안 유효 반경을 표시): 손잡이(205)~날(425) 고리, 다리우스를 따라간다.
         { const dq = this._champData() && this._champData().Q;
-          if (dq && this.championId === 'darius' && typeof this._dariusFxPlay === 'function') this._dariusFxPlay('qWindup'); // 114차: 원작 텍스처 고리(위키 영상 대조)
+          if (dq && hooks.qChainWindup && hooks.qChainWindup(this)) { /* 챔피언 예고(다리우스: 원작 텍스처 고리) */ }
           else if (dq && typeof skillTelegraphs !== 'undefined') skillTelegraphs.spawn({ shape: 'ring', center: this.root.position, radius: dq.range, innerRadius: dq.handleRange, duration: dq.prepDuration || 0.75, color: 0xff3020, team: this.team, owner: this, follow: this, opacity: 0.55, pulse: true }); }
         let damageApplied = false;
         const impactIndex = Math.min(castChain.impactStepIndex ?? (chainClips.length - 1), chainClips.length - 1);
@@ -931,8 +946,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
           if (damageApplied) return;
           damageApplied = true;
           this.currentPhase = 'ACTIVE';
-          if (this.championId === 'darius' && typeof this._dariusFxPlay === 'function') this._dariusFxPlay('qSwing'); // 114차
-          else vfx.spawn('q', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0)));
+          if (!(hooks.qChainSwing && hooks.qChainSwing(this))) vfx.spawn('q', this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0)));
           // 버그 수정(논타겟 스킬 Hit Detection): 다리우스 Q(학살)는 자기중심
           // 범위 스킬(Self-centered Area)이라 "currentTarget 잠금 여부"와
           // 무관하게 실제로 사거리 안에 있는 모든 적에게 맞아야 한다. 이제
@@ -940,19 +954,8 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
           // 맞은 대상에게만 DamageSystem(applyDamage, _dariusQOnHit 내부에서
           // 호출)을 부른다 - 자루(35%) 구간 구분은 부채꼴/거리 세부 판정이
           // 더 필요해 이번 수정 범위에서는 유지(항상 도끼날 전체 피해).
-          if (this.championId === 'darius') {
-            const cd = this._champData();
-            const hits = findEnemiesInRadius(this.root.position, cd.Q.range);
-            let healHits = 0;
-            if (hits.length) hits.forEach((h) => {
-              if (this._dariusQOnHit(h.unit, h.distance)) healHits++;
-              if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('hit', getWorldPosition(h.unit).clone(), h.distance > lolRangeToWorld(cd.Q.handleRange)); // 114차: 날/자루 적중 이펙트
-              debugSkillHit('Darius Q', h.unit, { distance: Math.round(h.distance), zone: h.distance > lolRangeToWorld(cd.Q.handleRange) ? 'BLADE' : 'HANDLE' });
-            });
-            else debugSkillMiss('Darius Q', 'no target in range');
-            this._dariusQHeal(healHits);
-            if (healHits > 0 && typeof this._dariusFxPlay === 'function') this._dariusFxPlay('heal'); // 114차: 초록 회복
-          } else if (this.currentTarget && this.currentTarget.hp > 0) {
+          if (hooks.qChainImpact) hooks.qChainImpact(this); // 다리우스: 자기 중심 원 안 모든 적(darius.js)
+          else if (this.currentTarget && this.currentTarget.hp > 0) {
             const dmg = this.actionData.qForward ? this.actionData.qForward.dmg : 18;
             applyDamage(this.currentTarget, { rawDamage: dmg, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
           }
@@ -991,49 +994,11 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
       // 버전에서 남은 낡은 메모라 실제 동작과 어긋나 있었으므로 정리한다.
       if (isSilenced(this)) return;
       if (!this._payCost('Q', free)) return;
-      if (this.championId === 'garen') { this._garenQOnCast(); if (typeof this._garenFxPlay === 'function') { this._garenFxPlay('qCast'); this._garenFxPlay('qSword'); } } // 115차: 원작 이펙트
-      if (this.championId === 'sett') {
-        console.log('[SETT Q] Q INPUT');
-        this._settQOnCast();
-      }
-      // 가렌 Q 강화 평타 유효 시간은 원작 4.5초(CHAMPION_DATA.garen.Q.enhancedWindow).
-      // 예전엔 세트와 같은 임시 상한 6.0초를 그대로 썼다.
-      const qWindow = (this.championId === 'garen' && this._champData().Q.enhancedWindow) || 6.0;
+      if (hooks.empowerQCast) hooks.empowerQCast(this);
+      // 강화 평타 유효 시간: 가렌 원작 4.5초, 세트 4초(CHAMPION_DATA.<id>.Q.enhancedWindow). 예전엔 임시 상한 6.0초였다.
+      const qWindow = (hooks.empowerQUsesDataWindow && this._champData().Q.enhancedWindow) || 6.0; // 180차: 세트도 원작 4초
       this._activateAttackOverrideFromDb('Q', qWindow);
-      if (this.championId === 'sett') {
-        // 요청("Q 썼을 때 왼손/오른손 모션을 찾아줘"): 방금 등록한
-        // override가 실제로 어떤 클립에 연결됐는지 콘솔에 남긴다 - Q를
-        // 실제로 눌러보면 바로 확인 가능하다.
-        const ov = this.attackOverrides.find((o) => o.id === 'Q');
-        if (ov) {
-          console.log(`[ANIMATION] 세트 Q 강화 왼손(1타) 실제 클립명 = "${ov.sequenceClips ? ov.sequenceClips[0] : ov.clips[0]}"`);
-          console.log(`[ANIMATION] 세트 Q 강화 오른손(2타) 실제 클립명 = "${ov.sequenceClips ? ov.sequenceClips[1] : '(sequenceClips 없음 - clips 배열 재사용)'}"`);
-        }
-      }
-      if (this.championId === 'sett') {
-        // 버그 수정(핵심): 지금까지 Q는 qUsesRemaining 플래그만 세팅하고
-        // 끝났다 - 이미 진행 중이던 평타의 RECOVERY(후딜레이) setTimeout은
-        // 전혀 건드리지 않아서, 다음 평타는 여전히 원래 후딜레이가 다
-        // 끝난 뒤에야 나갔다("Q를 눌러도 아무 체감이 없다"의 정확한 원인).
-        // 이제 지금이 평타의 RECOVERY 구간(=이미 Hit가 발생한 뒤)이면 그
-        // 남은 후딜레이 타이머를 즉시 취소하고 바로 다음 스윙으로 넘어간다.
-        // WINDUP/ACTIVE(아직 Hit 전)에는 절대 손대지 않는다 - Hit가 나기도
-        // 전에 공격을 끊으면 안 된다는 원칙(요청 11/12)을 그대로 지킨다.
-        // override 등록(바로 위)이 먼저 끝나 있어야 한다 - 아래에서 즉시
-        // 다음 스윙이 동기적으로 시작되므로, 그 시점에 override가 이미
-        // 걸려 있어야 Q 강화 공격으로 나간다.
-        const key = this.currentActionKey;
-        console.log(`[SETT Q] Attack Phase: ${this.currentPhase || 'NONE'}`);
-        if (this.currentPhase === 'RECOVERY' && key && (key.startsWith('attack') || key === 'crit')) {
-          console.log('[SETT Q] CANCEL NORMAL ATTACK');
-          this._clearActionTimers();
-          console.log('[SETT Q] NORMAL ATTACK CANCELLED');
-          console.log('[SETT Q] Q CANCEL SUCCESS');
-          console.log('[SETT Q] START Q ATTACK');
-          this._onActionRecoveryComplete(key); // 즉시 다음 스윙으로(_tryEngageTarget -> _beginAttackSwing)
-          console.log(`[SETT Q] Next Attack: ${this._sett.punchSide.toUpperCase()}`);
-        }
-      }
+      if (hooks.empowerQArmed) hooks.empowerQArmed(this); // 세트: 평타 후딜이면 바로 강화 평타(sett.js)
       // 업데이트(가렌 Q 문서 4/6/14절 - 애니메이션 레이어): Q_ARMED 상태를
       // "애니메이션 전용" 서브 상태로도 켜서, substateLocomotion(위 DB 참고)
       // 이 이동 중 Run_Base 대신 Run_Spell1을 선택하게 한다. 6.0초는
@@ -1049,7 +1014,7 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
         this._clearActionTimers();
         this.currentActionKey = null; this.currentPhase = null;
         if (this.currentTarget && this.currentTarget.hp > 0) this._tryEngageTarget();
-      } else if (this.championId === 'garen' && !this.currentActionKey && this.currentTarget && this.currentTarget.hp > 0) {
+      } else if (hooks.empowerQResumeIfIdle && !this.currentActionKey && this.currentTarget && this.currentTarget.hp > 0) {
         // 버그 수정: 평타 도중 Q를 누르면 _requestCast()의 "스킬이 평타보다 우선"
         // 분기가 평타를 먼저 끊고(currentActionKey=null) 여기로 들어온다 - 위
         // RECOVERY 분기는 해당되지 않아 상태가 ATTACK인 채로 멈춰 강화 평타가
@@ -1082,22 +1047,12 @@ CharacterController.prototype._castQ = function(mouseWorldPoint, free = false) {
     else key = localDir.z > 0 ? 'qForward' : 'qBack';
 
     const castPos = this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0));
+    if (hooks.qCastStart) hooks.qCastStart(this, dir); // 모데카이저: 철퇴가 떨어질 자리 예고(원작 Q_IndicatorTrap)
     this.runAction(key, STATE.Q_CAST, {
       faceDir: dir,
       onFire: () => {
-        vfx.spawn('q', castPos.clone().addScaledVector(dir, 1.2), dir);
-        if (this.championId === 'mordekaiser') {
-          // 모데카이저 Q(말살)는 스킬샷이 아니라 "지정한 지점"에 내리찍는
-          // 지역 판정(Point-target Area)이다 - 직선이 아니라 사거리 안에서
-          // 마우스가 가리킨 지점(범위를 넘으면 사거리로 clamp)을 중심으로
-          // 반경 판정을 한다.
-          // PC 위키: 지점 원형이 아니라 전방 직사각형(사거리 625, 폭 90~150) 판정.
-          // 94차(원작 25.12 "커서 쪽으로"): 시전 중 점멸 등으로 자리가 바뀌었으면 새 자리에서 처음 조준한 지점 쪽으로 내리친다.
-          let qDir = dir.clone();
-          if (mouseWorldPoint) { const nd = new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0); if (nd.lengthSq() > 1e-4) qDir = nd.normalize(); }
-          this._mordeQOnCast(this.root.position.clone(), qDir);
-          return;
-        }
+        if (!(hooks.ownVfx && hooks.ownVfx(this, 'Q'))) vfx.spawn('q', castPos.clone().addScaledVector(dir, 1.2), dir); // 164차: 모데카이저는 _mordeQOnCast의 원작 형식 이펙트
+        if (hooks.qOnFire && hooks.qOnFire(this, dir, mouseWorldPoint)) return; // 모데카이저: 전방 직사각형 판정(mordekaiser.js)
         // 버그 수정(논타겟 스킬 Hit Detection): dir는 이미 마우스 방향으로
         // 정확히 계산돼 있었는데(위), 실제 피해 판정은 그 방향을 전혀 쓰지
         // 않고 currentTarget 잠금 여부만 봤다 - 조준이 빗나가도 맞고,
@@ -1195,17 +1150,6 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     const slotCast = CHAMPION_SLOT_CASTS.W[this.championId];
     if (slotCast) { slotCast(this, mouseWorldPoint, free); return; }
 
-    // 가렌 W(용기): 독립 Timed Buff. E 채널링/평타/이동/기타 행동 중에도
-    // 현재 ACTION_STATE와 currentClip을 절대 바꾸지 않고 즉시 효과만 적용한다.
-    // W 자체 애니메이션은 없으므로 runAction()을 호출하지 않는다.
-    if (this.championId === 'garen') {
-      if (isSilenced(this)) return;
-      if (!this._payCost('W', free)) return;
-      this._garenWOnCast();
-      if (typeof this._garenFxPlay === 'function') this._garenFxPlay('wCast'); else vfx.spawn('w', this.root.position.clone()); // 115차: 원작 금빛 빛기둥·발밑 빛
-      return;
-    }
-
     const db = this._championAbilityDbEntry();
     const recastClips = db && db.W && db.W.recastClips;
     if (recastClips && this.isSubStateActive('W') && this.canStartNewAction()) {
@@ -1220,8 +1164,9 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
       // (mordekaiser.js)가 구현 완료했다(과거 "TODO - 애니메이션만 재생"
       // 문서화가 실제 구현 뒤 갱신되지 않고 남아 있었음) - 회복 이벤트는
       // vfx.spawn과 같은 프레임(클립 종료를 기다리지 않음)에서 즉시 발동된다.
+      // 193차: 이 재시전 길은 W.recastClips가 있는 챔피언용인데 지금은 모데카이저뿐이고, 모데카이저 W는 _mordeCastW로 따로
+      // 간다(CHAMPION_SLOT_CASTS.W) - 그래서 여기 있던 모데카이저 분기(_mordeWOnRecast)는 쓰이지 않아 지웠다.
       vfx.spawn('w', this.root.position.clone());
-      if (this.championId === 'mordekaiser') this._mordeWOnRecast();
       const moving = !!this.targetPos;
       const clipName = moving ? (recastClips.move || recastClips.idle) : (recastClips.idle || recastClips.move);
       const clip = clipName ? this.findAnimation(clipName) : null;
@@ -1256,237 +1201,21 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
     if (isSilenced(this)) return;
     if (!this._payCost('W', free)) return;
 
-    // 다리우스 W는 애니메이션 없이 '다음 1회 평타 강화'만 예약한다.
-    // 진행 중인 기본 공격이 있다면 스킬 우선순위에 따라 즉시 중단하고,
-    // 다음 평타의 일반 공격 모션은 그대로 재생하면서 적중 시 W 효과만 적용한다.
-    if (this.championId === 'darius') {
-      // 버그 수정(요청: "다리우스 Q E R 시전 중에 W 시전 가능"): 예전엔
-      // 여기서 무조건 _clearActionTimers()/currentActionKey=null을 해서,
-      // Q 체인(qChain)이나 E/R 캐스트가 진행 중이었어도 W를 누르는 순간
-      // 그것들까지 함께 끊겨버렸다. 이제 "지금 진행 중인 게 기본 공격일
-      // 때만" 취소한다(스킬 우선순위 원칙 - 스킬은 평타를 끊지만 다른
-      // 스킬끼리는 서로 안 끊는다) - Q/E/R은 그대로 계속 진행되고, W는
-      // 애니메이션/행동 상태를 전혀 점유하지 않으므로 그 위에 얹히듯
-      // 즉시 적용된다.
-      const isBasicAttack = this.currentActionKey && (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit');
-      if (isBasicAttack) {
-        this._clearActionTimers();
-        this.currentActionKey = null;
-        this.currentPhase = null;
-        this.phaseCancelable = false;
-        this.setState(this.targetPos ? STATE.MOVE : STATE.IDLE);
-      } else if (!this.currentActionKey) {
-        // 버그 수정(회귀): 위에서 "기본 공격일 때만" 상태를 정리하도록
-        // 바꾸면서, 아무 것도 진행 중이 아닌 평범한 상태(대기 중 W만 누른
-        // 경우)에서도 setState()가 아예 호출되지 않게 돼버렸다 - 그
-        // 결과로 this.state가 최신 상태로 갱신되지 않아 이어지는 좌클릭
-        // 공격 입력이 selectTarget()의 "IDLE/MOVE일 때만 교전"조건에
-        // 안 걸려 평타가 안 나가는 것처럼 보였다("W 이후 기본공격 안
-        // 나감"의 원인). currentActionKey가 진짜 다른 스킬(qChain/e1/r
-        // 등)을 갖고 있을 때만 상태를 그대로 두고, 그 외(아무 것도 진행
-        // 중이 아닐 때)에는 항상 안전하게 IDLE/MOVE로 맞춰준다.
-        this.setState(this.targetPos ? STATE.MOVE : STATE.IDLE);
-      }
-      // 버그 수정(핵심 - "다리우스 W 모션이 누락됨"): championAbilityDatabase에
-      // 이미 W.attackOverrideAnimationNames: ['Spell2']가 등록돼 있었는데,
-      // 지금까지 이 시전 코드는 그걸 전혀 쓰지 않고 _dariusWArmed라는 별도
-      // 플래그만 세팅했다 - 그 플래그는 _beginAttackSwing에서 피해에만
-      // overrideId='W'를 태깅할 뿐, 실제 재생되는 애니메이션은 그냥 평소의
-      // attack1/2/3이었다(DB에 등록된 Spell2 클립이 한 번도 선택되지
-      // 않음). 세트 Q/모데카이저 W가 쓰는 것과 동일한 기존 시스템
-      // (_activateAttackOverrideFromDb)을 그대로 재사용하면 다음 평타가
-      // 정확히 Spell2 애니메이션으로 나간다 - 새 애니메이션 시스템을 만들지
-      // 않는다.
-      // 원작: "4초 안의 다음 기본 공격" 강화(예전 6.0초는 임시 상한값이었다).
-      this._activateAttackOverrideFromDb('W', this._champData().W.empowerWindow || 4.0);
-      if (typeof this._dariusFxPlay === 'function') this._dariusFxPlay('wArmed'); else vfx.spawn('w', this.root.position.clone()); // 114차: 도끼날 붉은 빛
-      // 버그 수정(실제 다리우스.glb로 확인): 평타를 끊은 뒤 아무도 다시 교전을
-      // 시작하지 않아, 대상이 선택된 채 IDLE로 멈춰 강화 평타가 나가지 않았다.
-      // W는 평타 초기화 스킬이라 곧바로 다시 대상을 공격한다.
-      if ((isBasicAttack || !this.currentActionKey) && this.currentTarget && this.currentTarget.hp > 0) this._resumeAfterAction();
-      return;
-    }
-
-    // 마스터 이 W(명상) 특수 처리:
-    // - 평타 중 W: 평타 타이머를 즉시 끊고 W를 시작한다.
-    // - W 중 평타: W를 즉시 종료하고 같은 입력에서 새 평타를 시작한다(명캔).
-    // - W 동안 E/R 지속시간은 정지한다.
-    // - W 애니메이션은 gameplay 상태와 분리된 전용 clip을 직접 재생한다.
-    if (this.championId === 'masteryi') {
-      if (isSilenced(this) || isCrowdControlled(this)) return;
-      // 버그 수정: 여기서 다시 _payCost('W', free)를 호출하고 있었다 - 이
-      // 함수에 도달하기 전에 이미 위(line 6417)에서 W 비용을 한 번
-      // 지불했으므로, 여기서 또 지불하면 마나가 이중으로 깎인다. 마나가
-      // 딱 한 번 캐스트할 만큼만 있었다면: 첫 번째 지불은 성공(마나가 줄어드는
-      // 게 보임) → 여기 두 번째 지불이 실패 → currentActionKey를 세팅하기도
-      // 전에 함수가 그냥 return되어 명상이 시작조차 못 한 채 끝나버린다.
-      // 플레이어 입장에선 정확히 "명상이 시작되자마자 중간에 끊기는" 것처럼
-      // 보였을 것이다.
-
-      // 공격 중 W 입력은 평타를 즉시 취소한다.
-      if (this.currentActionKey &&
-          (this.currentActionKey.startsWith('attack') || this.currentActionKey === 'crit')) {
-        this._clearActionTimers();
-        this.currentActionKey = null;
-        this.currentPhase = null;
-        this.phaseCancelable = false;
-      }
-
-      // W를 새로 시작하기 전에 기존 행동/시퀀스를 명확히 해제한다.
-      this._clearActionTimers();
-      this.currentActionKey = 'masteryiW';
-      this.currentPhase = 'ACTIVE';
-      this.phaseCancelable = true;
-      this.setState(STATE.W_CAST);
-      // 버그 수정: 다른 모든 스킬 캐스트는 시전 방향을 즉시 정렬하는데
-      // (faceDirectionInstant) 명상만 이 처리가 빠져 있었다 - 이동 중
-      // 회전하던 도중이나 타겟 반대 방향을 보고 있던 상태에서 그대로
-      // 명상 포즈로 들어가면 캐릭터가 엉뚱한 방향을 보고 있는 채로
-      // 정지해서 "모션이 이상하다"는 인상을 준다. 현재 타겟이 있으면
-      // 그쪽을, 없으면 현재 이동 방향을 그대로 바라보게 정렬한다.
-      const faceTarget = this.currentTarget && this.currentTarget.hp > 0
-        ? new THREE.Vector3().subVectors(this.currentTarget.mesh.position, this.root.position).setY(0)
-        : (this.moveDir.lengthSq() > 1e-6 ? this.moveDir.clone() : null);
-      if (faceTarget && faceTarget.lengthSq() > 1e-6) this.faceDirectionInstant(faceTarget);
-      this._masteryiWOnCast();
-      vfx.spawn('w', this.root.position.clone());
-
-      // 실제 GLB에서만 W 모션을 찾는다. 찾지 못하면 gameplay는 그대로 유지하되
-      // 콘솔에 정확한 원인을 남긴다.
-      const wClip = this._masteryiResolveWAnimationClip();
-      if (wClip) {
-        const action = this.crossFadeToClip(wClip, {
-          loop: THREE.LoopRepeat,
-          fade: 0.08,
-          clampWhenFinished: false,
-          timeScale: 1.0,
-          time: 0
-        });
-        if (action) {
-          action.enabled = true;
-          action.paused = false;
-          action.setEffectiveWeight(1);
-          console.log(`[Master Yi W] animation started: ${wClip.name} (${wClip.duration.toFixed(3)}s)`);
-          // 버그 수정(모션이 반복되는 문제): LoopRepeat는 클립 "전체"를
-          // 매번 처음부터 다시 재생한다. 만약 이 클립이 순수 정지 루프
-          // 포즈가 아니라 "앉는 동작(진입) + 정지 유지" 구조라면, 매
-          // 루프마다 그 진입 동작이 다시 재생되어 명상 도중 캐릭터가
-          // 주기적으로 다시 앉는 것처럼 부자연스럽게 반복되어 보인다.
-          // 클립 길이의 앞 30%(최대 1초)를 진입 구간으로 간주하고,
-          // Three.js 믹서의 'loop' 이벤트(정확히 한 바퀴 돌 때 발생)에서
-          // 그 구간만큼 건너뛰어, 두 번째 반복부터는 항상 "핵심 유지
-          // 포즈" 구간만 반복되게 한다. 클립이 원래 진입 포즈가 없는
-          // 순수 루프라면 introSkip이 매우 작아 사실상 아무 영향이 없다.
-          if (this._masteryiWLoopHandler) this.mixer.removeEventListener('loop', this._masteryiWLoopHandler);
-          const introSkip = Math.min(wClip.duration * 0.3, 1.0);
-          this._masteryiWLoopHandler = (e) => {
-            if (e.action !== action) return;
-            if (introSkip > 0.01 && introSkip < wClip.duration) action.time = introSkip;
-          };
-          this.mixer.addEventListener('loop', this._masteryiWLoopHandler);
-        }
-      }
-
-      const duration = Math.max(0.05, this._champData()?.W?.channelDuration || 4);
-      const endTimer = setTimeout(() => {
-        if (this.currentActionKey !== 'masteryiW') return;
-        this._masteryiEndMeditate('natural');
-      }, duration * 1000);
-      this._actionTimers.push(endTimer);
-      return;
-    }
-
     const data = this.actionData.w;
-    // 업데이트(가렌 W 문서 전체 반영): 가렌 W(용기)는 문서 기준 "currentClip을
-    // 바꾸지 않는 독립 Timed Buff 레이어"다(문서 1~17절). db.W.animationNames가
-    // 비어 있는 챔피언(가렌 등)은 data.w.clips도 비게 되고, runAction() 내부의
-    // playFirstAvailable(data.clips, ...)이 빈 배열을 받으면 clip을 못 찾아
-    // 아무것도 재생하지 않는다 - 즉 currentClip/currentAction은 실제로 전혀
-    // 바뀌지 않는다(문서 2/14절이 요구하는 정확한 동작). 다만 runAction()이
-    // this.setState(STATE.W_CAST)는 항상 호출하므로 this.state는 짧게(가렌은
-    // SKILL_TIMING_DATABASE상 startup=0이라 사실상 한 프레임 이내) 바뀐다 -
-    // 문서는 "actionState도 변경 없음"을 이상적으로 요구하지만, 이 데모의
-    // Cast Time=0 스킬은 그 구간이 매우 짧아(≈0프레임) 육안으로 드러나는
-    // 문제가 없다고 판단해 이번 범위에서는 별도로 손대지 않았다.
-    // 문서 4/12절 "[1]보호 효과(방어/피해감소) 적용 [2]지속시간 타이머 시작
-    // [3]W VFX 활성화가 즉시(0.000초) 일어나야 한다"는 과거엔 TODO였지만,
-    // [1]/[3]은 바로 아래(가렌 _garenWOnCast/마스터이 _masteryiWOnCast/세트
-    // _settWApplyShield 모두 runAction() 호출 전 여기서 즉시 실행)로 이미
-    // 해결됐다(과거 TODO 문서화가 실제 구현 뒤에도 갱신되지 않고 남아
-    // 있었음). [2](서브 상태/지속시간 타이머 시작)만 여전히 onFire 쪽에
-    // 남아 있다 - 가렌/마스터이는 Cast Time이 사실상 0이라 체감상 차이가
-    // 없고, 세트는 W에 서브 상태 효과(공격 오버라이드 등)를 쓰지 않는
-    // 챔피언이라 현재 구현된 챔피언 범위에서는 실질적 영향이 없다.
-    //
-    // 업데이트(세트 W 문서 4/5/8절 "Shield는 0.000초 즉시, Damage/Impact는
-    // 0.750초의 별도 이벤트"): W가 실제 캐스트 애니메이션을 가진 챔피언
-    // (animationNames가 채워진 세트 등)은 여기서 runAction 호출 직전에
-    // "방어 이벤트"를 즉시 발동시키고, 아래 onFire(SKILL_TIMING_DATABASE가
-    // 있으면 정확히 그 eventTime에 발동 - 세트는 0.75초)는 "공격 판정 이벤트"
-    // 전용으로 분리했다. 가렌처럼 animationNames가 비어있는 챔피언(Cast
-    // Time도 사실상 0)은 두 이벤트를 분리할 실익이 없어 생략한다(기존과
-    // 동일하게 onFire 하나로 처리).
+    // 193차: 세트 W(강펀치 - 즉시 보호막, 0.75초 뒤 사다리꼴 판정)는 sett.js _settCastW로 옮겼다(CHAMPION_SLOT_CASTS.W).
+    // 여기는 다른 챔피언이 쓰는 공용 W: W 동작이 있으면 즉시 이펙트, 커서 쪽으로 돌아서 시전, 판정 때 W 서브 상태.
     if (db && db.W && db.W.animationNames && db.W.animationNames.length) {
       vfx.spawn('w', this.root.position.clone());
     }
-    // 기획안 반영(가렌 W "용기"): Cast Time 0초 스킬이므로 보호막/피해감소는
-    // runAction() 애니메이션 타이밍과 무관하게 여기서 즉시 적용한다.
-    if (this.championId === 'garen') this._garenWOnCast();
-    if (this.championId === 'masteryi') this._masteryiWOnCast();
-    // 버그 수정(QA - "세트 W 보호막 적용 타이밍"): 위 문서 4/5/8절 주석이
-    // 요구하던 "Shield는 0.000초 즉시" 부분이 실제로는 구현되지 않고 VFX만
-    // 즉시 스폰되고 있었다(투지 소모+보호막 적용이 전부 아래 onFire의
-    // _settWOnCast() 안에 있어 0.75초 늦게 떴다) - 보호막은 여기서 즉시
-    // 걸고, 공격 판정(_settWOnCast)은 그대로 onFire(0.75초)에서 처리한다.
-    if (this.championId === 'sett') this._settWApplyShield();
-    // 세트 W(강펀치) 문서 10/16절: "방향 고정" - 캐스트 시작 시점의 방향을
-    // 스냅샷해서, 0.75초 뒤 실제 판정 시점에도 그 시점 방향을 그대로 쓴다
-    // (그 사이 캐릭터가 다른 쪽을 보게 되어도 사다리꼴은 안 돈다).
-    // 버그 수정(요청: "W는 마우스 커서 있는 곳으로 나간다"): 예전엔 방향을
-    // this.root.quaternion(세트가 "현재 우연히 보고 있던" 방향)에서만
-    // 가져왔다 - 실제로는 마우스 커서 방향을 써야 한다. mouseWorldPoint가
-    // 있으면 그 지점을 향하도록 계산하고, 세트의 실제 캐릭터 회전도 그
-    // 방향으로 즉시 맞춘다(방향 고정 원칙은 그대로 유지 - 캐스트 시점에
-    // 한 번만 정하고 그 이후엔 안 바뀜). 마우스 지점이 없는 경우(예:
-    // 테스트 버튼 등)에는 기존처럼 현재 바라보는 방향으로 안전하게 폴백한다.
-    const settWOrigin = this.root.position.clone();
-    let settWForward;
+    // 커서 쪽으로 즉시 돌아선다(커서 좌표가 없으면 지금 보는 방향 그대로).
     if (mouseWorldPoint) {
-      settWForward = new THREE.Vector3().subVectors(mouseWorldPoint, settWOrigin).setY(0);
-      if (settWForward.lengthSq() < 1e-6) settWForward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
-      else settWForward.normalize();
-      this.faceDirectionInstant(settWForward);
-    } else {
-      settWForward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
-    }
-    // 27차(요청: "세트 w 가운데 고정데미지 범위 표시"): 0.75초 차징 동안 사다리꼴
-    // 전체(물리 피해)와 중앙 띠(고정 피해)를 땅에 예고 표시한다. 크기는 판정과 같은
-    // CHAMPION_DATA.sett.W(range/centerHalfWidth/endHalfWidth) - 색/투명도는 연출값.
-    const settWData = this.championId === 'sett' ? CHAMPION_DATA.sett?.W : null;
-    if (settWData) {
-      const wLen = lolRangeToWorld(settWData.range), wHw0 = lolRangeToWorld(settWData.centerHalfWidth), wHwS = lolRangeToWorld(settWData.startHalfWidth ?? settWData.centerHalfWidth), wHw1 = lolRangeToWorld(settWData.endHalfWidth);
-      const wWind = SKILL_TIMING_DATABASE.sett?.W?.eventTime || 0.75;
-      vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'trapezoid', length: wLen, hw0: wHwS, hw1: wHw1, hold: true, opacity: 0.18 }, 0xff9a5a, wWind);
-      vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, hold: true, opacity: 0.32, yOffset: 0.005 }, 0xfff0c8, wWind);
+      const wForward = new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0);
+      if (wForward.lengthSq() >= 1e-6) this.faceDirectionInstant(wForward.normalize());
     }
     this.runAction('w', STATE.W_CAST, {
+      dataOverride: undefined,
       onFire: () => {
-        // 94차(원작 W-점멸): 주먹은 발사 순간 세트가 있는 자리에서 나간다(방향은 조준한 그대로). 예전엔 시전 시작 위치를 고정해
-        // 0.75초 준비 중에 점멸해도 판정이 원래 자리에서 나갔다.
-        settWOrigin.copy(this.root.position);
-        if (settWData) {
-          const wLen = lolRangeToWorld(settWData.range), wHw0 = lolRangeToWorld(settWData.centerHalfWidth), wHwS = lolRangeToWorld(settWData.startHalfWidth ?? settWData.centerHalfWidth), wHw1 = lolRangeToWorld(settWData.endHalfWidth);
-          vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'trapezoid', length: wLen, hw0: wHwS, hw1: wHw1, opacity: 0.4 }, 0xff8a3a, 0.4);
-          vfx.groundShapeFlash(settWOrigin, settWForward, { kind: 'line', length: wLen, width: wHw0 * 2, opacity: 0.75, yOffset: 0.005 }, 0xffffff, 0.45);
-        }
-        // 세트 W 문서 8/9절: 실제 전방 사다리꼴 범위 탐색 + 중앙(True Damage)/
-        // 양옆(Physical Damage) 판정 - _settWOnCast가 getAllEnemyUnits() 전체를
-        // 대상으로 판정한다(더 이상 currentTarget 단일 대상에 의존하지 않음).
         vfx.spawn('w', this.root.position.clone());
-        // 보호막은 위(runAction 호출 전) _settWApplyShield()가 이미 즉시
-        // 처리했다 - 여기서는 그 함수가 저장해 둔 wPendingSpent로 타격만
-        // SKILL_TIMING_DATABASE.sett.W(0.75초) 시점에 처리한다.
-        if (this.championId === 'sett') this._settWOnCast(settWOrigin, settWForward);
         this._activateWSubState(data.buffDuration);
       },
     });
@@ -1523,8 +1252,8 @@ CharacterController.prototype._castW = function(mouseWorldPoint, free = false) {
 CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
     const slotCast = CHAMPION_SLOT_CASTS.E[this.championId];
     if (slotCast) { slotCast(this, mouseWorldPoint, free); return; }
-    // PC 위키(Noxian Guillotine): R 시전 시간이 끝난 뒤 0.25초 동안 Q/E 사용 불가.
-    if (this.championId === 'darius' && performance.now() < (this._dariusRQeLockUntil || 0)) return;
+    const eHooks = this._skillHooks();
+    if (eHooks.qeLocked && eHooks.qeLocked(this)) return; // 다리우스: R 뒤 0.25초 Q·E 불가
     const db = this._championAbilityDbEntry();
     const channelCfg = db && db.E && db.E.directionalChannel;
 
@@ -1540,7 +1269,6 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
       // 갱신하게 한다. 정지 중이었다면 기존처럼 E_CAST.
       this.setState(this.targetPos ? STATE.MOVE : STATE.E_CAST);
       this.currentActionKey = 'eChannel';
-      if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('eSpin'); // 115차: 회전 고리
       this.currentPhase = 'ACTIVE';
       this.phaseCancelable = false;
       this._eChannelCfg = channelCfg;
@@ -1560,8 +1288,9 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
       this._eHitsDone = 0;
       this._eHitsPerTarget = new Map(); // 방어력 감소는 "대상별" 적중 횟수로 판정
       this._eHitInterval = this._eHitsTotal > 0 ? this._eChannelDuration / this._eHitsTotal : 0.5;
-      // 원작: 심판 회전 중에는 유닛을 통과해 이동(유령화).
-      if (this.championId === 'garen') applyStatus(this, { id: 'garenE_ghost', type: 'GHOST', duration: this._eChannelDuration, value: 1 });
+      // 회전 시작 처리(가렌: 회전 고리 이펙트, 회전 중 유닛 통과 - garen.js).
+      const eStart = this._skillHooks().eChannelStart;
+      if (eStart) eStart(this);
       const allClips = Object.values(channelCfg.clips);
       this.playFirstAvailable([channelCfg.clips.front, ...allClips], { loop: THREE.LoopRepeat, fade: 0.1 });
       vfx.spawn('e', this.root.position.clone());
@@ -1571,39 +1300,6 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
 
     if (isSilenced(this)) return;
     if (!this._payCost('E', free)) return;
-
-    // 세트 E는 실제 GLB에 존재하는 Spell3 본체 모션을 사용해야 한다.
-    // 예전 resultDirectionalClips(Spell3_Front/Spell3_Back) 경로는 해당 클립이
-    // 없는 GLB에서도 resultDir가 존재하는 것으로 판단해 존재하지 않는 클립만
-    // 우선 후보로 넘겼고, 이 경우 E 모션/판정이 정상적으로 시작되지 않는 경우가
-    // 있었다. 세트는 캐스트 순간 대상 방향만 바라보고, 실제 모션은 actionData.e1의
-    // 검증된 Spell3 후보를 그대로 사용한다.
-    if (this.championId === 'sett') {
-      const data = this.actionData.e1;
-      if (!data) { console.warn('[SETT E] actionData.e1 missing'); return; }
-      // 94차(원작): 세트 E는 조준한 방향(커서)을 축으로 양쪽을 나눈다 - 조준 표시도 커서 방향이다. 예전엔 커서를 무시하고
-      // 지금 대상(없으면 몸이 보는 방향)을 썼다. 커서 좌표가 없을 때만 예전 규칙.
-      let facing = mouseWorldPoint
-        ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0)
-        : this.currentTarget
-        ? new THREE.Vector3().subVectors(this.currentTarget.mesh.position, this.root.position).setY(0)
-        : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
-      if (facing.lengthSq() < 1e-6) facing = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion);
-      facing.normalize();
-      this.runAction('e1', STATE.E_CAST, {
-        faceDir: facing,
-        dataOverride: { ...data, clips: data.clips && data.clips.length ? data.clips : ['Spell3'] },
-        onFire: () => {
-          // 27차(요청: "세트 e범위가 이상하게 떠있음"): 예전엔 앞쪽 1.5 지점 공중에
-          // 빌보드 스프라이트('e')를 띄웠다 - 실제 판정은 세트 중심 반경 e.range(490)
-          // 원이므로 그 원을 지면 충격파로 보여준다(색/수명은 연출값).
-          const eData = CHAMPION_DATA.sett?.E;
-          if (eData) vfx.groundShockwave(this.root.position, lolRangeToWorld(eData.range), 0xffb070, 0.4);
-          this._settEOnCast(facing);
-        },
-      });
-      return;
-    }
 
     const resultDir = db && db.E && db.E.resultDirectionalClips;
     if (resultDir) {
@@ -1630,9 +1326,8 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
         dataOverride: { ...this.actionData.e1, clips },
         onFire: () => {
           vfx.spawn('e', this.root.position.clone().addScaledVector(facing || new THREE.Vector3(0,0,1), 1.5));
-          if (this.championId === 'sett') {
-            this._settEOnCast(facing); // 왼쪽/오른쪽 각각 판정 + 실제 끌어오기 + 양쪽 모두일 때만 기절(아래 정의)
-          } else if (this.currentTarget && this.currentTarget.hp > 0) {
+          // 193차: 이 길(resultDirectionalClips)을 데이터로 가진 챔피언은 세트뿐인데 세트 E는 _settCastE로 따로 간다 - 세트 분기를 지웠다.
+          if (this.currentTarget && this.currentTarget.hp > 0) {
             applyDamage(this.currentTarget, { rawDamage: this.actionData.e1.dmg, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
           }
         },
@@ -1672,52 +1367,16 @@ CharacterController.prototype._castE = function(mouseWorldPoint, free = false) {
       : this.currentTarget
         ? new THREE.Vector3().subVectors(this.currentTarget.mesh.position, this.root.position).setY(0).normalize()
         : null;
-    // PC 위키(Death's Grasp): 시전 시작 시점의 위치에서 발동한다 - 시작 위치를 미리 잡아 둔다.
-    const mordeEOrigin = this.championId === 'mordekaiser' ? this.root.position.clone() : null;
+    // 시전 시작 위치(모데카이저 E는 이 자리에서 발동한다 - PC 위키 Death's Grasp).
+    const eCastOrigin = this.root.position.clone();
     this.runAction(key, STATE.E_CAST, {
       faceDir: facing,
       dataOverride: clipsOverride ? { ...data, clips: clipsOverride } : undefined,
       onFire: () => {
-        if (this.championId !== 'darius') vfx.spawn('e', this.root.position.clone().addScaledVector(facing || new THREE.Vector3(0,0,1), 1.5)); // 114차: 다리우스는 끌려오는 적마다 원작 이펙트(_dariusEOnCast)
-        // 버그 수정(논타겟 스킬 Hit Detection): 다리우스 E(포획)는 직선
-        // 스킬샷이라 "지금 currentTarget이 잠겨있는가"가 아니라 실제
-        // 조준 방향(마우스 방향, 없으면 현재 정면)에 실제로 걸리는 첫 대상을
-        // findFirstInLine()으로 찾아서 그 결과만 넘긴다.
-        if (this.championId === 'darius') {
-          // 버그 수정(원작 대조): 포획은 직선 단일 스킬샷이 아니라 "전방 부채꼴 안의
-          // 모든 적"을 끌어오는 스킬이다. 예전엔 findFirstInLine()으로 첫 대상 하나만 잡았다.
-          const cd = this._champData();
-          const dir = facing || (this.moveDir.lengthSq() > 0 ? this.moveDir.clone().normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion));
-          const hits = findEnemiesInRadius(this.root.position, cd.E.range, { forward: dir, maxAngleDeg: cd.E.coneAngleDeg / 2 });
-          if (hits.length) hits.forEach((h) => { this._dariusEOnCast(h.unit); debugSkillHit('Darius E', h.unit); });
-          else debugSkillMiss('Darius E', 'no target in cone');
-        } else if (this.championId === 'mordekaiser') {
-          // 모데카이저 E(죽음의 손아귀)는 "투사체가 아닌 장판형" 스킬이라
-          // 다리우스 E와 달리 직선이 아니라 지정 지점 중심의 범위 판정이다.
-          // PC 위키: 시전 사거리 700, 지정 지점에서 모데카이저 쪽으로 길이 800·폭 200 직사각형에 맞은
-          // 모든 적을 250 끌어당긴다. 버그 수정: 예전엔 지점 반경 150 원 안의 "첫 대상 하나"만 끌어왔다.
-          const cd = this._champData();
-          const dir = facing || new THREE.Vector3(0, 0, 1);
-          const worldRange = lolRangeToWorld(cd.E.range);
-          const rawDist = mouseWorldPoint ? new THREE.Vector3().subVectors(mouseWorldPoint, this.root.position).setY(0).length() : worldRange;
-          const dist = Math.min(rawDist, worldRange);
-          // PC 위키: 시전 0.25초가 끝나면 행동 가능, 판정(피해·끌어오기)은 그 0.5초 뒤(모데카이저가 죽어도 발동).
-          // 예전엔 판정 시점(0.5초)까지 행동을 잠갔고, 판정 위치도 그 시점의 현재 위치였다.
-          // 0.5초는 위키 서술 관례대로 시전 종료 기준으로 해석(시작 기준이면 총 0.5초 - 미확인).
-          const origin = mordeEOrigin || this.root.position.clone();
-          // 손아귀 예고: 판정 직사각형(지정 지점에서 모데카이저 쪽으로 길이 800·폭 200)을 판정까지 표시한다.
-          // PC 위키: 손아귀는 적 시야 안으로 300 이상 들어와야 적에게 보인다(visibility insetLol 300).
-          if (typeof skillTelegraphs !== 'undefined') {
-            const lenW = lolRangeToWorld(cd.E.areaLength || 800);
-            const start = origin.clone().addScaledVector(dir, dist - lenW);
-            skillTelegraphs.spawn({ shape: 'rect', center: start, dir: dir.clone(), length: cd.E.areaLength || 800, width: cd.E.areaWidth || 200, duration: cd.E.effectDelaySec ?? 0.5, color: 0x5dff7a, team: this.team, owner: this, visibility: { insetLol: 300 }, opacity: 0.55, pulse: true });
-          }
-          this._champTimeout(() => {
-            const hits = this._mordeEAreaHits(origin, dir, dist);
-            if (hits.length) hits.forEach((u) => this._mordeEOnCast(u));
-            else debugSkillMiss('Mordekaiser E', 'no target in impact area');
-          }, (cd.E.effectDelaySec ?? 0.5) * 1000);
-        } else if (this.currentTarget && this.currentTarget.hp > 0) {
+        if (!(eHooks.ownVfx && eHooks.ownVfx(this, 'E'))) vfx.spawn('e', this.root.position.clone().addScaledVector(facing || new THREE.Vector3(0,0,1), 1.5)); // 164차: 모데카이저는 아래 원작 형식 이펙트 // 114차: 다리우스는 끌려오는 적마다 원작 이펙트(_dariusEOnCast)
+        // 다리우스: 전방 부채꼴 끌어오기, 모데카이저: 직사각형 손아귀(각 챔피언 파일).
+        if (eHooks.eOnFire) eHooks.eOnFire(this, { facing, mouseWorldPoint, origin: eCastOrigin });
+        else if (this.currentTarget && this.currentTarget.hp > 0) {
           applyDamage(this.currentTarget, { rawDamage: data.dmg, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
         }
       },
@@ -1754,7 +1413,8 @@ CharacterController.prototype._endEChannel = function() {
     if (this.currentActionKey !== 'eChannel') return;
     this.currentActionKey = null; this.currentPhase = null;
     this._eChannelCfg = null; this._eChannelDir = null; this._eChannelTimer = 0; this._eChannelDamageAccum = 0;
-    if (typeof clearStatus === 'function') clearStatus(this, 'garenE_ghost');
+    const eEnd = this._skillHooks().eChannelEnd;
+    if (eEnd) eEnd(this); // 가렌: 회전 중 유닛 통과 끄기
     this._resumeAfterAction();
 };
 CharacterController.prototype.updateEChannel = function(dt) {
@@ -1766,46 +1426,9 @@ CharacterController.prototype.updateEChannel = function(dt) {
       this._eChannelDamageAccum -= interval;
       this._eHitsDone = (this._eHitsDone || 0) + 1;
       const eData = this._champData() && this._champData().E;
-      if (this.championId === 'garen' && eData) {
-        // 버그 수정(논타겟 스킬 Hit Detection, 원래 있던 TODO): 매 틱마다
-        // this.currentTarget 하나만 보지 않고, 실제로 지금 이 순간
-        // this.root.position을 중심으로 한 반경(E.range) 안에 있는 모든
-        // 적을 다시 찾아서(findEnemiesInRadius) 각각에게 DamageSystem을
-        // 부른다 - "가장 가까운 적"만 25% 추가 피해를 받는다.
-        const hits = findEnemiesInRadius(this.root.position, eData.range);
-        if (hits.length) {
-          let nearest = hits[0];
-          for (const h of hits) if (h.distance < nearest.distance) nearest = h;
-          const lvl = Math.max(1, this.skillLevels.E || 1);
-          for (const h of hits) {
-            let dmg = skillVal(eData.perHitDamageByLevel, lvl) + skillVal(eData.adRatioByLevel, lvl) * this.stats.attackDamage;
-            if (h.unit === nearest.unit) dmg *= 1 + eData.nearestBonusPercent / 100;
-            // PC 위키: 미니언·몬스터에게는 75% 피해(예전엔 챔피언과 같은 피해).
-            if (!h.unit.isChampion) dmg *= (eData.nonChampionDamagePercent ?? 75) / 100;
-            const willCrit = Math.random() < this.stats.critChance;
-            // 치명타(PC 위키): 회전당 피해 130%, 무한의 대검 등 추가 치명타 피해는 30% 효율로만
-            // 반영. 예전엔 무한의 대검 보너스가 100% 그대로 더해졌다.
-            if (willCrit) dmg *= eData.critMultiplier + 0.3 * (this.itemBonusCritDamagePercent || 0);
-            applyDamage(h.unit, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isAbility: true });
-            if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('eHit', getWorldPosition(h.unit).clone()); // 115차
-            // 버그 수정(원작 대조): 예전엔 전체 회전 횟수(_eHitsDone)가 6을 넘으면
-            // 그 뒤로 범위에 "처음 들어온" 적에게까지 즉시 방어력 감소가 걸렸고,
-            // 미니언에도 걸렸다. 원작은 "적 챔피언이 6번 맞으면" 25% 감소(6초),
-            // 7번째 적중과 그 뒤 6타마다 지속시간 갱신이다.
-            if (!this._eHitsPerTarget) this._eHitsPerTarget = new Map();
-            const n = (this._eHitsPerTarget.get(h.unit) || 0) + 1;
-            this._eHitsPerTarget.set(h.unit, n);
-            const need = eData.armorShredHitsNeeded;
-            const shredNow = n === need || (n > need && (n - need - 1) % need === 0);
-            if (h.unit.isChampion && shredNow) {
-              applyStatus(h.unit, { id: 'garenE_shred', type: 'ARMOR_SHRED', duration: eData.armorShredDuration, value: eData.armorShredPercent / 100 });
-              if (typeof this._garenFxPlay === 'function') this._garenFxPlay('eShred', h.unit); // 115차: 방패 깨짐 표식
-            }
-          }
-          debugSkillHit('Garen E tick', nearest.unit, { hitCount: hits.length, tick: this._eHitsDone });
-        } else {
-          debugSkillMiss('Garen E tick', 'no target in range');
-        }
+      const eTick = this._skillHooks().eChannelTick;
+      if (eTick && eData) {
+        eTick(this, eData); // 가렌: 범위 안 모든 적에게 회전 피해(garen.js _garenETick)
       } else if (this.currentTarget && this.currentTarget.hp > 0) {
         // 기획안 데이터가 없는 챔피언은 기존 임시 수치(애니메이션 타이밍 확인용)를 그대로 유지한다.
         applyDamage(this.currentTarget, { rawDamage: 6, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
@@ -1831,10 +1454,8 @@ CharacterController.prototype._castR = function(free = false) {
     // 막아야 아래의 쿨다운/비용 지불, 애니메이션 재생 자체가 아예 시작되지
     // 않는다(cooldown/mana를 또 소모하는 것도 막는다) - free(모션 테스트)일
     // 때는 게임플레이에 영향이 없으므로 예외로 통과시킨다.
-    if (this.championId === 'mordekaiser' && !free && this._morde.isInDeathRealm) {
-      debugSkillMiss('R', '이미 죽음의 세계 상태 (재시전 불가)');
-      return;
-    }
+    const rHooks = this._skillHooks();
+    if (rHooks.rBlocked && rHooks.rBlocked(this, free)) return; // 모데카이저: 죽음의 세계 안에서는 다시 못 씀
     if (isSilenced(this)) return;
     // 요청 16: "사거리 밖이면 타겟 스킬은 시전 불가"가 지금까지 R에는 전혀
     // 없었다(대상만 있으면 거리 무관하게 발동됨) - CHAMPION_DATA에 R.range가
@@ -1851,13 +1472,10 @@ CharacterController.prototype._castR = function(free = false) {
         }
       }
     }
-    // 다리우스 R 처치 후 20초 무료 재시전 창(쿨다운 무시, 마나는 스킬 레벨대로 그대로 소모).
-    if (this.championId === 'darius' && this._rRecastReadyUntil && performance.now() < this._rRecastReadyUntil) {
-      const info = this._skillCostFor('R');
-      if (!free && this.mp < (info ? info.mana : 0)) return;
-      if (!free) { this.mp -= (info ? info.mana : 0); updateBars(this); }
-      this._rRecastReadyUntil = 0;
-    } else if (!this._payCost('R', free)) return;
+    // 챔피언이 R 비용을 따로 내는 경우(다리우스: 처치 후 20초 무료 재시전 창 - darius.js).
+    const rCost = rHooks.rRecastCost ? rHooks.rRecastCost(this, free) : undefined;
+    if (rCost === false) return;
+    if (rCost !== true && !this._payCost('R', free)) return;
     this._clearActionTimers();
     // 31차(전 챔피언 방향 점검으로 발견): 대상 지정 R(가렌·모데카이저 등 공용 경로)이 대상을 바라보지 않고 시전했다.
     if (this.currentTarget && this.currentTarget.mesh) {
@@ -1967,32 +1585,13 @@ CharacterController.prototype._castR = function(free = false) {
       // 시전이 실제로 시작되는 이 시점에 대상을 한 번만 캡처해서 onFire가
       // 항상 그 스냅샷만 참조하게 한다.
       const lockedRTarget = this.currentTarget;
-      // 가렌 R(PC 위키 Template:Data Garen/Demacian Justice): 시전 시작 시 대상을 1초 동안 드러낸다(True Sight).
-      if (this.championId === 'garen' && lockedRTarget && typeof visionSystem !== 'undefined' && visionSystem.revealUnit) visionSystem.revealUnit(lockedRTarget, 1, this.team);
-      // 다리우스 R(녹서스의 단두대)은 원작에서 대상에게 "도약"해 내리찍는다 - 예전엔
-      // 제자리에서 Spell4만 재생했다. 판정 시점(eventTime)까지 대상 바로 앞으로
-      // 공용 돌진 트윈(_dashState - 리 신 Q2/노틸러스 Q와 같은 경로)으로 이동한다.
-      if (this.championId === 'darius' && lockedRTarget && lockedRTarget.mesh) {
-        this._dariusStartRLeap(lockedRTarget);
-      }
-      if (this.championId === 'garen' && typeof this._garenFxPlay === 'function') this._garenFxPlay('rCast'); // 115차: 손 금빛 섬광
+      // R 시작 처리(가렌: 대상 드러내기·손 섬광, 다리우스: 대상에게 도약 - 각 챔피언 파일).
+      if (rHooks.rCastStart) rHooks.rCastStart(this, lockedRTarget);
       this.runAction('rCast', STATE.R_CAST, {
         onFire: () => {
-          if (this.championId !== 'darius' && this.championId !== 'garen') vfx.spawn('r', this.root.position.clone()); // 114차: 다리우스는 _dariusROnHit에서 원작 이펙트(115차: 가렌도 _garenROnHit)
+          if (!(rHooks.ownVfx && rHooks.ownVfx(this, 'R'))) vfx.spawn('r', this.root.position.clone()); // 가렌·다리우스·모데카이저는 rOnHit에서 원작 형식 이펙트
           if (lockedRTarget && lockedRTarget.hp > 0) {
-            if (this.championId === 'garen') { this._garenROnHit(lockedRTarget); debugSkillHit('Garen R', lockedRTarget); }
-            else if (this.championId === 'darius') { this._dariusROnHit(lockedRTarget); debugSkillHit('Darius R', lockedRTarget); this._dariusRQeLockUntil = performance.now() + 250; }
-            else if (this.championId === 'mordekaiser') {
-              // 버그 수정(명세 2/3절 "R 유효 대상은 적 챔피언만 - 미니언/
-              // 몬스터 등에는 발동되지 않아야 한다"): 이 데모의 유일한 상시
-              // 테스트 대상인 허수아비는 이미 isChampion:true로 생성되지만
-              // (세트 R과 동일한 이유), 나중에 미니언/몬스터 유닛이 추가될
-              // 경우를 대비해 여기서도 명시적으로 재검증한다 - currentTarget
-              // 판정만 믿지 않고 실제 유닛 속성을 확인한다는 이 시스템의
-              // 기존 원칙(논타겟 Hit Detection)과 일치한다.
-              if (lockedRTarget.isChampion) { this._mordeROnHit(lockedRTarget); debugSkillHit('Mordekaiser R', lockedRTarget); }
-              else debugSkillMiss('Mordekaiser R', 'target is not a champion');
-            }
+            if (rHooks.rOnHit) rHooks.rOnHit(this, lockedRTarget);
             else applyDamage(lockedRTarget, { rawDamage: cast.dmg, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1 });
           } else {
             // R(데마시아의 정의/녹서스의 단두대)은 실제 LoL에서도 대상을
@@ -2025,6 +1624,8 @@ CharacterController.prototype._isMovementAbility = function(slot) {
       if (slot === 'E') return !!(this._yone && !this._yone.eSpirit); // 첫 돌진(복귀는 이동 스킬 아님)
       if (slot === 'R') return true;
       return false;
+    case 'lissandra': return slot === 'E' && !!(this._liss && this._liss.claw); // 181차: E 재사용(갈퀴 자리로 순간이동)
+    case 'wukong': return slot === 'W' || slot === 'E'; // 186차: W 돌진(분신)·E 근두운 급습
     case 'vex': return slot === 'R' && !!(this._vex && this._vex.recastTarget && now < this._vex.recastReadyUntil); // 재시전 돌진
     default: return false;
   }

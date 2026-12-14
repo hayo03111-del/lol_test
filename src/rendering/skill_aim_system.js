@@ -115,6 +115,28 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'circleAt', range: (c) => (typeof c._rammusRRangeLol === 'function' ? c._rammusRRangeLol() : 800), radius: (c, d) => d.radius },
   },
+  olaf: { // 185차 - Q 도끼 425~1000×90 직선, W·R 즉시, E 적 대상 325
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' },
+    E: { type: 'unit', range: (c, d) => d.range },
+    R: { type: 'instant' },
+  },
+  lissandra: { // 181차 - Q 얼음창 725×75 직선, W 즉시(자기 주변 450), E 갈퀴 1025×125 직선(날아가는 동안은 재사용 순간이동), R 적 챔피언(550) 또는 자신
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' },
+    E: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width, instantIf: (c) => !!(c._liss && c._liss.claw) },
+    R: { type: 'unit', range: (c, d) => d.range, approach: false }, // 커서 근처 적이 없으면 자신에게(lissandra.js _lissPickRTarget)
+  },
+  wukong: { // 186차 - Q 즉시(다음 평타 강화), W 커서 방향 돌진 300, E 적 대상(650 - 걸어가서 쓴다), R 즉시(자기 주변 315)
+    Q: { type: 'instant' },
+    W: { type: 'line', range: (c, d) => d.range, width: () => 60 },
+    E: { type: 'unit', range: (c, d) => d.range },
+    R: { type: 'instant' },
+  },
+  blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
+    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
+    W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' },
+  },
   ornn: { // 126차 - Q 균열 750×130, W 불꽃 500×175, E 돌진 650(폭 350), R 정령 2500 직선(재시전: 박치기 450)
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'line', range: (c, d) => d.length, width: (c, d) => d.width },

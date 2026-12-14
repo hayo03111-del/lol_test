@@ -683,3 +683,46 @@ CharacterController.prototype._yasuoETargetLockLeft = function(target) {
   if (!this._yasuo || !target) return 0;
   return Math.max(0, ((this._yasuo.eTargetCooldowns.get(this._yasuoTargetKey(target)) || 0) - performance.now()) / 1000);
 };
+
+// ---------------- 195차: 공용 평타 파일(controller_combat.js)에서 옮겨 온 코드 ----------------
+// 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.yasuo = {
+  // R 이후 15초: "치명타" 공격만 추가 방어력 일부 무시(예전엔 치명타가 아니어도 적용).
+  adjustAttackResult(c, result, willCrit) {
+    if (willCrit && c._yasuo.rArmorBuffUntil > performance.now()) result.bonusArmorIgnorePercent = c._champData().R.armorIgnoreBonusPercent;
+  },
+};
+
+// 196차: 캐릭터 본체(character_controller.js) 안의 야스오 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.yasuo = {
+  setupAfterStats(c) {
+    c._yasuo.lastMovePosition = c.root.position.clone(); c.mp = 0;
+    c._applyPassiveCritDamage();
+  },
+  setupFinal(c) { c.mp = 0; }, // 기력(이동 누적 보호막)은 0에서 시작
+  adjustCrit(c) { c._applyIntentCrit(); },
+  // 기본 이동은 항상 Run1_Raw. Q 직후의 Run1_IN_Raw는 _yasuoPlayPostQMoveEntry()가 한 번 재생하는 동안만 임시 클립으로
+  // 등록되므로 일반 이동 로직이 IN 모션을 반복하지 않는다.
+  moveClips(c) {
+    return (c._locoHaste && typeof c._hasteMoveClipName === 'function' && c._hasteMoveClipName()) ? [c._hasteMoveClipName(), 'Run1_Raw'] : ['Run1_Raw'];
+  },
+  update(c, dt) { c._yasuoTick(dt); },
+  // 197차: 사망·피격·귀환 처리(controller_lifecycle.js)에서 옮겨 왔다.
+  recallInterruptIdleClips() { return ['Idle1_Raw']; }, // 귀환 중 맞아서 대기로 돌아갈 때
+  // 버그 수정(치명적 - 평타 시 멈춤, 예전): 이 호출은 원래 _onBasicAttackHit()(자신이 적을 때렸을 때)에 없는 actualHpLoss를
+  // 참조하는 채로 잘못 들어가 있어, 평타를 맞힐 때마다 ReferenceError로 야스오가 그 자리에서 멈췄다. 패시브(낭인의 길 -
+  // 기류 최대치에서 피격 시 보호막)는 "피해를 입었을 때"라 실제로 피해를 받는 지점(takeDamage)에서 부른다.
+  onTakeDamage(c, actualHpLoss, source) { if (actualHpLoss > 0) c._yasuoOnTakeDamage(source); },
+  // 행동이 끝나 이동·대기로 돌아갈 때: Q 직후 이동이면 Run1_IN_Raw를 한 번, 아니면 Run1_Raw / Idle1_Raw(없으면 공용 동작).
+  playLocomotion(c, moving) {
+    if (moving) {
+      if (c._yasuoPlayPostQMoveEntry()) return true;
+      if (!c.findAnimation('Run1_Raw')) return false;
+      c.playFirstAvailable(['Run1_Raw'], { loop: THREE.LoopRepeat, fade: 0.12 });
+      return true;
+    }
+    if (!c.findAnimation('Idle1_Raw')) return false;
+    c.playFirstAvailable(['Idle1_Raw'], { loop: THREE.LoopRepeat, fade: 0.2 });
+    return true;
+  },
+};

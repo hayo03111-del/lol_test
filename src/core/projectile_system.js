@@ -156,7 +156,7 @@ class ProjectileSystem {
       proj.mesh.position.copy(L.origin).addScaledVector(L.dir, Math.min(L.traveled, best.contact));
       if (proj.onHit) proj.onHit(best.u);
       this.totalHits++;
-      this.vfx.spawn('hit', proj.mesh.position.clone(), new THREE.Vector3(), { color: proj.color });
+      if (!proj.quietHit) this.vfx.spawn('hit', proj.mesh.position.clone(), new THREE.Vector3(), { color: proj.color }); // 162차: quietHit - 스킬이 자기 적중 이펙트를 낸다
       this._remove(i, false);
       return;
     }
@@ -225,7 +225,7 @@ class ProjectileSystem {
       if (hittable && proj.onHit && realmOk) { proj.onHit(t); this.totalHits++; }
       else { this.totalMisses++; this._evMiss(proj); }
       if (proj.look) { if (hittable) proj.look.impact(proj.mesh.position); proj.look.dispose(); proj.look = null; } // 117차: 원작 텍스처 적중 섬광(일반 'hit'은 생략)
-      else this.vfx.spawn('hit', proj.mesh.position.clone(), new THREE.Vector3(), { color: proj.color });
+      else if (!proj.quietHit) this.vfx.spawn('hit', proj.mesh.position.clone(), new THREE.Vector3(), { color: proj.color });
       proj.done = true;
       this._releaseArrowMesh(proj._meshEntry);
       this.projectiles.splice(i, 1);

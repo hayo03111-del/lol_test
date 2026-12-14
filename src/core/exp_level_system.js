@@ -463,6 +463,7 @@ function getMinionEnemyChampions(minion) {
   let n = 0;
   for (let i = 0; i < out.length; i++) { const c = out[i]; if (c && c.team && c.team !== minion.team) out[n++] = c; }
   out.length = n;
+  if (typeof wukongCloneUnits !== 'undefined' && wukongCloneUnits.length) for (const u of liveWukongClones()) if (u.team !== minion.team) out.push(u); // 192차: 오공 분신도 챔피언처럼 노린다
   return out;
 }
 function closestAcquirable(minion, candidates) {
@@ -483,7 +484,7 @@ function closestAcquirable(minion, candidates) {
 // 돌아간다(원작 추격 제한 - 예전엔 인식 범위 안에만 있으면 어디까지든 따라왔다).
 const MINION_CHASE_LEASH_LOL = 700;
 const MINION_LEASH_IGNORE_MS = 2000;
-function isChampionLike(u) { return !!(u && (u.isChampion || typeof u.championId === 'string')); }
+function isChampionLike(u) { return !!(u && (u.isChampion || u.isWukongClone || typeof u.championId === 'string')); }
 function minionTargetRank(minion, u, now) {
   if (!u) return 99;
   const cfh = minion._callForHelp;
@@ -948,7 +949,7 @@ function killMinion(minion) {
   const killerChamp = lh && typeof lh._asActor === 'function' ? lh : null;
   if (killerChamp) killerChamp._asActor(() => {
     // 아리 패시브(정기 흡수) - 아리가 마지막으로 때린 미니언이 죽으면 스택 1개.
-    if (killerChamp.championId === 'ahri' && typeof killerChamp._ahriOnMinionKill === 'function') killerChamp._ahriOnMinionKill();
+    if (killerChamp.championId === 'ahri' && typeof killerChamp._ahriOnMinionKill === 'function') killerChamp._ahriOnMinionKill(minion);
     // 아이템 패시브 "수확"(수확의 낫) - 마지막으로 때린 미니언이 죽으면 골드 누적(챔피언 종류와 무관한 범용 아이템 훅).
     if (typeof itemOnMinionKillByPlayer === 'function') itemOnMinionKillByPlayer(killerChamp);
     // 바루스 패시브(살아있는 복수) - 유닛 처치 시 공격 속도.
