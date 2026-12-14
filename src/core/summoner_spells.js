@@ -156,7 +156,7 @@ function _summonerFlash(ctrl, d, mousePoint) {
   // 92차: 챔피언별 점멸 상호작용(요네 Q플 등) - 위치를 옮긴 뒤 챔피언 쪽에서 진행 중인 스킬을 맞춘다.
   const onFlash = ctrl.championId && ctrl['_' + ctrl.championId + 'OnFlash'];
   if (typeof onFlash === 'function') onFlash.call(ctrl, from, to);
-  _ssFx('flashFrom', from); _ssFx('flashTo', to.clone());
+  _ssFx('flash', ctrl, from.clone(), to.clone()); // 160차: 출발·도착·사이 불씨를 한 번에(온라인 복제도 한 번)
   return true;
 }
 function _summonerHeal(ctrl, d, mousePoint) {
