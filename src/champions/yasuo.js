@@ -726,3 +726,10 @@ CHAMPION_CONTROLLER_HOOKS.yasuo = {
     return true;
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+CHAMPION_ACTION_DATA_HOOKS.yasuo = {
+  attackClips(resolver) { return ['Attack1', 'Attack2', 'Attack3', 'Attack4'].filter((n) => resolver.clipByName(n)); },
+  // 정지 모션은 사용자가 지정한 Idle1_Raw(요청 9: Idle1_IN_Raw는 절대 일반 Idle로 쓰지 않는다).
+  adjust(data, resolver) { if (resolver.clipByName('Idle1_Raw')) data.idle = { clips: ['Idle1_Raw'] }; },
+};

@@ -546,3 +546,9 @@ CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
     if (typeof c._mordeLolStopAll === 'function') c._mordeLolStopAll(); // 164차
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// Q는 방향별 본체 모션이 없다. GLB의 Spell1_Torun_* 계열은 Q 본체가 아니라 Q 종료 후 이동 전환(exit) 클립이라 항상 Spell1을 쓴다.
+CHAMPION_ACTION_DATA_HOOKS.mordekaiser = {
+  qDirectionalClips() { return ['Spell1']; },
+};

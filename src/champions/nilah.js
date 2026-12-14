@@ -918,3 +918,29 @@ CHAMPION_CONTROLLER_HOOKS.nilah = {
   // R 회전·E 돌진 중 사망(예전엔 rSeq가 남아 부활 뒤에도 R 판정이 돌았다). 197차에 사망 처리(controller_lifecycle.js)에서 옮겼다.
   onDeath(c) { if (c._nilah) { c._nilah.rSeq = null; c._nilah.eDash = null; } },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 모션 구체화: 이 GLB에는 치명타 전용 클립(Crita/Critb/Critc)과 Q 강화 상태 전용 평타(Attack1_Emp_A/B/C, Attack2_Emp_A/B/C)가
+// 실제로 있다. 있는 클립만 고정한다 - 없는 이름을 지어내지 않는다. 대기·이동은 DB의 첫 클립.
+// (200차 메모: 예전 action_timing.js에는 닐라 DB 평타 이름을 attack 칸에 고정하는 줄도 있었지만, 평타 칸을 만들기 전에 실행돼
+// 아무 일도 하지 않았다. 동작을 바꾸지 않으려고 옮기지 않았다.)
+CHAMPION_ACTION_DATA_HOOKS.nilah = {
+  adjust(data, resolver) {
+    const critClips = ['Crita', 'Critb', 'Critc'].filter((n) => resolver.clipByName(n));
+    if (critClips.length) {
+      const timing = deriveActionTiming(resolver.clipByName(critClips[0]), { fireRatio: 0.5 });
+      data.crit = { clips: critClips, timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
+    }
+    const emp1Clips = ['Attack1_Emp_A', 'Attack1_Emp_B', 'Attack1_Emp_C'].filter((n) => resolver.clipByName(n));
+    const emp2Clips = ['Attack2_Emp_A', 'Attack2_Emp_B', 'Attack2_Emp_C'].filter((n) => resolver.clipByName(n));
+    if (emp1Clips.length) {
+      const timing = deriveActionTiming(resolver.clipByName(emp1Clips[0]), { fireRatio: 0.45 });
+      data.attack1Emp = { clips: emp1Clips, timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 10 };
+    }
+    if (emp2Clips.length) {
+      const timing = deriveActionTiming(resolver.clipByName(emp2Clips[0]), { fireRatio: 0.45 });
+      data.attack2Emp = { clips: emp2Clips, timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 10 };
+    }
+    pinDbIdleMove(data, 'nilah', resolver);
+  },
+};

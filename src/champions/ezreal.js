@@ -440,3 +440,11 @@ CHAMPION_ATTACK_HOOKS.ezreal = {
 CHAMPION_CONTROLLER_HOOKS.ezreal = {
   update(c, dt) { c._ezrealUpdate(dt); },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 버그 수정("이즈리얼 평타·이동 모션이 이상하다"): GLB에 진짜 평타(Attack1a/Attack2a) 외에 Ezreal_Attack4.anm 같은 여분 클립이 있어
+// 존재하지 않는 3번째 평타 자리에 들어갔고, 이동은 Run_To_Idle(전환 클립)이 Run_Normal보다 먼저 뽑혔다. DB에 확인해 둔 이름으로 고정한다.
+CHAMPION_ACTION_DATA_HOOKS.ezreal = {
+  attackClips(resolver) { const v = actionDbClips('ezreal', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) { pinDbIdleMove(data, 'ezreal', resolver); },
+};

@@ -615,3 +615,9 @@ CHAMPION_CONTROLLER_HOOKS.nautilus = {
     if (typeof c._nautilusReset === 'function') c._nautilusReset();
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 평타 클립은 Attack1~3이고 Attack4는 W(타이탄의 분노) 전용이다. 자동 채점은 GLB 순서대로 Attack4를 1번 평타로 골랐다 - DB의 3종만 쓴다.
+CHAMPION_ACTION_DATA_HOOKS.nautilus = {
+  attackClips(resolver) { const v = actionDbClips('nautilus', 'attackAnimationNames', resolver); return v.length ? v : null; },
+};

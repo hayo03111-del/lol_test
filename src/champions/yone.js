@@ -1101,3 +1101,18 @@ CHAMPION_CONTROLLER_HOOKS.yone = {
     }
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 버그 수정("평타 모션이 한 개만 나온다"): GLB에 Attack1~Attack4가 있지만(야스오와 같은 이름), 자동 채점은 이름에 "attack"이
+// 들어간 클립(Attack1_ToIdle, Yone_Attacks_Fast01~04.anm 등 20개 가까이)을 같은 점수로 묶고 GLB 순서로 정렬해, 1번 평타가 Attack2가
+// 되고 Attack4는 순환에서 빠졌다. 정확한 4개만 쓴다.
+// 46차: 자동 채점이 이동/대기 목록에 전환 클립(…toWalk, …toRun, …toIdle 등)까지 넣어, Q 쓰고 이동하면 Yone_Spell1A_toWalk01이
+// 이동 내내 유지됐다. 실제 반복 클립만 쓴다 - 전환 클립은 각 스킬이 1회성으로 재생.
+CHAMPION_ACTION_DATA_HOOKS.yone = {
+  attackClips(resolver) { return ['Attack1', 'Attack2', 'Attack3', 'Attack4'].filter((n) => resolver.clipByName(n)); },
+  adjust(data, resolver) {
+    const mv = ['Run_Base', 'Yone_Run01.anm'].filter((n) => resolver.clipByName(n));
+    if (mv.length) data.move = { clips: mv };
+    if (resolver.clipByName('Idle1_Base')) data.idle = { clips: ['Idle1_Base'] };
+  },
+};

@@ -706,3 +706,13 @@ CHAMPION_CONTROLLER_HOOKS.wukong = {
   update(c, dt) { c._wukongUpdate(dt); },
   onDeath(c) { if (typeof c._wukongOnDeath === 'function') c._wukongOnDeath(); }, // 186차: 투명·회전·분신 정리(197차에 옮김)
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 192차: 치명타 평타는 Spell3(게임 데이터 MonkeyKingCritAttack의 애니메이션). 이름이 Crit인 클립은 Q(파쇄격) 강화 평타다.
+CHAMPION_ACTION_DATA_HOOKS.wukong = {
+  adjust(data, resolver) {
+    if (!resolver.clipByName('Spell3')) return;
+    const timing = deriveActionTiming(resolver.clipByName('Spell3'), { fireRatio: 0.5 });
+    data.crit = { clips: ['Spell3'], timeScale: 1.0, ...timing, cancelable: true, cancelToMove: true, cancelToSpell: true, dmg: 24 };
+  },
+};

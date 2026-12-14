@@ -641,3 +641,18 @@ CHAMPION_CONTROLLER_HOOKS.leesin = {
   update(c, dt) { c._leesinUpdate(dt); },
   onDeath(c) { if (typeof c._leesinLolStopAll === 'function') c._leesinLolStopAll(); }, // 174차(197차에 옮김)
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 사용자가 지정한 Attack1~Attack4를 순서대로 반복한다. 평타 칸을 만든 뒤 실제 GLB 클립명이 잘못 추론되지 않도록 이름을 다시 고정한다.
+CHAMPION_ACTION_DATA_HOOKS.leesin = {
+  attackClips(resolver) { const v = actionDbClips('leesin', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) {
+    const leeDb = championAbilityDatabase.leesin;
+    const idleClip = (leeDb.idleAnimationNames || []).find((n) => resolver.clipByName(n));
+    if (idleClip) data.idle = { clips: [idleClip] };
+    (leeDb.attackAnimationNames || []).forEach((name, i) => {
+      const key = `attack${i + 1}`;
+      if (resolver.clipByName(name) && data[key]) data[key].clips = [name];
+    });
+  },
+};

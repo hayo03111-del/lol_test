@@ -470,3 +470,11 @@ CHAMPION_CONTROLLER_HOOKS.varus = {
     c.bonusAD = 0;
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 평타는 Attack1/Attack2 2종뿐이다(bin의 VarusBasicAttack/VarusBasicAttack2). 대기는 varus_idle1(idle2~4는 감정 표현 변형),
+// 이동은 Run(Run2와 용도 구분 자료 없음)으로 고정한다.
+CHAMPION_ACTION_DATA_HOOKS.varus = {
+  attackClips(resolver) { const v = actionDbClips('varus', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) { pinDbIdleMove(data, 'varus', resolver); },
+};

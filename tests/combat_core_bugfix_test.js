@@ -63,7 +63,7 @@ const context = vm.createContext(stubs);
 const constSrc = fs.readFileSync(path.join(ROOT, 'src/core/00_global_constants.js'), 'utf8');
 const statusSrc = fs.readFileSync(path.join(ROOT, 'src/core/01_status_effect_system.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'src/core/shield_system.js'), 'utf8');
 const hitSrc = fs.readFileSync(path.join(ROOT, 'src/core/01_hit_detection.js'), 'utf8');
-const champDataSrc = fs.readFileSync(path.join(ROOT, 'src/champions/champion_data.js'), 'utf8');
+const champDataSrc = fs.readFileSync(path.join(ROOT, 'src/champions/champion_data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'src/champions/champion_ability_database.js'), 'utf8');
 // character_controller.js + 분리된 메서드 파일들(controller_*.js)을 함께 로드한다.
 const ccSrc = ['character_controller.js', 'controller_movement.js', 'controller_combat.js', 'controller_casting.js', 'controller_lifecycle.js'].map((f) => fs.readFileSync(path.join(ROOT, 'src/core', f), 'utf8')).join('\n');
 const settSrc = fs.readFileSync(path.join(ROOT, 'src/champions/sett.js'), 'utf8');

@@ -707,3 +707,11 @@ CHAMPION_CONTROLLER_HOOKS.ornn = {
   update(c, dt) { c._ornnUpdate(dt); },
   onDeath(c) { if (typeof c._ornnOnDeath === 'function') c._ornnOnDeath(); }, // 126차: W·Q 균열·R 재시전 창 정리(197차에 옮김)
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 126차: 이름에 idle/run/attack이 들어간 전환·변신·감정 표현 클립(Attack1_To_Idle, Attack1_Ult, Idle_In, Run_Haste 등)이 많아
+// 자동 채점이 엉뚱한 것을 고를 수 있다 - DB에 적은 진짜 평타·대기·이동 클립으로 고정한다.
+CHAMPION_ACTION_DATA_HOOKS.ornn = {
+  attackClips(resolver) { const v = actionDbClips('ornn', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) { pinDbIdleMove(data, 'ornn', resolver); },
+};

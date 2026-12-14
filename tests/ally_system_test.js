@@ -52,6 +52,7 @@ vm.runInContext([
   read('src/core/01_hit_detection.js'),
   read('src/core/ally_system.js'),
   read('src/champions/champion_data.js'),
+  read('src/champions/champion_ability_database.js'),
   read('src/champions/item_data.js'),
   read('src/core/item_system.js'),
   read('src/world/dummy_enemy.js').replace(/^function createDummyEnemy[\s\S]*?\n}\n/m, ''),

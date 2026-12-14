@@ -549,3 +549,25 @@ const championAbilityDatabase = {
   },
 };
 
+// 200차(코드 정리 7단계): 행동 데이터(action_timing.js buildActionData) 안의 챔피언별 클립 선택 연결 지점. 예전엔 그 파일에
+// "if (abilityResolver.championId === 'x') ..."가 32줄 있었다. 이제 각 챔피언 파일 끝에서
+// CHAMPION_ACTION_DATA_HOOKS.<챔피언 id> = { ... }로 필요한 것만 등록한다(등록이 없으면 자동 채점 결과).
+// 챔피언 파일보다 먼저 읽히고 이 DB를 쓰는 도우미라 여기에 둔다.
+//   attackClips(resolver) → 이름 목록|null   평타 클립 후보(전환·여분 클립 제외). null이면 자동 채점 그대로
+//   handClips(resolver) → { left, right }     왼손·오른손 평타 클립(기본 Attack1_Hit/Attack2_Hit)
+//   singleClipAttackKeys: ['attack1', ...]    폴백 후보 없이 클립 1개만 쓰는 평타 칸
+//   afterAttacks(data, attackVariants)        평타 칸을 다 만든 뒤(기록용)
+//   qDirectionalClips(dirKey) → 이름 목록     방향별 Q 클립
+//   adjust(data, resolver)                    Q·W·E·R까지 만든 뒤, 대기·이동 기본값과 스킬 타이밍 데이터 적용 전
+// 공용 도우미: actionDbClips(id, 칸, resolver) - champion_ability_database의 이름 중 GLB에 실제로 있는 것.
+//            pinDbIdleMove(data, id, resolver) - DB의 첫 대기·이동 클립이 GLB에 있으면 그것으로 고정.
+const CHAMPION_ACTION_DATA_HOOKS = {};
+const NO_ACTION_DATA_HOOKS = Object.freeze({});
+function actionDbClips(id, field, resolver) {
+  return ((championAbilityDatabase[id] && championAbilityDatabase[id][field]) || []).filter((n) => resolver.clipByName(n));
+}
+function pinDbIdleMove(data, id, resolver) {
+  const db = championAbilityDatabase[id];
+  if (resolver.clipByName(db.idleAnimationNames?.[0])) data.idle = { clips: [db.idleAnimationNames[0]] };
+  if (resolver.clipByName(db.moveAnimationNames?.[0])) data.move = { clips: [db.moveAnimationNames[0]] };
+}

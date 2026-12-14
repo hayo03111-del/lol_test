@@ -18,7 +18,8 @@
 - **공용 Controller 코드에 챔피언 이름 비교를 늘리지 않는다**(189차부터 정리 중): 시전 입력은
   `CHAMPION_CAST_RULES`, 공용 스킬 흐름은 `CHAMPION_SKILL_HOOKS`(controller_casting.js),
   캐릭터 본체(능력치·행동 권한·매 프레임)와 사망·피격·귀환은 `CHAMPION_CONTROLLER_HOOKS`(character_controller.js 196차,
-  controller_lifecycle.js 197차)에 챔피언 파일 쪽에서 등록한다. 평타는 `CHAMPION_ATTACK_HOOKS`(controller_combat.js, 195차)에 등록한다.
+  controller_lifecycle.js 197차)에 챔피언 파일 쪽에서 등록한다. 평타는 `CHAMPION_ATTACK_HOOKS`(controller_combat.js, 195차),
+  평타·대기·이동 클립 고정은 `CHAMPION_ACTION_DATA_HOOKS`(action_timing.js, 200차)에 등록한다.
   아직 표가 없는 파일만 예전처럼 `if (this.championId === '<id>') { ... }` 분기를 추가한다.
 - **수치를 지어내지 않는다**: 공식 수치를 확인하지 못한 값은 반드시
   "근사값"이라고 주석에 명시한다(이 프로젝트 전체의 원칙 - README의
@@ -270,12 +271,22 @@ CHAMPION_CONTROLLER_HOOKS.myChamp = {
   `id: 'id', '한글이름': 'id'` 두 줄을 추가한다. 안 넣어도 상점 드롭다운에서
   수동으로 고를 수 있으니 필수는 아니다.
 
-## 7. (선택) `src/animation/action_timing.js`
+## 7. (선택) 평타·대기·이동 클립 고정 - `CHAMPION_ACTION_DATA_HOOKS` (`src/core/action_timing.js`, 200차부터)
 
-자동 추정된 평타/정지/이동 클립이 실제 GLB와 다르면(예: idle 클립이
-표정 변형이 아니라 진짜 정지 루프인 것으로 강제 고정하고 싶을 때),
-`ashe`/`varus` 분기를 참고해 `data.idle`/`data.move`/`attackVariants`를
-강제 지정하는 분기를 추가한다.
+자동 추정된 평타/정지/이동 클립이 실제 GLB와 다르면(예: 이름에 idle·run·attack이 든 전환·감정 표현 클립이
+뽑힐 때) `action_timing.js`에는 분기를 넣지 않고, 챔피언 파일 끝에서 등록한다
+(`tests/action_data_hooks_test.js`가 지킨다). `championAbilityDatabase.<id>`의
+`attackAnimationNames`/`idleAnimationNames`/`moveAnimationNames`에 적은 이름을 쓰는 경우가 가장 흔하다:
+
+```js
+CHAMPION_ACTION_DATA_HOOKS.myChamp = {
+  attackClips(resolver) { const v = actionDbClips('myChamp', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) { pinDbIdleMove(data, 'myChamp', resolver); }, // DB의 첫 대기·이동 클립으로 고정
+};
+```
+
+칸 목록(손 매핑, 방향별 Q, 치명타 클립 등)은 `champion_ability_database.js` 끝의 설명에 있다.
+예: 애쉬 `ashe.js`, 세트 `sett.js`, 닐라 `nilah.js` 끝.
 
 ## 8. (선택) `src/animation/attack_sequence.js`
 
@@ -376,7 +387,7 @@ CHAMPION_CONTROLLER_HOOKS.myChamp = {
       캐릭터 본체 연결 지점 `CHAMPION_CONTROLLER_HOOKS`(챔피언 파일 끝, `update`·사망 정리 `onDeath` 등)
 - [ ] `build_manifest.json`에 파일 추가
 - [ ] (선택) `skill_timing_database.js`(캐스트 타임/모델 배율/별칭)
-- [ ] (선택) `action_timing.js`(평타/정지/이동 클립 강제)
+- [ ] (선택) 평타/정지/이동 클립 고정 `CHAMPION_ACTION_DATA_HOOKS`(챔피언 파일 끝)
 - [ ] (선택) `attack_sequence.js`(평타 순환 수/범위 표시 모양/사거리 클램프)
 - [ ] (선택) `controller_post_class_helpers.js`(스택/충전 배지 UI)
 - [ ] 빌드 → 문법 검증 → 임베드 → (가능하면) 헤드리스 테스트 → 단위 테스트
