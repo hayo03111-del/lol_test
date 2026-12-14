@@ -53,6 +53,12 @@ def gquad(name, texture, hw, hl, **k):
     return em(name, texture, prim='quad', size=[hw, hl, hw], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, **k)
 
 
+def gquad_up(name, texture, hw, hl, **k):
+    """215차: 바닥에 눕힌 판인데 텍스처 위쪽이 시스템 앞(조준 방향)을 향한다 - 반폭 hw(옆), 반길이 hl(앞).
+    ArbitraryQuad는 텍스처 위 = 로컬 +X라 gquad(rot [90,0,0])로 깔면 세로로 긴 원작 바닥 텍스처(Q 예고·금)가 옆으로 90° 돌아간다."""
+    return em(name, texture, prim='quad', size=[hl, hw, hl], nonuniform=True, rot=[90, -90, 0], local=True, ground=True, **k)
+
+
 def sparks(name, rgb, n, speed, size, life=0.5, texture='Mordekaiser_Base_Embers', up=0.0, delay=None, sphere=20):
     k = dict(rate=n, life=life, life_rnd=[0.6, 1.2], size=[size, size, size], size_rnd=[[0.5, 1.2], None, None], sphere=sphere,
              vel=[speed, 0, 0], vel_rnd=[[0.4, 1.0], None, None], drag=[3, 3, 3], color=fade(rgb, 1, 0.05, 0.4))
@@ -98,9 +104,9 @@ def build():
     # 215차: 공식 Q1 프레임 대조 - 예고는 모데카이저 앞 0.35~1.0 구간(가운데 ≈ 430)의 사다리꼴 물결 테두리이고, 가로·세로가 비슷하다
     #   (예전 반길이 330은 모데카이저 발밑부터 길게 늘어져 손톱 자국 같았다). 색은 밝은 초록(흰빛 겹침 없음).
     add('Mordekaiser_Base_Q_IndicatorTrap', [
-        gquad('Edge', 'Mordekaiser_Q_GroundWarning_A', 180, 215, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, [0.45, 1.6, 0.6, 1]), (0.8, Q_IND + [1]), (1, Q_IND + [0])])),
-        gquad('EdgeGlow', 'Mordekaiser_Q_GroundWarning_A', 190, 225, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, Q_IND + [0.5]), (0.8, Q_IND + [0.4]), (1, Q_IND + [0])])),
-        gquad('Fill', 'Mordekaiser_Q_GroundWarning_B', 175, 210, life=0.6, color=COL([(0, GREEN_D + [0]), (0.2, GREEN_D + [0.45]), (0.8, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
+        gquad_up('Edge', 'Mordekaiser_Q_GroundWarning_A', 180, 215, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, [0.45, 1.6, 0.6, 1]), (0.8, Q_IND + [1]), (1, Q_IND + [0])])),
+        gquad_up('EdgeGlow', 'Mordekaiser_Q_GroundWarning_A', 190, 225, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, Q_IND + [0.5]), (0.8, Q_IND + [0.4]), (1, Q_IND + [0])])),
+        gquad_up('Fill', 'Mordekaiser_Q_GroundWarning_B', 175, 210, life=0.6, color=COL([(0, GREEN_D + [0]), (0.2, GREEN_D + [0.45]), (0.8, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
     ])
     # 철퇴 충전(애니메이션 이벤트 Spell1 - 철퇴 뼈): 철퇴 머리에 초록 빛이 모인다
     # 215차: 빛이 철퇴를 따라가게(bind) - 예전엔 낸 자리에 남아 철퇴가 내려간 뒤 허공에 초록 공이 떠 있었다
@@ -131,14 +137,14 @@ def build():
     ])
     # 내려찍기(공식 Q1 영상 0.9초): 별 모양 청록 섬광(원작 Q_GroundHitGlow) + 바닥 금(Q_GroundHit, 어둡게 1초 남음) + 흙먼지·불티
     impact = [
-        gquad('Crack', 'Mordekaiser_Q_GroundHit', 190, 215, blend=2, life=1.3, color=COL([(0, DARK + [0.9]), (0.6, DARK + [0.7]), (1, DARK + [0])])),
+        gquad_up('Crack', 'Mordekaiser_Q_GroundHit', 190, 215, blend=2, life=1.3, color=COL([(0, DARK + [0.9]), (0.6, DARK + [0.7]), (1, DARK + [0])])),
         # 167차: 금이 0.7초쯤 또렷이 남는다(공식) - 어두운 청록 알파 층을 겹친다
         # 215차: 공식의 금 자리는 회색 돌빛(검은 청록이 아니다)
-        gquad('CrackShade', 'Mordekaiser_Q_GroundHit', 190, 215, blend=1, life=1.2, color=COL([(0, [0.22, 0.25, 0.24, 0.85]), (0.6, [0.2, 0.23, 0.22, 0.75]), (1, [0.2, 0.23, 0.22, 0])])),
+        gquad_up('CrackShade', 'Mordekaiser_Q_GroundHit', 190, 215, blend=1, life=1.2, color=COL([(0, [0.22, 0.25, 0.24, 0.85]), (0.6, [0.2, 0.23, 0.22, 0.75]), (1, [0.2, 0.23, 0.22, 0])])),
         # 208차 비교: 공식은 땅에 별 모양 청록 금빛이 터지는데 녹화에서는 둥근 흰 공(Flash·Glow·MegaFlash)이 덮어 별이 안 보였다 -
         #   둥근 빛은 작고 옅게, 별은 크게 두 겹
-        gquad('Star', 'Mordekaiser_Q_GroundHitGlow', 200, 240, life=0.45, color=flash(CYAN_W)),
-        gquad('Star2', 'Mordekaiser_Q_GroundHitGlow', 180, 220, life=0.6, color=fade(CYAN, 0.9, 0.05, 0.6)),
+        gquad_up('Star', 'Mordekaiser_Q_GroundHitGlow', 200, 240, life=0.45, color=flash(CYAN_W)),
+        gquad_up('Star2', 'Mordekaiser_Q_GroundHitGlow', 180, 220, life=0.6, color=fade(CYAN, 0.9, 0.05, 0.6)),
         em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.1, size=[90, 90, 90], pos=[0, 60, 0], color=flash(CYAN_W, 0.7)),
         # 공식 Q1 영상 0.80~0.83초: 땅에서 위로 뾰족한 흰·청록 빛살이 선다 - 별 텍스처를 세워서(화면을 보는 판)
         em('Spikes', 'Mordekaiser_Q_GroundHitGlow', life=0.22, size=[150, 210, 150], nonuniform=True, pos=[0, 150, 0], color=flash(CYAN_W, 1.0)),
