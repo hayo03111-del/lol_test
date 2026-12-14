@@ -25,6 +25,8 @@ const BOT_DIFFICULTY = {
 };
 const BOT_SKILL_ORDER = ['Q', 'E', 'W'];
 const BOT_LEVEL_ORDER = ['R', 'Q', 'E', 'W'];
+// 215차: 싸움을 여는 궁극기 - 교전이 시작되면 바로 쓴다(마무리용 궁극기는 상대 체력이 깎인 뒤).
+const BOT_ENGAGE_ULTS = new Set(['mordekaiser', 'nautilus', 'ornn', 'sett', 'rammus', 'lissandra', 'blitzcrank', 'leesin', 'olaf', 'renekton', 'shen', 'masteryi', 'wukong', 'yone', 'gwen', 'aatrox', 'nilah', 'vex', 'ashe', 'varus', 'lux']);
 const BOT_SAFE_RECOVER_PCT = 0.7; // 후퇴 뒤 이만큼 회복하면 다시 라인으로
 // 직선·지점 스킬의 대략적인 탄속(LoL 단위/초) - 예측 사격용. 스킬 데이터에 speed가 있으면 그것을 쓴다.
 const BOT_DEFAULT_SKILL_SPEED_LOL = 1600;
@@ -339,7 +341,10 @@ class BotBrain {
     if (now >= this.nextCastAt && !this.charge && Math.random() < cfg.skillChance) {
       const order = [...BOT_SKILL_ORDER];
       const tPct = target.hp / Math.max(1, target.maxHp);
-      if (tPct < 0.55 || b.hp / Math.max(1, b.maxHp) < 0.45) order.unshift('R'); // 궁극기는 마무리·위기 때
+      // 215차: 예전엔 상대 55%·자신 45% 아래에서만 R을 눌러, 짧게 주고받고 빠지는 싸움에서는 R을 거의 쓰지 않았다.
+      //   싸움을 여는 궁극기(모데카이저 죽음의 세계·노틸러스·오른 등)는 교전이 시작되면 바로, 나머지는 상대 70%·자신 50% 아래에서 쓴다.
+      const engageR = BOT_ENGAGE_ULTS.has(b.championId);
+      if (engageR || tPct < 0.7 || b.hp / Math.max(1, b.maxHp) < 0.5) order.unshift('R');
       for (const slot of order) {
         if ((this.slotBackoff[slot] || 0) > now) continue;
         if (this.lastAttempt && this.lastAttempt.slot === slot) continue; // 결과를 보기 전(300ms)에는 같은 스킬을 다시 누르지 않는다(96차 - 예전엔 계속 덮어써 헛시도 방지가 안 걸렸다)

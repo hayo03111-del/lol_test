@@ -68,7 +68,7 @@ CharacterController.prototype._mordePassiveAuraTick = function(dt) {
 const MORDE_LOL_Q_IMPACT_DIST = 430;
 CharacterController.prototype._mordeQTelegraph = function(dir) {
   const q = this._champData().Q;
-  _mordeLolPlay(this, 'Mordekaiser_Base_Q_IndicatorTrap', 'fixed', { position: this.root.position.clone().addScaledVector(dir, lolRangeToWorld(q.range * 0.5)), dir });
+  _mordeLolPlay(this, 'Mordekaiser_Base_Q_IndicatorTrap', 'fixed', { position: this.root.position.clone().addScaledVector(dir, lolRangeToWorld(Math.min(q.range, MORDE_LOL_Q_IMPACT_DIST))), dir }); // 215차: 공식처럼 철퇴가 떨어질 자리(앞 430)를 가운데로
   _mordeLolPlay(this, 'Mordekaiser_Base_Q_Charge_Body', 'unit', {}); // 167차: 내려찍기 직전 몸을 감싸는 큰 초록 구(공식 Q1 영상)
   // 208차: 철퇴가 머리 위에서 땅으로 내려오는 동안 철퇴를 따라 초록 자국(공식 Q1 영상 0.70~0.83초). 클립을 판정 시각에 맞춰 틀므로
   //   내려오기 시작(클립 0.70초)은 판정 0.5초 × 0.70/0.80 ≈ 0.44초

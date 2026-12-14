@@ -601,7 +601,7 @@ class CharacterController {
     if (slot === 'R') {
       const requiredLevel = R_RANK_LEVEL_GATE[current + 1];
       if (requiredLevel && this.champLevel < requiredLevel) {
-        showSkillToast(`R은 레벨 ${requiredLevel}부터 ${current + 1}랭크를 올릴 수 있습니다`);
+        if (typeof controller === 'undefined' || this === controller) showSkillToast(`R은 레벨 ${requiredLevel}부터 ${current + 1}랭크를 올릴 수 있습니다`); // 215차: 봇이 R을 먼저 찍으려다 플레이어 화면에 알림이 뜨지 않게
         return false;
       }
     }

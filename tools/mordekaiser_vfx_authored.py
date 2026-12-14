@@ -29,6 +29,8 @@ MESH = 'ASSETS/Characters/Mordekaiser/Skins/Base/Particles/'
 # 공식 영상에서 뽑은 색(모데카이저는 초록·청록·검은 연기)
 GREEN = [0.3, 1.0, 0.55]
 GREEN_D = [0.1, 0.65, 0.35]
+Q_IND = [0.3, 1.0, 0.4]  # 215차: Q 예고 테두리(공식 영상의 밝은 초록)
+Q_TEAL = [0.25, 1.0, 0.75]  # 215차: Q 충전 구(공식 영상의 청록)
 CYAN = [0.4, 1.0, 0.85]
 CYAN_W = [0.82, 1.0, 0.96]
 DARK = [0.55, 0.45, 0.55]  # 빼기(blend 2): 바닥·몸을 어둡게
@@ -93,22 +95,24 @@ def build():
 
     # ---------- Q 말살 ----------
     # 예고(공식 Q1 영상 0.4~0.9초): 철퇴가 떨어질 자리에 들쭉날쭉한 초록 테두리(원작 Q_GroundWarning)가 깔린다. 길이 ≈ 사거리, 끝 폭 ≈ 320
+    # 215차: 공식 Q1 프레임 대조 - 예고는 모데카이저 앞 0.35~1.0 구간(가운데 ≈ 430)의 사다리꼴 물결 테두리이고, 가로·세로가 비슷하다
+    #   (예전 반길이 330은 모데카이저 발밑부터 길게 늘어져 손톱 자국 같았다). 색은 밝은 초록(흰빛 겹침 없음).
     add('Mordekaiser_Base_Q_IndicatorTrap', [
-        gquad('Edge', 'Mordekaiser_Q_GroundWarning_A', 165, 330, life=0.6, color=COL([(0, GREEN + [0]), (0.15, GREEN + [1]), (0.8, GREEN + [0.9]), (1, GREEN + [0])])),
-        # 167차: 공식 영상의 예고 테두리는 선명하다 - 같은 테두리를 한 겹 더 밝게 겹친다
-        gquad('EdgeBright', 'Mordekaiser_Q_GroundWarning_A', 165, 330, life=0.6, color=COL([(0, CYAN_W + [0]), (0.15, CYAN_W + [0.8]), (0.8, CYAN + [0.7]), (1, CYAN + [0])])),
-        gquad('Fill', 'Mordekaiser_Q_GroundWarning_B', 160, 325, life=0.6, color=COL([(0, GREEN_D + [0]), (0.2, GREEN_D + [0.35]), (0.8, GREEN_D + [0.3]), (1, GREEN_D + [0])])),
+        gquad('Edge', 'Mordekaiser_Q_GroundWarning_A', 180, 215, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, [0.45, 1.6, 0.6, 1]), (0.8, Q_IND + [1]), (1, Q_IND + [0])])),
+        gquad('EdgeGlow', 'Mordekaiser_Q_GroundWarning_A', 190, 225, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, Q_IND + [0.5]), (0.8, Q_IND + [0.4]), (1, Q_IND + [0])])),
+        gquad('Fill', 'Mordekaiser_Q_GroundWarning_B', 175, 210, life=0.6, color=COL([(0, GREEN_D + [0]), (0.2, GREEN_D + [0.45]), (0.8, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
     ])
     # 철퇴 충전(애니메이션 이벤트 Spell1 - 철퇴 뼈): 철퇴 머리에 초록 빛이 모인다
+    # 215차: 빛이 철퇴를 따라가게(bind) - 예전엔 낸 자리에 남아 철퇴가 내려간 뒤 허공에 초록 공이 떠 있었다
     add('Mordekaiser_Base_Q_Mace_Charge', [
-        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.5, size=[110, 110, 110], scale=[(0, [0.4] * 3), (0.7, [1] * 3), (1, [1.2] * 3)], color=fade(GREEN, 0.8, 0.3, 0.8)),
-        em('Flare', 'Mordekaiser_Base_Z_Flash', life=0.5, size=[70, 70, 70], spin=[200, 0, 0], color=fade(CYAN_W, 1, 0.4, 0.8)),
+        em('Glow', 'Mordekaiser_Z_SoftSphere', life=0.5, bind=1, size=[110, 110, 110], scale=[(0, [0.4] * 3), (0.7, [1] * 3), (1, [1.2] * 3)], color=fade(Q_TEAL, 0.8, 0.3, 0.8)),
+        em('Flare', 'Mordekaiser_Base_Z_Flash', life=0.5, bind=1, size=[70, 70, 70], spin=[200, 0, 0], color=fade(CYAN_W, 1, 0.4, 0.8)),
         em('Wisps', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=30, life=0.4, size=[30, 30, 30], sphere=50, vel=[0, 60, 0], color=fade(GREEN, 0.8, 0.1, 0.5)),
     ])
     # 167차: 내려찍기 직전 몸 전체를 감싸는 큰 초록 구(공식 Q1 영상 0.5초). 원작 이름이 아닌 이 저장소의 이름(정의 공개 안 됨)
     add('Mordekaiser_Base_Q_Charge_Body', [
         em('Orb', 'Mordekaiser_Z_SoftSphere', life=0.55, size=[190, 210, 190], nonuniform=True, pos=[0, 120, 0],
-           scale=[(0, [0.5] * 3), (0.55, [1] * 3), (1, [1.1] * 3)], color=COL([(0, GREEN + [0]), (0.3, GREEN + [0.75]), (0.7, GREEN + [0.6]), (1, GREEN + [0])])),
+           scale=[(0, [0.5] * 3), (0.55, [1] * 3), (1, [1.1] * 3)], color=COL([(0, Q_TEAL + [0]), (0.3, Q_TEAL + [0.8]), (0.7, Q_TEAL + [0.65]), (1, Q_TEAL + [0])])),
         em('Core', 'Mordekaiser_Base_Z_Flash', life=0.45, size=[120, 120, 120], pos=[0, 130, 0], spin=[150, 0, 0], color=fade(CYAN_W, 0.7, 0.4, 0.8)),
         em('Motes', 'Mordekaiser_Base_W_Small_Mote', single=False, rate=40, lifetime=0.4, life=0.4, size=[14, 14, 14], sphere=160, pos=[0, 120, 0],
            vel=[0, 50, 0], color=fade(GREEN, 1, 0.1, 0.5)),
@@ -127,13 +131,14 @@ def build():
     ])
     # 내려찍기(공식 Q1 영상 0.9초): 별 모양 청록 섬광(원작 Q_GroundHitGlow) + 바닥 금(Q_GroundHit, 어둡게 1초 남음) + 흙먼지·불티
     impact = [
-        gquad('Crack', 'Mordekaiser_Q_GroundHit', 150, 230, blend=2, life=1.3, color=COL([(0, DARK + [0.9]), (0.6, DARK + [0.7]), (1, DARK + [0])])),
+        gquad('Crack', 'Mordekaiser_Q_GroundHit', 190, 215, blend=2, life=1.3, color=COL([(0, DARK + [0.9]), (0.6, DARK + [0.7]), (1, DARK + [0])])),
         # 167차: 금이 0.7초쯤 또렷이 남는다(공식) - 어두운 청록 알파 층을 겹친다
-        gquad('CrackShade', 'Mordekaiser_Q_GroundHit', 150, 230, blend=1, life=1.2, color=COL([(0, [0.03, 0.1, 0.08, 0.85]), (0.6, [0.03, 0.1, 0.08, 0.7]), (1, [0.03, 0.1, 0.08, 0])])),
+        # 215차: 공식의 금 자리는 회색 돌빛(검은 청록이 아니다)
+        gquad('CrackShade', 'Mordekaiser_Q_GroundHit', 190, 215, blend=1, life=1.2, color=COL([(0, [0.22, 0.25, 0.24, 0.85]), (0.6, [0.2, 0.23, 0.22, 0.75]), (1, [0.2, 0.23, 0.22, 0])])),
         # 208차 비교: 공식은 땅에 별 모양 청록 금빛이 터지는데 녹화에서는 둥근 흰 공(Flash·Glow·MegaFlash)이 덮어 별이 안 보였다 -
         #   둥근 빛은 작고 옅게, 별은 크게 두 겹
-        gquad('Star', 'Mordekaiser_Q_GroundHitGlow', 200, 300, life=0.45, color=flash(CYAN_W)),
-        gquad('Star2', 'Mordekaiser_Q_GroundHitGlow', 170, 260, life=0.6, color=fade(CYAN, 0.9, 0.05, 0.6)),
+        gquad('Star', 'Mordekaiser_Q_GroundHitGlow', 200, 240, life=0.45, color=flash(CYAN_W)),
+        gquad('Star2', 'Mordekaiser_Q_GroundHitGlow', 180, 220, life=0.6, color=fade(CYAN, 0.9, 0.05, 0.6)),
         em('Flash', 'Mordekaiser_Base_Z_Flash', life=0.1, size=[90, 90, 90], pos=[0, 60, 0], color=flash(CYAN_W, 0.7)),
         # 공식 Q1 영상 0.80~0.83초: 땅에서 위로 뾰족한 흰·청록 빛살이 선다 - 별 텍스처를 세워서(화면을 보는 판)
         em('Spikes', 'Mordekaiser_Q_GroundHitGlow', life=0.22, size=[150, 210, 150], nonuniform=True, pos=[0, 150, 0], color=flash(CYAN_W, 1.0)),
