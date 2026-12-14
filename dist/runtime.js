@@ -13613,8 +13613,8 @@ const SKILL_AIM = {
   },
   olaf: { // 185차 - W·R 즉시, E 적 대상 325
     // 205차: Q는 원작처럼 원하는 거리로 던진다 - 커서까지 직선(폭 180), 떨어지는 거리 = 최소 425·목표 +50·최대 1000(olaf.js와 같은 규칙),
-    //   끝에 떨어질 때 판정 원(100). 206차: 원작처럼 최대 사거리 원은 띄우지 않는다(지금 던질 거리만)
-    Q: { type: 'lineToPoint', range: (c, d) => d.range, width: (c, d) => d.width, landLol: (c, d, want) => (typeof olafQLandDistLol === 'function' ? olafQLandDistLol(d, want) : Math.min(d.range, Math.max(d.minRange || 0, want))), endRadius: (c, d) => d.impactRadius || 0, aimFirst: true },
+    //   끝에 떨어질 때 판정 원(100). 206차: 원작처럼 사거리 원은 최대 사거리(1000)가 아니라 지금 던질 거리에 띄운다(rangeAtLand)
+    Q: { type: 'lineToPoint', range: (c, d) => d.range, width: (c, d) => d.width, landLol: (c, d, want) => (typeof olafQLandDistLol === 'function' ? olafQLandDistLol(d, want) : Math.min(d.range, Math.max(d.minRange || 0, want))), endRadius: (c, d) => d.impactRadius || 0, rangeAtLand: true, aimFirst: true },
     W: { type: 'instant' },
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'instant' },
@@ -13737,6 +13737,7 @@ function computeSkillAim(c, slot, point) {
       aim.segments = [{ len: lenWorld, width: W(V('width')) }];
       if (spec.endRadius) { aim.center = aim.origin.clone().addScaledVector(dir, lenWorld); aim.radiusWorld = W(V('endRadius')); }
       aim.showRange = !!spec.showRange;
+      if (spec.rangeAtLand) aim.ringWorld = lenWorld; // 206차: 사거리 원을 최대 사거리가 아니라 지금 던질 거리에(올라프 Q 원작)
       break;
     }
     case 'charge': {
@@ -13851,6 +13852,7 @@ class SkillAimSystem {
     // 114차: 원작은 지점·대상 지정·자기 중심 스킬에만 사거리 원을 띄운다 - 부채꼴·스킬샷·돌진은 그 모양 자체가 사거리다(다리우스 E 영상 대조).
     const ringTypes = { circleAt: 1, blink: 1, unit: 1, ally: 1, selfAim: 1, wall: 1 };
     if ((ringTypes[aim.type] || aim.showRange) && aim.rangeWorld > 0 && aim.rangeWorld <= lolRangeToWorld(SKILL_AIM_MAX_DRAW_LOL)) this._texCircle('circularrangeindicator.png', aim.origin, aim.rangeWorld / SKILL_AIM_TEXGEO.ring, 0.9);
+    else if (aim.ringWorld > 0) this._texCircle('circularrangeindicator.png', aim.origin, aim.ringWorld / SKILL_AIM_TEXGEO.ring, 0.9); // 206차
     const maxDraw = lolRangeToWorld(SKILL_AIM_MAX_DRAW_LOL);
     switch (aim.type) {
       case 'line': case 'lineToPoint': case 'charge': case 'dash': case 'rectAtPoint': {

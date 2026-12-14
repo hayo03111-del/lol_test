@@ -120,8 +120,9 @@ assert(near(computeSkillAim(champ('chogath', { _chogath: { predationStacks: 4 } 
   assert(near(len(600), W(650)), '올라프 Q: 600을 가리키면 650(+50)');
   assert(near(len(980), W(1000)) && near(len(3000), W(1000)), '올라프 Q: 최대 1000');
   const a = computeSkillAim(champ('olaf'), 'Q', at(600));
-  assert(a.type === 'lineToPoint' && near(a.segments[0].width, W(180)) && !a.showRange, '올라프 Q: 폭 180 직선, 최대 사거리 원은 없음(원작)');
+  assert(a.type === 'lineToPoint' && near(a.segments[0].width, W(180)) && !a.showRange, '올라프 Q: 폭 180 직선, 최대 사거리(1000) 원은 없음(원작)');
   assert(near(a.center.z, W(650)) && near(a.radiusWorld, W(100)), '올라프 Q: 떨어지는 자리에 반경 100 원');
+  assert(near(a.ringWorld, W(650)) && near(computeSkillAim(champ('olaf'), 'Q', at(200)).ringWorld, W(425)), '올라프 Q: 사거리 원은 지금 던질 거리(650·425)에');
   assert(!skillAimIsInstant(champ('olaf'), 'Q', true), '올라프 Q: 키를 누르면 조준 표시(즉시 시전 아님)');
 }
 
