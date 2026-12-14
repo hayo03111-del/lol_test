@@ -102,15 +102,18 @@ def build():
         em('Arc', 'Olaf_Base_BA_Trail', life=0.2, size=[130, 70, 70], nonuniform=True, pos=[0, 110, 100], rot=[0, 0, 30], local=True,
            scale=[(0, [0.7] * 3), (1, [1.2] * 3)], color=flash(GOLD_W, 0.5)),
     ])
-    # 적중(공식 W1 영상 1.0·2.0·4.25초): 붉은 섬광 + 검붉은 핏방울이 튀고 바닥에 얼룩
+    # 적중(공식 W1 영상 1.0·2.0·4.25초, 199차에 P1 영상 9.7~10.7초로 다시 맞춤): 대상 몸에 붉은 빛 덩이 + 큰 검붉은 핏방울이
+    # 몸 너비보다 넓게 사방으로 튀고 0.2초쯤 머문다, 바닥에 얼룩
     add('Olaf_Base_BA_tar_01', [
-        em('Flash', 'Common_HitEffect', life=0.15, size=[55, 55, 55], pos=[0, 100, 0], color=flash([1.0, 0.55, 0.5], 0.9)),
-    ] + blood('Blood', 10, 260, 11, [0, 100, 0], splat=2, splat_size=30))
-    # 치명타(공식 W1 영상 3.25초): 금빛 십자 섬광이 크게, 피가 더 많이
+        em('Flash', 'Common_HitEffect', life=0.15, size=[70, 70, 70], pos=[0, 100, 0], color=flash([1.0, 0.55, 0.5], 0.9)),
+        em('Glow', 'Olaf_Base_W_Glow_01', life=0.24, size=[95, 95, 95], pos=[0, 100, 0], color=flash([1.0, 0.2, 0.22], 0.85)),
+    ] + blood('Blood', 18, 330, 19, [0, 100, 0], splat=3, splat_size=36, life=0.45))
+    # 치명타(공식 W1 영상 3.25초, P1 영상 10.0·11.2초): 대상 몸통만 한 금빛·흰 섬광이 크게, 피가 더 많이
     add('Olaf_Base_BA_tar_crit_01', [
-        em('Flash', 'Orange_Attack_Buf_10', life=0.22, size=[120, 120, 120], pos=[0, 100, 0], spin=[90, 0, 0], color=flash(GOLD_W)),
-        em('Glow', 'Olaf_Base_W_Glow_01', life=0.25, size=[110, 110, 110], pos=[0, 100, 0], color=flash(ORANGE, 0.8)),
-    ] + blood('Blood', 18, 320, 13, [0, 100, 0], splat=3, splat_size=38))
+        em('Flash', 'Orange_Attack_Buf_10', life=0.22, size=[170, 170, 170], pos=[0, 100, 0], spin=[90, 0, 0], color=flash(GOLD_W)),
+        em('Glow', 'Olaf_Base_W_Glow_01', life=0.25, size=[170, 170, 170], pos=[0, 100, 0], color=flash([1.0, 0.85, 0.55], 0.95)),
+        em('Core', 'Flare-OmniMax', life=0.16, size=[110, 110, 110], pos=[0, 100, 0], color=flash(WHITE, 0.9)),
+    ] + blood('Blood', 22, 360, 19, [0, 100, 0], splat=4, splat_size=40, life=0.45))
 
     # ---------- Q 역류 ----------
     # 시전(원작 애니메이션 이벤트 Olaf_Q_cas - 무기 뼈): 던지는 손에 청록 빛
