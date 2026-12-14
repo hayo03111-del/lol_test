@@ -53,6 +53,9 @@ function ezrealLolFx(c, name, at = 'unit', opts = {}) {
     } else if (at === 'bone') { // 원작 애니메이션 이벤트: 뼈(왼손 장갑 등)에 붙는다 - 못 찾거나 바닥 뼈면 이즈리얼 발밑
       const b = /^(true_world|root)$|ground_loc/i.test(opts.bone || '') ? null : ezrealLolBone(c, opts.bone);
       attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+    } else if (at === 'hand') { // 213차: 뼈(왼손 장갑 등)의 위치를 따라가되 방향은 이즈리얼이 보는 쪽(R 활 - 뼈 방향을 쓰면 활이 손목 따라 비틀린다)
+      const b = ezrealLolBone(c, opts.bone || 'l_gauntlet'), wp = new THREE.Vector3();
+      attach = () => ({ position: b ? b.getWorldPosition(wp) : c.root.position, quaternion: c.root.quaternion });
     } else if (at === 'proj') { // 투사체(projectiles.spawn이 돌려준 것)나 위치 함수(opts.getPos)를 따라간다 - 사라지면 이펙트도 멈춘다
       const pr = opts.proj, get = opts.getPos, q = _ezrealLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3();
       let seen = false;
@@ -121,7 +124,8 @@ function ezrealLolVfxTick(c) {
   const token = (c._ezrealLolClipToken = (c._ezrealLolClipToken || 0) + 1);
   for (const [name, frame, bone] of list) {
     if (/emote_|recall|joke|death|respawn|homeguard/i.test(name)) continue; // 스킬·평타만
-    c._champTimeout(() => { if (c._ezrealLolClipToken === token) ezrealLolFx(c, name, 'bone', { bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
+    const handR = /R_bow/i.test(name); // 213차: R 활은 발밑이 아니라 활을 쥐는 왼손(l_gauntlet)에서 - 공식 R1 영상
+    c._champTimeout(() => { if (c._ezrealLolClipToken === token) ezrealLolFx(c, name, handR ? 'hand' : 'bone', { bone: handR ? 'l_gauntlet' : bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
   }
 }
 if (typeof window !== 'undefined') { window.ezrealLolVfxActive = ezrealLolVfxActive; window.ezrealLolVfxLoad = ezrealLolVfxLoad; window.ezrealLolFx = ezrealLolFx; window.ezrealLolBone = ezrealLolBone; } // 점검 도구용

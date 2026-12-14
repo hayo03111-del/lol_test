@@ -83,6 +83,9 @@ def em(name, texture, **k):
         e['isSingleParticle'] = 1
     if 'lifetime' in k:
         e['lifetime'] = float(k['lifetime'])
+    elif k.get('single', True) and k.get('delay'):
+        # 213차: 단일 입자 에미터의 끝 시각은 (지연 없이) 입자 수명이라 늦게 시작하면 한 번도 나오지 않았다 - 지연 + 수명으로 둔다
+        e['lifetime'] = float(k['delay']) + float(k.get('life', 0.5))
     if 'delay' in k:
         e['timeBeforeFirstEmission'] = float(k['delay'])
     if 'scale' in k:
@@ -123,6 +126,12 @@ def em(name, texture, **k):
     elif prim in ('trail', 'ctrail'):
         tr = {'mMode': 0, 'mCutoff': float(k.get('cutoff', 200)), 'mBirthTilingSize': V3([k.get('tile', k.get('cutoff', 200)), 0, 0]), '__type': 'VfxTrailDefinitionData'}
         e['primitive'] = {'mTrail': tr, '__type': 'VfxPrimitiveCameraTrail' if prim == 'ctrail' else 'VfxPrimitiveArbitraryTrail'}
+    return e
+
+
+def pal(e, ramp):
+    """213차: 팔레트 - 텍스처 밝기(휘도)를 색 띠(ramp)로 바꿔 칠한다. 원작 텍스처 모양은 그대로 두고 색만 원작 영상에 맞춘다."""
+    e['paletteDefinition'] = {'paletteTexture': tex(ramp), 'paletteCount': 1, '__type': 'VfxPaletteDefinitionData'}
     return e
 
 
@@ -276,41 +285,93 @@ def build():
     ])
 
     # ---------- R 정조준 일격 ----------
-    # 시전(1초): 공식 R1 영상 - 이즈리얼 둘레에 흰빛·하늘빛 활 줄기(원작 R_Bow_Tex)가 휘어 모였다가 금빛으로 바뀐다
-    bow = []
-    for i, (x, z, r) in enumerate([(-70, 20, -25), (70, 20, 25), (-45, -40, -60), (45, -40, 60), (0, 75, 0)]):
-        bow.append(em('Bow%d' % i, 'Ezreal_Base_R_Bow_Tex', life=1.0, size=[26, 80, 26], nonuniform=True, pos=[x, 90, z], rot=[r, 0, 0], delay=i * 0.04,
-                      scale=[(0, [0.4, 0.4, 0.4]), (0.25, [1, 1, 1]), (1, [0.8, 1.2, 1])],
-                      color=COL([(0, CYAN_W + [0]), (0.15, CYAN_W + [1]), (0.6, GOLD_W + [1]), (1, GOLD + [0])])))
-    add('Ezreal_Base_R_bow', bow + [
-        em('Glow', 'Common_Glow-Soft', life=1.0, size=[110, 110, 110], pos=[0, 80, 0], color=fade(GOLD, 0.5, 0.3, 0.8)),
-        sparks('Sparks', GOLD_W, 14, 120, 6, life=0.9, up=80),
+    # 213차: 공식 R1 영상(사용자 제공 ability_0081_R1.webm, 0.05초 간격)을 다시 보고 처음부터 다시 만들었다.
+    #   원작 순서(시전 시작 = 0초, 발사 = 1초):
+    #   0.25초 손에 금빛 반짝이 → 0.33~0.8초 흰 하늘색 칼날 줄기 8개가 뒤·옆으로 부채꼴로 뻗었다가 휘어 앞쪽으로 모이며 연노랑이 된다
+    #   → 0.5~1.0초 몸 둘레에 하늘색 번개 모양 활(가지가 뻗은 줄기)이 바닥과 나란히 생긴다 → 0.75~1.0초 앞쪽에 금빛 화살이 자라난다
+    #   → 1.0초 발사: 큰 금빛 섬광 + 뒤로 흩어지는 하늘색 파편(R_launch, 코드에서 발사 순간에 낸다).
+    # 원작 애니메이션 이벤트 R_bow_01은 Spell4 0프레임에 발밑(조준 방향을 본다)에서 나오므로 위치는 이즈리얼 기준, 앞 = +Z.
+    # 213차(사용자 요청 "원래 있는 이펙트 파츠를 써서"): 원작 활 메시(ezreal_base_bow.skn, 폭 194, 바닥과 나란히, 가운데 가시가 조준 방향)와
+    # 원작 텍스처(단색 Z_Color-Hold·화살 R_Bow_Arrow)로 다시 만든다. 활 메시의 뼈 애니메이션(.anm)은 공개되지 않아,
+    # 공식 영상 0.45~0.8초의 "휘어진 하늘색 조각들이 돌며 모여 활이 되는" 모습을 같은 메시 여러 벌이 돌며 줄어들어 겹치는 것으로 낸다.
+    BOWM = 'ASSETS/Characters/Ezreal/Skins/Base/Particles/ezreal_base_bow.skn'
+    BOW_POS, BOW_K = [0, 0, 20], 2.4  # 213차: 왼손(l_gauntlet) 기준 - 공식 영상의 활은 폭이 이즈리얼 키의 1.5배쯤이고 가운데가 손에 있다
+
+    def bow_mesh(name, tex_name, delay, life, color, rot=None, spin=None, scale=None, k=BOW_K):
+        kw = dict(life=life, size=[k, k, k], local=True, pos=BOW_POS, delay=delay, color=color)
+        if rot is not None:
+            kw['rot'] = rot
+        if spin is not None:
+            kw['spin'] = spin
+        if scale is not None:
+            kw['scale'] = scale
+        e = em(name, tex_name, **kw)
+        e['primitive'] = {'mMesh': {'mSimpleMeshName': BOWM, '__type': 'VfxMeshDefinitionData'}, '__type': 'VfxPrimitiveMesh'}
+        return e
+
+    # 활은 원작 활 메시 한 벌만 쓴다(복사본·테두리 겹을 두면 활이 두 개로 보인다 - 사용자 지적).
+    # 0.45초에 크게 나타나 손으로 줄어들며 자리 잡고(원작 영상의 펼쳐졌다 모이는 모습), 발사 뒤 사라진다.
+    blades = []
+    bolt = [
+        bow_mesh('Bow', 'Ezreal_Base_Z_Color-Hold', 0.45, 0.77,
+                 COL([(0, [0.42, 0.84, 1.0, 0]), (0.2, [0.42, 0.84, 1.0, 0.95]), (0.8, [0.42, 0.84, 1.0, 0.95]), (1, [0.42, 0.84, 1.0, 0])]),
+                 scale=[(0, [1.6] * 3), (0.3, [1.0] * 3), (1, [1.0] * 3)]),
+    ]
+    add('Ezreal_Base_R_bow', [
+        # 0.25초: 손 둘레 금빛 반짝이
+        em('Spark', 'Ezreal_Base_Z_Glow', single=True, rate=16, life=0.35, life_rnd=[0.6, 1], size=[7, 7, 7], sphere=35, local=True, pos=[0, 0, 0],
+           vel=[0, 60, 0], delay=0.22, color=fade(GOLD_W, 1, 0.05, 0.4)),
+        em('HandFlash', 'Ezreal_Base_Z_Flare-Sun', life=0.3, size=[55, 55, 55], local=True, pos=[0, 0, 0], delay=0.22, color=flash(GOLD_W, 0.9)),
+    ] + blades + bolt + [
+        # 칼날 줄기가 모일 때 둘레에 남는 연노랑 반짝이
+        em('Motes', 'Ezreal_Base_Z_Glow', single=True, rate=26, life=0.6, life_rnd=[0.5, 1], size=[6, 6, 6], sphere=110, local=True, pos=[0, -10, -30],
+           vel=[0, 30, 0], delay=0.45, color=fade(GOLD_W, 1, 0.05, 0.4)),
+        # 0.75~1.0초: 앞쪽에 자라나는 금빛 화살(길쭉한 빛 + 끝 섬광)
+        # 0.75~1.0초 금빛 화살(원작 R_Bow_Arrow - 화살촉이 텍스처 왼쪽이라 판을 -90도 돌려 촉이 조준 방향을 보게 한다)
+        em('Arrow', 'Ezreal_Base_R_Bow_Arrow', prim='quad', life=0.32, size=[175, 60, 60], nonuniform=True, local=True, rot=[90, 0, -90], pos=[0, 0, 110], delay=0.7,
+           scale=[(0, [0.3, 0.3, 0.3]), (0.85, [1, 1, 1]), (1, [1.1, 1.1, 1.1])], color=COL([(0, [1, 0.85, 0.35, 0]), (0.3, [2.0, 1.7, 0.7, 1]), (1, [2.4, 2.1, 1.0, 1])])),
+        em('ArrowTip', 'Ezreal_Base_Z_Flare-Sun', life=0.3, size=[60, 60, 60], local=True, pos=[0, 0, 10], delay=0.75,
+           scale=[(0, [0.3] * 3), (1, [1.1] * 3)], color=COL([(0, GOLD_W + [0]), (0.3, GOLD_W + [1]), (1, GOLD_W + [1])])),
+        em('Glow', 'Common_Glow-Soft', life=0.55, size=[130, 130, 130], local=True, pos=[0, -20, 0], delay=0.48, color=fade(CYAN, 0.35, 0.3, 0.7)),
+    ])
+    # 발사 순간(1초): 앞쪽 큰 금빛 섬광 + 뒤로 흩어지는 하늘색 파편·금빛 반짝이
+    add('Ezreal_Base_R_launch', [
+        em('Flash', 'Ezreal_Base_Z_GlowFlare', life=0.3, size=[210, 210, 210], local=True, pos=[0, 0, 80], scale=[(0, [0.6] * 3), (0.25, [1] * 3), (1, [1.2] * 3)], color=flash(GOLD_W)),
+        em('Sun', 'Ezreal_Base_Z_Flare-Sun', life=0.3, size=[170, 170, 170], local=True, pos=[0, 0, 80], color=flash([1.0, 0.92, 0.5])),
+        em('Glow', 'Common_Glow-Soft', life=0.35, size=[200, 200, 200], local=True, pos=[0, 0, 40], color=flash(GOLD, 0.8)),
+        em('Bits', 'Ezreal_Base_Z_Glow', single=True, rate=24, life=0.7, life_rnd=[0.5, 1], size=[7, 7, 7], sphere=70, local=True, pos=[0, 0, -20],
+           vel=[0, 60, -120], color=fade(CYAN_W, 1, 0.05, 0.4)),
+        em('Motes', 'Ezreal_Base_Z_Glow', single=True, rate=24, life=0.9, life_rnd=[0.5, 1], size=[7, 7, 7], sphere=90, local=True, pos=[0, -20, 0],
+           vel=[0, 50, 0], color=fade(GOLD_W, 1, 0.05, 0.4)),
     ])
     # 왼손 장갑 빛(Ezreal_R_Gauntlet_Glow - 14프레임)
     add('Ezreal_Base_R_Gauntlet_Glow', [
-        em('Flare', 'Ezreal_Base_Z_Flare-Sun', life=0.5, size=[80, 80, 80], scale=[(0, [0.4] * 3), (0.3, [1] * 3), (1, [0.6] * 3)], color=fade(GOLD_W, 1, 0.1, 0.5)),
-        em('Glow', 'Ezreal_Base_Z_Glow', life=0.5, size=[60, 60, 60], color=fade(GOLD, 0.9, 0.1, 0.5)),
+        em('Flare', 'Ezreal_Base_Z_Flare-Sun', life=0.5, size=[70, 70, 70], scale=[(0, [0.4] * 3), (0.3, [1] * 3), (1, [0.6] * 3)], color=fade(GOLD_W, 1, 0.1, 0.5)),
+        em('Glow', 'Ezreal_Base_Z_Glow', life=0.5, size=[50, 50, 50], color=fade(GOLD, 0.9, 0.1, 0.5)),
     ])
-    # 탄: 공식 R1 영상 - 진행 방향으로 볼록한 큰 주황 초승달(폭 약 320, 원작 R_Mis_Glow)과 금빛 꼬리, 흩날리는 불티
+    # 탄: 공식 R1 영상(1.1~1.7초) - 진행 방향으로 볼록한 큰 금노랑 초승달(속은 주황·분홍빛), 앞 가운데 흰 빛점,
+    # 뒤로 아주 길고 넓은 반투명 금빛 불꽃 꼬리(길이 약 700), 흩날리는 금빛 불티. 원작 텍스처 R_Mis_Glow는 주황이라 금 팔레트(밝기 → 금주황·금·레몬·흰빛)로 칠한다.
     add('Ezreal_Base_R_mis', [
-        em('Under', 'Common_Glow-Soft', prim='quad', life=60, size=[170, 120, 170], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
-           color=COL([(0, ORANGE + [0.7]), (1, ORANGE + [0.7])])),
-        em('Rim', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[200, 200, 200], rot=[90, 0, 0], local=True, bind=1, linger=0.05,
-           color=COL([(0, [1, 0.5, 0.15, 0.5]), (1, [1, 0.5, 0.15, 0.5])])),
-        em('Crescent', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[185, 185, 185], rot=[90, 0, 0], local=True, bind=1, linger=0.05,
-           color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
-        em('Core', 'Ezreal_Base_W_Orb', life=60, size=[70, 70, 70], bind=1, linger=0.05, color=COL([(0, [1, 0.9, 0.6, 1]), (1, [1, 0.9, 0.6, 1])])),
-        em('Trail', 'Common_Glow-Soft', single=False, rate=60, life=0.35, size=[95, 95, 95], prim='trail', rot=[90, 0, 0], local=True, cutoff=520, tile=520, linger=0.35,
-           color=COL([(0, ORANGE + [0.9]), (1, ORANGE + [0])])),
-        em('Tail', 'Ezreal_Base_R_Tail_Tex', single=False, rate=60, life=0.3, size=[55, 55, 55], prim='trail', rot=[90, 0, 0], local=True, cutoff=380, tile=190, linger=0.3,
-           color=COL([(0, GOLD_W + [0.8]), (1, GOLD_W + [0])])),
-        em('Embers', 'Ezreal_Base_Z_Glow', single=False, rate=70, life=0.8, life_rnd=[0.5, 1], size=[8, 8, 8], size_rnd=[[0.5, 1.3], None, None], sphere=110,
-           vel=[40, 30, 0], color=fade(GOLD_W, 1, 0.05, 0.4)),
+        em('Flame', 'Common_Glow-Soft', single=False, rate=60, life=0.5, size=[150, 150, 150], prim='trail', rot=[90, 0, 0], local=True, cutoff=760, tile=760, linger=0.5,
+           color=COL([(0, [1.0, 0.9, 0.4, 0.55]), (0.5, [1.0, 0.82, 0.3, 0.3]), (1, [1.0, 0.75, 0.2, 0])])),
+        em('Under', 'Common_Glow-Soft', prim='quad', life=60, size=[190, 160, 190], nonuniform=True, rot=[90, 0, 0], local=True, pos=[0, 0, 40], bind=1, linger=0.05,
+           color=COL([(0, [1.0, 0.88, 0.4, 0.6]), (1, [1.0, 0.88, 0.4, 0.6])])),
+        pal(em('Crescent', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[230, 230, 230], rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+               color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])), 'Ezreal_R_Ramp_Gold_213'),
+        em('Point', 'Ezreal_Base_Z_Flare-Sun', life=60, size=[62, 62, 62], local=True, pos=[0, 20, 165], bind=1, linger=0.05,
+           color=COL([(0, [1, 1, 0.85, 1]), (1, [1, 1, 0.85, 1])])),
+        em('PointGlow', 'Common_Glow-Soft', life=60, size=[80, 80, 80], local=True, pos=[0, 20, 150], bind=1, linger=0.05,
+           color=COL([(0, GOLD_W + [0.8]), (1, GOLD_W + [0.8])])),
+        em('Embers', 'Ezreal_Base_Z_Glow', single=False, rate=45, life=0.9, life_rnd=[0.5, 1], size=[8, 8, 8], size_rnd=[[0.5, 1.3], None, None], sphere=120,
+           vel=[0, 40, 0], color=fade(GOLD, 1, 0.05, 0.4)),
     ])
     add('Ezreal_Base_R_tar', [
-        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.4, size=[120, 120, 120], color=flash(GOLD_W)),
-        em('Glow', 'Common_Glow-Soft', life=0.45, size=[100, 100, 100], color=flash(ORANGE, 0.8)),
-        sparks('Sparks', GOLD_W, 16, 320, 8, life=0.6),
+        # 공식 R1 영상(1.5~1.9초): 금빛 섬광 + 사방으로 튀는 금빛 불티, 그 자리에 잠시 남아 떠오르는 반짝이
+        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.35, size=[130, 130, 130], pos=[0, 70, 0], color=flash(GOLD_W)),
+        em('Glow', 'Common_Glow-Soft', life=0.4, size=[110, 110, 110], pos=[0, 70, 0], color=flash(GOLD, 0.8)),
+        sparks('Sparks', GOLD_W, 22, 380, 8, life=0.55),
+        em('Motes', 'Ezreal_Base_Z_Glow', single=True, rate=18, life=1.0, life_rnd=[0.5, 1], size=[7, 7, 7], sphere=70, pos=[0, 60, 0],
+           vel=[0, 70, 0], color=fade(GOLD_W, 1, 0.05, 0.4)),
     ])
     return S
 

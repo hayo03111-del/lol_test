@@ -337,6 +337,13 @@ CharacterController.prototype._ezrealCastR = function(mouseWorldPoint, free = fa
     if (this.currentActionKey !== 'ezrealR') return;
     this.currentPhase = 'ACTIVE';
     const origin = this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0));
+    // 213차: 탄은 활을 쥔 왼손(l_gauntlet)에서 나온다 - 손 위치를 조준선 위로 옮긴 자리(옆으로 비켜 쏘지 않게)
+    const hand = typeof ezrealLolBone === 'function' ? ezrealLolBone(this, 'l_gauntlet') : null;
+    if (hand) {
+      const hp = hand.getWorldPosition(new THREE.Vector3());
+      const along = Math.max(0, (hp.x - this.root.position.x) * dir.x + (hp.z - this.root.position.z) * dir.z);
+      origin.set(this.root.position.x + dir.x * along, hp.y, this.root.position.z + dir.z * along);
+    }
     // 정정(레퍼런스 영상 ability_0081_R1.webm 프레임 대조): 발사 지점에
     // 챔피언 공용 궁극기 이펙트(_ultimateBurst - 자주색 원, 0xc9a4ff)만
     // 뜨고 있었는데, 실제 정조준 일격은 화면을 가로지르는 금색 광선이라
@@ -349,6 +356,7 @@ CharacterController.prototype._ezrealCastR = function(mouseWorldPoint, free = fa
     const rMax = lolRangeToWorld(r.range || 20000), rSpeed = lolRangeToWorld(r.missileSpeed || 2000);
     const rLol = _ezLolPlay(this, 'Ezreal_Base_R_mis', 'path', { position: origin.clone(), dir, speed: rSpeed, length: rMax, stopAfter: rMax / Math.max(1e-6, rSpeed) });
     if (!rLol) vfx.spawn('hit', origin.clone(), undefined, { color: 0xfff08a });
+    else _ezLolPlay(this, 'Ezreal_Base_R_launch', 'fixed', { position: origin.clone(), dir }); // 213차: 발사 섬광(공식 R1 영상 1초) - 왼손 자리
     this._ezreal.rTravel = {
       dir: dir.clone(), pos: origin.clone(),
       maxDist: lolRangeToWorld(r.range || 20000),
