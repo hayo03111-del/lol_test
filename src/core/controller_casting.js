@@ -326,7 +326,15 @@ const CHAMPION_CAST_RULES = {
   // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
   blitzcrank: { bypassGate: { W: true, E: true } },
   // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
-  lux: { bypassGate: { E: (c) => c._lux && c._lux.zone } },
+  // 207차(위키): R 시전 중 Q·W(와 E 첫 시전)는 막는다 - 기억하지 않고 버린다.
+  lux: {
+    bypassGate: { E: (c) => c._lux && c._lux.zone },
+    beforeGate(c, slot) {
+      if (typeof luxSlotBlockedByR !== 'function' || !luxSlotBlockedByR(c, slot)) return false;
+      const m = `${slot} - 최후의 섬광 시전 중에는 쓸 수 없음`; console.log(`[SKILL BLOCKED] ${m}`); if (typeof showSkillToast === 'function') showSkillToast(m);
+      return true;
+    },
+  },
 
   yasuo: {
     // PC 위키: 야스오 Q·R은 E(질풍검) 돌진 중에도 쓸 수 있다.

@@ -505,7 +505,7 @@ function isRangedAttacker(unit) {
   return lol > 300;
 }
 // 평타 투사체 속도(LoL 단위/초 - 위키 기본 공격 미사일 속도). 목록에 없으면 2000.
-const BASIC_ATTACK_MISSILE_SPEED_LOL = { ashe: 2000, varus: 2000, ezreal: 2000, ahri: 1750, vex: 1600, lux: 1400, lissandra: 2200 }; // 181차: 리산드라 2200은 게임 데이터 LissandraBasicAttack // 럭스 1400은 추정
+const BASIC_ATTACK_MISSILE_SPEED_LOL = { ashe: 2000, varus: 2000, ezreal: 2000, ahri: 1750, vex: 1600, lux: 1600, lissandra: 2200 }; // 181차: 리산드라 2200은 게임 데이터 LissandraBasicAttack // 207차: 럭스 1600(위키 Module:ChampionData missile_speed)
 function basicAttackMissileSpeedWorld(unit) {
   return lolRangeToWorld(BASIC_ATTACK_MISSILE_SPEED_LOL[unit && unit.championId] || 2000);
 }

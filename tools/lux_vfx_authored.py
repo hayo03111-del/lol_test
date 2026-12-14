@@ -274,7 +274,7 @@ def build():
     # 2차: 1차 선이 너무 굵고 진했다 - 공식(zR1)은 양옆이 아주 가는 옅은 연두 선, 가운데는 주황 선이 점점 굵은 노란 연두 빛 → 끝에 분홍빛 흰색
     side = COL([(0, GREEN + [0]), (0.15, GREEN + [0.35]), (0.8, GREEN_W + [0.5]), (1, GREEN_W + [0])])
     add('Lux_Base_R_mis_beam_middle', [
-        fquad('Center', 'Lux_Base_R_Beam_Core_Mult', 3.5, L, life=1.0, color=COL([(0, ORANGE + [0]), (0.15, ORANGE + [0.9]), (0.55, [1.0, 0.9, 0.3, 1]), (0.85, PINK_W + [1]), (1, WHITE + [0.6])])),
+        fquad('Center', 'Lux_Base_R_Beam_Core_Mult', 3.5, L, life=1.08, color=COL([(0, ORANGE + [0]), (0.15, ORANGE + [0.9]), (0.55, [1.0, 0.9, 0.3, 1]), (0.85, PINK_W + [1]), (1, WHITE + [0.6])])),
         fquad('SideL', 'Lux_Base_R_Beam_Core_Mult', 2, L, x=-100, life=1.0, color=side),
         fquad('SideR', 'Lux_Base_R_Beam_Core_Mult', 2, L, x=100, life=1.0, color=side),
         fquad('Grow', 'Lux_Base_R_RedBeam_Mask', 45, L, y=5, life=1.0, scale=[(0, [1, 0.2, 1]), (0.5, [1, 0.7, 1]), (1, [1, 1, 1])],
@@ -286,12 +286,17 @@ def build():
     sparkles = []
     for i, z in enumerate((300, 900, 1500, 2100, 2700, 3200)):
         sparkles += motes('Spark%d_' % i, 10, 0.5, 10, 110, pos=[0, 60, z], speed=120, colors=[PINK, GREEN, CYAN, GOLD_W])
+    # 3차(207차, 공식 R1 영상 10fps): 흰 섬광 → 아주 짧은 빨간 기둥(약 0.15초, 가운데 흰 선) → 넓은 노란 흰빛 기둥 → 노란 빛이 0.4초쯤 남으며 흐려진다.
+    #   예전엔 빨간 단계가 없었고 노란 기둥이 0.5초 만에 사라졌다.
+    RED = [1.0, 0.18, 0.15]
     add('Lux_Base_R_mis_beam', [
-        fquad('Blast', 'Lux_Base_R_LazurBeam04', 110, L, y=44, life=0.18, color=COL([(0, PINK_W + [1]), (0.5, WHITE + [0.9]), (1, WHITE + [0])])),
-        fquad('Wide', 'Lux_Base_R_RedBeam_Mask', 230, L, y=42, life=0.5, color=COL([(0, GOLD_W + [0]), (0.15, [1.0, 0.95, 0.35, 0.9]), (0.5, GOLD + [0.45]), (1, GOLD + [0])])),
-        fquad('Main', 'Lux_Base_R_LazurBeam01', 95, L, y=46, life=0.55, color=COL([(0, GOLD_W + [1]), (0.4, [1.0, 0.92, 0.3, 0.9]), (1, GOLD + [0])])),
-        fquad('Core', 'Lux_Base_R_LazurBeam04', 28, L, y=48, life=0.5, color=COL([(0, WHITE + [1]), (0.5, WHITE + [0.8]), (1, GOLD_W + [0])])),
-        fquad('Edge', 'Lux_Base_R_LazurBeam02', 120, L, y=47, life=0.45, color=fade(GREEN_W, 0.45, 0.05, 0.5)),
+        fquad('Blast', 'Lux_Base_R_LazurBeam04', 110, L, y=44, life=0.12, color=COL([(0, PINK_W + [1]), (0.5, WHITE + [0.9]), (1, WHITE + [0])])),
+        fquad('Red', 'Lux_Base_R_LazurBeam01', 80, L, y=45, life=0.36, color=COL([(0, RED + [0]), (0.12, RED + [1]), (0.65, RED + [1]), (0.85, [1.0, 0.5, 0.3, 0.5]), (1, RED + [0])])),
+        fquad('RedCore', 'Lux_Base_R_LazurBeam04', 14, L, y=49, life=0.36, color=COL([(0, WHITE + [0]), (0.15, WHITE + [0.9]), (0.7, PINK_W + [0.8]), (1, WHITE + [0])])),
+        fquad('Wide', 'Lux_Base_R_RedBeam_Mask', 230, L, y=42, life=0.8, color=COL([(0, GOLD_W + [0]), (0.28, GOLD_W + [0]), (0.4, [1.0, 0.97, 0.55, 0.95]), (0.5, [1.0, 0.92, 0.4, 0.55]), (0.8, GOLD + [0.2]), (1, GOLD + [0])])),
+        fquad('Main', 'Lux_Base_R_LazurBeam01', 110, L, y=46, life=0.75, color=COL([(0, GOLD_W + [0]), (0.3, GOLD_W + [0]), (0.4, WHITE + [1]), (0.55, [1.0, 0.92, 0.3, 0.7]), (1, GOLD + [0])])),
+        fquad('Core', 'Lux_Base_R_LazurBeam04', 28, L, y=48, life=0.7, color=COL([(0, WHITE + [0]), (0.32, WHITE + [0]), (0.42, WHITE + [1]), (0.6, WHITE + [0.6]), (1, GOLD_W + [0])])),
+        fquad('Edge', 'Lux_Base_R_LazurBeam02', 120, L, y=47, life=0.7, color=COL([(0, GREEN_W + [0]), (0.3, GREEN_W + [0]), (0.4, GREEN_W + [0.45]), (1, GREEN_W + [0])])),
         em('Muzzle', 'Lux_Base_R_Glow', life=0.4, size=[200, 200, 200], pos=[0, 100, 40], color=flash(WHITE)),
         em('MuzzleStar', 'Lux_Base_StarFilter_01', life=0.4, size=[180, 180, 180], pos=[0, 100, 40], spin=[90, 0, 0], color=flash(WHITE)),
     ] + sparkles)

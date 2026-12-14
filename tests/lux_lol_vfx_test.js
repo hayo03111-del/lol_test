@@ -33,9 +33,12 @@ const ring = byName.Lux_Base_E_tar_aoe_green.complexEmitterDefinitionData.find((
 assert(ring && /Lux_Base_E_Indicator\.scb$/.test(ring.primitive.mMesh.mSimpleMeshName) && Math.abs(15.4 * ring.birthScale0.constantValue[0] - 310) < 3, 'E 테두리는 원작 메시, 반지름 310');
 assert(/lux_base_e_indicator: \(\) => lolMeshRing\(14\.4, 15\.4/.test(read('src/vfx/lol_vfx_meshes.js')), 'E 테두리 근사 고리 메시');
 // 공식 영상 비교로 고친 점
-const beam = byName.Lux_Base_R_mis_beam.complexEmitterDefinitionData.filter((e) => /Blast|Wide|Main|Core|Edge/.test(e.emitterName));
-assert(beam.length === 5 && beam.every((e) => JSON.stringify(e.birthRotation0.constantValue) === '[90,0,90]' && e.birthScale0.constantValue[0] === 1700),
+const beam = byName.Lux_Base_R_mis_beam.complexEmitterDefinitionData.filter((e) => /Blast|Wide|Main|Core|Edge|Red/.test(e.emitterName));
+assert(beam.length === 7 && beam.every((e) => JSON.stringify(e.birthRotation0.constantValue) === '[90,0,90]' && e.birthScale0.constantValue[0] === 1700),
   'R 섬광 판은 텍스처 가로가 폭 방향(rot [90,0,90], 길이 3400) - 1차 녹화에서 앞 절반이 안 보이던 문제');
+// 207차: 공식 R1 영상 - 흰 섬광 뒤 빨간 기둥이 먼저, 노란 기둥은 뒤에 0.8초 동안 남는다
+const red = beam.find((e) => e.emitterName === 'Red'), wide = beam.find((e) => e.emitterName === 'Wide');
+assert(red && wide && wide.particleLifetime.constantValue >= 0.75, 'R: 빨간 기둥 + 노란 기둥 0.8초');
 const followers = ['Lux_Base_P_debuff', 'Lux_Base_W_tar_shield', 'Lux_Base_Q_tar'];
 assert(followers.every((n) => byName[n].complexEmitterDefinitionData.filter((e) => e.isSingleParticle && e.particleLifetime.constantValue >= 2).every((e) => e.bindWeight && e.bindWeight.constantValue === 1)),
   '표식·보호막·속박 고리는 대상을 따라간다(bindWeight 1) - 1차 녹화에서 표식 별이 옛 자리에 남았다');

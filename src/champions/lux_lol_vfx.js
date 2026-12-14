@@ -65,10 +65,11 @@ function luxLolFx(c, name, at = 'unit', opts = {}) {
       const q = _luxLolDirQuat(opts.dir, c.root.quaternion);
       attach = () => ({ position: c.root.position, quaternion: q });
     } else if (at === 'path' && opts.toUnit) { // 169차: W 돌아오는 지팡이 - opts.position에서 opts.toUnit(움직이는 유닛)을 opts.speed로 쫓는다, 닿으면 멈춘다
-      const tu = opts.toUnit, p = (opts.position || c.root.position).clone(), q = new THREE.Quaternion(), sp = opts.speed || lolRangeToWorld(2400);
-      let tl = performance.now();
+      const tu = opts.toUnit, p = (opts.position || c.root.position).clone(), q = new THREE.Quaternion(), acc = opts.accel || 0, vmax = opts.speedMax || Infinity;
+      let tl = performance.now(), sp = opts.speed || lolRangeToWorld(2400);
       attach = () => {
         const now = performance.now(), dt = Math.min(0.1, (now - tl) / 1000); tl = now;
+        if (acc > 0) sp = Math.min(vmax, sp + acc * dt); // 207차: 돌아오며 빨라진다(위키)
         const g = getWorldPosition(tu) || c.root.position, d = new THREE.Vector3(g.x - p.x, 0, g.z - p.z), len = d.length();
         if (len > 1e-6) { d.multiplyScalar(1 / len); q.setFromUnitVectors(_luxLolUp, d); p.addScaledVector(d, Math.min(len, sp * dt)); }
         if (len <= sp * dt + 1e-3 && sys && !sys._luxEnd) { sys._luxEnd = true; sys.stop(false); }
@@ -80,7 +81,9 @@ function luxLolFx(c, name, at = 'unit', opts = {}) {
       const tAcc = acc > 0 ? Math.max(0, (vmax - v0) / acc) : 0;
       // opts.switchDist·opts.speed2 - 그 거리까지 speed, 그 뒤 speed2
       const sw = opts.switchDist || 0, v2 = opts.speed2 || v0, tSw = sw > 0 ? sw / v0 : 0;
+      const tDec = acc < 0 ? v0 / -acc : 0; // 207차: 음수 가속(럭스 W 나갈 때 느려진다) - 멈추는 시각까지
       const dist = sw > 0 ? ((t) => (t <= tSw ? v0 * t : sw + v2 * (t - tSw)))
+        : acc < 0 ? ((t) => { const u = Math.min(t, tDec); return v0 * u + 0.5 * acc * u * u; })
         : ((t) => (t <= tAcc ? v0 * t + 0.5 * acc * t * t : v0 * tAcc + 0.5 * acc * tAcc * tAcc + vmax * (t - tAcc)));
       attach = () => ({ position: p.copy(start).addScaledVector(d, Math.min(len, dist((performance.now() - t0) / 1000))), quaternion: q });
     } else {
@@ -93,7 +96,7 @@ function luxLolFx(c, name, at = 'unit', opts = {}) {
     let boundObject = opts.boundObject || null;
     if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
     const s = sys = lolVfx.spawn(name, { attach, position, quaternion, target, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
-    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(false), opts.stopAfter * 1000);
+    if (s && opts.stopAfter > 0) c._champTimeout(() => { s.stop(false); const m = c._luxLolKeyed; if (opts.key && m && m[opts.key] === s) delete m[opts.key]; }, opts.stopAfter * 1000); // 207차: 끝난 이펙트 이름표를 지운다(W 지팡이마다 쌓였다)
     if (s && opts.key) { const m = c._luxLolKeyed || (c._luxLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
     return s;
   } catch (err) { console.error('[Lux VFX] 이펙트 오류(무시):', name, err); return null; }
@@ -104,7 +107,7 @@ const luxLolFxNet = {
     if (!luxLolVfxActive()) { luxLolVfxLoad().then((ok) => { if (ok) luxLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
     return luxLolFx(c, name, at, opts) ? true : null;
   },
-  stop(c, key, hard = false) { const m = c && c._luxLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); m[key] = null; },
+  stop(c, key, hard = false) { const m = c && c._luxLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
 };
 // 원작 형식 이펙트를 냈으면 true(단순 도형은 건너뛴다)
 function luxLolPlay(c, name, at, opts) {

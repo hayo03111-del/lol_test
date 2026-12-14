@@ -701,24 +701,28 @@ const CHAMPION_DATA = {
     // 피해·보호막·둔화 수치는 사용자 확장 값(위키 일부 대조 - 패치마다 달라 "추정"으로 본다).
     stats: {
       hp: 580, hpGrowth: 99, hpRegen: 5.5, hpRegenGrowth: 0.55,
-      ad: 54, adGrowth: 3, attackSpeed: 0.669, attackSpeedGrowthPercent: 3, // 112차: 공격력 성장 3(위키 Module:ChampionData - 패치 기록 "3.5 → 3"). 예전 3.3은 추정
+      ad: 54, adGrowth: 3.3, attackSpeed: 0.669, attackSpeedGrowthPercent: 3, // 207차: 공격력 성장 3.3(위키 Module:ChampionData 현재 dam_lvl 3.3 - 112차의 3은 예전 패치 값)
       armor: 21, armorGrowth: 5.2, mr: 30, mrGrowth: 1.3,
       range: 550, moveSpeed: 330, mana: 440, manaGrowth: 23.5, manaRegen: 9, manaRegenGrowth: 0.8,
       windupPercent: 0.15625, attackSpeedRatio: 0.625, // LeagueSandbox Lux.json AttackDelayCastOffsetPercent -0.14375 → 0.3 - 0.14375
     },
     passive: {
       name: '광채', desc: '공격 스킬에 맞은 적에게 6초간 빛을 남기고, 기본 공격이나 최후의 섬광으로 터뜨려 추가 마법 피해를 줍니다.',
-      durationSec: 6, base: 20, perLevel: 10, apRatio: 0.3, // 레벨 1~18: 30~200(+AP 30%) - 위키 값과 같은 범위
+      durationSec: 6, base: 20, perLevel: 10, apRatio: 0.35, // 레벨 1~18: 30~200(+AP 35% - 207차 위키)
+      windupRefreshSec: 0.25, // 207차(위키): 곧 끝날 표식이 있는 대상에게 평타 선딜을 시작하면 표식을 0.25초로 늘린다
     },
     Q: {
       // 사거리 1175 → 1240 (78차: PC 위키 Template:Data, 검색 요약 대조)
       name: '빛의 속박', cooldown: 10, mana: 50, range: 1240, width: 140, missileSpeed: 1200, castTimeSec: 0.25, maxTargets: 2, // 폭·속도: PC 위키
-      damageByLevel: [80, 120, 160, 200, 240], apRatio: 0.6, rootDurationSec: 2, damageType: 'MAGICAL', // 처음 맞은 둘 모두 피해·속박
+      damageByLevel: [80, 120, 160, 200, 240], apRatio: 0.75 /* 207차 위키 */, rootDurationSec: 2, damageType: 'MAGICAL', // 처음 맞은 둘 모두 피해·속박
     },
     W: {
       // 사거리 1150 → 1175 (78차: PC 위키 Template:Data, 검색 요약 대조)
       name: '프리즘 보호막', cooldown: [12, 11.5, 11, 10.5, 10], mana: [60, 65, 70, 75, 80], range: 1175, width: 220, missileSpeed: 2400, castTimeSec: 0.25,
-      shieldByLevel: [40, 55, 70, 85, 100], shieldApRatio: 0.4, /* 111차: 위키 V26.23 주문력 35% → 40% */ shieldDurationSec: 2.5, // 나갈 때·돌아올 때 각각 보호막(같은 양) - 폭은 추정(위키 반경 110)
+      shieldByLevel: [40, 55, 70, 85, 100], shieldApRatio: 0.4, /* 111차: 위키 V26.23 주문력 35% → 40% */ shieldDurationSec: 2.5, // 나갈 때·돌아올 때 각각 보호막(같은 양)
+      maxStacks: 2, // 207차(위키): 대상마다 최대 2번 겹치고(앞 보호막에 더해 지속시간 갱신) 그 뒤 통과는 효과 없음
+      returnRadius: 110, // 207차(위키): 돌아온 자리 주변 아군 중심 판정(지팡이 폭 220의 반)
+      speedOutMul: [1.3, 0.7], speedBackMul: [0.7, 1.3], speedBackAccelSec: 0.5, // 207차(위키: 나갈 때 느려지고 돌아올 때 빨라진다) - 배율은 추정(평균 2400)
     },
     E: {
       name: '광휘의 특이점', cooldown: [10, 9.5, 9, 8.5, 8], mana: [70, 80, 90, 100, 110], range: 1100, radius: 310, missileSpeed: 1200, castTimeSec: 0.25,
@@ -729,6 +733,7 @@ const CHAMPION_DATA = {
       // 사거리 3340 → 3400 (78차: PC 위키 Template:Data, 검색 요약 대조)
       name: '최후의 섬광', cooldown: [60, 50, 40], mana: 100, range: 3400, width: 200, castTimeSec: 1, revealSec: 1.5,
       damageByLevel: [300, 400, 500], apRatio: 1.2, damageType: 'MAGICAL', // 위키: 300/400/500(+AP 120%), 맞은 적 1.5초 드러남
+      markRefreshBelowSec: 1, markRefreshSec: 1.25, markRefreshRange: 5000, // 207차(위키): 시전하면 1초 미만 남은 표식(5000 안)을 1.25초로
     },
   },
   masteryi: {

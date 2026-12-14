@@ -144,61 +144,124 @@ CharacterController.prototype._luxCastW = function(mouseWorldPoint, free = false
   const dir = this._luxAimDir(mouseWorldPoint);
   if (!this._payCost('W', free)) return;
   const lvl = Math.max(1, this.skillLevels.W || 1);
-  this._luxBeginCast('W', dir, w.castTimeSec, () => {
-    const origin = this.root.position.clone();
-    const id = ++this._lux.serial;
-    const wand = { id, lvl, origin, dir: dir.clone(), pos: origin.clone(), leg: 0, hit: new Set(), maxDist: lolRangeToWorld(w.range), mesh: this._luxMakeOrbUnlessLol(0xa8f0ff, 0.13) };
-    const wSpeed = lolRangeToWorld(w.missileSpeed);
-    if (!wand.mesh) _luxLolPlay(this, 'Lux_Base_W_mis', 'path', { position: origin.clone().setY(origin.y + _luxFxY()), dir, speed: wSpeed, length: wand.maxDist, stopAfter: wand.maxDist / wSpeed }); // 169차
-    this._luxShieldUnit(this, wand); // 던지는 순간 럭스 자신도 받는다
-    wand.hit.add(this);
-    this._lux.wands.push(wand);
-  });
+  // 207차(위키 "Effect starts at beginning of cast time"): 시전 시간(0.25초)이 시작될 때 바로 던진다 - 예전엔 0.25초 뒤.
+  this._luxBeginCast('W', dir, w.castTimeSec, () => {});
+  const origin = this.root.position.clone();
+  const id = ++this._lux.serial;
+  const kin = luxWandKinematics(w);
+  const wand = { id, lvl, origin, dir: dir.clone(), pos: origin.clone(), leg: 0, t: 0, backSpeed: kin.vBack0, hit: new Set(), maxDist: lolRangeToWorld(w.range), mesh: this._luxMakeOrbUnlessLol(0xa8f0ff, 0.13) };
+  if (!wand.mesh) _luxLolPlay(this, 'Lux_Base_W_mis', 'path', { position: origin.clone().setY(origin.y + _luxFxY()), dir, speed: kin.vOut0, accel: kin.accOut, length: wand.maxDist, stopAfter: kin.outTime, key: 'wMis:' + id }); // 169차 · 207차: 나가며 느려진다
+  this._luxShieldUnit(this, wand); // 던지는 순간 럭스 자신도 받는다
+  wand.hit.add(this);
+  this._lux.wands.push(wand);
 };
+// 207차(위키): 지팡이는 나갈 때 느려지고 돌아올 때 빨라진다(원래 속도 2400). 나갈 때는 등감속(처음 1.3배 → 끝 0.7배 - 평균이 2400이라
+// 끝까지 가는 시간은 예전과 같다), 돌아올 때는 0.7배에서 0.5초 동안 1.3배까지 빨라진다. 배율은 추정(champion_data W.speedOutMul 등).
+function luxWandKinematics(w) {
+  const V = lolRangeToWorld(w.missileSpeed), L = lolRangeToWorld(w.range);
+  const om = w.speedOutMul || [1, 1], bm = w.speedBackMul || [1, 1];
+  const vOut0 = V * om[0], vOut1 = V * om[1];
+  const accOut = (vOut1 * vOut1 - vOut0 * vOut0) / (2 * L);
+  const outTime = Math.abs(accOut) > 1e-9 ? (vOut1 - vOut0) / accOut : L / vOut0;
+  const vBack0 = V * bm[0], vBack1 = V * bm[1];
+  const accBack = (vBack1 - vBack0) / Math.max(1e-3, w.speedBackAccelSec || 0.5);
+  return { vOut0, vOut1, accOut, outTime, vBack0, vBack1, accBack, L };
+}
 CharacterController.prototype._luxShieldUnit = function(u, wand) {
   const w = this._champData().W;
   const amount = (skillVal(w.shieldByLevel, wand.lvl) + w.shieldApRatio * (this.stats.abilityPower || 0)) * getShieldReceivedMultiplier(u);
-  addShield(u, `luxW:${wand.id}:${wand.leg}`, amount, w.shieldDurationSec); // 갈 때·올 때 보호막은 따로 쌓인다
+  // 207차(위키): 대상마다 최대 2번 겹친다 - 남은 보호막에 더하고 지속시간을 갱신한다. 그 뒤 통과는 양·지속시간 모두 바꾸지 않는다.
+  // 예전엔 갈 때·올 때 보호막이 따로(각자 2.5초) 쌓였고 횟수 제한이 없었다.
+  const id = 'luxW:' + _luxFxKey('c', this);
+  const stacks = this._lux.wStacks || (this._lux.wStacks = new Map());
+  const now = performance.now();
+  let st = stacks.get(u);
+  const left = typeof getShieldById === 'function' ? getShieldById(u, id) : 0;
+  if (!st || st.until <= now || !(left > 0)) st = { count: 0, until: 0 };
+  if (st.count >= (w.maxStacks || 2)) return false;
+  addShield(u, id, left + amount, w.shieldDurationSec); // 같은 id - 앞 보호막을 바꿔 넣는다(합·새 지속시간)
+  st.count++; st.until = now + w.shieldDurationSec * 1000;
+  stacks.set(u, st);
   updateBars(u);
   if (!_luxLolPlay(this, 'Lux_Base_W_tar_shield', 'unit', { unit: u, key: _luxFxKey('w', u), stopAfter: w.shieldDurationSec }) && typeof vfx !== 'undefined') vfx.spawn('hit', getWorldPosition(u).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xbff4ff }); // 169차: 무지개 → 금빛 거품
+  return true;
 };
 CharacterController.prototype._luxTickWands = function(dt) {
   const w = this._champData().W;
-  const speed = lolRangeToWorld(w.missileSpeed), halfW = lolRangeToWorld(w.width) * 0.5;
+  const kin = luxWandKinematics(w), halfW = lolRangeToWorld(w.width) * 0.5;
+  const alive = this._luxIsAlive();
   for (let i = this._lux.wands.length - 1; i >= 0; i--) {
     const wand = this._lux.wands[i];
     const prev = wand.pos.clone();
+    if (wand.leg === 1 && !alive) { this._luxFizzleWand(i); continue; } // 207차: 돌아오던 중 럭스가 죽으면 사라진다
     if (wand.leg === 0) {
-      const traveled = Math.min(wand.maxDist, prev.distanceTo(wand.origin) + speed * dt);
+      wand.t = (wand.t || 0) + dt;
+      const tt = Math.min(wand.t, kin.outTime);
+      const traveled = Math.min(wand.maxDist, kin.vOut0 * tt + 0.5 * kin.accOut * tt * tt);
       wand.pos.copy(wand.origin).addScaledVector(wand.dir, traveled);
-      if (traveled >= wand.maxDist - 1e-6) {
-        wand.leg = 1; wand.hit.clear();
-        if (!wand.mesh) _luxLolPlay(this, 'Lux_Base_W_mis_return', 'path', { position: wand.pos.clone().setY(this.root.position.y + _luxFxY()), toUnit: this, speed }); // 169차: 럭스를 쫓아 돌아온다
+      if (traveled >= wand.maxDist - 1e-6 || wand.t >= kin.outTime) {
+        wand.pos.copy(wand.origin).addScaledVector(wand.dir, wand.maxDist);
+        this._luxShieldWandSeg(prev, wand, halfW);
+        // 207차(위키): 럭스가 죽었으면 끝에서 사라진다(돌아오지 않는다)
+        if (!alive) { this._luxFizzleWand(i); continue; }
+        wand.leg = 1; wand.hit.clear(); wand.backSpeed = kin.vBack0;
+        if (!wand.mesh) _luxLolPlay(this, 'Lux_Base_W_mis_return', 'path', { position: wand.pos.clone().setY(this.root.position.y + _luxFxY()), toUnit: this, speed: kin.vBack0, accel: kin.accBack, speedMax: kin.vBack1, key: 'wRet:' + wand.id }); // 169차: 럭스를 쫓아 돌아온다 · 207차: 빨라진다
+        if (wand.mesh) wand.mesh.position.set(wand.pos.x, BASE_UNIT * 0.8, wand.pos.z);
+        continue;
       }
     } else {
+      wand.backSpeed = Math.min(kin.vBack1, (wand.backSpeed || kin.vBack0) + kin.accBack * dt);
+      const step = wand.backSpeed * dt;
       const to = this.root.position.clone().setY(prev.y);
       const d = to.clone().sub(prev); const len = d.length();
-      if (len <= speed * dt + 1e-6) wand.pos.copy(to); else wand.pos.addScaledVector(d.divideScalar(len), speed * dt);
+      if (len <= step + 1e-6) wand.pos.copy(to); else wand.pos.addScaledVector(d.divideScalar(len), step);
     }
-    // 이번 프레임에 지나간 선분에 닿은 아군(죽음의 세계 등 상호작용 불가 대상 제외 - getAllyChampions가 걸러 줌)
-    const seg = wand.pos.clone().sub(prev).setY(0); const segLen = seg.length(); if (segLen > 0) seg.divideScalar(segLen);
-    for (const a of [this, ...getAllyChampions(this)]) {
-      if (!a || a.hp <= 0 || wand.hit.has(a)) continue;
-      const p = getWorldPosition(a); if (!p) continue;
-      const v = new THREE.Vector3(p.x - prev.x, 0, p.z - prev.z);
-      const along = segLen > 0 ? Math.max(0, Math.min(segLen, v.dot(seg))) : 0;
-      const dist = v.addScaledVector(seg, -along).length();
-      if (dist > halfW + getCollisionRadius(a)) continue;
-      wand.hit.add(a);
-      this._luxShieldUnit(a, wand);
-    }
+    this._luxShieldWandSeg(prev, wand, halfW);
     if (wand.mesh) wand.mesh.position.set(wand.pos.x, BASE_UNIT * 0.8, wand.pos.z);
     if (wand.leg === 1 && wand.pos.distanceTo(this.root.position.clone().setY(wand.pos.y)) < 1e-4) {
-      if (!wand.hit.has(this)) this._luxShieldUnit(this, wand); // 돌아와 럭스에게 닿으면 한 번 더
+      if (!wand.hit.has(this)) { wand.hit.add(this); this._luxShieldUnit(this, wand); } // 돌아와 럭스에게 닿으면 한 번 더
+      // 207차(위키): 돌아온 자리 주변 아군도 받는다(중심 판정, 지름 = 지팡이 폭)
+      const rr = lolRangeToWorld(w.returnRadius || w.width * 0.5);
+      for (const a of getAllyChampions(this)) {
+        if (!a || a.hp <= 0 || wand.hit.has(a)) continue;
+        const p = getWorldPosition(a); if (!p || Math.hypot(p.x - wand.pos.x, p.z - wand.pos.z) > rr) continue;
+        wand.hit.add(a); this._luxShieldUnit(a, wand);
+      }
       this._luxDisposeMesh(wand.mesh);
+      _luxLolStop(this, 'wRet:' + wand.id); // 207차: 이름표 정리(이펙트는 닿으며 스스로 끝난다)
       this._lux.wands.splice(i, 1);
     }
   }
+};
+
+// 이번 프레임에 지나간 선분(prev → wand.pos)에 닿은 아군(죽음의 세계 등 상호작용 불가 대상 제외 - getAllyChampions가 걸러 줌).
+// 한 번 지나갈 때 대상마다 한 번(wand.hit). 럭스가 죽은 뒤 나가는 지팡이는 럭스 자신을 건너뛴다.
+CharacterController.prototype._luxShieldWandSeg = function(prev, wand, halfW) {
+  const seg = wand.pos.clone().sub(prev).setY(0); const segLen = seg.length(); if (segLen > 0) seg.divideScalar(segLen);
+  for (const a of [this, ...getAllyChampions(this)]) {
+    if (!a || a.hp <= 0 || wand.hit.has(a)) continue;
+    const p = getWorldPosition(a); if (!p) continue;
+    const v = new THREE.Vector3(p.x - prev.x, 0, p.z - prev.z);
+    const along = segLen > 0 ? Math.max(0, Math.min(segLen, v.dot(seg))) : 0;
+    const dist = v.addScaledVector(seg, -along).length();
+    if (dist > halfW + getCollisionRadius(a)) continue;
+    wand.hit.add(a);
+    this._luxShieldUnit(a, wand);
+  }
+};
+CharacterController.prototype._luxFizzleWand = function(i) {
+  const wand = this._lux.wands[i];
+  if (!wand) return;
+  this._luxDisposeMesh(wand.mesh);
+  _luxLolStop(this, 'wMis:' + wand.id); _luxLolStop(this, 'wRet:' + wand.id);
+  this._lux.wands.splice(i, 1);
+};
+// 207차: 럭스가 죽을 때 - 나가던 W 지팡이는 끝까지 가서 사라지고(위키), 나머지(E 영역·표식·돌아오던 지팡이)는 예전처럼 정리한다.
+CharacterController.prototype._luxOnDeath = function() {
+  const keep = ((this._lux && this._lux.wands) || []).filter((w) => w.leg === 0);
+  if (this._lux) this._lux.wands = this._lux.wands.filter((w) => w.leg !== 0);
+  this._luxReset();
+  this._lux.wands = keep;
 };
 
 /* ---------------- E - 광휘의 특이점 ---------------- */
@@ -303,6 +366,7 @@ CharacterController.prototype._luxCastR = function(mouseWorldPoint, free = false
   const dir = this._luxAimDir(mouseWorldPoint);
   if (!this._payCost('R', free)) return;
   const lvl = Math.max(1, this.skillLevels.R || 1);
+  this._luxRefreshMarksOnR(r);
   const lenW = lolRangeToWorld(r.range), widthW = lolRangeToWorld(r.width);
   // 1초 동안 발사 예고(얇은 선) - 끝나면 굵은 섬광
   const rLol = _luxLolPlay(this, 'Lux_Base_R_mis_beam_middle', 'fixed', { position: this.root.position.clone(), dir }); // 169차: 가운데 주황 선·양옆 연두 선 예고
@@ -327,6 +391,31 @@ CharacterController.prototype._luxCastR = function(mouseWorldPoint, free = false
   });
 };
 
+// 207차(위키): R을 쓰면 시전 위치에서 5000 안, 남은 시간이 1초 미만인 표식을 1.25초로 늘린다(1초 시전 동안 꺼지지 않게).
+CharacterController.prototype._luxRefreshMarksOnR = function(r) {
+  const now = performance.now(), below = (r.markRefreshBelowSec || 0) * 1000, to = (r.markRefreshSec || 0) * 1000;
+  if (!(to > 0)) return;
+  const rangeW = lolRangeToWorld(r.markRefreshRange || 5000), me = this.root.position;
+  for (const [u, until] of this._lux.marks) {
+    if (!u || u.hp <= 0 || until <= now || until - now >= below) continue;
+    const p = getWorldPosition(u); if (!p || Math.hypot(p.x - me.x, p.z - me.z) > rangeW) continue;
+    this._lux.marks.set(u, now + to);
+  }
+};
+// 207차(위키): 곧 끝날 표식(0.25초 미만)이 있는 대상에게 평타 선딜을 시작하면 표식을 0.25초로 늘린다(날아가는 동안 꺼지지 않게).
+CharacterController.prototype._luxOnAttackSwingStart = function(target) {
+  if (!this._lux || !target) return;
+  const until = this._lux.marks.get(target), now = performance.now(), keep = (this._champData().passive.windupRefreshSec || 0) * 1000;
+  if (until != null && until > now && until - now < keep) this._lux.marks.set(target, now + keep);
+};
+// 207차(위키): R 시전 중에는 Q·W를 쓸 수 없고 E는 영역이 있을 때 터뜨리기(재사용)만 된다 - 입력을 기억하지 않고 버린다
+// (예전엔 선입력으로 기억했다가 섬광 직후 나갔다).
+function luxSlotBlockedByR(c, slot) {
+  if (!c || c.championId !== 'lux' || c.currentActionKey !== 'luxR' || c.currentPhase !== 'STARTUP') return false;
+  if (slot === 'Q' || slot === 'W') return true;
+  return slot === 'E' && !(c._lux && c._lux.zone);
+}
+
 /* ---------------- 매 프레임 / 정리 ---------------- */
 CharacterController.prototype._luxUpdate = function(dt) {
   if (this.championId !== 'lux' || !this._lux) return;
@@ -346,12 +435,12 @@ CharacterController.prototype._luxReset = function() {
   const s = this._lux;
   if (s) {
     for (const o of s.orbs || []) this._luxDisposeMesh(o.mesh);
-    for (const w of s.wands || []) this._luxDisposeMesh(w.mesh);
+    for (const w of s.wands || []) { this._luxDisposeMesh(w.mesh); _luxLolStop(this, 'wMis:' + w.id); _luxLolStop(this, 'wRet:' + w.id); }
     if (s.zone) { this._luxDisposeMesh(s.zone.orb); this._luxDisposeMesh(s.zone.area); }
     for (const u of (s.marks ? s.marks.keys() : [])) if (u) _luxLolStop(this, _luxFxKey('p', u), true); // 169차: 원작 형식 이펙트도 끈다
     _luxLolStop(this, 'eZone', true); _luxLolStop(this, 'eMis', true);
   }
-  this._lux = { marks: new Map(), orbs: [], wands: [], zone: null, serial: 0 };
+  this._lux = { marks: new Map(), orbs: [], wands: [], zone: null, serial: (s && s.serial) || 0, wStacks: new Map() };
 };
 
 // 169차: 평타 - 원작 형식 흰빛 별 탄(치명타도 같은 탄)과 적중 섬광. controller_combat.js에서 원거리 평타 투사체를 만든 직후 부른다.
@@ -367,11 +456,12 @@ CharacterController.prototype._luxBasicAttackFx = function(proj, crit) {
 // 공용 평타 흐름 안의 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
 CHAMPION_ATTACK_HOOKS.lux = {
   onHit(c, target) { c._luxOnBasicAttackHit(target); }, // 47차: 광채 표식 터뜨리기
+  onAttackSwingStart(c) { c._luxOnAttackSwingStart(c.currentTarget); }, // 207차: 곧 끝날 표식 0.25초로
   attackProjectileFx(c, proj, crit) { if (typeof c._luxBasicAttackFx === 'function') c._luxBasicAttackFx(proj, crit); }, // 169차
 };
 
 // 196차: 캐릭터 본체(character_controller.js) 안의 럭스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.lux = {
   update(c, dt) { c._luxUpdate(dt); },
-  onDeath(c) { if (typeof c._luxReset === 'function') c._luxReset(); }, // 197차에 옮김
+  onDeath(c) { if (typeof c._luxOnDeath === 'function') c._luxOnDeath(); }, // 197차에 옮김 · 207차: 나가던 W 지팡이는 남긴다
 };
