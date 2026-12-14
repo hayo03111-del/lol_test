@@ -41,6 +41,9 @@ CYAN_W = [0.75, 1.0, 0.95]
 TEAL = [0.1, 0.75, 0.8]
 BLOOD = [0.42, 0.02, 0.03]
 BLOOD_L = [0.62, 0.05, 0.05]
+CORAL = [1.0, 0.2, 0.2]
+CORAL_W = [1.0, 0.45, 0.38]
+HOTPINK = [1.0, 0.2, 0.32]
 GOLD = [1.0, 0.72, 0.25]
 GOLD_W = [1.0, 0.9, 0.6]
 ORANGE = [1.0, 0.45, 0.12]
@@ -118,7 +121,11 @@ def build():
     # ---------- Q 역류 ----------
     # 시전(원작 애니메이션 이벤트 Olaf_Q_cas - 무기 뼈): 던지는 손에 청록 빛
     add('Olaf_Base_Q_cas', [
-        em('Glow', 'Olaf_Base_Q_Glow_01', life=0.3, size=[70, 70, 70], color=flash(CYAN, 0.9)),
+        # 207차 비교: 공식 Q1 0.2~0.3초는 치켜든 도끼에 청록 불꽃이 붙어 있는데 녹화에서는 도끼를 들기 전에 빛이 꺼졌다 -
+        #   더 오래, 도끼(무기 뼈)를 따라가게(bind 1), 도끼 뒤로 청록 알갱이(불꽃)가 흘러 남게. 둥근 빛을 크게(95) 하면 흐린 공처럼 보여 작게 둔다
+        em('Glow', 'Olaf_Base_Q_Glow_01', life=0.55, size=[62, 62, 62], bind=1, color=fade(CYAN, 0.95, 0.05, 0.6)),
+        em('Flame', 'Olaf_Base_Q_Small_Mote', single=False, rate=90, lifetime=0.45, life=0.35, life_rnd=[0.6, 1.2], size=[34, 34, 34],
+           size_rnd=[[0.5, 1.3], None, None], sphere=18, vel=[0, 60, 0], vel_rnd=[[-1, 1], [0, 1], [-1, 1]], blend=4, color=fade(CYAN, 1, 0.05, 0.5)),
         em('Spark', 'Olaf_Base_Q_Small_Mote', rate=8, life=0.4, life_rnd=[0.6, 1.2], size=[14, 14, 14], sphere=20,
            vel=[120, 160, 120], vel_rnd=[[-1, 1], [0, 1], [-1, 1]], drag=[2, 2, 2], color=fade(CYAN_W, 1, 0.05, 0.5)),
     ])
@@ -131,16 +138,19 @@ def build():
     ])
     # 적중(공식 Q1 영상 0.95~1.4초): 대상 발밑에서 청록 빛살이 사방으로 터지고, 청록 반짝이가 대상 둘레로 솟아오른다
     add('Olaf_Base_Q_tar', [
+        # 207차 비교: 공식 적중은 흰빛보다 진한 청록 - 터짐을 청록으로, 몸을 두르는 청록 고리(약 0.4초)를 더한다
         em('Burst', 'Common_Shadow_Step_17', life=0.35, size=[120, 120, 120], pos=[0, 70, 0], scale=[(0, [0.5] * 3), (1, [1.3] * 3)],
-           color=flash(CYAN_W, 1.0)),
+           color=flash(CYAN, 1.0)),
+        em('Halo', 'Ring_Cas', life=0.45, size=[110, 110, 110], pos=[0, 90, 0], scale=[(0, [0.7] * 3), (1, [1.6] * 3)], color=flash(CYAN, 1.0)),
         em('Star', 'Olaf_Base_Q_Impact_04', life=0.25, size=[140, 140, 140], pos=[0, 90, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None],
            color=flash(CYAN_W)),
         em('Glow', 'Olaf_Base_Q_Glow_01', life=0.4, size=[140, 140, 140], pos=[0, 70, 0], color=flash(TEAL, 0.8)),
         gquad('Ground', 'Olaf_Base_Q_Glow_01', 130, 130, life=0.5, color=flash(CYAN, 0.6)),
         # 1차 녹화: 솟는 반짝이가 거의 안 보였다 - 공식(0.95~1.4초)처럼 많이·크게
-        em('Rise', 'Olaf_Base_Q_Small_Mote', rate=70, life=0.9, life_rnd=[0.6, 1.2], size=[40, 40, 40], size_rnd=[[0.5, 1.3], None, None],
-           cyl=[60, 60], pos=[0, 20, 0], vel=[0, 300, 0], vel_rnd=[[-0.3, 0.3], [0.4, 1.2], [-0.3, 0.3]], drag=[1.2, 1.2, 1.2], blend=4,
-           color=fade(CYAN_W, 1, 0.05, 0.55)),
+        # 207차 비교: 공식은 몸 높이 두 배쯤까지 진한 청록 알갱이가 분수처럼 솟는다 - 더 빠르게, 진한 청록
+        em('Rise', 'Olaf_Base_Q_Small_Mote', rate=90, life=0.9, life_rnd=[0.6, 1.2], size=[44, 44, 44], size_rnd=[[0.5, 1.3], None, None],
+           cyl=[60, 60], pos=[0, 20, 0], vel=[0, 520, 0], vel_rnd=[[-0.3, 0.3], [0.4, 1.2], [-0.3, 0.3]], drag=[1.2, 1.2, 1.2], blend=4,
+           color=fade(CYAN, 1, 0.05, 0.55)),
     ])
     # 둔화(원작 이름표 olaf_waterLog_Slow - 정의 비공개라 이 이름으로 손으로 쓴다): 둔화 동안 발밑에서 청록 반짝이가 조금씩 오른다
     add('Olaf_Base_Q_slow', [
@@ -173,16 +183,20 @@ def build():
     # ---------- W 버티기 ----------
     # 발동(공식 W1 영상 3.25초): 올라프 둘레에 금빛·주황 고리 빛이 확 퍼지고 십자 빛살이 번쩍
     add('Olaf_Base_W_cas', [
-        em('Ring', 'Olaf_W_Enhanced_PulseWave', life=0.4, size=[110, 110, 110], pos=[0, 100, 0], scale=[(0, [0.5] * 3), (1, [1.4] * 3)],
-           color=flash(GOLD, 1.0)),
-        em('Rays', 'Orange_Attack_Buf_10', life=0.3, size=[150, 150, 150], pos=[0, 110, 0], spin=[60, 0, 0], color=flash(GOLD_W)),
-        em('Glow', 'Olaf_Base_W_Glow_01', life=0.4, size=[150, 150, 150], pos=[0, 100, 0], color=flash(ORANGE, 0.8)),
+        # 207차 비교: 공식은 몸에 크고 밝은 금빛·흰 빛살이 터지는데 녹화는 고리·빛살이 약했다 - 크게·밝게
+        em('Ring', 'Olaf_W_Enhanced_PulseWave', life=0.4, size=[130, 130, 130], pos=[0, 100, 0], scale=[(0, [0.5] * 3), (1, [1.5] * 3)],
+           color=flash(GOLD_W, 1.0)),
+        em('Rays', 'Orange_Attack_Buf_10', life=0.35, size=[230, 230, 230], pos=[0, 110, 0], spin=[60, 0, 0], color=flash(GOLD_W)),
+        em('Glow', 'Olaf_Base_W_Glow_01', life=0.4, size=[210, 210, 210], pos=[0, 100, 0], color=flash(GOLD, 0.95)),
     ])
     # 202차(공식 W1 영상 3.45~3.6초 확대): 발동 때 두 도끼(무기 뼈마다) 둘레에 주황·빨강 고리 두 겹이 퍼진다 - 원작 이름표 없음, olaf.js가 뼈마다 낸다
     add('Olaf_Base_W_cas_weap', [
-        em('Ring', 'Olaf_W_Enhanced_PulseWave', life=0.45, size=[55, 55, 55], scale=[(0, [0.5] * 3), (1, [1.25] * 3)], color=flash(ORANGE, 1.0)),
-        em('Ring2', 'Olaf_W_Enhanced_PulseWave', life=0.5, size=[40, 40, 40], delay=0.06, scale=[(0, [0.4] * 3), (1, [1.2] * 3)], color=flash(RAGE, 0.9)),
-        em('Glow', 'Olaf_Base_W_Glow_01', life=0.4, size=[60, 60, 60], color=flash(RAGE, 0.8)),
+        # 207차 비교: 녹화에서는 발동 빛에 묻혀 거의 안 보였다 - 공식(W1 영상 3.45~3.8초)은 몸통만 한 주황 원판이 발동 빛보다 조금 늦게 퍼진다.
+        #   크게, 0.15초 늦게, 원판(빛)을 채워서
+        em('Ring', 'Olaf_W_Enhanced_PulseWave', life=0.45, size=[120, 120, 120], delay=0.15, scale=[(0, [0.5] * 3), (1, [1.2] * 3)], color=flash(ORANGE, 1.0)),
+        em('Ring2', 'Olaf_W_Enhanced_PulseWave', life=0.5, size=[85, 85, 85], delay=0.21, scale=[(0, [0.4] * 3), (1, [1.2] * 3)], color=flash(RAGE, 0.95)),
+        em('Glow', 'Olaf_Base_W_Glow_01', life=0.45, size=[130, 130, 130], delay=0.15, scale=[(0, [0.6] * 3), (1, [1.1] * 3)],
+           color=fade([1.0, 0.35, 0.1], 1.0, 0.1, 0.5)),
     ])
     # 지속(원작 이름표 Olaf_W_buf_blood - 무기 뼈마다). 202차: 공식 W1 영상 3.6~8.6초 확대 - 도끼에 보라·분홍 전기가 튀고(5초 내내)
     #   핏방울이 떨어진다. 붉은 빛은 거의 안 보인다(옅게).
@@ -198,7 +212,7 @@ def build():
     # 보호막(원작 이름표 Olaf_W_shield): 몸을 감싸는 금빛 막(2.5초 - 보호막이 끝나면 끈다)
     add('Olaf_Base_W_shield', [
         # 1차 녹화: 금빛 고리가 보호막 내내 또렷했다 - 공식 W1 영상은 발동 때만 고리가 보인다(202차: 더 옅게)
-        em('Aura', 'Olaf_Base_W_ShieldAura', life=60, size=[120, 120, 120], pos=[0, 100, 0], bind=1, linger=0.25, color=hold(GOLD, 0.1)),
+        # 207차 비교: 0.1로 옅게 해도 몸 둘레 고리가 회색 테로 남아 보였다 - 공식에는 지속 고리가 없어 뺀다
         em('Fill', 'Olaf_Base_W_Glow_01', life=60, size=[110, 110, 110], pos=[0, 100, 0], bind=1, linger=0.25, color=hold(ORANGE, 0.07)),
     ])
     # 202차: 흡혈 회복(공식 W1·P1 영상 4.6~8.6초) - 평타로 체력을 회복할 때 올라프 몸에 초록 반짝이가 몇 개 솟는다
@@ -214,10 +228,12 @@ def build():
     add('Olaf_Base_E_Swipe', [
         # 1차 녹화: 가는 보라 줄로 보였다 - 공식은 굵은 분홍 번개(흰 가운데)
         # 202차: 번개 판이 카메라를 봐서 아래 절반이 대상보다 화면 아래로 뚫고 내려갔다 - 공식처럼 대상에서 끝나게 위로 올린다
-        em('Bolt', 'Common_Lightning_03', life=0.24, size=[150, 300, 150], nonuniform=True, pos=[0, 480, 0], blend=4, color=flash(PINK, 1.0)),
-        em('BoltCore', 'Common_Lightning_03', life=0.2, size=[80, 300, 80], nonuniform=True, pos=[0, 480, 0], blend=4, color=flash(WHITE, 0.9)),
+        # 207차 비교: 아직 가늘고 보랏빛이었다 - 굵게. 텍스처 가장자리가 푸른빛이라 분홍·자홍을 곱하면 보라로 보여 파랑을 덜어 낸 색으로,
+        #   공식처럼 짧게(약 0.15초)
+        em('Bolt', 'Common_Lightning_03', life=0.17, size=[220, 300, 220], nonuniform=True, pos=[0, 480, 0], blend=4, color=flash(HOTPINK, 1.0)),
+        em('BoltCore', 'Common_Lightning_03', life=0.14, size=[100, 300, 100], nonuniform=True, pos=[0, 480, 0], blend=4, color=flash(WHITE, 0.9)),
         em('Rays', 'Orange_Attack_Buf_10', life=0.2, size=[150, 150, 150], pos=[0, 90, 0], spin=[90, 0, 0], color=flash(WHITE, 0.9)),
-        em('Flash', 'Olaf_Base_W_Glow_01', life=0.25, size=[140, 140, 140], pos=[0, 80, 0], color=flash(VIOLET, 1.0)),
+        em('Flash', 'Olaf_Base_W_Glow_01', life=0.2, size=[110, 110, 110], pos=[0, 80, 0], color=flash(VIOLET, 1.0)),
     ])
     # 적중(공식 E1 영상 1.5~1.9초): 대상에 흰·보라 섬광, 보라 반짝이가 흩어지고 피가 튄다
     add('Olaf_Base_E_tar', [
@@ -227,6 +243,9 @@ def build():
         em('Motes', 'Olaf_Base_W_Small_Mote', rate=14, life=0.9, life_rnd=[0.6, 1.2], size=[12, 12, 12], sphere=40, pos=[0, 90, 0],
            vel=[220, 220, 220], vel_rnd=[[-1, 1], [0, 1], [-1, 1]], drag=[2, 2, 2], color=fade(VIOLET_W, 1, 0.05, 0.6)),
         gquad('Ground', 'Olaf_Base_W_Glow_01', 110, 110, life=0.6, color=fade(VIOLET, 0.6, 0.05, 0.4)),
+        # 207차 비교: 공식은 번개 뒤 대상 둘레에 보라 네 갈래 별빛이 흩어져 반짝인다
+        em('Glints', 'Olaf_Base_Q_Impact_04', rate=8, life=0.5, life_rnd=[0.6, 1.2], size=[55, 55, 55], size_rnd=[[0.6, 1.3], None, None],
+           sphere=100, pos=[0, 110, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], blend=4, color=fade(VIOLET_W, 1, 0.1, 0.5)),
     ] + blood('Blood', 34, 380, 19, [0, 90, 0], splat=5, splat_size=44, life=0.6))  # 202차: 공식 E1 영상 0.53~0.73초 - 피가 많이 크게 튄다
 
     # ---------- R 라그나로크 ----------
@@ -238,10 +257,12 @@ def build():
            vel=[0, 200, 0], vel_rnd=[[-0.4, 0.4], [0.5, 1.2], [-0.4, 0.4]], color=fade(GOLD_W, 1, 0.05, 0.5)),
     ])
     # 지속(공식 R1 영상 2.5~9초): 몸 전체가 붉은·주황빛으로 물든다(몸에 덧칠 - 가장자리는 더 밝다)
-    att = em('Body', 'Olaf_Base_R_Red_Overlay', life=60, size=[1, 1, 1], bind=1, linger=0.3, color=hold([1.0, 0.22, 0.2], 0.8))  # 202차: 영상처럼 분홍빛 도는 진한 빨강
+    att = em('Body', 'Olaf_Base_R_Red_Overlay', life=60, size=[1, 1, 1], bind=1, linger=0.3, blend=1, color=hold(CORAL, 0.45))
+    # 202차: 영상처럼 분홍빛 도는 진한 빨강. 207차 비교: 더하기 블렌드라 주황 피부·노란 머리에 빨강이 더해져 살구색으로 떴다 -
+    #   알파 블렌드(1)로 몸을 붉게 덮는다(0.6은 몸 모양이 안 보여 0.45), 가장자리 반사도 낮춘다(0.8이면 바랜 분홍)
     att['primitive'] = {'__type': 'VfxPrimitiveAttachedMesh'}
-    att['reflectionDefinition'] = {'reflectionOpacityDirect': 0.0, 'reflectionOpacityGlancing': 0.8, 'reflectionFresnel': 0.5,
-                                   'reflectionFresnelColor': [1.0, 0.55, 0.5, 1.0], '__type': 'VfxReflectionDefinitionData'}
+    att['reflectionDefinition'] = {'reflectionOpacityDirect': 0.0, 'reflectionOpacityGlancing': 0.55, 'reflectionFresnel': 0.5,
+                                   'reflectionFresnelColor': CORAL_W + [1.0], '__type': 'VfxReflectionDefinitionData'}
     add('Olaf_Base_R_buf', [att])
     # 무기(원작 이름표 Olaf_R_buff_weap - 무기 뼈마다): 도끼에 금빛 십자 반짝임이 번갈아 번쩍
     add('Olaf_Base_R_buff_weap', [
