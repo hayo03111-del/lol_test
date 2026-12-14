@@ -70,6 +70,13 @@ CharacterController.prototype._mordeQTelegraph = function(dir) {
   const q = this._champData().Q;
   _mordeLolPlay(this, 'Mordekaiser_Base_Q_IndicatorTrap', 'fixed', { position: this.root.position.clone().addScaledVector(dir, lolRangeToWorld(q.range * 0.5)), dir });
   _mordeLolPlay(this, 'Mordekaiser_Base_Q_Charge_Body', 'unit', {}); // 167차: 내려찍기 직전 몸을 감싸는 큰 초록 구(공식 Q1 영상)
+  // 208차: 철퇴가 머리 위에서 땅으로 내려오는 동안 철퇴를 따라 초록 자국(공식 Q1 영상 0.70~0.83초). 클립을 판정 시각에 맞춰 틀므로
+  //   내려오기 시작(클립 0.70초)은 판정 0.5초 × 0.70/0.80 ≈ 0.44초
+  const t = (typeof SKILL_TIMING_DATABASE !== 'undefined' && SKILL_TIMING_DATABASE.mordekaiser && SKILL_TIMING_DATABASE.mordekaiser.Q && SKILL_TIMING_DATABASE.mordekaiser.Q.eventTime) || 0.5;
+  this._champTimeout(() => {
+    if (!/^q(Left|Right|Forward|Back)$/.test(this.currentActionKey || '')) return; // 기절 등으로 끊겼으면 내지 않는다
+    _mordeLolPlay(this, 'Mordekaiser_Base_Q_Swing', 'bone', { bone: 'Buffbone_Glb_Mace_Loc', stopAfter: 0.1 });
+  }, t * (0.7 / CHAMPION_ACTION_DATA_HOOKS.mordekaiser.qClipImpactSec) * 1000 - 20);
 };
 
 // Extracted from CharacterController: _mordeQOnCast
@@ -208,7 +215,7 @@ CharacterController.prototype._mordeEOnCast = function(target) {
     const pullDist = gap > 0.05 ? Math.min(lolRangeToWorld(e.pullDistance || 250), Math.max(0, gap - this.collisionRadius - getCollisionRadius(target))) : 0;
     if (gap > 0.05) dir.normalize();
     const to = from.clone().addScaledVector(dir, pullDist);
-    target._pullState = { from, to, duration: 0.4, elapsed: 0 };
+    target._pullState = { from, to, duration: 0.25, elapsed: 0 }; // 208차: 공식 E1 영상에서 끌려오는 데 약 0.25초(0.85~1.1초) - 예전 0.4
     const dmg = skillVal(e.damageByLevel, lvl) + e.apRatio * this.stats.abilityPower;
     const dealt = applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, magicPenPercent: this.magicPenPercent, source: this }) || 0;
     this._mordeOnDealtHit(target, dealt);
@@ -462,6 +469,8 @@ CharacterController.prototype._mordeEOnFire = function(ctx) {
         const lenW = lolRangeToWorld(cd.E.areaLength || 800), far = dist + lolRangeToWorld(cd.E.areaFarExtra || 0);
         const back = dir.clone().negate(), farPt = origin.clone().addScaledVector(dir, far);
         _mordeLolPlay(this, 'Mordekaiser_Base_E_Cast_Ground', 'fixed', { position: origin, dir });
+        // 208차: 손에서 먼 끝으로 초록 구슬이 날아가고 그 뒤로 구덩이가 펼쳐진다(공식 E1 영상 0.15~0.35초)
+        _mordeLolPlay(this, 'Mordekaiser_Base_E_Cast_Orb', 'path', { position: origin, to: farPt, speed: Math.max(far, 1e-3) / 0.18, stopAfter: 0.18 });
         _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe', 'fixed', { position: origin.clone().addScaledVector(dir, far - lenW * 0.5), dir: back });
         this._champTimeout(() => {
           _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe_Splash', 'fixed', { position: farPt, dir: back });
@@ -549,6 +558,16 @@ CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
 
 // ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
 // Q는 방향별 본체 모션이 없다. GLB의 Spell1_Torun_* 계열은 Q 본체가 아니라 Q 종료 후 이동 전환(exit) 클립이라 항상 Spell1을 쓴다.
+// 208차: Spell1 클립은 철퇴가 땅에 닿는 순간이 0.80초(브라우저에서 철퇴 뼈 위치를 프레임마다 재서 찾았다 - 앞으로 가장 멀고 가장 낮다)인데
+//   판정·내려찍기 이펙트는 시전 0.5초라, 이펙트가 철퇴보다 0.3초 먼저 터졌다. 공식 Q1 영상은 시전 시작(0.267초)에서
+//   철퇴가 땅에 닿기(0.80초)까지 0.53초다 - 클립을 빠르게 틀어 철퇴가 판정 순간에 땅에 닿게 한다(약 1.6배).
 CHAMPION_ACTION_DATA_HOOKS.mordekaiser = {
+  qClipImpactSec: 0.8, // Spell1에서 철퇴가 땅에 닿는 클립 시각
   qDirectionalClips() { return ['Spell1']; },
+  adjust(data) {
+    // adjust는 공식 시전 시간(SKILL_TIMING_DATABASE)을 덮기 전에 불린다 - 판정 시각은 표에서 직접 읽는다
+    const t = typeof SKILL_TIMING_DATABASE !== 'undefined' && SKILL_TIMING_DATABASE.mordekaiser && SKILL_TIMING_DATABASE.mordekaiser.Q;
+    const fireAt = t && t.eventTime > 0.05 ? t.eventTime : 0.5;
+    for (const k of ['qLeft', 'qRight', 'qForward', 'qBack']) if (data[k]) data[k].timeScale = this.qClipImpactSec / fireAt;
+  },
 };

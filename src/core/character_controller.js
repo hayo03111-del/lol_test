@@ -892,6 +892,19 @@ class CharacterController {
         clipName = exit.directional[bucket] || exit.directional['0'];
       }
     }
+    // 208차: continueIdle - 멈춰 있으면 종료 클립으로 바꾸지 않고 지금 스킬 클립을 끝까지 튼다(클립 안에 후속 동작·대기 복귀가 들어 있는 경우).
+    //   모데카이저 E: Spell3_Cast는 손을 내민 채 있다가 0.8초에 잡아당기고 대기 자세로 돌아오는데, 시전 0.25초 뒤 종료 클립으로 바꿔 잡아당기는 동작이 안 나왔다.
+    //   이 동안에도 행동은 끝난 상태라 이동·평타·스킬은 바로 된다(이동하면 이동 동작이 덮는다).
+    if (!moving && group.continueIdle) {
+      const a = this.currentAction, clip = a && a.getClip ? a.getClip() : null;
+      const remain = clip ? (clip.duration - a.time) / Math.max(0.05, Math.abs(a.timeScale || 1)) : 0;
+      if (clip && a.isRunning() && remain > 0.1) {
+        // 끝까지 튼 뒤에만 대기로 돌린다 - 그 사이 이동·다른 행동이 클립을 바꿨으면 손대지 않는다(이동 중에 부르면 이동이 멈췄다)
+        const t = setTimeout(() => { if (this.currentAction === a && !this.currentActionKey) this._resumeAfterAction(); }, Math.max(0, remain - 0.05) * 1000);
+        this._actionTimers.push(t);
+        return true;
+      }
+    }
     if (!clipName) clipName = moving ? (group.move || group.idle) : (group.idle || group.move);
     if (!clipName) return false;
     const clip = this.findAnimation(clipName);

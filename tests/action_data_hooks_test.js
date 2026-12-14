@@ -29,7 +29,7 @@ const champs = {
   yasuo: ['attackClips', 'adjust'], yone: ['attackClips', 'adjust'], nilah: ['adjust'], nautilus: ['attackClips'], leesin: ['attackClips', 'adjust'],
   ezreal: ['attackClips', 'adjust'], ahri: ['attackClips', 'adjust'], varus: ['attackClips', 'adjust'], ashe: ['attackClips', 'adjust'],
   gwen: ['attackClips', 'adjust'], aatrox: ['attackClips', 'adjust'], ornn: ['attackClips', 'adjust'],
-  sett: ['handClips', 'singleClipAttackKeys', 'afterAttacks'], wukong: ['adjust'], mordekaiser: ['qDirectionalClips'],
+  sett: ['handClips', 'singleClipAttackKeys', 'afterAttacks'], wukong: ['adjust'], mordekaiser: ['qDirectionalClips', 'adjust'],
 };
 for (const [id, keys] of Object.entries(champs)) {
   const f = read(`src/champions/${id}.js`);
@@ -73,6 +73,10 @@ assert(handPlain.attack1.clips[0] === 'Attack1_Hit' && handPlain.attack1.clips.l
 
 const morde = ctx.buildActionData(mkResolver(['Spell1']), mkAbility('mordekaiser'));
 assert(['qLeft', 'qRight', 'qForward', 'qBack'].every((k) => morde[k].clips.join() === 'Spell1'), '모데카이저 방향별 Q는 모두 Spell1');
+// 208차: Spell1에서 철퇴가 땅에 닿는 0.80초가 판정 0.5초에 오도록 빠르게 튼다
+assert(['qLeft', 'qRight', 'qForward', 'qBack'].every((k) => Math.abs(morde[k].timeScale - 1.6) < 1e-6 && Math.abs(morde[k].startup - 0.5) < 1e-6), '모데카이저 Q 클립 1.6배(철퇴 닿는 순간 = 판정 0.5초)');
+const notMorde = ctx.buildActionData(mkResolver(['Spell1']), mkAbility('nobody'));
+assert(notMorde.qForward.timeScale === 1, '다른 챔피언 Q 클립 빠르기는 그대로');
 
 const wk = ctx.buildActionData(mkResolver(['Spell3', 'Attack1'], { attack: ['Attack1'], crit: ['Crit'] }), mkAbility('wukong'));
 assert(wk.crit.clips.join() === 'Spell3', '오공 치명타 평타는 Spell3');

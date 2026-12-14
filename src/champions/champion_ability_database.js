@@ -188,7 +188,8 @@ const championAbilityDatabase = {
       animationNames: ['Spell3_Cast.anm'], moveAnimationNames: ['Spell3_Cast_Walk.anm'],
       animationPatterns: [/spell3/i, /death.?s?[_ ]?grasp/i],
       subStateAnimationNames: { W: { idle: ['Spell3_Cast_from_Spell2.anm'], move: ['Spell3_Cast_Walk_from_Spell2.anm'] } },
-      exitClips: { base: { idle: 'Spell3_Cast_to_Idle.anm', move: 'Spell3_Cast_Walk_to_Run.anm' } },
+      // 208차: 멈춰 있으면 Spell3_Cast를 끝까지 튼다(0.8초 잡아당기기 → 대기 복귀, 공식 E1 영상). 이동 중이면 예전처럼 종료 클립
+      exitClips: { base: { idle: 'Spell3_Cast_to_Idle.anm', move: 'Spell3_Cast_Walk_to_Run.anm', continueIdle: true } },
     },
     R: {
       animationNames: ['Spell4'], animationPatterns: [/spell4/i, /realm[_ ]?of[_ ]?death/i],
