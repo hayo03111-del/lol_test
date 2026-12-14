@@ -29,9 +29,9 @@ const tex = new Set(JSON.stringify(d.vfx).match(/"ASSETS\/[^"]+\.(tex|dds)"/gi) 
 const noFile = [...tex].map((t) => 'assets/lolvfx/' + t.slice(1, -1).toLowerCase().replace(/\.(tex|dds)$/, '.png')).filter((f) => !fs.existsSync(path.join(ROOT, f)));
 assert(tex.size >= 20 && noFile.length === 0, `텍스처 ${tex.size}개가 모두 있다${noFile.length ? ' - 없음: ' + noFile.join(',') : ''}`);
 assert([...tex].every((t) => /ASSETS\/Characters\/Ezreal\/Skins\/Base\/Particles\//.test(t)), '텍스처는 모두 이즈리얼 원작 폴더(skins/base/particles)의 것');
-// 213차: 메시 입자는 원작 활 메시(ezreal_base_bow.skn - CommunityDragon OBJ)만 쓴다
+// 213차: 메시 입자는 원작 활 메시(ezreal_base_bow.skn - CommunityDragon OBJ)와 그것을 당긴 자세로 구부린 것만 쓴다
 const meshNames = [...new Set((JSON.stringify(d.vfx).match(/"mSimpleMeshName":"[^"]+"/g) || []).map((m) => m.split('/').pop().replace(/"$/, '').toLowerCase()))];
-assert(meshNames.length === 1 && meshNames[0] === 'ezreal_base_bow.skn', '메시 입자는 원작 활 메시뿐: ' + meshNames.join(','));
+assert(meshNames.length > 0 && meshNames.every((n) => n === 'ezreal_base_bow.skn' || n === 'ezreal_base_bow_drawn.skn'), '메시 입자는 원작 활 메시(Q: 그대로, R: 당긴 자세로 구부림)뿐: ' + meshNames.join(','));
 // 생성 도구가 같은 결과를 낸다(데이터를 손으로 고치지 않았다) - 표식 지속·R 초승달 크기 등 핵심 값
 const sysOf = (n) => d.vfx['Characters/Ezreal/Skins/Skin0/Particles/' + n];
 const emOf = (n, e) => sysOf(n).complexEmitterDefinitionData.find((x) => x.emitterName === e);

@@ -124,7 +124,7 @@ function ezrealLolVfxTick(c) {
   const token = (c._ezrealLolClipToken = (c._ezrealLolClipToken || 0) + 1);
   for (const [name, frame, bone] of list) {
     if (/emote_|recall|joke|death|respawn|homeguard/i.test(name)) continue; // 스킬·평타만
-    const handR = /R_bow/i.test(name); // 213차: R 활은 발밑이 아니라 활을 쥐는 왼손(l_gauntlet)에서 - 공식 R1 영상
+    const handR = /R_bow|Q_bow/i.test(name); // 213차: Q·R 활은 활을 쥐는 왼손(l_gauntlet) 위치 + 조준 방향 - 공식 Q1·R1 영상(뼈 방향을 쓰면 활이 손목 따라 비틀린다)
     c._champTimeout(() => { if (c._ezrealLolClipToken === token) ezrealLolFx(c, name, handR ? 'hand' : 'bone', { bone: handR ? 'l_gauntlet' : bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
   }
 }

@@ -183,18 +183,30 @@ def build():
 
     # ---------- Q 신비한 화살 ----------
     # 시전: 왼손 장갑에 하늘색 빛(Ezreal_Q_bow01 - 왼손 뼈)
+    # 213차: 공식 Q1 영상(시전 0.1~0.2초)을 확대하면 손에 원작 활(ezreal_base_bow.skn, 펴진 자세 그대로)이 녹청색으로 잠깐 나타났다가
+    # 하늘색으로 바뀌며 사라진다(활 폭 ≈ 이즈리얼 키의 1.2배). 손 위치 + 조준 방향에 둔다(런타임 'hand').
+    qbow = em('Bow', 'Ezreal_R_Bow_Shade_213', life=0.4, size=[1.25, 1.25, 1.25], local=True, pos=[0, 0, 10],
+              color=COL([(0, [0.7, 1.25, 0.8, 0]), (0.12, [0.7, 1.25, 0.8, 1]), (0.45, [0.8, 1.05, 1.1, 1]), (1, [0.8, 1.05, 1.1, 0])]))
+    qbow['primitive'] = {'mMesh': {'mSimpleMeshName': 'ASSETS/Characters/Ezreal/Skins/Base/Particles/ezreal_base_bow.skn', '__type': 'VfxMeshDefinitionData'}, '__type': 'VfxPrimitiveMesh'}
+    qbow['texAddressModeBase'] = 2
+    qbow['birthUVOffset'] = {'constantValue': [0.6, 0.0], '__type': 'ValueVector2'}  # 처음부터 다 보이게(텍스처 u > 1 = 완성된 활)
     add('Ezreal_Base_Q_bow', [
+        qbow,
         em('Flare', 'Common_Flare-Rainbow_Blue_Green_02', life=0.35, size=[70, 70, 70], scale=[(0, [0.5] * 3), (0.3, [1] * 3), (1, [0.8] * 3)], color=fade(CYAN_W, 1, 0.15, 0.4)),
         em('Glow', 'Common_Glow-Soft', life=0.35, size=[45, 45, 45], color=fade(CYAN, 0.8, 0.15, 0.4)),
     ])
     # 탄: 공식 Q1 영상(1.0초) - 길이 약 250의 밝은 하늘색 혜성. 머리는 흰빛, 뒤로 넓은 청록 연기 꼬리(폭 약 90)가 길게 남는다.
+    # 213차: 꼬리 - 공식 영상은 마름모 사슬이 아니라 물결치는 녹청 불꽃이다. 원작 꼬리 텍스처(Q_Mis_Trail, 꼬인 물결)를 꼬리 길이에 한 번만 펴고
+    # 원작 침식 텍스처(Q_Erode)로 군데군데 깎아 불꽃 조각처럼 보이게 한다(예전엔 340마다 되풀이해 사슬처럼 보였다).
+    qsmoke = em('Smoke', 'Ezreal_Base_Q_Mis_Trail', single=False, rate=90, life=0.34, size=[44, 44, 44], prim='ctrail', cutoff=320, tile=320, linger=0.34,
+                color=COL([(0, [0.55, 1.0, 0.85, 1.0]), (0.5, [0.45, 0.95, 0.75, 0.7]), (1, [0.4, 0.9, 0.7, 0])]))
+    qsmoke['alphaErosionDefinition'] = {'erosionMapName': tex('Ezreal_Base_Q_Erode'), 'erosionDriveCurve': {'dynamics': {'times': [0.0, 1.0], 'values': [0.15, 0.85], '__type': 'VfxAnimatedFloatVariableData'}, '__type': 'ValueFloat'},
+                                       'erosionMapChannelMixer': {'constantValue': [1.0, 0.0, 0.0, 0.0], '__type': 'ValueColor'},  # 침식 텍스처는 회색 단계(알파는 다 불투명)
+                                       'erosionFeatherIn': 0.25, 'erosionFeatherOut': 0.25, '__type': 'VfxAlphaErosionDefinitionData'}
     add('Ezreal_Base_Q_mis', [
-        em('Smoke', 'Ezreal_Base_Q_Mis_Trail', single=False, rate=90, life=0.3, size=[46, 46, 46], prim='ctrail', cutoff=340, tile=340, linger=0.3,
-           color=COL([(0, TEAL + [0.75]), (0.6, TEAL + [0.35]), (1, TEAL + [0])])),
-        em('Glow', 'Common_Glow-Soft', single=False, rate=90, life=0.22, size=[34, 34, 34], prim='ctrail', cutoff=280, tile=280, linger=0.22,
-           color=COL([(0, CYAN + [0.95]), (1, CYAN + [0])])),
-        em('Trail', 'Ezreal_Base_Q_Mis_Trail', single=False, rate=90, life=0.2, size=[22, 22, 22], prim='ctrail', cutoff=220, tile=220, linger=0.2,
-           color=COL([(0, CYAN_W + [0.9]), (1, CYAN + [0])])),
+        qsmoke,
+        em('Glow', 'Common_Glow-Soft', single=False, rate=90, life=0.2, size=[26, 26, 26], prim='ctrail', cutoff=200, tile=200, linger=0.2,
+           color=COL([(0, CYAN + [0.9]), (1, CYAN + [0])])),
         em('Bolt', 'Common_Glow-Soft', prim='quad', life=5, size=[44, 190, 44], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
            color=COL([(0, CYAN + [1]), (1, CYAN + [1])])),
         em('Core', 'Common_Glow-Soft', prim='quad', life=5, size=[18, 120, 18], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
@@ -206,11 +218,15 @@ def build():
     # 적중: 하늘색 섬광 + 사방으로 튀는 파편(원작 Q_Hit_Spark)
     add('Ezreal_Base_Q_tar', [
         # 공식 Q1 영상(1.1초) - 가운데 흰빛 + 가시처럼 사방으로 뻗는 하늘색 섬광(지름 약 260), 청록 조각이 멀리 튄다
-        em('Flash', 'Common_Crystal-Flash', life=0.32, size=[150, 150, 150], pos=[0, 60, 0], scale=[(0, [0.7] * 3), (0.25, [1.05] * 3), (1, [1.3] * 3)], color=flash(CYAN_W)),
-        em('Core', 'Ezreal_Base_Z_Flare-Sun', life=0.25, size=[70, 70, 70], pos=[0, 60, 0], color=flash([1, 1, 1])),
-        em('Glow', 'Common_Glow-Soft', life=0.4, size=[130, 130, 130], pos=[0, 60, 0], color=flash(CYAN, 0.7)),
+        em('Flash', 'Common_Crystal-Flash', life=0.3, size=[130, 130, 130], pos=[0, 60, 0], scale=[(0, [0.7] * 3), (0.25, [1.05] * 3), (1, [1.3] * 3)], color=flash([0.55, 1.0, 0.95], 0.9)),
+        em('Core', 'Ezreal_Base_Z_Flare-Sun', life=0.2, size=[42, 42, 42], pos=[0, 60, 0], color=flash([0.8, 1.0, 1.0], 0.85)),  # 213차: 공식은 흰 덩어리가 아니라 청록 섬광 + 가시
+        em('Glow', 'Common_Glow-Soft', life=0.4, size=[120, 120, 120], pos=[0, 60, 0], color=flash(TEAL, 0.5)),
         em('Spikes', 'Ezreal_Base_Q_Hit_Spark', single=True, rate=30, life=0.24, life_rnd=[0.7, 1.2], size=[60, 60, 60], size_rnd=[[0.6, 1.2], None, None],
            sphere=10, pos=[0, 60, 0], vel=[700, 0, 0], vel_rnd=[[0.5, 1], None, None], drag=[6, 6, 6], dir=True, color=flash(CYAN_W)),
+        # 213차: 공식 Q1 영상(적중 0.1~0.3초) - 섬광 뒤 짧은 흰 줄기들이 고리처럼 바깥으로 퍼지며 잠시 남는다
+        em('RingStreaks', 'Ezreal_Base_Q_Hit_Spark', single=True, rate=30, life=0.42, life_rnd=[0.8, 1.1], size=[34, 34, 34], size_rnd=[[0.7, 1.2], None, None],
+           sphere=45, pos=[0, 50, 0], vel=[330, 0, 0], vel_rnd=[[0.7, 1], None, None], drag=[2.5, 2.5, 2.5], dir=True, delay=0.06,
+           color=COL([(0, CYAN_W + [0]), (0.15, [1, 1, 1, 1]), (0.6, CYAN_W + [0.8]), (1, CYAN_W + [0])])),
         em('Spark', 'Ezreal_Base_Q_Hit_Spark', single=True, rate=22, life=0.5, life_rnd=[0.6, 1.2], size=[30, 30, 30], size_rnd=[[0.6, 1.2], None, None],
            sphere=10, pos=[0, 60, 0], vel=[650, 0, 0], vel_rnd=[[0.4, 1], None, None], drag=[4, 4, 4], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(CYAN_W)),
         sparks('Flecks', TEAL, 14, 520, 8, life=0.6),
@@ -294,7 +310,7 @@ def build():
     # 213차(사용자 요청 "원래 있는 이펙트 파츠를 써서"): 원작 활 메시(ezreal_base_bow.skn, 폭 194, 바닥과 나란히, 가운데 가시가 조준 방향)와
     # 원작 텍스처(단색 Z_Color-Hold·화살 R_Bow_Arrow)로 다시 만든다. 활 메시의 뼈 애니메이션(.anm)은 공개되지 않아,
     # 공식 영상 0.45~0.8초의 "휘어진 하늘색 조각들이 돌며 모여 활이 되는" 모습을 같은 메시 여러 벌이 돌며 줄어들어 겹치는 것으로 낸다.
-    BOWM = 'ASSETS/Characters/Ezreal/Skins/Base/Particles/ezreal_base_bow.skn'
+    BOWM = 'ASSETS/Characters/Ezreal/Skins/Base/Particles/ezreal_base_bow_drawn.skn'  # 원작 활 메시를 당긴 자세로 구부린 것(lol_vfx_mesh_data.js)
     BOW_POS, BOW_K = [0, 0, 20], 2.4  # 213차: 왼손(l_gauntlet) 기준 - 공식 영상의 활은 폭이 이즈리얼 키의 1.5배쯤이고 가운데가 손에 있다
 
     def bow_mesh(name, tex_name, delay, life, color, rot=None, spin=None, scale=None, k=BOW_K):

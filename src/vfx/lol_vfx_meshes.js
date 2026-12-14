@@ -244,7 +244,8 @@ const LOL_VFX_MESH_SHAPES = {
     return { p: [Math.sin(ang) * 60, 40 * (1 - b), Math.cos(ang) * 60], uv: [a * 2, b], a: Math.sin(b * Math.PI) };
   }),
   // 113차: 초가스 - 원작 메시(OBJ로 공개된 .skn, 묶인 자세). 뼈 애니메이션(.anm)은 공개되지 않았다.
-  ezreal_base_bow: () => lolMeshFromData('ezreal_base_bow'), // 213차: 이즈리얼 R 활(원작 .skn, 폭 194 - 바닥과 나란히, 가운데 가시가 +Z(조준 방향))
+  ezreal_base_bow: () => lolMeshFromData('ezreal_base_bow'), // 213차: 원작 활 메시 그대로(Q 활)
+  ezreal_base_bow_drawn: () => lolMeshFromData('ezreal_base_bow_drawn'), // 213차: 원작 활 메시를 당긴 자세로 구부린 것(R 활) // 213차: 이즈리얼 R 활(원작 .skn, 폭 194 - 바닥과 나란히, 가운데 가시가 +Z(조준 방향))
   chogath_base_q_spikes01_skinned: () => lolMeshFromData('chogath_base_q_spikes01_skinned'), // Q 바깥 가시 고리(반지름 117, 높이 88)
   chogath_base_q_spikes01: () => lolMeshFromData('chogath_base_q_spikes01_skinned'), // 같은 가시 고리의 .scb(표면에서 조각이 생긴다 - emissionMeshName)
   chogath_base_q_spikes02: () => lolMeshFromData('chogath_base_q_spikes01_skinned', [0.6, 0.8, 0.6], 15), // 안쪽 작은 가시(.scb 미공개 - 바깥 고리를 줄여 근사)
