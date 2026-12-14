@@ -1,13 +1,15 @@
 # 104차: Render(https://render.com) 블루프린트 - 저장소를 연결하고 "Blueprint"로 만들면 전용 서버가 뜬다.
 # 지역은 한국에서 가까운 싱가포르. 한 판에 머리 없는 Chromium 하나가 돌아 메모리가 약 1GB 필요하다(무료 512MB로는 모자랄 수 있다).
+# 216차: 유료 요금제(standard)를 적어 두면 Render가 카드 등록을 요구한다 - 카드 없이 시험할 수 있게 무료(free)·동시 1판으로 둔다.
+#   판 도중 서버가 꺼지면(메모리 부족) Render 대시보드에서 요금제를 starter(512MB)보다 큰 standard(2GB)로 올린다.
 services:
   - type: web
     name: lolsim-game-server
     runtime: docker
     dockerfilePath: ./Dockerfile
     region: singapore
-    plan: standard
+    plan: free
     healthCheckPath: /healthz
     envVars:
       - key: MAX_ROOMS
-        value: "2"
+        value: "1"
