@@ -947,3 +947,20 @@ CHAMPION_CONTROLLER_HOOKS.sett = {
     if (c._sett?.rSeq) { c.pendingMove = null; c.pendingCast = null; c.currentTarget = null; c._settEndR(c._sett.rSeq, true); }
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 평타 손 매핑: 자동 채점은 "attack1"/"attack2"가 든 클립을 같은 점수로 묶고 GLB 순서로 정렬하는데, 세트 GLB에서는 Attack2_Hit가
+// Attack1_Hit보다 먼저 나와 좌우가 뒤바뀌었다. Attack1_Start/Attack2_Start는 0.3초짜리 전환 스텁이고 _Hit 계열(2.3초 이상)이 전체 스윙이다.
+// 버그 수정(명시적 지시): 기본 평타는 왼손=Attack2_hit, 오른손=Spell1_B다(요청 문서 2/6/10/19/20절 - "왼손에서 Spell1_A 금지",
+// "오른손에서 Attack2_hit 금지"). 클립 이름의 숫자가 실제 손과 반드시 일치하지는 않으므로 사용자가 확인해 준 매핑을 그대로 고정한다.
+// 요청("평타는 왼손모션 딱 하나, 오른손(=Q 오른손) 딱 하나로 해줘"): 손마다 클립 1개만 쓴다(폴백 후보를 붙이지 않는다).
+CHAMPION_ACTION_DATA_HOOKS.sett = {
+  handClips(resolver) { return { left: 'Attack2_Hit', right: resolver.clipByName('Spell1_B') ? 'Spell1_B' : 'Attack2_Hit' }; },
+  singleClipAttackKeys: ['attack1', 'attack2'],
+  // 요청("세트 왼손/오른손 실제 모션 이름을 찾아줘"): attack1/2 칸에 실제로 배정된 클립명을 콘솔에 남긴다.
+  afterAttacks(data, attackVariants) {
+    console.log('[ANIMATION] 세트 평타 클립 발견 개수:', attackVariants.length, attackVariants);
+    console.log(`[ANIMATION] 세트 왼손(attack1) 실제 클립명 = "${attackVariants[0] || '(없음 - idle로 폴백됨)'}"`);
+    console.log(`[ANIMATION] 세트 오른손(attack2) 실제 클립명 = "${attackVariants[1] || '(없음 - attack1과 동일 클립 재사용)'}"`);
+  },
+};

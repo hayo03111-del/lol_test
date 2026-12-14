@@ -767,3 +767,11 @@ CHAMPION_CONTROLLER_HOOKS.ahri = {
     c._ahri.lastAttackAt = 0;
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 버그 수정(실제 아리.glb로 대조): Attack1_ToIdle/Attack2_Torun 같은 전환 클립이 평타 순환에, Attack1_ToIdle·Idle_In 등이
+// 대기 루프에 섞여 들어갔다. DB의 진짜 평타 2종(Attack1/Attack2)과 대기(Idle1)·이동으로 고정한다.
+CHAMPION_ACTION_DATA_HOOKS.ahri = {
+  attackClips(resolver) { const v = actionDbClips('ahri', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) { pinDbIdleMove(data, 'ahri', resolver); },
+};

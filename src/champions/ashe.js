@@ -596,3 +596,10 @@ CHAMPION_CONTROLLER_HOOKS.ashe = {
     }
   },
 };
+
+// ---------------- 200차: 행동 데이터(action_timing.js buildActionData)에서 옮겨 온 클립 선택 ----------------
+// 평타는 Attack1/Attack2 2종뿐이다(실제 애쉬.glb 24클립 확인). 대기는 Idle1(Idle2~5는 감정 표현 변형으로 추정), 이동은 Run으로 고정한다.
+CHAMPION_ACTION_DATA_HOOKS.ashe = {
+  attackClips(resolver) { const v = actionDbClips('ashe', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) { pinDbIdleMove(data, 'ashe', resolver); },
+};
