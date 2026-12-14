@@ -1497,7 +1497,7 @@ const CHAMPION_DATA = {
       // 실제값" 관례가 E 유도탄에도 그대로 적용된다는 확인 없이 가져온
       // 값이었다 - 나무위키가 명시하는 현재 유도 사거리 750으로 교체.
       cooldown: [26, 23, 20, 17, 14], mana: 70, range: 475,
-      boltRange: 750, damageByLevel: [80, 130, 180, 230, 280], bonusAdRatio: 0.6, apRatio: 0.75,
+      boltRange: 750, damageByLevel: [80, 130, 180, 230, 280], bonusAdRatio: 0.6, apRatio: 0.75, revealSec: 1, // 212차(위키): 유도탄 대상 1초 드러남
       damageType: 'MAGICAL',
     },
     R: {

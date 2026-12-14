@@ -33,6 +33,7 @@ const SKILLS = (process.argv[3] || 'Q,W,E,R,BA').split(',');
     window.__e2e.cameraRig.distance = z;
     const rig = window.__e2e.cameraRig, L = window.__e2e.lolRangeToWorld; rig.locked = false; const hold = () => { rig.freePos.set(0, 0, L(Number(window.__camZ || 150))); requestAnimationFrame(hold); }; hold();
   }, Number(process.env.ZOOM || 11.8));
+  await page.evaluate((z) => { window.__camZ = z; }, Number(process.env.CAMZ || 400)); // 212차: 대상(800)까지 화면에 들어오게(예전 150이면 대상이 화면 밖)
   await page.evaluate(async () => {
     const E = window.__e2e, L = E.lolRangeToWorld, T = E.THREE;
     for (const d of E.dummies) d.mesh.position.set(L(4000), 0, L(4000));

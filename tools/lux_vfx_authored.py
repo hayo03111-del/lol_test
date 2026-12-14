@@ -70,12 +70,14 @@ def hring(name, texture, r, y, **k):
     return em(name, texture, prim='quad', size=[r, r, r], rot=[90, 0, 0], local=True, pos=[0, y, 0], **k)
 
 
-def motes(prefix, n, life, size, sphere, speed=0, pos=None, texture='Lux_Base_E_Mote', single=False, up=0.0, colors=RAINBOW, a=1.0):
+def motes(prefix, n, life, size, sphere, speed=0, pos=None, texture='Lux_Base_E_Mote', single=False, up=0.0, colors=RAINBOW, a=1.0, lifetime=None):
     """무지개 반짝이: 색마다 에미터 하나(원작은 색 텍스처로 입자마다 색을 고르지만 이 엔진 형식으로는 색별 에미터가 간단하다)."""
     out = []
     for i, rgb in enumerate(colors):
         k = dict(single=single, rate=n, life=life, life_rnd=[0.6, 1.2], size=[size, size, size], size_rnd=[[0.5, 1.3], None, None],
                  sphere=sphere, color=fade(rgb, a, 0.1, 0.5))
+        if lifetime is not None:  # 212차: 내보내기를 멈출 시각 - 없으면 시스템을 끌 때까지 계속 나온다(끄지 않는 이펙트는 영원히 남았다)
+            k['lifetime'] = lifetime
         if speed:
             k['vel'] = [speed, 0, 0]
             k['vel_rnd'] = [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]]
@@ -197,7 +199,7 @@ def build():
         hring('RingHigh2', 'Lux_Base_W_Glow_Outer', 108, 200, life=2.0, bind=1, color=cycle(0.8, [QCYAN, QGREEN, QCYAN, QGREEN, QCYAN, QGREEN, QCYAN])),
         hring('RingHighPrism', 'Lux_Base_W_Prism', 113, 200, life=2.0, bind=1, color=fade(GREEN_W, 0.45, 0.05, 0.85)),
         em('Body', 'Lux_Base_Soft-Glow', life=2.0, size=[100, 130, 100], nonuniform=True, pos=[0, 100, 0], bind=1, color=fade(PINK_W, 0.2, 0.05, 0.8)),
-    ] + streaks + motes('Mote', 6, 0.6, 9, 90, pos=[0, 100, 0], up=60))
+    ] + streaks + motes('Mote', 6, 0.6, 9, 90, pos=[0, 100, 0], up=60, lifetime=1.85))
 
     # ---------- W 프리즘 보호막 ----------
     # 지팡이(공식 W1 영상): 흰 반짝이 구 둘이 초록 꼬리를 끌며 갔다가 돌아온다
@@ -301,7 +303,7 @@ def build():
     # 2차: 공식(zR1) 순서 - 분홍빛 흰 기둥(폭 약 200)이 번쩍 → 아주 넓은 노란 빛(폭 약 400)과 가운데 선 → 좁은 노란 기둥이 흐려지며 무지개 반짝이
     sparkles = []
     for i, z in enumerate((300, 900, 1500, 2100, 2700, 3200)):
-        sparkles += motes('Spark%d_' % i, 10, 0.5, 10, 110, pos=[0, 60, z], speed=120, colors=[PINK, GREEN, CYAN, GOLD_W])
+        sparkles += motes('Spark%d_' % i, 10, 0.5, 10, 110, pos=[0, 60, z], speed=120, colors=[PINK, GREEN, CYAN, GOLD_W], lifetime=0.6)
     # 3차(207차, 공식 R1 영상 10fps): 흰 섬광 → 아주 짧은 빨간 기둥(약 0.15초, 가운데 흰 선) → 넓은 노란 흰빛 기둥 → 노란 빛이 0.4초쯤 남으며 흐려진다.
     #   예전엔 빨간 단계가 없었고 노란 기둥이 0.5초 만에 사라졌다.
     RED = [1.0, 0.18, 0.15]

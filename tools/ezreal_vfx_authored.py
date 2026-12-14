@@ -68,6 +68,8 @@ GOLD = [1.0, 0.82, 0.32]
 GOLD_W = [1.0, 0.93, 0.62]
 CYAN = [0.45, 0.92, 1.0]
 CYAN_W = [0.8, 0.98, 1.0]
+TEAL = [0.35, 0.95, 0.8]
+AMBER = [1.0, 0.7, 0.22]
 ORANGE = [1.0, 0.62, 0.16]
 
 
@@ -176,25 +178,33 @@ def build():
         em('Flare', 'Common_Flare-Rainbow_Blue_Green_02', life=0.35, size=[70, 70, 70], scale=[(0, [0.5] * 3), (0.3, [1] * 3), (1, [0.8] * 3)], color=fade(CYAN_W, 1, 0.15, 0.4)),
         em('Glow', 'Common_Glow-Soft', life=0.35, size=[45, 45, 45], color=fade(CYAN, 0.8, 0.15, 0.4)),
     ])
-    # 탄: 공식 Q1 영상 - 하늘색 빛 화살(길이 약 150)과 물결 꼬리(원작 꼬리 텍스처 Q_Mis_Trail), 머리에 십자 반짝임
+    # 탄: 공식 Q1 영상(1.0초) - 길이 약 250의 밝은 하늘색 혜성. 머리는 흰빛, 뒤로 넓은 청록 연기 꼬리(폭 약 90)가 길게 남는다.
     add('Ezreal_Base_Q_mis', [
-        em('Glow', 'Common_Glow-Soft', single=False, rate=90, life=0.16, size=[30, 30, 30], prim='ctrail', cutoff=200, tile=200, linger=0.16,
-           color=COL([(0, CYAN + [0.9]), (1, CYAN + [0])])),
-        em('Trail', 'Ezreal_Base_Q_Mis_Trail', single=False, rate=90, life=0.16, size=[20, 20, 20], prim='ctrail', cutoff=170, tile=170, linger=0.16,
-           color=COL([(0, CYAN + [0.7]), (1, CYAN + [0])])),
-        em('Bolt', 'Common_Glow-Soft', prim='quad', life=5, size=[34, 125, 34], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+        em('Smoke', 'Ezreal_Base_Q_Mis_Trail', single=False, rate=90, life=0.3, size=[46, 46, 46], prim='ctrail', cutoff=340, tile=340, linger=0.3,
+           color=COL([(0, TEAL + [0.75]), (0.6, TEAL + [0.35]), (1, TEAL + [0])])),
+        em('Glow', 'Common_Glow-Soft', single=False, rate=90, life=0.22, size=[34, 34, 34], prim='ctrail', cutoff=280, tile=280, linger=0.22,
+           color=COL([(0, CYAN + [0.95]), (1, CYAN + [0])])),
+        em('Trail', 'Ezreal_Base_Q_Mis_Trail', single=False, rate=90, life=0.2, size=[22, 22, 22], prim='ctrail', cutoff=220, tile=220, linger=0.2,
+           color=COL([(0, CYAN_W + [0.9]), (1, CYAN + [0])])),
+        em('Bolt', 'Common_Glow-Soft', prim='quad', life=5, size=[44, 190, 44], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
            color=COL([(0, CYAN + [1]), (1, CYAN + [1])])),
-        em('Core', 'Common_Glow-Soft', prim='quad', life=5, size=[15, 70, 15], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+        em('Core', 'Common_Glow-Soft', prim='quad', life=5, size=[18, 120, 18], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
            color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
-        em('Head', 'Common_Flare-Rainbow_Blue_Green_02', life=5, size=[42, 42, 42], bind=1, linger=0.05, spin=[400, 0, 0],
+        em('Head', 'Common_Flare-Rainbow_Blue_Green_02', life=5, size=[58, 58, 58], bind=1, linger=0.05, spin=[400, 0, 0],
            color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
+        em('HeadGlow', 'Common_Glow-Soft', life=5, size=[60, 60, 60], bind=1, linger=0.05, color=COL([(0, CYAN_W + [0.9]), (1, CYAN_W + [0.9])])),
     ])
     # 적중: 하늘색 섬광 + 사방으로 튀는 파편(원작 Q_Hit_Spark)
     add('Ezreal_Base_Q_tar', [
-        em('Flash', 'Common_Crystal-Flash', life=0.3, size=[110, 110, 110], scale=[(0, [0.7] * 3), (1, [1.3] * 3)], color=flash(CYAN_W)),
-        em('Glow', 'Common_Glow-Soft', life=0.35, size=[80, 80, 80], color=flash(CYAN, 0.6)),
-        em('Spark', 'Ezreal_Base_Q_Hit_Spark', single=True, rate=22, life=0.4, life_rnd=[0.6, 1.2], size=[42, 42, 42], size_rnd=[[0.6, 1.2], None, None],
-           sphere=10, vel=[650, 0, 0], vel_rnd=[[0.4, 1], None, None], drag=[4, 4, 4], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(CYAN_W)),
+        # 공식 Q1 영상(1.1초) - 가운데 흰빛 + 가시처럼 사방으로 뻗는 하늘색 섬광(지름 약 260), 청록 조각이 멀리 튄다
+        em('Flash', 'Common_Crystal-Flash', life=0.32, size=[150, 150, 150], pos=[0, 60, 0], scale=[(0, [0.7] * 3), (0.25, [1.05] * 3), (1, [1.3] * 3)], color=flash(CYAN_W)),
+        em('Core', 'Ezreal_Base_Z_Flare-Sun', life=0.25, size=[70, 70, 70], pos=[0, 60, 0], color=flash([1, 1, 1])),
+        em('Glow', 'Common_Glow-Soft', life=0.4, size=[130, 130, 130], pos=[0, 60, 0], color=flash(CYAN, 0.7)),
+        em('Spikes', 'Ezreal_Base_Q_Hit_Spark', single=True, rate=30, life=0.24, life_rnd=[0.7, 1.2], size=[60, 60, 60], size_rnd=[[0.6, 1.2], None, None],
+           sphere=10, pos=[0, 60, 0], vel=[700, 0, 0], vel_rnd=[[0.5, 1], None, None], drag=[6, 6, 6], dir=True, color=flash(CYAN_W)),
+        em('Spark', 'Ezreal_Base_Q_Hit_Spark', single=True, rate=22, life=0.5, life_rnd=[0.6, 1.2], size=[30, 30, 30], size_rnd=[[0.6, 1.2], None, None],
+           sphere=10, pos=[0, 60, 0], vel=[650, 0, 0], vel_rnd=[[0.4, 1], None, None], drag=[4, 4, 4], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(CYAN_W)),
+        sparks('Flecks', TEAL, 14, 520, 8, life=0.6),
     ])
 
     # ---------- W 정수의 흐름 ----------
@@ -214,8 +224,10 @@ def build():
     ])
     # 표식(4초): 공식 W1 영상 - 대상 허리 둘레의 노란 고리(반지름 약 70)와 그 위를 도는 금빛 조각
     add('Ezreal_Base_W_tar', [
-        em('Ring', 'Ezreal_Base_Z_Ring', prim='quad', life=-1, size=[72, 72, 72], rot=[90, 0, 0], pos=[0, 70, 0], linger=0.2,
-           color=COL([(0, GOLD + [1]), (1, GOLD + [1])])),
+        em('Ring', 'Ezreal_Base_Z_Ring', prim='quad', life=-1, size=[76, 76, 76], rot=[90, 0, 0], pos=[0, 70, 0], linger=0.2,
+           color=COL([(0, AMBER + [1]), (1, AMBER + [1])])),
+        em('RingIn', 'Ezreal_Base_Z_Ring', prim='quad', life=-1, size=[68, 68, 68], rot=[90, 0, 0], pos=[0, 70, 0], linger=0.2,
+           color=COL([(0, GOLD_W + [0.8]), (1, GOLD_W + [0.8])])),
         em('RingGlow', 'Ezreal_Base_W_RingGlow', prim='quad', single=False, rate=2.5, life=0.8, size=[82, 82, 82], rot=[90, 0, 0], pos=[0, 70, 0],
            scale=[(0, [0.9] * 3), (1, [1.08] * 3)], color=fade(GOLD_W, 0.9, 0.3, 0.6)),
         em('Lines', 'Ezreal_Base_W_MeshLines', prim='quad', life=-1, size=[64, 64, 64], rot=[90, 0, 0], spin=[0, 120, 0], pos=[0, 70, 0], linger=0.2,
@@ -238,26 +250,29 @@ def build():
     # ---------- E 비전 이동 ----------
     # 출발 자리: 공식 E1 영상 - 떠난 자리에 큰 금빛 별 섬광(지름 약 120)이 남고 반짝이가 흩어진다
     add('Ezreal_Base_E_cas', [
-        em('Star', 'Ezreal_Base_Z_Flare-Sun', life=0.45, size=[120, 120, 120], pos=[0, 80, 0], scale=[(0, [0.6] * 3), (0.2, [1] * 3), (1, [0.7] * 3)], color=flash(GOLD_W)),
-        em('Glow', 'Ezreal_Base_Z_Glow', life=0.45, size=[85, 85, 85], pos=[0, 80, 0], color=flash(GOLD, 0.9)),
-        sparks('Sparks', GOLD_W, 16, 200, 7, life=0.9, up=60),
+        em('Star', 'Ezreal_Base_Z_Flare-Sun', life=0.5, size=[165, 165, 165], pos=[0, 80, 0], scale=[(0, [0.6] * 3), (0.2, [1] * 3), (1, [0.7] * 3)], color=flash(GOLD_W)),
+        em('Glow', 'Ezreal_Base_Z_Glow', life=0.5, size=[120, 120, 120], pos=[0, 80, 0], color=flash(GOLD, 1.0)),
+        sparks('Sparks', GOLD_W, 26, 230, 8, life=0.9, up=60),
     ])
     # 도착 자리: 공식 E1 영상 - 이즈리얼 둘레에 금빛 반짝이 고리와 작은 섬광
     add('Ezreal_Base_E_end', [
-        em('Glow', 'Ezreal_Base_Z_GlowFlare', life=0.4, size=[70, 70, 70], pos=[0, 80, 0], scale=[(0, [0.6] * 3), (1, [1.6] * 3)], color=flash(GOLD_W, 0.8)),
-        em('Ring', 'Ezreal_Base_Z_Glow', single=True, rate=18, life=0.9, life_rnd=[0.6, 1], size=[7, 7, 7], cyl=[70, 120], vel=[0, 60, 0], color=fade(GOLD_W, 1, 0.05, 0.5)),
+        em('Glow', 'Ezreal_Base_Z_GlowFlare', life=0.4, size=[90, 90, 90], pos=[0, 80, 0], scale=[(0, [0.6] * 3), (1, [1.6] * 3)], color=flash(GOLD_W, 0.9)),
+        em('Burst', 'Ezreal_Base_Z_Ring', prim='quad', life=0.4, size=[40, 40, 40], rot=[90, 0, 0], pos=[0, 10, 0], ground=True,
+           scale=[(0, [1] * 3), (1, [2.6] * 3)], color=flash(GOLD, 0.9)),
+        em('Ring', 'Ezreal_Base_Z_Glow', single=True, rate=24, life=0.9, life_rnd=[0.6, 1], size=[7, 7, 7], cyl=[70, 120], vel=[0, 60, 0], color=fade(GOLD_W, 1, 0.05, 0.5)),
     ])
     # 유도탄: 공식 E1 영상 - 길쭉한 금빛 화살(길이 약 90) + 꼬리
     add('Ezreal_Base_E_mis', [
-        em('Bolt', 'Common_Glow-Soft', prim='quad', life=5, size=[24, 80, 24], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05, color=COL([(0, GOLD + [1]), (1, GOLD + [1])])),
-        em('Core', 'Common_Glow-Soft', prim='quad', life=5, size=[11, 42, 11], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05, color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
-        em('Head', 'Ezreal_Base_Z_Flare-Sun', life=5, size=[38, 38, 38], bind=1, linger=0.05, color=COL([(0, GOLD_W + [1]), (1, GOLD_W + [1])])),
-        em('Trail', 'Common_Glow-Soft', single=False, rate=60, life=0.2, size=[14, 14, 14], prim='ctrail', cutoff=170, tile=170, linger=0.2,
+        em('Bolt', 'Common_Glow-Soft', prim='quad', life=5, size=[32, 115, 32], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05, color=COL([(0, GOLD + [1]), (1, GOLD + [1])])),
+        em('Core', 'Common_Glow-Soft', prim='quad', life=5, size=[14, 65, 14], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05, color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
+        em('Head', 'Ezreal_Base_Z_Flare-Sun', life=5, size=[52, 52, 52], bind=1, linger=0.05, color=COL([(0, GOLD_W + [1]), (1, GOLD_W + [1])])),
+        em('Trail', 'Common_Glow-Soft', single=False, rate=60, life=0.25, size=[20, 20, 20], prim='ctrail', cutoff=240, tile=240, linger=0.25,
            color=COL([(0, GOLD + [0.9]), (1, GOLD + [0])])),
     ])
     add('Ezreal_Base_E_tar', [
-        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.3, size=[80, 80, 80], color=flash(GOLD_W)),
-        sparks('Sparks', GOLD, 10, 300, 7),
+        em('Flash', 'Ezreal_Base_Z_Flare-Sun', life=0.32, size=[105, 105, 105], pos=[0, 60, 0], color=flash(GOLD_W)),
+        em('Glow', 'Common_Glow-Soft', life=0.35, size=[80, 80, 80], pos=[0, 60, 0], color=flash(GOLD, 0.7)),
+        sparks('Sparks', GOLD, 14, 340, 8),
     ])
 
     # ---------- R 정조준 일격 ----------
@@ -279,7 +294,9 @@ def build():
     # 탄: 공식 R1 영상 - 진행 방향으로 볼록한 큰 주황 초승달(폭 약 320, 원작 R_Mis_Glow)과 금빛 꼬리, 흩날리는 불티
     add('Ezreal_Base_R_mis', [
         em('Under', 'Common_Glow-Soft', prim='quad', life=60, size=[170, 120, 170], nonuniform=True, rot=[90, 0, 0], local=True, bind=1, linger=0.05,
-           color=COL([(0, GOLD + [0.7]), (1, GOLD + [0.7])])),
+           color=COL([(0, ORANGE + [0.7]), (1, ORANGE + [0.7])])),
+        em('Rim', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[200, 200, 200], rot=[90, 0, 0], local=True, bind=1, linger=0.05,
+           color=COL([(0, [1, 0.5, 0.15, 0.5]), (1, [1, 0.5, 0.15, 0.5])])),
         em('Crescent', 'Ezreal_Base_R_Mis_Glow', prim='quad', life=60, size=[185, 185, 185], rot=[90, 0, 0], local=True, bind=1, linger=0.05,
            color=COL([(0, [1, 1, 1, 1]), (1, [1, 1, 1, 1])])),
         em('Core', 'Ezreal_Base_W_Orb', life=60, size=[70, 70, 70], bind=1, linger=0.05, color=COL([(0, [1, 0.9, 0.6, 1]), (1, [1, 0.9, 0.6, 1])])),

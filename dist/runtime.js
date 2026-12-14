@@ -3591,7 +3591,7 @@ const CHAMPION_DATA = {
       // 실제값" 관례가 E 유도탄에도 그대로 적용된다는 확인 없이 가져온
       // 값이었다 - 나무위키가 명시하는 현재 유도 사거리 750으로 교체.
       cooldown: [26, 23, 20, 17, 14], mana: 70, range: 475,
-      boltRange: 750, damageByLevel: [80, 130, 180, 230, 280], bonusAdRatio: 0.6, apRatio: 0.75,
+      boltRange: 750, damageByLevel: [80, 130, 180, 230, 280], bonusAdRatio: 0.6, apRatio: 0.75, revealSec: 1, // 212차(위키): 유도탄 대상 1초 드러남
       damageType: 'MAGICAL',
     },
     R: {
@@ -30502,7 +30502,7 @@ CharacterController.prototype._ezrealCastQ = function(mouseWorldPoint, free = fa
   const qProj = projectiles.spawn({
     from: origin, speed: lolRangeToWorld(q.missileSpeed || 2000), damage: 0,
     color: 0x8fe3ff, realmId: this.realmId,
-    line: { dir, maxDist: worldRange, halfWidth, onMiss: () => debugSkillMiss('Ezreal Q', 'no target in line') },
+    line: { dir, maxDist: worldRange, halfWidth, filter: (u) => !ezrealIsStructure(u), onMiss: () => debugSkillMiss('Ezreal Q', 'no target in line') }, // 212차: 구조물은 맞히지 않는다(원작 - 예전엔 포탑에 막혔다)
     onHit: (t) => {
       applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, source: this });
       // 91차: 원작 Q는 적중 시 효과를 적용하고 주문 검(광휘의 검 계열)도 발동한다(룬의 평타 효과는 제외).
@@ -30609,6 +30609,8 @@ CharacterController.prototype._ezrealCastW = function(mouseWorldPoint, free = fa
 
 // W가 반응하는 대상 - 원작 정수의 흐름처럼 미니언/일반 몬스터는 통과하고 챔피언(이 뷰어에선 더미)·포탑·억제기·넥서스에만
 // 반응한다(에픽 몬스터는 이 뷰어에 별도 시스템이 없어 제외). 직선 스킬샷 투사체의 filter로 쓴다(45차).
+// 212차: 구조물(포탑·억제기·넥서스) - Q·E·R은 맞히지 못한다(W 표식만 붙는다).
+function ezrealIsStructure(u) { return !!(u && (u.isStructure || u.isTurret || u.isInhibitor || u.isNexus)); }
 CharacterController.prototype._ezrealWCanHit = function(u) {
   return !!u && !u.isMinion && !!(u.isChampion || u.isTurret || u.isInhibitor || u.isNexus);
 };
@@ -30661,7 +30663,8 @@ CharacterController.prototype._ezrealCastE = function(mouseWorldPoint, free = fa
 
   const worldRange = lolRangeToWorld(e.range);
   const dist = Math.min(rawDist || worldRange, worldRange);
-  const blinkOffset = dir.clone().multiplyScalar(dist); // 시전 중 밀려나도 시전 끝 위치 기준으로 순간이동(PC 위키)
+  // 212차(위키): 시전 중 밀려나면 새 위치에서 "찍은 자리" 쪽으로 다시 잰다(최대 475를 넘지 않는다). 예전엔 처음 잰 이동량을 그대로 더했다.
+  const blinkGoal = this.root.position.clone().addScaledVector(dir, dist);
 
   this._clearActionTimers();
   this.currentActionKey = 'ezrealE'; this.currentPhase = 'ACTIVE'; this.phaseCancelable = false;
@@ -30673,7 +30676,9 @@ CharacterController.prototype._ezrealCastE = function(mouseWorldPoint, free = fa
   // 버그 수정: 예전엔 즉시 순간이동했다 - PC 위키 시전 시간 0.25초 뒤 순간이동 + 유도탄.
   const __fire = () => {
   _ezLolPlay(this, 'Ezreal_Base_E_cas', 'fixed', { position: this.root.position.clone() }); // 162차: 출발 자리 반짝이
-  const blinkPos = this.root.position.clone().add(blinkOffset);
+  const toGoal = blinkGoal.clone().sub(this.root.position).setY(0);
+  const gLen = toGoal.length();
+  const blinkPos = gLen > 1e-6 ? this.root.position.clone().addScaledVector(toGoal.divideScalar(gLen), Math.min(gLen, worldRange)) : this.root.position.clone();
   // 28차: 벽·맵 밖을 찍으면 그 안으로 들어가 갇히지 않게 가장 가까운 이동 가능 지점으로 당긴다(죽음의 세계 경계 포함).
   if (typeof constrainUnitPosition === 'function') constrainUnitPosition(this, blinkPos);
   this.root.position.copy(blinkPos);
@@ -30682,7 +30687,8 @@ CharacterController.prototype._ezrealCastE = function(mouseWorldPoint, free = fa
   const boltRange = lolRangeToWorld(e.boltRange || (e.range * 2));
   let best = null; let bestScore = Infinity;
   for (const u of getAllEnemyUnits()) {
-    if (!u || u.hp <= 0) continue;
+    if (!u || u.hp <= 0 || u.isWard || u.isUntargetable || ezrealIsStructure(u)) continue; // 212차: 구조물·와드는 노리지 않는다(예전엔 가까운 포탑에 쐈다)
+    if (typeof canRealmInteract === 'function' && !canRealmInteract(this, u)) continue;
     const d = getHorizontalDistance(getWorldPosition(u), this.root.position);
     if (d > boltRange) continue;
     const prioritized = this._ezreal.markTarget === u && performance.now() < this._ezreal.markExpiresAt;
@@ -30693,6 +30699,8 @@ CharacterController.prototype._ezrealCastE = function(mouseWorldPoint, free = fa
     const lvl = Math.max(1, this.skillLevels.E || 1);
     const raw = skillVal(e.damageByLevel, lvl) + (e.bonusAdRatio || 0) * this._getBonusAD() + (e.apRatio || 0) * (this.stats.abilityPower || 0);
     const from = this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.6, 0));
+    // 212차(위키): 쏘는 순간 대상을 1초 드러낸다
+    if (typeof visionSystem !== 'undefined' && visionSystem && visionSystem.revealUnit) visionSystem.revealUnit(best, e.revealSec || 1, this.team);
     const eProj = projectiles.spawn({
       from, target: best, speed: lolRangeToWorld(2000), damage: 0, // 80차: 유도탄 속도 2600 → 2000(PC 위키)
       // 정정(레퍼런스 영상 ability_0081_E1.webm 프레임 대조): 실제 비전
@@ -30811,7 +30819,7 @@ CharacterController.prototype._ezrealTickRTravel = function(dt) {
   const baseDmg = skillVal(r.damageByLevel, lvl) + (r.bonusAdRatio || 0) * this._getBonusAD() + (r.apRatio || 0) * (this.stats.abilityPower || 0);
   const minionDmg = r.minionDamageByLevel ? skillVal(r.minionDamageByLevel, lvl) + (r.minionBonusAdRatio || 0) * this._getBonusAD() + (r.minionApRatio || 0) * (this.stats.abilityPower || 0) : null;
   for (const u of getAllEnemyUnits()) {
-    if (!u || u.hp <= 0 || travel.hitSet.has(u)) continue;
+    if (!u || u.hp <= 0 || travel.hitSet.has(u) || u.isWard || ezrealIsStructure(u)) continue; // 212차: 구조물·와드는 맞히지 않는다
     if (isInSweptCircle(u, segFrom, travel.pos, travel.halfWidth)) {
       travel.hitSet.add(u);
       // PC 판 정조준 일격은 맞힌 수에 따른 감소가 없다(미니언/일반 몬스터만 50%) - 예전 "대상마다 10% 감소"는 제거.
