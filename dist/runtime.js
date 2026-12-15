@@ -8595,21 +8595,32 @@ function _mordeEHand(name, inner, curl = 0, lift = 0) {
     [0.12, -9, 150, 40], [0.38, -3, 180, 42], [0.62, 3, 172, 42], [0.86, 9, 140, 38],
   ];
   const pos = m.pos.slice(), uv = m.uv.slice(), idx = Array.from(m.idx);
-  const tube = (bx, bz, ang, len, w) => { // 손가락: 6각 관(입체) - 뿌리 굵고 끝 가늘게, curl만큼 위로 말린다
-    const N = 12, R = 8, a = ang * _lolDeg, step = len / N, hx = Math.sin(a), hz = -Math.cos(a), sx = -hz, sz = hx, base = pos.length;
-    let cx = bx, cy = 0, cz = bz;
+  // 223차: 손가락이 한 줄로 고르게 휘어 촉수처럼 보였다 - 마디(뿌리·가운데·끝)에서 꺾이고, 마디가 살짝 도톰하고, 손끝은 둥글다.
+  //   joints: [[위치 0~1, curl 1일 때 꺾임(도)], ...] - 꺾임은 마디 앞뒤 짧은 구간(±0.05)에서 부드럽게 나눠 접는다.
+  const FINGER_JOINTS = [[0.02, 55], [0.5, 95], [0.78, 60]], THUMB_JOINTS = [[0.05, 30], [0.55, 70]];
+  const tube = (bx, bz, ang, len, w, joints = FINGER_JOINTS) => {
+    const N = 18, R = 8, a = ang * _lolDeg, step = len / N, hx = Math.sin(a), hz = -Math.cos(a), sx = -hz, sz = hx, base = pos.length;
+    const bend = (t) => { let th = 0; for (const [jp, jd] of joints) { const k = Math.max(0, Math.min(1, (t - jp + 0.05) / 0.1)); th += curl * jd * _lolDeg * k * k * (3 - 2 * k); } return th; };
+    let cx = bx, cy = 0, cz = bz, fx = hx, fy = 0, fz = hz, ux = 0, uy = 1, uz = 0, rEnd = 0;
+    const ring = (r, ox, oy, oz) => { for (let k = 0; k < R; k++) { const ph = k / R * Math.PI * 2, c = Math.cos(ph) * r, v = Math.sin(ph) * r * 0.85; pos.push([ox + sx * c + ux * v, oy + uy * v, oz + sz * c + uz * v]); uv.push([0.5, 0.5]); } };
+    const link = (i) => { for (let k = 0; k < R; k++) { const a0 = base + (i - 1) * R + k, a1 = base + (i - 1) * R + (k + 1) % R, b0 = a0 + R, b1 = a1 + R; idx.push(a0, b0, a1, a1, b0, b1); } };
     for (let s = 0; s <= N; s++) {
-      const t = s / N, th = curl * Math.PI * 0.95 * t, fx = hx * Math.cos(th), fz = hz * Math.cos(th), fy = Math.sin(th);
+      const t = s / N, th = bend(t);
+      fx = hx * Math.cos(th); fz = hz * Math.cos(th); fy = Math.sin(th);
       if (s) { cx += fx * step; cy += fy * step; cz += fz * step; }
-      const ux = -sz * fy, uy = sz * fx - sx * fz, uz = sx * fy; // U = S × T(손가락 위쪽), 아래에서 정규화
-      const ul = Math.hypot(ux, uy, uz) || 1, r = (w * (1 - 0.55 * t)) * 0.5 * sh;
-      for (let k = 0; k < R; k++) { const ph = k / R * Math.PI * 2, c = Math.cos(ph) * r, v = Math.sin(ph) * r * 0.75; pos.push([cx + sx * c + ux / ul * v, cy + uy / ul * v, cz + sz * c + uz / ul * v]); uv.push([0.5, 0.5]); }
-      if (s) for (let k = 0; k < R; k++) { const a0 = base + (s - 1) * R + k, a1 = base + (s - 1) * R + (k + 1) % R, b0 = a0 + R, b1 = a1 + R; idx.push(a0, b0, a1, a1, b0, b1); }
+      ux = -sz * fy; uy = sz * fx - sx * fz; uz = sx * fy; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul; // U = S × T(손가락 위쪽)
+      let knob = 0; for (const [jp] of joints) knob += 0.1 * Math.exp(-(((t - jp) / 0.045) ** 2)); // 마디가 살짝 도톰하게
+      rEnd = w * (1 - 0.35 * t) * 0.5 * sh * (1 + knob);
+      ring(rEnd, cx, cy, cz); if (s) link(s);
     }
-    const tip = pos.length; pos.push([cx, cy, cz]); uv.push([0.5, 0.5]); for (let k = 0; k < R; k++) idx.push(base + N * R + k, tip, base + N * R + (k + 1) % R); // 손끝 막음
+    // 둥근 손끝: 반지름을 줄이며 두 고리 더, 끝점
+    const caps = [[0.45, 0.8], [0.8, 0.45]]; let n = N;
+    for (const [adv, rk] of caps) { ring(rEnd * rk, cx + fx * rEnd * adv, cy + fy * rEnd * adv, cz + fz * rEnd * adv); link(++n); }
+    const tip = pos.length; pos.push([cx + fx * rEnd, cy + fy * rEnd, cz + fz * rEnd]); uv.push([0.5, 0.5]);
+    for (let k = 0; k < R; k++) idx.push(base + n * R + k, tip, base + n * R + (k + 1) % R);
   };
   for (const [u, ang, len, w] of fingers) tube(x0 + (x1 - x0) * u, kz + 20, ang, len, w);
-  tube(x1 - 15, kz + 85, 55 - 40 * curl, 120, 44); // 엄지: 손바닥 +X 쪽에서 옆으로, 쥘수록 안으로
+  tube(x1 - 15, kz + 85, 55 - 70 * curl, 120, 46, THUMB_JOINTS); // 엄지: 손바닥 +X 쪽에서 옆으로, 쥘수록 손바닥을 가로질러 안으로
   // 입체감: 꼭짓점 법선으로 가짜 빛(위·앞에서)을 계산해 UV에 굽는다 - 텍스처는 가운데가 밝고 바깥이 어두운 Mordekaiser_Z_SoftSphere라
   //   u = 0.5(밝음) ~ 0.82(어두움). 손 메시는 조명을 받지 않는(unlit) 파티클이라 그대로면 납작한 단색 판처럼 보였다.
   const nrm = pos.map(() => [0, 0, 0]);
