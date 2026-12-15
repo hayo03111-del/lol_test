@@ -30,7 +30,8 @@ MESH = 'ASSETS/Characters/Mordekaiser/Skins/Base/Particles/'
 GREEN = [0.3, 1.0, 0.55]
 GREEN_D = [0.1, 0.65, 0.35]
 Q_IND = [0.3, 1.0, 0.4]  # 215차: Q 예고 테두리(공식 영상의 밝은 초록)
-Q_TEAL = [0.25, 1.0, 0.75]  # 215차: Q 충전 구(공식 영상의 청록)
+Q_TEAL = [0.25, 1.0, 0.75]
+PIT_GROW = [(0, [1, 1, 0.2]), (0.25, [1, 1, 1]), (1, [1, 1, 1])]  # 216차: E 구덩이가 길이 방향으로 펼쳐진다(0.17초)  # 215차: Q 충전 구(공식 영상의 청록)
 CYAN = [0.4, 1.0, 0.85]
 CYAN_W = [0.82, 1.0, 0.96]
 DARK = [0.55, 0.45, 0.55]  # 빼기(blend 2): 바닥·몸을 어둡게
@@ -200,10 +201,19 @@ def build():
         # 213차(공식 E1 영상 재대조): 공식 구덩이는 진한 초록 웅덩이(갈라진 무늬가 은은함) + 또렷한 밝은 초록 테두리다.
         #   예전엔 밝은 그물(E_Ground_B_Glow)을 진하게 더해 연두색 물무늬 판처럼 보였다 - 원작 바닥(E_Ground_B, 알파 섞기)을 초록으로 칠해 몸통을 만들고
         #   그물은 은은하게, 테두리(E_Ground_B_Glow_Edge)는 밝게 한 겹만 둔다.
-        gquad('Pool', 'Mordekaiser_Base_E_Ground_B', 128, 436, blend=1, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])],
-              color=COL([(0, [0.3, 1.0, 0.6, 0]), (0.1, [0.3, 1.0, 0.6, 0.6]), (0.75, [0.3, 1.0, 0.6, 0.55]), (1, [0.3, 1.0, 0.6, 0])])),  # 반투명 - 안의 대상이 보인다
-        gquad('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', 125, 430, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.4]), (0.75, GREEN + [0.35]), (1, GREEN + [0])])),
-        gquad('Edge', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', 128, 436, life=0.7, scale=[(0, [1, 0.25, 1]), (0.25, [1, 1, 1]), (1, [1, 1, 1])], color=COL([(0, GREEN + [0]), (0.1, [0.8, 2.2, 1.2, 1]), (0.75, [0.7, 2.0, 1.1, 1]), (1, GREEN + [0])])),
+        # 216차(공식 E1 프레임 재대조): 구덩이는 끝이 둥근 캡슐이고 진한 초록 바닥 + 어두운 초록 테두리 + 테두리에서 솟는 밝은 초록 벽이다.
+        #   예전 판(gquad)은 세로로 긴 원작 바닥 텍스처를 옆으로 눕혀(텍스처 위 = 로컬 +X) 납작하게 늘였고 끝이 각졌다 -
+        #   캡슐 바닥·둘레 벽 근사 메시(lol_vfx_meshes.js mordekaiser_e_pit_*)에 원작 E_Ground_B·_Glow·_Glow_Edge·E_Ground_Shockwave를 입힌다.
+        em('Pool', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_pit_floor', blend=1, life=0.7, size=[1, 1, 1], local=True, pos=[0, 2, 0], scale=PIT_GROW,
+           color=COL([(0, [0.1, 0.8, 0.35, 0]), (0.1, [0.1, 0.8, 0.35, 0.7]), (0.75, [0.1, 0.8, 0.35, 0.65]), (1, [0.1, 0.8, 0.35, 0])])),
+        em('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_e_pit_floor', life=0.7, size=[1, 1, 1], local=True, pos=[0, 3, 0], scale=PIT_GROW,
+           color=COL([(0, GREEN + [0]), (0.1, [0.12, 0.95, 0.4, 1.0]), (0.75, [0.12, 0.95, 0.4, 0.9]), (1, GREEN + [0])])),
+        em('Caustic', 'Mordekaiser_Base_E_CausticShade_Add', mesh='mordekaiser_e_pit_floor', life=0.7, size=[1, 1, 1], local=True, pos=[0, 4, 0], scale=PIT_GROW, uvscroll=[0.0, 0.35],
+           color=COL([(0, CYAN + [0]), (0.1, CYAN + [0.25]), (0.75, CYAN + [0.2]), (1, CYAN + [0])])),
+        em('Rim', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', mesh='mordekaiser_e_pit_floor', life=0.7, size=[1, 1, 1], local=True, pos=[0, 5, 0], scale=PIT_GROW,
+           color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.7]), (0.75, GREEN + [0.6]), (1, GREEN + [0])])),  # 검은 바탕 + 흰 금 → 더하기(알파로 섞으면 판 전체가 검다)
+        em('Wall', 'Mordekaiser_Base_E_Ground_Shockwave', mesh='mordekaiser_e_pit_wall', life=0.7, size=[1, 1, 1], local=True, pos=[0, 2, 0], scale=PIT_GROW, uvscroll=[0.3, 0.0],
+           color=COL([(0, GREEN + [0]), (0.1, [0.4, 1.6, 0.7, 0.9]), (0.75, GREEN + [0.75]), (1, GREEN + [0])])),
         # 먼 끝(시스템 앞이 모데카이저 쪽이라 -z)에서 솟는 손톱 모양 손 - 원작 손 텍스처가 공개되지 않아 Q 바닥 금(손가락처럼 갈라진 모양)을 초록으로 쓴다
         em('Claws', 'Mordekaiser_Q_GroundHit', prim='quad', size=[150, 160, 150], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 2, -320],
            delay=0.3, life=0.22, scale=[(0, [0.5] * 3), (0.6, [1] * 3), (1, [1.1] * 3)], color=COL([(0, GREEN + [0]), (0.3, GREEN + [1]), (1, GREEN + [0.9])])),

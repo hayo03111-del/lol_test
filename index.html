@@ -10659,7 +10659,27 @@ const _mordeDome = (R, H) => _lolMeshGrid(6, 64, (a, b) => {
   const ang = a * Math.PI * 2, r = R * (0.35 + 0.65 * Math.sin(b * Math.PI * 0.5)), y = H * Math.cos(b * Math.PI * 0.5);
   return { p: [Math.sin(ang) * r, y, Math.cos(ang) * r], uv: [a, b], a: Math.pow(b, 4) }; // 위에서 보면 가운데가 비치고 테두리가 진하다(공식 P1 영상)
 });
+// 216차: E 구덩이(공식 E1 영상) - 끝이 둥근 캡슐(길이 2HL, 반폭 R). 둘레를 따라 s(0→1)로 도는 점. +Z가 시스템 앞(모데카이저 쪽).
+function _mordeStadiumPt(s, HL, R) {
+  const h = HL - R, P = 4 * h + 2 * Math.PI * R; let d = s * P;
+  if (d < 2 * h) return [R, -h + d];                                   // 오른쪽 곧은 변(-z → +z)
+  d -= 2 * h; if (d < Math.PI * R) { const a = d / R; return [R * Math.cos(a), h + R * Math.sin(a)]; } // 앞 반원
+  d -= Math.PI * R; if (d < 2 * h) return [-R, h - d];                 // 왼쪽 곧은 변(+z → -z)
+  d -= 2 * h; const a = Math.PI + d / R; return [R * Math.cos(a), -h + R * Math.sin(a)]; // 뒤 반원
+}
+// 바닥: 가운데에서 둘레로(v 0 → 1) 넓어지는 캡슐 판, uv = 평면(세로로 긴 원작 바닥 텍스처가 길이 방향으로), 가장자리 알파는 원작 텍스처가 맡는다
+const _mordeStadiumFloor = (HL, R) => _lolMeshGrid(6, 96, (a, b) => {
+  const [x, z] = _mordeStadiumPt(a, HL, R);
+  return { p: [x * b, 0, z * b], uv: [0.5 + x * b / (2 * R), 0.5 - z * b / (2 * HL)] };
+});
+// 둘레 벽: 높이 H, u = 둘레(tile번 반복), v = 아래 0(밝은 쪽) → 위 1
+const _mordeStadiumWall = (HL, R, H, tile) => _lolMeshGrid(1, 96, (a, b) => {
+  const [x, z] = _mordeStadiumPt(a, HL, R);
+  return { p: [x, H * b, z], uv: [a * tile, b], a: 1 - b };
+});
 Object.assign(LOL_VFX_MESH_SHAPES, {
+  mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
+  mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),
   mordekaiser_passive_cyclone: () => _mordeDome(360, 150), // ×0.95·1.5(CycloneDark) → 반경 340, 높이 225
   mordekaiser_passive_cyclone_b: () => _mordeDome(370, 70), // 가장자리 가시 소용돌이(×1.1)
   mordekaiser_passive_ring: () => lolMeshRing(320, 370, 64), // 바닥 테두리
@@ -15308,7 +15328,7 @@ const SKILL_AIM = {
   mordekaiser: {
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width || 150 },                // findEnemiesInLine
     W: { type: 'instant' },
-    E: { type: 'rectAtPoint', range: (c, d) => d.range, length: (c, d) => d.areaLength || 800, width: (c, d) => d.areaWidth || 200, farExtra: (c, d) => d.areaFarExtra || 0 },
+    E: { type: 'rectAtPoint', range: (c, d) => d.range, length: (c, d) => d.areaLength || 800, width: (c, d) => d.areaWidth || 200, farExtra: (c, d) => d.areaFarExtra || 0, holdAim: true, showRange: true }, // 216차: 원작 - 누르고 있는 동안 최대 사거리 원+범위, 떼면 시전
     R: { type: 'unit', range: (c, d) => d.range },
   },
   nautilus: {
@@ -15498,6 +15518,7 @@ function computeSkillAim(c, slot, point) {
       aim.rangeWorld = W(V('range'));
       const dist = Math.min(rawDist, aim.rangeWorld) + (spec.farExtra ? W(V('farExtra')) : 0), len = W(V('length')); // 81차: 끝이 지정 지점 + farExtra
       aim.segments = [{ start: dist - len, len, width: W(V('width')) }];                      // 지정 지점에서 시전자 쪽으로 length
+      aim.showRange = !!spec.showRange;
       break;
     }
     case 'cone': aim.rangeWorld = W(V('range')); aim.angleDeg = V('angleDeg'); break;
@@ -31445,7 +31466,9 @@ CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
   // 197차: 사망·피격 처리(controller_lifecycle.js)에서 옮겨 왔다.
   onTakeDamage(c, actualHpLoss) { // W: 받은 피해 축적(실제 HP 피해 기준)
     const cd = c._champData();
-    c._morde.dealtBank = (c._morde.dealtBank || 0) + actualHpLoss * (cd.W.takenDamageBankPercent / 100);
+    // 216차: 받은 피해로 쌓을 때도 최대치(최대 체력의 maxShieldMaxHpPercent%)를 넘지 않게 - 예전엔 여기만 상한이 없어 게이지가 넘쳤다
+    const cap = c.maxHp * ((cd.W.maxShieldMaxHpPercent || 30) / 100);
+    c._morde.dealtBank = Math.min(cap, (c._morde.dealtBank || 0) + actualHpLoss * (cd.W.takenDamageBankPercent / 100));
   },
   onDeath(c) {
     // 버그 수정(명세 16절 "모데카이저 사망 시 R 즉시 종료"): 지속시간 tick(_mordeUpdateR)은 다음 프레임에야 도는데, 사망 시에는
@@ -42333,6 +42356,12 @@ const _hudEls = {
   resourceLabel: document.getElementById('resourceLabel'),
 };
 const _hudLast = { hpPct: '', hpText: '', shieldLeft: '', shieldWidth: '', shieldDisplay: '', mpFlow: null, mpWidth: '', mpText: '', label: '', worldHpPct: '', worldHpText: '', worldResourceWidth: '', worldResourceDisplay: '', worldResourceMode: '' };
+// 216차: 모데카이저 W(불멸) 게이지 - 쌓인 잠재 보호막(dealtBank)과 최대치(최대 체력의 W.maxShieldMaxHpPercent%).
+function mordeWGauge(ch) {
+  const cd = ch && ch._champData ? ch._champData() : null, w = cd && cd.W;
+  const max = w ? (ch.maxHp || 0) * ((w.maxShieldMaxHpPercent || 0) / 100) : 0;
+  return { value: Math.max(0, Math.min(max, (ch._morde && ch._morde.dealtBank) || 0)), max };
+}
 // 머리 위 챔피언 바에 그릴 값(체력·보호막·레벨·자원). 95차: 적 챔피언 봇도 같은 바를 쓴다.
 function _champOverheadBarState(ch) {
   let resourcePct = 0, resourceMode = 'hidden';
@@ -42346,6 +42375,9 @@ function _champOverheadBarState(ch) {
     resourceMode = maxFlow > 0 ? 'flow' : 'hidden';
   } else if (ch.championId === 'yasuo') {
     resourcePct = Math.max(0, Math.min(100, ch._yasuo ? ch._yasuo.flow : 0)); resourceMode = 'flow';
+  } else if (ch.championId === 'mordekaiser') {
+    // 216차: 원작처럼 자원 칸에 W 잠재 보호막(흰 게이지) - 예전엔 자원 없는 챔피언으로 숨겨져 W가 얼마나 찼는지 보이지 않았다
+    const m = mordeWGauge(ch); resourcePct = m.max > 0 ? Math.max(0, Math.min(100, m.value / m.max * 100)) : 0; resourceMode = 'flow';
   } else if (Number(ch.maxMp) > 0) {
     resourcePct = Math.max(0, Math.min(100, (ch.mp / ch.maxMp) * 100)); resourceMode = 'mana';
   }
@@ -42423,6 +42455,16 @@ function updateBars(ch) {
     const mpTextStr = `${Math.floor(flow)}/100`;
     if (_hudLast.mpText !== mpTextStr) { mpText.textContent = mpTextStr; _hudLast.mpText = mpTextStr; }
     if (resourceLabel && _hudLast.label !== 'FLOW') { resourceLabel.textContent = 'FLOW'; _hudLast.label = 'FLOW'; }
+  } else if (ch.championId === 'mordekaiser') {
+    // 216차: 아래 HUD 자원 칸에도 W 잠재 보호막(원작: 흰 게이지)
+    if (_hudLast.mpFlow !== true) { mpFill.classList.add('flow'); _hudLast.mpFlow = true; }
+    if (_hudLast.noRes !== false) { mpFill.parentElement.classList.remove('no-resource'); _hudLast.noRes = false; }
+    const m = mordeWGauge(ch);
+    const mpWidth = m.max > 0 ? `${Math.max(0, Math.min(100, m.value / m.max * 100))}%` : '0%';
+    if (_hudLast.mpWidth !== mpWidth) { mpFill.style.width = mpWidth; _hudLast.mpWidth = mpWidth; }
+    const mpTextStr = `${Math.round(m.value)} / ${Math.round(m.max)}`;
+    if (_hudLast.mpText !== mpTextStr) { mpText.textContent = mpTextStr; _hudLast.mpText = mpTextStr; }
+    if (resourceLabel && _hudLast.label !== '') { resourceLabel.textContent = ''; _hudLast.label = ''; }
   } else {
     if (_hudLast.mpFlow !== false) { mpFill.classList.remove('flow'); _hudLast.mpFlow = false; }
     const noRes = !(Number(ch.maxMp) > 0); // 117차: 자원 없는 챔피언(가렌 등)은 원작처럼 빈 회색 바(글자 없음)
@@ -53955,7 +53997,10 @@ function onSkillKeyDown(slot, code, mousePoint) {
   const targetUnderCursor = targeted && skillAim.pickUnit(controller, slot, mousePoint, lastPointerClient);
   // 205차: 거리를 골라 쓰는 스킬(aimFirst - 올라프 Q)은 일반 시전에서도 원작처럼 키 → 사거리·떨어질 자리 표시 → 좌클릭으로 던진다
   const aimFirst = !!(spec && spec.aimFirst);
-  if (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && !aimFirst && (!targeted || targetUnderCursor))) {
+  // 216차: holdAim(모데카이저 E) - 어느 방식이든 누르고 있는 동안 조준(사거리 원+범위), 떼면 시전(원작)
+  const holdAim = !!(spec && spec.holdAim) && !skillAimIsInstant(controller, slot, true);
+  if (holdAim && skillAim.aiming && skillAim.slot === slot && skillAim.heldKey === code) return; // 키 반복
+  if (!holdAim && (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && !aimFirst && (!targeted || targetUnderCursor)))) {
     if (skillAim.aiming && skillAim.mode === 'normal') skillAim.cancel();
     skillAim.cast(controller, slot, mousePoint, lastPointerClient);
     return;
@@ -53978,7 +54023,7 @@ function onSkillKeyUp(code) {
     controller._netChargeSlot = null;
     return;
   }
-  if (skillAim.mode !== 'indicator') return; // 일반 시전은 클릭으로 시전
+  if (skillAim.mode !== 'indicator' && !(spec && spec.holdAim)) return; // 일반 시전은 클릭으로 시전(holdAim은 떼면 시전)
   skillAim.cancel();
   skillAim.cast(controller, slot, p, lastPointerClient);
 }
@@ -57642,7 +57687,7 @@ function _netSnapPrivate(st, c, nowMs) {
   const cd = {}; for (const k of ['Q', 'W', 'E', 'R']) cd[k] = _netRound(Math.max(0, (c.cooldowns && c.cooldowns[k]) || 0), 100);
   const chasing = c.currentTarget && (c.isChasing || c.attackOrderActive || c.state === STATE.ATTACK);
   const me = { g: p.gold, it: p.items, bo: p.boots, tr: p.trinket, sl: p.skillLevels, sp: p.skillPoints, ex: p.exp, sm: p.summoners, cd,
-    res: { rage: c._renekton ? _netRound(c._renekton.rage || 0, 10) : null, flow: c._yasuo ? _netRound(c._yasuo.flow || 0, 10) : null, grit: c._sett ? _netRound(c._sett.grit || 0, 10) : null },
+    res: { rage: c._renekton ? _netRound(c._renekton.rage || 0, 10) : null, flow: c._yasuo ? _netRound(c._yasuo.flow || 0, 10) : null, grit: c._sett ? _netRound(c._sett.grit || 0, 10) : null, mw: c.championId === 'mordekaiser' && c._morde ? _netRound(c._morde.dealtBank || 0, 10) : null }, // 216차: 모데카이저 W 게이지
     ms: _netRound(getFinalMoveSpeed(c.stats), 1000), fr: _netCanMoveNow(c) ? 1 : 0, dm: (c._dashState || c._pullState) ? 1 : 0, ack: st.ack, // 105차 dm: 돌진·끌려감·밀려남(강제 이동) 중
     tp: c.state === STATE.MOVE && c.targetPos ? [_netRound(c.targetPos.x), _netRound(c.targetPos.z)] : null,
     tg: chasing ? entityId(c.currentTarget) : null };
@@ -58383,6 +58428,7 @@ function _netGuestApplyPrivate(st, me) {
   if (me.res) {
     if (me.res.rage != null && c._renekton) c._renekton.rage = me.res.rage;
     if (me.res.flow != null && c._yasuo) c._yasuo.flow = me.res.flow;
+    if (me.res.mw != null && c._morde) c._morde.dealtBank = me.res.mw;
     if (me.res.grit != null && c._sett) c._sett.grit = me.res.grit;
   }
   if (me.cs) _netApplyChampState(c, me.cs, me.now || st.hostT);

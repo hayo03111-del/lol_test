@@ -16,6 +16,12 @@ const _hudEls = {
   resourceLabel: document.getElementById('resourceLabel'),
 };
 const _hudLast = { hpPct: '', hpText: '', shieldLeft: '', shieldWidth: '', shieldDisplay: '', mpFlow: null, mpWidth: '', mpText: '', label: '', worldHpPct: '', worldHpText: '', worldResourceWidth: '', worldResourceDisplay: '', worldResourceMode: '' };
+// 216차: 모데카이저 W(불멸) 게이지 - 쌓인 잠재 보호막(dealtBank)과 최대치(최대 체력의 W.maxShieldMaxHpPercent%).
+function mordeWGauge(ch) {
+  const cd = ch && ch._champData ? ch._champData() : null, w = cd && cd.W;
+  const max = w ? (ch.maxHp || 0) * ((w.maxShieldMaxHpPercent || 0) / 100) : 0;
+  return { value: Math.max(0, Math.min(max, (ch._morde && ch._morde.dealtBank) || 0)), max };
+}
 // 머리 위 챔피언 바에 그릴 값(체력·보호막·레벨·자원). 95차: 적 챔피언 봇도 같은 바를 쓴다.
 function _champOverheadBarState(ch) {
   let resourcePct = 0, resourceMode = 'hidden';
@@ -29,6 +35,9 @@ function _champOverheadBarState(ch) {
     resourceMode = maxFlow > 0 ? 'flow' : 'hidden';
   } else if (ch.championId === 'yasuo') {
     resourcePct = Math.max(0, Math.min(100, ch._yasuo ? ch._yasuo.flow : 0)); resourceMode = 'flow';
+  } else if (ch.championId === 'mordekaiser') {
+    // 216차: 원작처럼 자원 칸에 W 잠재 보호막(흰 게이지) - 예전엔 자원 없는 챔피언으로 숨겨져 W가 얼마나 찼는지 보이지 않았다
+    const m = mordeWGauge(ch); resourcePct = m.max > 0 ? Math.max(0, Math.min(100, m.value / m.max * 100)) : 0; resourceMode = 'flow';
   } else if (Number(ch.maxMp) > 0) {
     resourcePct = Math.max(0, Math.min(100, (ch.mp / ch.maxMp) * 100)); resourceMode = 'mana';
   }
@@ -106,6 +115,16 @@ function updateBars(ch) {
     const mpTextStr = `${Math.floor(flow)}/100`;
     if (_hudLast.mpText !== mpTextStr) { mpText.textContent = mpTextStr; _hudLast.mpText = mpTextStr; }
     if (resourceLabel && _hudLast.label !== 'FLOW') { resourceLabel.textContent = 'FLOW'; _hudLast.label = 'FLOW'; }
+  } else if (ch.championId === 'mordekaiser') {
+    // 216차: 아래 HUD 자원 칸에도 W 잠재 보호막(원작: 흰 게이지)
+    if (_hudLast.mpFlow !== true) { mpFill.classList.add('flow'); _hudLast.mpFlow = true; }
+    if (_hudLast.noRes !== false) { mpFill.parentElement.classList.remove('no-resource'); _hudLast.noRes = false; }
+    const m = mordeWGauge(ch);
+    const mpWidth = m.max > 0 ? `${Math.max(0, Math.min(100, m.value / m.max * 100))}%` : '0%';
+    if (_hudLast.mpWidth !== mpWidth) { mpFill.style.width = mpWidth; _hudLast.mpWidth = mpWidth; }
+    const mpTextStr = `${Math.round(m.value)} / ${Math.round(m.max)}`;
+    if (_hudLast.mpText !== mpTextStr) { mpText.textContent = mpTextStr; _hudLast.mpText = mpTextStr; }
+    if (resourceLabel && _hudLast.label !== '') { resourceLabel.textContent = ''; _hudLast.label = ''; }
   } else {
     if (_hudLast.mpFlow !== false) { mpFill.classList.remove('flow'); _hudLast.mpFlow = false; }
     const noRes = !(Number(ch.maxMp) > 0); // 117차: 자원 없는 챔피언(가렌 등)은 원작처럼 빈 회색 바(글자 없음)

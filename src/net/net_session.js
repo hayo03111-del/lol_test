@@ -722,7 +722,7 @@ function _netSnapPrivate(st, c, nowMs) {
   const cd = {}; for (const k of ['Q', 'W', 'E', 'R']) cd[k] = _netRound(Math.max(0, (c.cooldowns && c.cooldowns[k]) || 0), 100);
   const chasing = c.currentTarget && (c.isChasing || c.attackOrderActive || c.state === STATE.ATTACK);
   const me = { g: p.gold, it: p.items, bo: p.boots, tr: p.trinket, sl: p.skillLevels, sp: p.skillPoints, ex: p.exp, sm: p.summoners, cd,
-    res: { rage: c._renekton ? _netRound(c._renekton.rage || 0, 10) : null, flow: c._yasuo ? _netRound(c._yasuo.flow || 0, 10) : null, grit: c._sett ? _netRound(c._sett.grit || 0, 10) : null },
+    res: { rage: c._renekton ? _netRound(c._renekton.rage || 0, 10) : null, flow: c._yasuo ? _netRound(c._yasuo.flow || 0, 10) : null, grit: c._sett ? _netRound(c._sett.grit || 0, 10) : null, mw: c.championId === 'mordekaiser' && c._morde ? _netRound(c._morde.dealtBank || 0, 10) : null }, // 216차: 모데카이저 W 게이지
     ms: _netRound(getFinalMoveSpeed(c.stats), 1000), fr: _netCanMoveNow(c) ? 1 : 0, dm: (c._dashState || c._pullState) ? 1 : 0, ack: st.ack, // 105차 dm: 돌진·끌려감·밀려남(강제 이동) 중
     tp: c.state === STATE.MOVE && c.targetPos ? [_netRound(c.targetPos.x), _netRound(c.targetPos.z)] : null,
     tg: chasing ? entityId(c.currentTarget) : null };
@@ -1463,6 +1463,7 @@ function _netGuestApplyPrivate(st, me) {
   if (me.res) {
     if (me.res.rage != null && c._renekton) c._renekton.rage = me.res.rage;
     if (me.res.flow != null && c._yasuo) c._yasuo.flow = me.res.flow;
+    if (me.res.mw != null && c._morde) c._morde.dealtBank = me.res.mw;
     if (me.res.grit != null && c._sett) c._sett.grit = me.res.grit;
   }
   if (me.cs) _netApplyChampState(c, me.cs, me.now || st.hostT);

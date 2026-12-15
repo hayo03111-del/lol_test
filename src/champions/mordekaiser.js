@@ -546,7 +546,9 @@ CHAMPION_CONTROLLER_HOOKS.mordekaiser = {
   // 197차: 사망·피격 처리(controller_lifecycle.js)에서 옮겨 왔다.
   onTakeDamage(c, actualHpLoss) { // W: 받은 피해 축적(실제 HP 피해 기준)
     const cd = c._champData();
-    c._morde.dealtBank = (c._morde.dealtBank || 0) + actualHpLoss * (cd.W.takenDamageBankPercent / 100);
+    // 216차: 받은 피해로 쌓을 때도 최대치(최대 체력의 maxShieldMaxHpPercent%)를 넘지 않게 - 예전엔 여기만 상한이 없어 게이지가 넘쳤다
+    const cap = c.maxHp * ((cd.W.maxShieldMaxHpPercent || 30) / 100);
+    c._morde.dealtBank = Math.min(cap, (c._morde.dealtBank || 0) + actualHpLoss * (cd.W.takenDamageBankPercent / 100));
   },
   onDeath(c) {
     // 버그 수정(명세 16절 "모데카이저 사망 시 R 즉시 종료"): 지속시간 tick(_mordeUpdateR)은 다음 프레임에야 도는데, 사망 시에는

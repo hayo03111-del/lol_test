@@ -493,7 +493,27 @@ const _mordeDome = (R, H) => _lolMeshGrid(6, 64, (a, b) => {
   const ang = a * Math.PI * 2, r = R * (0.35 + 0.65 * Math.sin(b * Math.PI * 0.5)), y = H * Math.cos(b * Math.PI * 0.5);
   return { p: [Math.sin(ang) * r, y, Math.cos(ang) * r], uv: [a, b], a: Math.pow(b, 4) }; // 위에서 보면 가운데가 비치고 테두리가 진하다(공식 P1 영상)
 });
+// 216차: E 구덩이(공식 E1 영상) - 끝이 둥근 캡슐(길이 2HL, 반폭 R). 둘레를 따라 s(0→1)로 도는 점. +Z가 시스템 앞(모데카이저 쪽).
+function _mordeStadiumPt(s, HL, R) {
+  const h = HL - R, P = 4 * h + 2 * Math.PI * R; let d = s * P;
+  if (d < 2 * h) return [R, -h + d];                                   // 오른쪽 곧은 변(-z → +z)
+  d -= 2 * h; if (d < Math.PI * R) { const a = d / R; return [R * Math.cos(a), h + R * Math.sin(a)]; } // 앞 반원
+  d -= Math.PI * R; if (d < 2 * h) return [-R, h - d];                 // 왼쪽 곧은 변(+z → -z)
+  d -= 2 * h; const a = Math.PI + d / R; return [R * Math.cos(a), -h + R * Math.sin(a)]; // 뒤 반원
+}
+// 바닥: 가운데에서 둘레로(v 0 → 1) 넓어지는 캡슐 판, uv = 평면(세로로 긴 원작 바닥 텍스처가 길이 방향으로), 가장자리 알파는 원작 텍스처가 맡는다
+const _mordeStadiumFloor = (HL, R) => _lolMeshGrid(6, 96, (a, b) => {
+  const [x, z] = _mordeStadiumPt(a, HL, R);
+  return { p: [x * b, 0, z * b], uv: [0.5 + x * b / (2 * R), 0.5 - z * b / (2 * HL)] };
+});
+// 둘레 벽: 높이 H, u = 둘레(tile번 반복), v = 아래 0(밝은 쪽) → 위 1
+const _mordeStadiumWall = (HL, R, H, tile) => _lolMeshGrid(1, 96, (a, b) => {
+  const [x, z] = _mordeStadiumPt(a, HL, R);
+  return { p: [x, H * b, z], uv: [a * tile, b], a: 1 - b };
+});
 Object.assign(LOL_VFX_MESH_SHAPES, {
+  mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
+  mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),
   mordekaiser_passive_cyclone: () => _mordeDome(360, 150), // ×0.95·1.5(CycloneDark) → 반경 340, 높이 225
   mordekaiser_passive_cyclone_b: () => _mordeDome(370, 70), // 가장자리 가시 소용돌이(×1.1)
   mordekaiser_passive_ring: () => lolMeshRing(320, 370, 64), // 바닥 테두리

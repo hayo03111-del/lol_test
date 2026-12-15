@@ -841,7 +841,10 @@ function onSkillKeyDown(slot, code, mousePoint) {
   const targetUnderCursor = targeted && skillAim.pickUnit(controller, slot, mousePoint, lastPointerClient);
   // 205차: 거리를 골라 쓰는 스킬(aimFirst - 올라프 Q)은 일반 시전에서도 원작처럼 키 → 사거리·떨어질 자리 표시 → 좌클릭으로 던진다
   const aimFirst = !!(spec && spec.aimFirst);
-  if (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && !aimFirst && (!targeted || targetUnderCursor))) {
+  // 216차: holdAim(모데카이저 E) - 어느 방식이든 누르고 있는 동안 조준(사거리 원+범위), 떼면 시전(원작)
+  const holdAim = !!(spec && spec.holdAim) && !skillAimIsInstant(controller, slot, true);
+  if (holdAim && skillAim.aiming && skillAim.slot === slot && skillAim.heldKey === code) return; // 키 반복
+  if (!holdAim && (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && !aimFirst && (!targeted || targetUnderCursor)))) {
     if (skillAim.aiming && skillAim.mode === 'normal') skillAim.cancel();
     skillAim.cast(controller, slot, mousePoint, lastPointerClient);
     return;
@@ -864,7 +867,7 @@ function onSkillKeyUp(code) {
     controller._netChargeSlot = null;
     return;
   }
-  if (skillAim.mode !== 'indicator') return; // 일반 시전은 클릭으로 시전
+  if (skillAim.mode !== 'indicator' && !(spec && spec.holdAim)) return; // 일반 시전은 클릭으로 시전(holdAim은 떼면 시전)
   skillAim.cancel();
   skillAim.cast(controller, slot, p, lastPointerClient);
 }
