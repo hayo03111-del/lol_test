@@ -797,3 +797,42 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   garen_ha_ap_sphere_geo: () => lolMeshSphere(35, 24, 12, 0), // 폭발 구: 배율 2.5~3 × (0.5 → 1.4) → 반지름 약 45 → 150
   garen_base_r_praxis: () => lolMeshFrustum(40, 50, 30, 40), // 바닥에서 솟는 금빛 고리 벽: 배율 3 × (0.3 → 1) → 반지름 36 → 150
 });
+// 227차: 바루스(원작 스킨1 정의를 기본 이름·텍스처로 옮김 - tools/varus_vfx_port.py). .scb는 공개되지 않아 근사 모양[추정].
+//   크기는 원작 정의의 birthScale0·scale0를 곱해 공식 영상(ability_0110_*)의 크기에 맞췄다(LoL 단위, Y 위, +Z 앞).
+// 세운 판 두 장(X·Y 십자, 어느 쪽에서 봐도 보이게): z0 → z1로 길고 반폭 w, u = 가로, v = z0 0 → z1 1
+const _varusCross = (w, z0, z1) => ({ parts: [0, 1].map((k) => _lolMeshGrid(1, 1, (a, b) => {
+  const s = -w + 2 * w * a, z = z0 + (z1 - z0) * b;
+  return { p: k ? [0, s, z] : [s, 0, z], uv: [a, b] };
+})) });
+// 나선 꼬리(+Z 앞 → 뒤로 L): 반지름 r에서 끝으로 갈수록 좁아지며 감긴다, u = 둘레, v = 앞 0 → 뒤 1
+const _varusSwirl = (r, L, turns = 1.5) => _lolMeshGrid(8, 24, (a, b) => {
+  const t = a * Math.PI * 2 + b * turns * Math.PI * 2, rr = r * (1 - 0.6 * b);
+  return { p: [Math.sin(t) * rr, Math.cos(t) * rr, -L * b], uv: [a, b], a: Math.sin(Math.min(1, b * 4) * Math.PI / 2) * (1 - b) };
+});
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  // E 지대(배율 8~11): 바닥 원판 반지름 28 → 약 250~310(E 반경 300), 둥근 무늬 텍스처를 평면 좌표로
+  varus_base_e_groundcrater: () => lolMeshDisc(28, 40, 6, 'planar'),
+  // 가장자리에서 솟는 낮은 벽(텍스처 위 검정 → 아래 흰빛): 높이 배율 1 → 3으로 커지며 솟는다
+  varus_base_e_groundcrater_concentric: () => lolMeshFrustum(30, 31, 6, 48),
+  // 일그러진 벽(덩굴 텍스처): 안쪽으로 기운 고리
+  varus_base_e_groundcrater_difformed: () => lolMeshFrustum(29, 25, 9, 48),
+  // E 꽂힌 화살(배율 100·100·60, X로 90° 세움): 십자 판 길이 1.6 × 60 = 약 96, 폭 0.2 × 100 = 20
+  varus_arrow_beam: () => _varusCross(0.2, -0.8, 0.8),
+  // W 오한 표식 구슬(배율 3): 물방울 텍스처 십자 판(약 36 × 48)
+  varus_base_counter: () => _varusCross(6, -8, 8),
+  // R 적중 감는 덩굴 원통(배율 15~20 × 6): 반지름 5 → 75~100, 높이 22 → 130
+  varus_base_r_root_cylinder_1: () => lolMeshFrustum(5, 4.2, 22, 32),
+  // R 화살 끝 원뿔(배율 2 × 0.8 → 1.6, X로 90° 눕힘): 반지름 3 → 15(× 3.2 = 48), 길이 40(× 3.2 = 128). 넓은 끝으로 갈수록 사라진다
+  sru_dragon_ba2_conemesh: () => _lolMeshGrid(4, 24, (a, b) => { const t = a * Math.PI * 2, r = 3 + 12 * b; return { p: [Math.sin(t) * r, 40 * b, Math.cos(t) * r], uv: [a, 1 - b], a: Math.sin(Math.min(1, (1 - b) * 1.4) * Math.PI / 2) }; }),
+  // Q·W 화살 끝 감기는 빛(배율 0.5~1)
+  varus_base_q_swirls: () => _varusSwirl(40, 160),
+  varus_base_q_swirls_2: () => _varusSwirl(45, 200),
+  varus_base_w_swirls: () => _varusSwirl(45, 180),
+  // Q 충전 활 끝의 뾰족한 빛(배율 1.6·0.9): 원뿔 밑 반지름 30, 높이 70
+  varus_base_sharp_mesh: () => _lissCone(30, 70),
+  // W 강화 충전 화살(배율 1.5, 앞 +Z로 50): 화살대·화살촉·번진 빛
+  varus_base_arrow_shaft: () => _varusCross(2.5, -110, 0),
+  varus_base_arrow_head: () => _varusCross(9, 0, 28),
+  varus_base_arrow_blur_mesh: () => _varusCross(18, -20, 40),
+  varus_base_arrow_streaks: () => _varusCross(10, -120, 10),
+});

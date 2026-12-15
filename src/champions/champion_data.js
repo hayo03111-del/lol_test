@@ -1733,7 +1733,8 @@ const CHAMPION_DATA = {
       // 폭이 거의 두 배였다.
       cooldown: [100, 80, 60], mana: 100, range: 1370, width: 240,
       damageByLevel: [150, 250, 350], apRatio: 1.0, rootDuration: 2,
-      missileSpeed: 1500, spreadRange: 650, spreadTickInterval: 0.5, spreadTimeWindow: 1.75,
+      // 227차: 위키 - 사슬 찾기 반경 650, 벗어나기 반경 600, 2초 버티면 감염(0.25초마다 찾음). 예전 spreadTickInterval·spreadTimeWindow는 쓰지 않는다.
+      missileSpeed: 1500, spreadRange: 650, tetherEscapeRange: 600, tetherSec: 2,
       damageType: 'MAGICAL',
     },
   },

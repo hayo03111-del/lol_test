@@ -409,6 +409,7 @@ class CharacterController {
     if (typeof this._mordeLolStopAll === 'function') this._mordeLolStopAll(); // 164차: 패시브 오라·W 보호막 이펙트
     if (typeof this._nautilusLolStopAll === 'function') this._nautilusLolStopAll(); // 170차: 노틸러스 보호막·R 표식 이펙트, 손의 닻
     if (typeof this._asheLolStopAll === 'function') this._asheLolStopAll(); // 172차: 애쉬 활 빛·매·수정화살·서리 안개
+    if (typeof this._varusLolStopAll === 'function') this._varusLolStopAll(); // 227차: 바루스 충전 빛·W 강화·오한 구슬
     if (typeof this._leesinLolStopAll === 'function') this._leesinLolStopAll(); // 174차: 리 신 손 빛·표식·보호막·불꽃
     if (typeof settLolStopAll === 'function') settLolStopAll(this); // 177차: 세트 충전·R 몸 빛
     // 죽음의 세계 크기 변화(0.25초)가 진행 중이면 즉시 원래 크기로 맞춘다.

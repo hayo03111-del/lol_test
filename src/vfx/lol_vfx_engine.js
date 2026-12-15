@@ -41,7 +41,7 @@ function lolVfxCoverage(sys, registry) {
       if (p === 'VfxPrimitiveMesh') { const md = e.primitive.mMesh || {}, nm = md.mSimpleMeshName || md.mMeshName || ''; const ms = typeof lolVfxMeshShape === 'function' ? lolVfxMeshShape(nm) : null; if (!ms) missing.add(`${p}(메시 입자)`); else if (!ms.original) missing.add('메시 입자 모양 근사(원작 .scb 미공개)'); if (ms && md.mAnimationName) missing.add('메시 뼈 애니메이션(.anm 미공개 - 묶인 자세로 그림)'); }
       if (p === 'VfxPrimitiveCameraSegmentBeam') missing.add('VfxPrimitiveCameraSegmentBeam');
       if (p === 'VfxPrimitivePlanarProjection') missing.add('VfxPrimitivePlanarProjection(원작 기하가 문서에 없어 바닥 판으로 근사)');
-      if (p === 'VfxPrimitiveBeam' && e.primitive.mMesh && e.primitive.mMesh.mMeshName) missing.add('VfxPrimitiveBeam의 mMesh');
+      if (p === 'VfxPrimitiveBeam' && e.primitive.mMesh) missing.add('VfxPrimitiveBeam의 mMesh(띠로 근사)');
       if (e.distortionDefinition && (e.distortionDefinition.distortionMode ?? 1) !== 0) missing.add('distortionDefinition(화면 왜곡 - 그리지 않음)');
       if (e.reflectionDefinition && !(e.primitive && e.primitive.__type === 'VfxPrimitiveAttachedMesh')) missing.add('reflectionDefinition(반사 - 몸에 그리는 이펙트에서만 가장자리 빛으로)');
       if (e.softParticleParams) missing.add('softParticleParams(소프트 파티클)');
@@ -670,7 +670,8 @@ class LolVfxEmitter {
     const so = bd.mLocalSpaceSourceOffset || [0, 0, 0], to = bd.mLocalSpaceTargetOffset || [0, 0, 0];
     const src = lolV.add(sys.pos, lolVfxMat3Apply(sys.rot, so)), dst = lolV.add(tgt, lolVfxMat3Apply(sys.rot, to));
     const d = lolV.sub(dst, src); this.beamLen = lolV.len(lolV.sub(tgt, sys.pos)); if (lolV.len(d) < 1e-6) return null;
-    const S = p.scale, a = lolV.add(src, lolV.mul(d, S[1] || 0)), z = lolV.sub(dst, lolV.mul(d, S[2] || 0));
+    // 227차: 메시 빔(mMesh - 원작 .scb 미공개)은 birthScale이 메시 배율이라 띠 하나로 근사: 폭 = 배율 × 2.5, 양끝은 자르지 않는다
+    const mb = !!(this.prim && this.prim.mMesh), S = mb ? [p.scale[0] * 2.5, 0, 0] : p.scale, a = lolV.add(src, lolV.mul(d, S[1] || 0)), z = lolV.sub(dst, lolV.mul(d, S[2] || 0));
     let w;
     if ((bd.mMode || 0) === 1) { const flat = lolV.norm(lolV.cross([0, 1, 0], d)); w = lolV.mul(lolVfxMat3Apply(p.rot, flat), S[0] * 0.5); }
     else w = lolV.mul(lolV.norm(lolV.cross(d, cam.forward)), S[0] * 0.5);

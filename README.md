@@ -5117,3 +5117,27 @@ PC 위키 Minion 기준이다(검색 요약 대조).
 - 그래서 로비의 "전용 서버로 하기"를 기본으로 끈다. 브라우저끼리 직접 연결하면 방장은 지연이 0이고, 상대는 두 사람 사이의 직접 왕복만큼만 늦다(가까우면 100ms 이하).
   - 저장 열쇠를 `netUseDedicated2`로 바꿨다. 그래서 예전에 켜 둔 사람도 한 번은 꺼진 상태로 돌아간다.
   - 전용 서버는 직접 체크하면 그대로 쓸 수 있다. 전용 서버 초대 링크(ded=1)로 들어오면 저절로 켜진다.
+
+## 227차: 바루스 이펙트(원작 정의)와 스킬 규칙
+
+- 원작 파츠만 쓴다(손으로 만든 에미터 없음) - `tools/varus_vfx_port.py` → `assets/lolvfx/data/varus_skin0.json`.
+  - 기본 바루스(skin0.bin)에는 이펙트 정의가 4개만 공개돼 있다. 옛 스킨 "오염된 수정 바루스"(skin1.bin)에는 모든 스킬의 원작 정의 42개가 있고,
+    기본 스킨과 같은 틀(같은 에미터·같은 Varus_Base_* 텍스처·같은 메시 이름)이다. 그래서 skin1 정의를 그대로 옮기고 이름만 기본 이름표(mResourceResolver)의 이름으로 바꿨다.
+  - 텍스처 128개는 모두 원작이다. 같은 이름의 기본 텍스처가 있으면 그것을 쓰고, 없을 때만 skin1·공용 원작 텍스처를 쓴다.
+  - 원작 기본 정의 2개(P_bow_glow_big, Q_Hit_Minion)는 skin0 것을 그대로 둔다.
+  - 바꾼 값은 색조 하나뿐이다. skin1은 호박색·파랑 배색이고 기본(공식 영상 ability_0110_*)은 자홍·보라라서, 정의 색 중 빨강~노랑은 자홍으로, 파랑은 보라로 돌렸다. 밝기·알파·시간 변화는 그대로다.
+  - 메시(.scb)는 공개 자료에 없어서 이름별 근사 모양(`src/vfx/lol_vfx_meshes.js`)으로 그린다: E 지대 원판·벽, 꽂힌 화살, 오한 구슬, R 덩굴 원통·원뿔, Q/W 화살 끝 나선, W 강화 화살.
+  - 엔진: 메시 빔(VfxPrimitiveBeam + mMesh)은 띠 하나로 근사한다(폭 = 배율 × 2.5).
+- 연결(`src/champions/varus_lol_vfx.js`, 애쉬와 같은 형식, 온라인 복제 varusLolFxNet):
+  - 평타: BA_mis·BA_W_Mis(W를 배운 뒤)·BA_hit. 애니메이션 이벤트(BA_charge, R_hand_cas)도 원작대로 낸다.
+  - Q: Q_Channel → 1.25초에 Q_Channel2, Q_mis, Q_Hit(미니언은 Q_Hit_Minion). W 강화면 충전 중 W_QWhileCharging, 화살에 W_SpellTrailForQ.
+  - W: W_Empowerment(5.5초), 오한 1~3중첩 구슬 W_counter_0N, 터뜨리기 W_DetonateN.
+  - E: 활에서 하늘로 E_Mis_Long 한 발. 그 뒤 E_Mis_Long 7발이 바루스 쪽 하늘에서 비스듬히 떨어져 0.5초에 범위 안에 꽂힌다. 꽂힌 자리마다 E_AOE_Mini, 가운데는 4초 지대 E_Circle_Red, 맞은 대상은 E_tar_01.
+  - R: R_Mis, R_Hit, 속박 동안 R_TendrilTarget. 퍼지는 사슬은 원작 빔 R_secondary_beam이다. 빔 끝이 2초 동안 다음 대상으로 기어가고, 벗어나면 바로 끊긴다.
+  - 새 움직임: 'drop'(하늘 점 → 땅 점, 닿으면 바로 지움), 'tether'(엔진 빔에 target 함수를 넘김).
+- 스킬 규칙(위키 대조):
+  - W 강화는 5.5초 안에 쏜 다음 Q만 받는다.
+  - E는 맞히고 0.3초 뒤 오한을 한 번 더 터뜨린다. 지대 둔화는 나간 뒤 0.25초 남는다.
+  - R 오한은 속박 중 0.65·1.2·1.75초에 쌓인다.
+  - R 사슬은 0.25초마다 650 안의 적을 찾는다. 2초 안에 600 밖으로 벗어나지 못하면 감염된다.
+- 테스트: `tests/varus_lol_vfx_test.js`.

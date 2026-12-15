@@ -17,6 +17,9 @@ const SCENES = {
     R: { d: 300, cast: 'R', target: true, lowHp: true, wait: 2.6 }, BA: { d: 160, hit: [0, 2400], wait: 2.6 } },
   yone: { Q: { d: 300, cast: 'Q', wait: 1.8 }, Q3: { d: 300, cast: 'Q', stacks: 2, wait: 2.2 }, W: { d: 300, cast: 'W', wait: 2.0 },
     E: { d: 300, cast: 'E', recast: 2200, wait: 3.6 }, R: { d: 500, cast: 'R', wait: 2.6 }, BA: { d: 160, hit: [0, 2400], wait: 2.6 } },
+  // 227차: 바루스 - Q는 1.3초 충전 뒤 다시 눌러 쏜다, W는 사용 뒤 평타로 오한을 쌓는다
+  varus: { BA: { d: 500, hit: [0, 2400], wait: 2.8 }, Q: { d: 700, cast: 'Q', recast: 1300, wait: 2.8 }, W: { d: 500, cast: 'W', hit: [100, 2400], wait: 3.0 },
+    E: { d: 600, cast: 'E', wait: 3.2 }, R: { d: 600, cast: 'R', wait: 3.0 } },
 };
 const SKILLS = (process.argv[4] || Object.keys(SCENES[CHAMP]).join(',')).split(',');
 (async () => {
