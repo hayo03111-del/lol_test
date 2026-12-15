@@ -212,9 +212,12 @@ def build():
            color=COL([(0, CYAN + [0]), (0.1, CYAN + [0.25]), (0.75, CYAN + [0.2]), (1, CYAN + [0])])),
         em('Rim', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', mesh='mordekaiser_e_pit_floor', life=0.7, size=[1, 1, 1], local=True, pos=[0, 5, 0], scale=PIT_GROW,
            color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.7]), (0.75, GREEN + [0.6]), (1, GREEN + [0])])),  # 검은 바탕 + 흰 금 → 더하기(알파로 섞으면 판 전체가 검다)
-        # 217차: 둘레는 위에서 보면 얇은 연두 선이던 벽 대신 진한 초록 물결 띠(공식 영상 테두리)
-        em('RimBand', 'Mordekaiser_Base_E_Ground_Shockwave', mesh='mordekaiser_e_pit_rim', blend=1, life=0.7, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_GROW, uvscroll=[0.15, 0.0],
-           color=COL([(0, [0.05, 0.45, 0.2, 0]), (0.1, [0.05, 0.45, 0.2, 0.95]), (0.75, [0.05, 0.45, 0.2, 0.9]), (1, [0.05, 0.45, 0.2, 0])])),
+        # 217차: 둘레 = 원작 테두리 텍스처(mordekaiser_e_ledge - 바깥은 진한 초록 띠, 안쪽으로 가시처럼 흐려진다)를 둘레 띠 메시에 감는다.
+        #   예전엔 E_Ground_Shockwave를 얇은 벽에 둘러 위에서 보면 연두 선만 보였다.
+        em('Ledge', 'Mordekaiser_E_Ledge', mesh='mordekaiser_e_pit_rim', blend=1, life=0.7, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_GROW,
+           color=COL([(0, [0.75, 1.0, 0.8, 0]), (0.1, [0.75, 1.0, 0.8, 1.0]), (0.75, [0.75, 1.0, 0.8, 0.95]), (1, [0.75, 1.0, 0.8, 0])])),
+        em('RipplesEdge', 'Mordekaiser_Base_E_RipplesEdge', mesh='mordekaiser_e_pit_rim', life=0.7, size=[1, 1, 1], local=True, pos=[0, 7, 0], scale=PIT_GROW, uvscroll=[0.25, 0.0],
+           color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.35]), (0.75, GREEN + [0.3]), (1, GREEN + [0])])),
         # 먼 끝(시스템 앞이 모데카이저 쪽이라 -z)에서 솟는 손톱 모양 손 - 원작 손 텍스처가 공개되지 않아 Q 바닥 금(손가락처럼 갈라진 모양)을 초록으로 쓴다
         em('Claws', 'Mordekaiser_Q_GroundHit', prim='quad', size=[150, 160, 150], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 2, -320],
            delay=0.3, life=0.22, scale=[(0, [0.5] * 3), (0.6, [1] * 3), (1, [1.1] * 3)], color=COL([(0, GREEN + [0]), (0.3, GREEN + [1]), (1, GREEN + [0.9])])),
