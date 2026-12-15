@@ -8583,7 +8583,9 @@ function lolMeshShenSword(sign = 1, axis = 'y', hiltOnly = false, k = 1) {
 // 220차: 모데카이저 E 손(공식 E1 0.4~0.7초). 손바닥은 원작 손 메시(원래 Y 10~24), 손가락 넷과 엄지는 끝이 가늘어지는 띠로 붙인다.
 //   원작 메시의 손가락은 물갈퀴처럼 붙어 있어 장갑처럼 보였고, 손가락을 길게 늘인 것은 기괴했다 - 길이는 손바닥과 비슷하게(보통 손 비율).
 //   curl(0~1): 손가락이 위(+Y)로 들려 손바닥 쪽(+Z)으로 감긴다 - 0 바닥에 편 손(0.4초), 0.55 대상을 움켜쥐는 손(0.6초), 1 쥔 주먹(0.7초, 끌어옴)
-function _mordeEHand(name, inner, curl = 0) {
+// 222차: lift(0~1) - 손목(손바닥 모데카이저 쪽 끝)을 축으로 손 전체를 일으켜 세운다(최대 55°). 솟아오르는 손(0.18~0.31초)과
+//   움켜쥐는 손(0.31~0.45초)을 여러 단계 메시로 이어 붙여 손이 한 동작으로 솟고 말린다(우리 방식). 조금만 세운다(≤ 11° - 더 세우면 손이 떠 보였다) - 솟음은 높이(웅덩이 아래 → 위)로.
+function _mordeEHand(name, inner, curl = 0, lift = 0) {
   const KN = 10, m = lolMeshFromData(name, [9, 12, 12], 90, 0, 90, 24, KN); if (!m) return null;
   const d = LOL_VFX_MESH_DATA[name], n = d[0];
   let x0 = Infinity, x1 = -Infinity, zs = 0, zc = 0;
@@ -8616,12 +8618,27 @@ function _mordeEHand(name, inner, curl = 0) {
     const fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     for (const j of [idx[t], idx[t + 1], idx[t + 2]]) { nrm[j][0] += fn[0]; nrm[j][1] += fn[1]; nrm[j][2] += fn[2]; }
   }
+  if (lift) { // 손목 축으로 일으키기: 손끝(-Z)이 위(+Y)로
+    let wz = -Infinity; for (const p of m.pos) wz = Math.max(wz, p[2]);
+    const a = lift * 55 * _lolDeg, ca = Math.cos(a), sa = Math.sin(a);
+    for (let i = 0; i < pos.length; i++) { const [x, y, z] = pos[i], dz = z - wz; pos[i] = [x, y * ca - dz * sa, wz + dz * ca + y * sa]; }
+  }
   const L = [0.35, 0.85, 0.4], ll = Math.hypot(...L);
   for (let i = 0; i < pos.length; i++) {
     const nl = Math.hypot(...nrm[i]) || 1, dl = Math.abs((nrm[i][0] * L[0] + nrm[i][1] * L[1] + nrm[i][2] * L[2]) / (nl * ll));
     uv[i] = [0.5 + (1 - dl) * 0.32, 0.5];
   }
   return { pos, uv, idx, original: true };
+}
+
+const MORDE_E_HAND_STAGES = { rise1: [0, 0.1], rise2: [0, 0.15], rise3: [0.08, 0.2], rise4: [0.15, 0.2], curl1: [0.3, 0.18], curl2: [0.5, 0.15], curl3: [0.75, 0.12], curl4: [1, 0.1] }; // [curl, lift] - lift 1 = 55°: 222차 처음엔 1까지 세워 손끝이 화면 위로 벗어났다
+function _mordeEHandStages() {
+  const o = {};
+  for (const [k, [c, l]] of Object.entries(MORDE_E_HAND_STAGES)) {
+    o['mordekaiser_e_hand_' + k + '_outer'] = () => _mordeEHand('mordekaiser_base_hand_outer', 0, c, l);
+    o['mordekaiser_e_hand_' + k + '_inner'] = () => _mordeEHand('mordekaiser_base_hand_inner', 1, c, l);
+  }
+  return o;
 }
 
 function lolMeshFromData(name, k = [1, 1, 1], rotY = 0, rotX = 0, rotZ = 0, maxY = Infinity, minY = -Infinity) { // minY(220차): 원래 Y가 이보다 작은 꼭짓점이 든 삼각형도 뺀다(모데카이저 E 손 - 짧고 붙은 손가락 잘라 내기) // maxY(218차): 원래 Y가 이보다 큰 꼭짓점이 든 삼각형은 뺀다(모데카이저 E 손 - 팔 잘라 내기) // rotX: X축으로 먼저 기울임(도, +는 위쪽(+Y)을 앞(+Z)으로), rotZ(218차): 그보다 먼저 Z축 회전(+X → +Y)
@@ -9052,7 +9069,9 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   mordekaiser_e_hand_flat_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0),
   mordekaiser_e_hand_grip_inner: () => _mordeEHand('mordekaiser_base_hand_inner', 1, 0.55),
   mordekaiser_e_hand_grip_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0, 0.55),
-  mordekaiser_e_hand_fist_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0, 1),
+  mordekaiser_e_hand_fist_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0, 1, 0.1), // 222차: 말림 끝(curl4)과 같은 자세로 끌려온다
+  // 222차: 솟음(rise 1~4: 일으킴 0.25~1, 손가락 펴짐) → 말림(curl 1~4: 손가락 0.25~1, 일으킴 1 → 0.55)
+  ..._mordeEHandStages(),
   mordekaiser_e_pit_rim: () => _mordeStadiumBand(440, 130, 30, 6),
   mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
   mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),

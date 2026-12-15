@@ -37,7 +37,7 @@ E_POOL = [0.24, 2.3, 1.3]  # 219차: 구덩이 바닥색 - 공식 E1 프레임 �
 E_HAND = [0.32, 1.12, 0.52]  # 219차: 단색 텍스처(Common_Color-Hold)에 공식 E1 0.5~0.6초 손 색(연두, 반투명)
 E_HAND_C = [0.8, 1.1, 0.85]  # 219차: 손 - 구덩이보다 밝은 연두빛. 손 메시 UV 자리의 Ground_B_Glow 밝기가 ≈0.27(밝은 곳 ≈0.8) - 밝은 곳이 하얗게 날아가지 않게 연두빛으로
 E_TEAL_B = [0.25, 1.9, 1.15]  # 더하기 빛(1 넘김 = 밝게)
-PIT_OPEN = [(0, [1, 1, 0.02]), (0.18, [1, 1, 1]), (0.68, [1, 1, 1]), (0.92, [1, 1, 0.04]), (1, [1, 1, 0.02])]  # 218차: 펼침 0.12초 · 접힘 0.45~0.6초
+PIT_OPEN = [(0, [1, 1, 0.02]), (0.18, [1, 1, 1]), (0.68, [1, 1, 1]), (0.8, [0.82, 1, 0.55]), (0.92, [0.62, 1, 0.04]), (1, [0.55, 1, 0.02])]  # 218차: 펼침 0.12초 · 접힘 0.45~0.6초. 222차: 접힐 때 양옆도 안쪽으로 오므라든다
 PIT_GROW = [(0, [1, 1, 0.2]), (0.25, [1, 1, 1]), (1, [1, 1, 1])]  # 216차: E 구덩이가 길이 방향으로 펼쳐진다(0.17초)  # 215차: Q 충전 구(공식 영상의 청록)
 CYAN = [0.4, 1.0, 0.85]
 CYAN_W = [0.82, 1.0, 0.96]
@@ -226,19 +226,46 @@ def build():
         #   0.4초 손바닥이 대상 자리에 엎드려 손가락이 먼 끝으로 펴진 어두운 초록 손 → 0.5초 밝은 연두로 비치며 손가락이 들린다
         #   → 0.6초 손가락이 위로 말려 대상을 움켜쥔다 → 0.7초 쥔 주먹이 구덩이와 함께 모데카이저 쪽으로 끌려온다.
         #   손바닥 가운데(메시 Z ≈ 200)가 -600, 손끝이 먼 끝(-825) 안쪽.
-        em('HandShadow', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 20, -800], **{'pass': 12},
+        em('HandShadow', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 6, -800], **{'pass': 12},
            delay=0.06, life=0.16, color=COL([(0, [0.02, 0.32, 0.18, 0]), (0.3, [0.02, 0.32, 0.18, 0.6]), (0.8, [0.02, 0.32, 0.18, 0.55]), (1, [0.02, 0.32, 0.18, 0])])),
-        em('HandLit', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 22, -800], **{'pass': 12},
-           delay=0.18, life=0.13, color=COL([(0, E_HAND + [0.2]), (0.3, E_HAND + [0.62]), (1, E_HAND + [0.6])])),
-        em('HandLitCore', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_flat_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 23, -800], **{'pass': 12},
-           delay=0.18, life=0.13, color=COL([(0, E_HAND_C + [0]), (0.3, E_HAND_C + [0.35]), (1, E_HAND_C + [0.3])])),
-        em('HandGrip', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_grip_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 22, -800], **{'pass': 12},
-           delay=0.31, life=0.14, color=COL([(0, E_HAND + [0.6]), (1, E_HAND + [0.62])])),
-        em('HandGripCore', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_grip_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 23, -800], **{'pass': 12},
-           delay=0.31, life=0.14, color=COL([(0, E_HAND_C + [0.3]), (1, E_HAND_C + [0.3])])),
-        em('HandSweep', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_fist_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 22, -800], **{'pass': 12},
+        # 222차: 솟고 말리는 손(우리 방식) - 0.18~0.31초 손목을 축으로 손이 바닥(웅덩이) 아래에서 일어서며 솟고(Rise1~4),
+        #   0.31~0.45초 손가락이 끝부터 감기며 대상을 움켜쥔다(Curl1~4). 단계마다 메시가 다르다(lol_vfx_meshes.js MORDE_E_HAND_STAGES).
+        #   손은 바닥에 붙어 있다(높이 8 - 222차 처음엔 22로 떠 보였다). 단계끼리 0.03초 겹쳐 앞 손이 사라지며 다음 손이 나타난다(겹침이 없으면 30fps에서 손이 한 프레임씩 비어 깜빡였다).
+        em('HandRise1', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise1_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, -45, -800], **{'pass': 12},
+           delay=0.18, life=0.0625, color=COL([(0, E_HAND + [0]), (0.48, E_HAND + [0.62]), (0.52, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandRise1Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise1_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, -44, -800], **{'pass': 12},
+           delay=0.18, life=0.0625, color=COL([(0, E_HAND_C + [0]), (0.48, E_HAND_C + [0.3]), (0.52, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandRise2', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise2_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, -18, -800], **{'pass': 12},
+           delay=0.2125, life=0.0625, color=COL([(0, E_HAND + [0]), (0.48, E_HAND + [0.62]), (0.52, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandRise2Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise2_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, -17, -800], **{'pass': 12},
+           delay=0.2125, life=0.0625, color=COL([(0, E_HAND_C + [0]), (0.48, E_HAND_C + [0.3]), (0.52, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandRise3', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise3_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 0, -800], **{'pass': 12},
+           delay=0.245, life=0.0625, color=COL([(0, E_HAND + [0]), (0.48, E_HAND + [0.62]), (0.52, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandRise3Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise3_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 1, -800], **{'pass': 12},
+           delay=0.245, life=0.0625, color=COL([(0, E_HAND_C + [0]), (0.48, E_HAND_C + [0.3]), (0.52, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandRise4', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise4_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 8, -800], **{'pass': 12},
+           delay=0.2775, life=0.0625, color=COL([(0, E_HAND + [0]), (0.48, E_HAND + [0.62]), (0.52, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandRise4Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_rise4_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 9, -800], **{'pass': 12},
+           delay=0.2775, life=0.0625, color=COL([(0, E_HAND_C + [0]), (0.48, E_HAND_C + [0.3]), (0.52, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandCurl1', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl1_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 8, -800], **{'pass': 12},
+           delay=0.31, life=0.065, color=COL([(0, E_HAND + [0]), (0.462, E_HAND + [0.62]), (0.538, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandCurl1Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl1_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 9, -800], **{'pass': 12},
+           delay=0.31, life=0.065, color=COL([(0, E_HAND_C + [0]), (0.462, E_HAND_C + [0.3]), (0.538, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandCurl2', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl2_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 8, -800], **{'pass': 12},
+           delay=0.345, life=0.065, color=COL([(0, E_HAND + [0]), (0.462, E_HAND + [0.62]), (0.538, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandCurl2Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl2_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 9, -800], **{'pass': 12},
+           delay=0.345, life=0.065, color=COL([(0, E_HAND_C + [0]), (0.462, E_HAND_C + [0.3]), (0.538, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandCurl3', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl3_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 8, -800], **{'pass': 12},
+           delay=0.38, life=0.065, color=COL([(0, E_HAND + [0]), (0.462, E_HAND + [0.62]), (0.538, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandCurl3Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl3_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 9, -800], **{'pass': 12},
+           delay=0.38, life=0.065, color=COL([(0, E_HAND_C + [0]), (0.462, E_HAND_C + [0.3]), (0.538, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandCurl4', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl4_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 8, -800], **{'pass': 12},
+           delay=0.415, life=0.064, color=COL([(0, E_HAND + [0]), (0.469, E_HAND + [0.62]), (0.531, E_HAND + [0.62]), (1, E_HAND + [0])])),
+        em('HandCurl4Core', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_curl4_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 9, -800], **{'pass': 12},
+           delay=0.415, life=0.064, color=COL([(0, E_HAND_C + [0]), (0.469, E_HAND_C + [0.3]), (0.531, E_HAND_C + [0.3]), (1, E_HAND_C + [0])])),
+        em('HandSweep', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_fist_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 8, -800], **{'pass': 12},
            delay=0.449, life=0.165, vel=[0, 0, 3150],  # 쥔 주먹(손바닥 -600)이 구덩이가 접히는 0.165초 동안 모데카이저 앞(-80)까지
-           color=COL([(0, E_HAND + [0.62]), (0.6, E_HAND + [0.5]), (1, E_HAND + [0])])),
+           color=COL([(0, E_HAND + [0]), (0.15, E_HAND + [0.62]), (0.6, E_HAND + [0.5]), (1, E_HAND + [0])])),  # 222차: 말림 끝 손(Curl4)과 겹쳐 나타난다
         em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.5, life=0.5, size=[35, 35, 35], sphere=180, pos=[0, 0, -420],
            vel=[0, 90, 0], color=fade(E_TEAL, 0.6, 0.1, 0.4)),
     ])
