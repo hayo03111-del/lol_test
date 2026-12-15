@@ -58445,6 +58445,7 @@ function _nlEl(id) { return document.getElementById(id); }
   // 픽창 위쪽 줄
   const bar = document.createElement('div'); bar.id = 'netPickBar';
   bar.innerHTML = '<div class="np-card blue" id="npMine"></div><div class="np-mid"><div class="np-timer" id="npTimer">90</div><div class="np-info" id="npInfo">챔피언을 고르고 확정하세요</div>'
+    + '<div class="np-code" id="npCodeRow" style="display:none">초대 코드 <b id="npCode">----</b><button type="button" id="npCopyCode">코드 복사</button></div>'
     + '<div class="np-ded" id="npDedBtns" style="display:none"><button type="button" id="npTeamBtn">팀 바꾸기</button><button type="button" id="npStartBtn">지금 시작</button><button type="button" id="npCopyLink">초대 링크</button></div></div>'
     + '<div class="np-card red" id="npOpp"></div><button type="button" id="npLeave">방 나가기</button>';
   head.after(bar);
@@ -58582,6 +58583,7 @@ function _nlEl(id) { return document.getElementById(id); }
   _nlEl('npTeamBtn').addEventListener('click', () => { const st = netState; const me = st && st.pick && st.pick.roster && st.pick.roster.players.find((x) => x.pid === st.pid); if (me) netPickTeam(me.team === 'BLUE' ? 'RED' : 'BLUE'); });
   _nlEl('npStartBtn').addEventListener('click', () => netPickForceStart());
   _nlEl('npCopyLink').addEventListener('click', () => { if (netState && netState.code) copy(netInviteLink(), '초대 링크'); });
+  _nlEl('npCopyCode').addEventListener('click', () => { if (netState && netState.code) copy(netState.code, '방 코드'); }); // 225차: 픽창에서도 초대 코드
   const pb = _nlEl('openNetLobbyBtn'); if (pb) pb.addEventListener('click', openNetLobby);
   // 초대 링크로 들어왔으면: 온라인 탭에 코드·서버를 채워 둔다.
   const q = new URLSearchParams(location.search);
@@ -58694,6 +58696,7 @@ function netLobbyRefreshPick() {
   const P = st.pick, isHost = st.role === 'host';
   const mine = P.locked && P.mine ? P.mine : (typeof lobbyState !== 'undefined' ? { champ: lobbyState.champ, spells: lobbyState.spells } : {});
   _nlEl('npDedBtns').style.display = st.dedicated ? '' : 'none';
+  _nlEl('npCodeRow').style.display = st.code ? '' : 'none'; _nlEl('npCode').textContent = st.code || '----'; // 225차: 픽창에서도 초대 코드가 보인다
   if (st.dedicated) { _nlRefreshDedicatedPick(st, P, mine); return; }
   const myTeam = isHost ? 'BLUE' : 'RED', oppTeam = isHost ? 'RED' : 'BLUE';
   const mineEl = _nlEl('npMine'), oppEl = _nlEl('npOpp');

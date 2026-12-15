@@ -31,7 +31,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WsConn, WS_GUID, CONTENT_TYPES, ROOT } = require('./relay.js');
 
-const ROOM_IDLE_MS = 90000;      // 아무도 없는 방은 90초 뒤 닫는다
+const ROOM_IDLE_MS = 90000;      // 아무도 들어오지 않은 방은 90초 뒤 닫는다(나간 경우는 leaveCloseMs - 225차)
 const SIM_BOOT_MS = 90000;       // 시뮬레이션이 이 안에 자리를 차지하지 못하면 실패
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
@@ -80,7 +80,7 @@ function playwrightLauncher({ log }) {
   return launch;
 }
 
-function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRooms = Number(process.env.MAX_ROOMS) || 3, lagMs = 0, threeDir = process.env.THREE_DIR || '', simBase = '' } = {}) {
+function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRooms = Number(process.env.MAX_ROOMS) || 3, lagMs = 0, threeDir = process.env.THREE_DIR || '', simBase = '', leaveCloseMs = 3000 } = {}) {
   const rooms = new Map(); // code → room
   const badJoins = new Map(); // 주소 → 틀린 코드를 넣은 시각들
   const conns = new Set();
@@ -116,12 +116,21 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
     send(room.sim, { t: 'peer-join', pid, name: conn.name });
     log(`참가 ${room.code} ${pid} ${conn.name}`);
   };
+  // 225차: 사람이 모두 나가면 방을 곧 닫는다(예전엔 90초 남아 동시 방 수(MAX_ROOMS)를 차지해, 실수로 나간 뒤 새 방을 만들 수 없었다).
+  //   새로 고침·잠깐 끊김으로 바로 다시 들어오는 경우를 위해 LEAVE_CLOSE_MS만 기다린다.
+  const closeIfEmpty = (room) => {
+    if (room.closed || room.players.size || room.pending.length) return;
+    setTimeout(() => { if (!room.closed && !room.players.size && !room.pending.length) closeRoom(room, '모두 나가 방을 닫음'); }, leaveCloseMs);
+  };
   const leave = (conn) => {
-    const room = conn.room; if (!room) { for (const r of rooms.values()) r.pending = r.pending.filter((c) => c !== conn); return; }
+    const room = conn.room;
+    if (!room) { for (const r of [...rooms.values()]) { const n = r.pending.length; r.pending = r.pending.filter((c) => c !== conn); if (r.pending.length !== n) closeIfEmpty(r); } return; }
     conn.room = null;
     if (conn.isSim) { closeRoom(room, '서버의 대전이 멈췄습니다'); return; }
     room.players.delete(conn.pid);
     send(room.sim, { t: 'peer-leave', pid: conn.pid });
+    log(`나감 ${room.code} ${conn.pid} (남은 ${room.players.size}명)`);
+    closeIfEmpty(room);
   };
   const startRoom = (conn, m) => {
     if (rooms.size >= maxRooms) return send(conn, { t: 'error', msg: `서버가 꽉 찼습니다(동시에 ${maxRooms}판) - 잠시 뒤 다시 시도하세요` });

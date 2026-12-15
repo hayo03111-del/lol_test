@@ -84,7 +84,7 @@ function assert(cond, msg) { if (!cond) { console.error('FAIL:', msg); process.e
     console.error('FAIL:', e.message); process.exitCode = 1;
   } finally {
     server.close();
-    setTimeout(() => Promise.resolve(global.__spareTest).then(() => process.exit(process.exitCode || 0)), 50);
+    setTimeout(() => Promise.all([global.__spareTest, global.__leaveTest]).then(() => process.exit(process.exitCode || 0)), 50);
   }
 })();
 
@@ -110,3 +110,30 @@ global.__spareTest = (async () => {
   server.close(); await wait(50);
   assert(spares.every((h) => h === spares[0] || h.closed), '예비 시뮬레이션: 서버를 닫으면 예비 페이지도 닫는다');
 })().catch((e) => { console.error('FAIL: 예비 시뮬레이션 테스트 오류', e); process.exitCode = 1; });
+
+// 225차: 사람이 모두 나가면 방을 곧 닫는다 - 실수로 나간 뒤에도 (동시 방 수가 1이어도) 새 방을 만들 수 있다.
+global.__leaveTest = (async () => {
+  if (typeof WebSocket === 'undefined') return;
+  const rooms = [];
+  const server = createGameServer({ maxRooms: 1, leaveCloseMs: 100, launchSim: async (room) => { rooms.push(room); return { close() { room.handleClosed = true; } }; } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `ws://127.0.0.1:${server.address().port}/ws`;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const open = () => new Promise((res, rej) => { const w = new WebSocket(url); w.inbox = []; w.onmessage = (e) => w.inbox.push(JSON.parse(e.data)); w.onopen = () => res(w); w.onerror = rej; });
+  // 1) 시뮬레이션이 붙은 뒤 한 명뿐인 사람이 나가면
+  const a = await open(); a.send(JSON.stringify({ t: 'dcreate', name: '하나', size: 1 })); await wait(80);
+  const R = rooms[0], sim = await open(); sim.send(JSON.stringify({ t: 'sim', code: R.code, key: R.key })); await wait(80);
+  assert(a.inbox.some((m) => m.t === 'joined'), '나가면 방 닫기: (준비) 시뮬레이션이 붙어 참가함');
+  a.close(); await wait(40);
+  assert(server.rooms.has(R.code), '나가면 방 닫기: 바로 닫지 않고 잠깐(새로 고침·끊김) 기다린다');
+  await wait(200);
+  assert(!server.rooms.has(R.code) && R.handleClosed, '나가면 방 닫기: 모두 나가면 방과 시뮬레이션 페이지를 닫는다');
+  // 2) 동시 방 수 1이어도 바로 새 방을 만들 수 있다. 시뮬레이션을 기다리는 중에 나가도 닫힌다.
+  const b = await open(); b.send(JSON.stringify({ t: 'dcreate', name: '둘', size: 1 })); await wait(80);
+  assert(b.inbox.some((m) => m.t === 'creating') && !b.inbox.some((m) => m.t === 'error'), '나가면 방 닫기: 나간 뒤 새 방을 만들 수 있다(꽉 참 아님)');
+  const code2 = (b.inbox.find((m) => m.t === 'creating') || {}).code;
+  b.close(); await wait(300);
+  assert(!server.rooms.has(code2), '나가면 방 닫기: 시뮬레이션을 기다리던 사람이 나가도 방을 닫는다');
+  try { sim.close(); } catch (e) { /* 이미 닫힘 */ }
+  server.close(); await wait(50);
+})().catch((e) => { console.error('FAIL: 나가면 방 닫기 테스트 오류', e); process.exitCode = 1; });
