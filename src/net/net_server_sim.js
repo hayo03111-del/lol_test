@@ -175,6 +175,7 @@ async function _netSimStartMatch(st) {
     _netSimTeardown(st);
     const first = list.find((p) => p.team === 'BLUE') || list[0], h0 = first.hello || { champ: first.pick.champ || 'garen', spells: first.pick.spells, rune: null };
     // 첫 플레이어의 챔피언 = 이 페이지의 controller. 불러온 뒤 게임을 처음 상태로(같은 챔피언으로 다시 세워진다).
+    if (typeof window !== 'undefined') window.__matchMode = true; // 217차: 실전 시작 규칙(스킬 0·포인트 3)
     await _netLoadChampion(h0.champ, h0.spells, h0.rune);
     await _netResetGameAndWait();
     if (netState !== st) return;
@@ -187,7 +188,7 @@ async function _netSimStartMatch(st) {
       let c;
       if (p === first) {
         c = controller;
-        c.team = p.team; c.root.position.copy(pos); c.targetPos = null; c.currentTarget = null;
+        c.team = p.team; if (typeof applyMatchStart === 'function') applyMatchStart(c); c.root.position.copy(pos); c.targetPos = null; c.currentTarget = null;
         if (h.rune && typeof runeSetPage === 'function') runeSetPage(c, h.rune);
       } else {
         let champ = h.champ; if (!CHAMPION_MODEL_LIBRARY.some(([k]) => k === champ)) champ = 'garen';

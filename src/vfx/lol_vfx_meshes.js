@@ -511,7 +511,14 @@ const _mordeStadiumWall = (HL, R, H, tile) => _lolMeshGrid(1, 96, (a, b) => {
   const [x, z] = _mordeStadiumPt(a, HL, R);
   return { p: [x, H * b, z], uv: [a * tile, b], a: 1 - b };
 });
+// 217차: 둘레 띠(안쪽 HL-w·R-w → 바깥 HL·R). 같은 곧은 변 길이(HL-R)라 정확한 등간격 띠다. u = 둘레(tile번), v = 안 0 → 밖 1,
+//   알파는 가운데가 진하고 안·밖으로 흐려진다(공식 영상의 진한 초록 테두리 - 얇은 밝은 선이 아니다).
+const _mordeStadiumBand = (HL, R, w, tile) => _lolMeshGrid(4, 96, (a, b) => {
+  const [xi, zi] = _mordeStadiumPt(a, HL - w, R - w), [xo, zo] = _mordeStadiumPt(a, HL, R);
+  return { p: [xi + (xo - xi) * b, 0, zi + (zo - zi) * b], uv: [a * tile, b], a: Math.sin(Math.PI * Math.min(1, b * 1.15)) };
+});
 Object.assign(LOL_VFX_MESH_SHAPES, {
+  mordekaiser_e_pit_rim: () => _mordeStadiumBand(445, 135, 45, 8),
   mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
   mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),
   mordekaiser_passive_cyclone: () => _mordeDome(360, 150), // ×0.95·1.5(CycloneDark) → 반경 340, 높이 225

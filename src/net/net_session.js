@@ -512,11 +512,11 @@ async function _netHostStartMatch(st) {
   _netStatus(`${st.guestName} 참가 - 게임 준비 중`);
   try {
     if (st.remote) { removeEnemyBot(st.remote); st.remote = null; }
-    if (typeof window !== 'undefined') window.__matchMode = false; // 117차: 온라인 1:1은 아직 예전 시작 규칙(스킬 1랭크씩) - 실전 규칙은 로비 혼자 하기
+    if (typeof window !== 'undefined') window.__matchMode = true; // 217차: 온라인도 실전 규칙(3레벨·스킬 0·포인트 3, 랭크 해금 레벨) - 예전엔 스킬 1랭크씩(R까지) 배운 채 시작
     await _netResetGameAndWait();
     if (netState !== st) return;
     _netClearPracticeUnits();
-    if (controller) { controller.team = 'BLUE'; controller.root.position.copy(getTeamSpawnPosition('BLUE')); controller.targetPos = null; controller.currentTarget = null; if (typeof snapCameraTo === 'function') snapCameraTo(controller.root.position); }
+    if (controller) { controller.team = 'BLUE'; controller.root.position.copy(getTeamSpawnPosition('BLUE')); controller.targetPos = null; controller.currentTarget = null; if (typeof applyMatchStart === 'function') applyMatchStart(controller); if (typeof snapCameraTo === 'function') snapCameraTo(controller.root.position); }
     if (typeof visionSystem !== 'undefined') visionSystem.setViewTeam('BLUE');
     const bot = await spawnEnemyBot(champ, { team: 'RED', remote: true, name: st.guestName });
     if (netState !== st) { removeEnemyBot(bot); return; }
@@ -1058,6 +1058,7 @@ async function _netGuestStart(st, w) {
   if (w.resume && st.ready) { st.client.sendMsg({ k: 'ready' }); _netToast('다시 연결했습니다'); _netStatus(`대전 중 - ${st.hostName}`); return; }
   st.starting = true;
   netGuestMode = true; // 지금부터 이 브라우저는 시뮬레이션하지 않는다
+  if (typeof window !== 'undefined') window.__matchMode = true; // 217차: 실전 규칙(스킬 랭크 해금 레벨 표시가 방장·서버와 같게)
   netApplyControlLock();
   _netCloseEndScreen();
   st.ready = false; st.ended = false; st.rematchHost = false; st.rematchSent = false;
