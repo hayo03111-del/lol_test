@@ -60877,7 +60877,7 @@ function _optBodyHtml() {
   switch (_optTab) {
     case 'game':
       return `<h3>조작</h3>`
-        + _optRow('스킬 시전 방식', _optSelect('castMode', [['normal', '일반 (논타겟 즉시 · 대상 지정은 대상 클릭)'], ['indicator', '표시기 사용 빠른 시전 (떼면 시전)'], ['quick', '빠른 시전 (모두 즉시)']]))
+        + _optRow('스킬 시전 방식', _optSelect('castMode', [['normal', '일반 (누르는 동안 표시 · 떼면 시전, 대상 없으면 클릭)'], ['indicator', '표시기 사용 빠른 시전 (떼면 시전)'], ['quick', '빠른 시전 (즉시 · 지점 스킬만 표시)']]))
         + _optRow('공격 사거리 표시', _optCheck('rangeIndicator'), 'V')
         + _optRow('자동 공격', _optCheck('autoAttack'), '가만히 있을 때 사거리 안의 적을 공격(쫓아가지 않음)')
         + _optRow('커서 기준 공격 이동', _optCheck('attackMoveOnCursor'), '공격 이동이 커서에서 가장 가까운 적을 노림(끄면 내 챔피언 기준)')
