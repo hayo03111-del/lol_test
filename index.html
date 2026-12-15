@@ -59962,7 +59962,7 @@ let _netLobbyMode = 'practice';
 function netLobbyCurrentMode() { return _netLobbyMode; }
 const _NL_STORE = { url: 'netServerUrl', name: 'netName', ded: 'netDedicatedUrl', useDed: 'netUseDedicated', size: 'netDedicatedSize' };
 // 104차: 전용 서버 기본 주소 - 서버를 배포하면 여기에 wss://…/ws 를 적어 두면 모두가 따로 입력하지 않아도 된다(README 104차 "배포").
-const NET_DEDICATED_DEFAULT_URL = '';
+const NET_DEDICATED_DEFAULT_URL = 'wss://lol-test-oy9o.onrender.com/ws'; // 216차: Render 무료(싱가포르)
 function _nlGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function _nlSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 */ } }
 function _nlEl(id) { return document.getElementById(id); }
