@@ -225,16 +225,16 @@ def build():
         # 219차: 원작 손 메시(mordekaiser_base_hand_inner/outer, 팔 잘라 냄) - 공식 E1 영상을 확대해 다시 봤다:
         #   구덩이만 한 손이 바닥에 엎드려(손바닥 가운데, 손가락이 먼 끝으로) 처음엔 어두운 초록 그림자(0.4초), 곧 구덩이와 같은 밝은 초록으로
         #   비쳐 보이고 손가락 사이가 어둡다(0.5~0.6초), 그리고 움켜쥐며 모데카이저 쪽으로 끌려온다(0.7초). 예전엔 하얀 선 손을 세웠다.
-        em('HandShadow', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[22, 20, -800], **{'pass': 12},
+        em('HandShadow', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 20, -570], **{'pass': 12},
            delay=0.06, life=0.22, color=COL([(0, [0.02, 0.32, 0.18, 0]), (0.25, [0.02, 0.32, 0.18, 0.6]), (0.7, [0.02, 0.32, 0.18, 0.55]), (1, [0.02, 0.32, 0.18, 0])])),
-        em('HandLit', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[22, 22, -800], **{'pass': 12},
+        em('HandLit', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[15, 22, -570], **{'pass': 12},
            delay=0.2, life=0.27, 
            color=COL([(0, E_HAND + [0]), (0.25, E_HAND + [0.62]), (0.8, E_HAND + [0.6]), (1, E_HAND + [0.55])])),
-        em('HandLitCore', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_inner', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[22, 23, -800], **{'pass': 12},
+        em('HandLitCore', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_inner', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[15, 23, -570], **{'pass': 12},
            delay=0.2, life=0.27, 
            color=COL([(0, E_HAND_C + [0]), (0.3, E_HAND_C + [0.35]), (1, E_HAND_C + [0.3])])),
-        em('HandSweep', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[22, 22, -800], **{'pass': 12},
-           delay=0.449, life=0.165, vel=[0, 0, 4700],   # 219차: 구덩이가 접히는 속도(PIT_OPEN 0.68→0.92)와 같이 온다
+        em('HandSweep', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[15, 22, -570], **{'pass': 12},
+           delay=0.449, life=0.165, vel=[0, 0, 3300],   # 220차: 손바닥(-570)이 구덩이가 접히는 동안(0.165초) 모데카이저 발치까지 온다
            color=COL([(0, E_HAND + [0.6]), (0.6, E_HAND + [0.5]), (1, E_HAND + [0])])),
         em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.5, life=0.5, size=[35, 35, 35], sphere=180, pos=[0, 0, -420],
            vel=[0, 90, 0], color=fade(E_TEAL, 0.6, 0.1, 0.4)),

@@ -104,7 +104,35 @@ function lolMeshShenSword(sign = 1, axis = 'y', hiltOnly = false, k = 1) {
 
 
 // 113차: 원작 메시(CommunityDragon OBJ → lol_vfx_mesh_data.js)를 삼각형 모양으로. k=[x,y,z] 배율, rotY=Y축 회전(도)
-function lolMeshFromData(name, k = [1, 1, 1], rotY = 0, rotX = 0, rotZ = 0, maxY = Infinity) { // maxY(218차): 원래 Y가 이보다 큰 꼭짓점이 든 삼각형은 뺀다(모데카이저 E 손 - 팔 잘라 내기) // rotX: X축으로 먼저 기울임(도, +는 위쪽(+Y)을 앞(+Z)으로), rotZ(218차): 그보다 먼저 Z축 회전(+X → +Y)
+// 220차: 모데카이저 E 손(공식 E1 0.4~0.6초) - 손바닥은 구덩이 가운데, 가늘고 긴 손가락 넷이 먼 끝(-Z)으로 구덩이 폭만큼 부채꼴로 벌어지고
+//   엄지가 옆으로 뻗는다. 원작 손 메시는 손가락이 짧고 물갈퀴처럼 붙어 있어(장갑처럼 보였다) 손바닥(원래 Y 10~24)만 쓰고 손가락은 가는 띠로 붙인다.
+function _mordeEHand(name, inner) {
+  const KN = 10, m = lolMeshFromData(name, [9, 12, 12], 90, 0, 90, 24, KN); if (!m) return null;
+  const d = LOL_VFX_MESH_DATA[name], n = d[0];
+  let x0 = Infinity, x1 = -Infinity, zs = 0, zc = 0;
+  for (let i = 0; i < n; i++) { const ry = d[2 + i * 3] / 10; if (ry >= KN && ry <= KN + 2) { const p = m.pos[i]; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); zs += p[2]; zc++; } }
+  const kz = zc ? zs / zc : 0, sh = inner ? 0.7 : 1; // 손가락 뿌리 줄(손등 쪽 Z) / 속(inner)은 가늘게
+  const fingers = [ // [뿌리 위치 0~1(x0→x1), 각도(도, -Z 기준 +는 +X 쪽), 길이, 뿌리 폭]
+    [0.12, -7, 300, 34], [0.38, -2.5, 345, 36], [0.62, 2.5, 330, 36], [0.86, 7, 285, 32],
+  ];
+  const thumbSide = 1; // 엄지: 손바닥 +X 쪽, 손목 가까이에서 옆으로
+  const pos = m.pos.slice(), uv = m.uv.slice(), idx = Array.from(m.idx);
+  const strip = (bx, bz, ang, len, w) => {
+    const N = 10, a = ang * _lolDeg, base = pos.length;
+    for (let s = 0; s <= N; s++) {
+      const t = s / N, bend = ang * _lolDeg * 0.35 * t * t; // 끝으로 갈수록 바깥으로 조금 휜다
+      const dx = Math.sin(a + bend), dz = -Math.cos(a + bend), cx = bx + dx * len * t, cz = bz + dz * len * t;
+      const hw = (w * (1 - 0.8 * t)) * 0.5 * sh, nx = -dz, nz = dx;
+      pos.push([cx - nx * hw, 0, cz - nz * hw], [cx + nx * hw, 0, cz + nz * hw]); uv.push([t, 0], [t, 1]);
+      if (s) { const q = base + s * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); }
+    }
+  };
+  for (const [u, ang, len, w] of fingers) strip(x0 + (x1 - x0) * u, kz + 25, ang, len, w); // 뿌리를 손바닥 안으로 조금 넣어 틈이 없게
+  strip(thumbSide > 0 ? x1 - 15 : x0 + 15, kz + 80, 48 * thumbSide, 150, 40);
+  return { pos, uv, idx, original: true };
+}
+
+function lolMeshFromData(name, k = [1, 1, 1], rotY = 0, rotX = 0, rotZ = 0, maxY = Infinity, minY = -Infinity) { // minY(220차): 원래 Y가 이보다 작은 꼭짓점이 든 삼각형도 뺀다(모데카이저 E 손 - 짧고 붙은 손가락 잘라 내기) // maxY(218차): 원래 Y가 이보다 큰 꼭짓점이 든 삼각형은 뺀다(모데카이저 E 손 - 팔 잘라 내기) // rotX: X축으로 먼저 기울임(도, +는 위쪽(+Y)을 앞(+Z)으로), rotZ(218차): 그보다 먼저 Z축 회전(+X → +Y)
   const d = typeof LOL_VFX_MESH_DATA !== 'undefined' && LOL_VFX_MESH_DATA[name]; if (!d) return null;
   const n = d[0], c = Math.cos(rotY * _lolDeg), sn = Math.sin(rotY * _lolDeg), cx = Math.cos(rotX * _lolDeg), sx = Math.sin(rotX * _lolDeg), cz = Math.cos(rotZ * _lolDeg), sz = Math.sin(rotZ * _lolDeg), pos = [], uv = [];
   for (let i = 0; i < n; i++) {
@@ -115,7 +143,7 @@ function lolMeshFromData(name, k = [1, 1, 1], rotY = 0, rotX = 0, rotZ = 0, maxY
     uv.push([d[1 + n * 3 + i * 2] / 1000, d[2 + n * 3 + i * 2] / 1000]);
   }
   let idx = d.slice(1 + n * 5);
-  if (maxY < Infinity) { const keep = []; for (let t = 0; t + 2 < idx.length; t += 3) if ([idx[t], idx[t + 1], idx[t + 2]].every((j) => d[2 + j * 3] / 10 <= maxY)) keep.push(idx[t], idx[t + 1], idx[t + 2]); idx = keep; }
+  if (maxY < Infinity || minY > -Infinity) { const keep = []; for (let t = 0; t + 2 < idx.length; t += 3) if ([idx[t], idx[t + 1], idx[t + 2]].every((j) => d[2 + j * 3] / 10 <= maxY && d[2 + j * 3] / 10 >= minY)) keep.push(idx[t], idx[t + 1], idx[t + 2]); idx = keep; }
   return { pos, uv, idx, original: true };
 }
 
@@ -528,8 +556,8 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   mordekaiser_base_hand_outer: () => lolMeshFromData('mordekaiser_base_hand_outer', [12, 12, 12], 90, 0, 180, 24),
   // 219차: 구덩이 바닥에 엎드린 손(공식 E1 0.4~0.6초 - 구덩이만 한 손, 손바닥은 가운데, 긴 손가락이 먼 끝(-Z, 대상 쪽)으로 펼쳐짐).
   //   팔은 잘라 낸 원작 메시 ×12(길이 270·폭 200), 두께(원래 X)는 ×9 - 구덩이에서 떠오르는 손(두께가 있어야 바닥에 묻혀 보이지 않는다)
-  mordekaiser_e_hand_flat_inner: () => lolMeshFromData('mordekaiser_base_hand_inner', [9, 12, 12], 90, 0, 90, 24),
-  mordekaiser_e_hand_flat_outer: () => lolMeshFromData('mordekaiser_base_hand_outer', [9, 12, 12], 90, 0, 90, 24),
+  mordekaiser_e_hand_flat_inner: () => _mordeEHand('mordekaiser_base_hand_inner', 1),
+  mordekaiser_e_hand_flat_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0),
   mordekaiser_e_pit_rim: () => _mordeStadiumBand(440, 130, 30, 6),
   mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
   mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),
