@@ -135,9 +135,12 @@ assert(near(computeSkillAim(champ('chogath', { _chogath: { predationStacks: 4 } 
 // 229차: 지점 지정 스킬은 시전 방식과 상관없이 누르는 동안 사거리 원 + 범위, 떼면 시전. 직선 스킬샷·즉시 스킬은 아니다.
 {
   const holds = [['mordekaiser', 'E'], ['lux', 'E'], ['gwen', 'E'], ['aatrox', 'E'], ['rammus', 'R'], ['olaf', 'Q'], ['chogath', 'Q'], ['vex', 'E'], ['ezreal', 'E'], ['ahri', 'R'], ['varus', 'E'], ['ashe', 'E']];
-  assert(holds.every(([id, s]) => skillAimHolds(SKILL_AIM[id][s])), '지점 지정 스킬 12개 모두 누르는 동안 조준(떼면 시전)');
-  assert(!skillAimHolds(SKILL_AIM.ezreal.Q) && !skillAimHolds(SKILL_AIM.garen.Q) && !skillAimHolds(SKILL_AIM.darius.E), '직선 스킬샷·즉시·부채꼴은 예전 방식 그대로');
-  const all = []; for (const id in SKILL_AIM) for (const s in SKILL_AIM[id]) if (skillAimHolds(SKILL_AIM[id][s])) all.push(id + s);
-  assert(all.length === holds.length, `누르는 동안 조준 스킬 목록(${all.join(',')})`);
+  assert(holds.every(([id, s]) => skillAimHolds(SKILL_AIM[id][s], 'quick')), '지점 지정 스킬 12개는 빠른 시전에서도 누르는 동안 조준(떼면 시전)');
+  const all = []; for (const id in SKILL_AIM) for (const s in SKILL_AIM[id]) if (skillAimHolds(SKILL_AIM[id][s], 'quick')) all.push(id + s);
+  assert(all.length === holds.length, `빠른 시전에서 누르는 동안 조준 스킬 목록(${all.join(',')})`);
+  // 230차: 일반·표시기 방식에서는 원작에 조준 표시가 있는 스킬 전부(즉시·충전형 제외)
+  assert(['normal', 'indicator'].every((m) => skillAimHolds(SKILL_AIM.ezreal.Q, m) && skillAimHolds(SKILL_AIM.darius.E, m) && skillAimHolds(SKILL_AIM.garen.R, m) && skillAimHolds(SKILL_AIM.yasuo.W, m) && skillAimHolds(SKILL_AIM.darius.Q, m)),
+    '일반·표시기: 직선·부채꼴·대상 지정·벽·자기 중심 범위도 누르는 동안 표시');
+  assert(!skillAimHolds(SKILL_AIM.garen.Q, 'normal') && !skillAimHolds(SKILL_AIM.varus.Q, 'normal') && !skillAimHolds(SKILL_AIM.ezreal.Q, 'quick'), '즉시·충전형은 아님, 빠른 시전의 직선은 바로');
 }
 console.log(process.exitCode ? '\nSOME CHECKS FAILED' : `\nALL CHECKS PASSED (${pass})`);

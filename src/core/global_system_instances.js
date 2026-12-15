@@ -825,8 +825,8 @@ window.addEventListener('pointermove', (e) => { if (heldRightMove.held && !(e.bu
 // - 조준이 필요 없는 스킬(자기 강화 등)과 빠른 시전은 키를 누르는 즉시 시전한다.
 // - 바루스 Q(충전)는 방식과 무관하게 누르면 충전 시작, 떼면 발사(원작 "누르고 있다가 놓으면 발사").
 // - 표시기 사용 빠른 시전: 누르는 동안 조준, 떼면 시전(onSkillKeyUp).
-// - 일반 시전: 논타겟 스킬은 누르는 즉시 커서 방향으로(75차). 대상 지정 스킬은 커서 아래 대상이 있으면 바로, 없으면 조준 →
-//   좌클릭으로 시전(pointerdown), 우클릭·Esc 취소. 다른 스킬 키를 누르면 그 스킬로 조준을 바꾼다.
+// - 일반 시전: 230차부터 원작처럼 조준 표시가 있는 스킬은 누르는 동안 표시, 떼면 시전(skillAimHolds). 대상 지정 스킬을 대상 없이
+//   떼면 조준이 남아 좌클릭으로 시전(pointerdown), 우클릭·Esc 취소. 다른 스킬 키를 누르면 그 스킬로 조준을 바꾼다.
 function onSkillKeyDown(slot, code, mousePoint) {
   const spec = skillAimSpec(controller.championId, slot);
   if (spec && spec.type === 'charge' && !skillAimIsInstant(controller, slot)) {
@@ -842,7 +842,7 @@ function onSkillKeyDown(slot, code, mousePoint) {
   // 205차: 거리를 골라 쓰는 스킬(aimFirst - 올라프 Q)은 일반 시전에서도 원작처럼 키 → 사거리·떨어질 자리 표시 → 좌클릭으로 던진다
   const aimFirst = !!(spec && spec.aimFirst);
   // 216차: holdAim(모데카이저 E) - 어느 방식이든 누르고 있는 동안 조준(사거리 원+범위), 떼면 시전(원작). 229차: 지점 지정 스킬 전부(skillAimHolds)
-  const holdAim = skillAimHolds(spec) && !skillAimIsInstant(controller, slot, true);
+  const holdAim = skillAimHolds(spec, skillAim.mode) && !skillAimIsInstant(controller, slot, true); // 230차: 원작에 표시가 있는 스킬 전부
   if (holdAim && skillAim.aiming && skillAim.slot === slot && skillAim.heldKey === code) return; // 키 반복
   if (!holdAim && (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && !aimFirst && (!targeted || targetUnderCursor)))) {
     if (skillAim.aiming && skillAim.mode === 'normal') skillAim.cancel();
@@ -867,7 +867,9 @@ function onSkillKeyUp(code) {
     controller._netChargeSlot = null;
     return;
   }
-  if (skillAim.mode !== 'indicator' && !skillAimHolds(spec)) return; // 일반 시전은 클릭으로 시전(holdAim은 떼면 시전)
+  if (skillAim.mode !== 'indicator' && !skillAimHolds(spec, skillAim.mode)) return; // 일반 시전은 클릭으로 시전(holdAim은 떼면 시전)
+  // 230차: 대상 지정 스킬을 커서 아래 대상 없이 떼면 조준을 유지한다(좌클릭으로 대상 지정, 우클릭·Esc 취소)
+  if (spec && spec.type === 'unit' && !skillAim.pickUnit(controller, slot, p, lastPointerClient)) { skillAim.heldKey = null; return; }
   skillAim.cancel();
   skillAim.cast(controller, slot, p, lastPointerClient);
 }

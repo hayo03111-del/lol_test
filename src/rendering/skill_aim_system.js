@@ -217,9 +217,15 @@ function skillAimValue(v, c, d, lvl, extra) {
 }
 // 229차: 누르고 있는 동안 사거리 원과 떨어질 자리·범위를 보여 주고 떼면 시전하는 스킬(원작: 지점 지정 스킬은 키를 누르는 동안
 //   최대 사거리 원 + 범위가 뜬다). 지점·이동 지점·거리를 고르는 직선·지점 직사각형은 시전 방식 설정과 상관없이 이렇게 동작한다.
-//   직선 스킬샷·부채꼴·돌진은 일반 시전이면 예전처럼 누르는 즉시 나간다(75차 요청).
+// 230차: 원작처럼 조준 표시가 있는 스킬은 전부(직선 스킬샷·부채꼴·사다리꼴·돌진·벽·자기 중심 범위·대상 지정) 일반 시전·표시기 사용
+//   빠른 시전에서 누르는 동안 표시하고 떼면 시전한다(짧게 톡 누르면 바로 나가는 것과 같다). 빠른 시전(quick)은 지점 지정형만 표시한다.
+//   충전형(바루스 Q)은 따로 처리하고, 즉시 스킬은 표시가 없다.
 const SKILL_AIM_HOLD_TYPES = { circleAt: 1, blink: 1, lineToPoint: 1, rectAtPoint: 1 };
-function skillAimHolds(spec) { return !!(spec && (spec.holdAim || SKILL_AIM_HOLD_TYPES[spec.type])); }
+function skillAimHolds(spec, mode) {
+  if (!spec || spec.type === 'instant' || spec.type === 'charge') return false;
+  if (spec.holdAim || SKILL_AIM_HOLD_TYPES[spec.type]) return true;
+  return mode !== 'quick';
+}
 // 조준이 필요 없는(지금 바로 시전하는) 스킬인가.
 function skillAimIsInstant(c, slot, forPlayerInput = false) {
   const spec = c && skillAimSpec(c.championId, slot);
