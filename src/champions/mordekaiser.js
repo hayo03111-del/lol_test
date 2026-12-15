@@ -84,7 +84,7 @@ CharacterController.prototype._mordeQOnCast = function(origin, dir) {
     const cd = this._champData(); if (!cd) return;
     const q = cd.Q;
     const lvl = Math.max(1, this.skillLevels.Q || 1);
-    // 전방 판정(사거리 625) - 79차: 원작처럼 시작 폭 90에서 끝 폭 150으로 넓어지는 사다리꼴.
+    // 전방 판정(사거리 625) - 220차: 원작 RectangleWidth 160(반폭) → 폭 320 직사각형(widthStart = widthEnd).
     const wStart = q.widthStart ?? (q.width || 150), wEnd = q.widthEnd ?? (q.width || 150);
     const qRange = lolRangeToWorld(q.range);
     const hits = findEnemiesInLine(origin, dir, q.range, Math.max(wStart, wEnd)).filter((unit) => {

@@ -716,13 +716,13 @@ stubs.targetRing = { clear() {} };
 }
 {
   const L = lolRangeToWorld, tiny = { collisionRadius: 0.001 };
-  // 모데카이저 Q: 시작 폭 90 → 끝 폭 150
+  // 모데카이저 Q(220차): 원작 RectangleWidth 160(반폭) → 폭 320 직사각형
   timers = []; clearPlaced();
   const c = makeChamp('mordekaiser');
-  const nearSide = place(makeEnemy(L(60), L(30), tiny)), farSide = place(makeEnemy(L(60), L(600), tiny));
-  const hp0 = [nearSide, farSide].map((u) => u.hp);
+  const nearIn = place(makeEnemy(L(150), L(30), tiny)), farIn = place(makeEnemy(L(150), L(600), tiny)), outside = place(makeEnemy(L(175), L(300), tiny));
+  const hp0 = [nearIn, farIn, outside].map((u) => u.hp);
   c._mordeQOnCast(new Vector3(0, 0, 0), new Vector3(0, 0, 1));
-  assert(nearSide.hp === hp0[0] && farSide.hp < hp0[1], '모데 Q(79차): 가까운 쪽은 좁고(반폭 ~46) 먼 쪽은 넓다(반폭 ~74)');
+  assert(nearIn.hp < hp0[0] && farIn.hp < hp0[1] && outside.hp === hp0[2], '모데 Q(220차): 반폭 160 직사각형 - 옆 150은 앞뒤 모두 맞고, 옆 175는 안 맞는다');
 }
 {
   const L = lolRangeToWorld, tiny = { collisionRadius: 0.001 };

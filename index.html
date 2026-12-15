@@ -4336,7 +4336,7 @@ const CHAMPION_DATA = {
     },
     Q: {
       // PC 위키: 사거리 625(가장자리 22.5~625), 폭 90~150의 전방 직사각형 판정. 예전 575 + 지점 원형 판정은 근거 없음.
-      name: '말살', cooldown: [8, 7, 6, 5, 4], mana: 0, range: 625, width: 150, widthStart: 90, widthEnd: 150, // 79차: 시작 90 → 끝 150 사다리꼴
+      name: '말살', cooldown: [8, 7, 6, 5, 4], mana: 0, range: 625, width: 320, widthStart: 320, widthEnd: 320, // 220차: 원작 mordekaiser.bin DataValues RectangleWidth 160(반폭) → 폭 320 직사각형(예전 79차 위키 값 90→150은 공식 영상의 이펙트 폭 ≈360보다 훨씬 좁았다)
       damageByLevel: [80, 115, 150, 185, 220], bonusAdRatio: 1.2, apRatio: 0.7,
       // 챔피언 레벨(스킬 레벨과 별개) 보너스 고정 피해: 10레벨부터 매
       // 레벨 +5, 18레벨에 45로 최대(요청 그대로 "0~45(10레벨부터 5씩 증가)").
@@ -31027,7 +31027,7 @@ CharacterController.prototype._mordeQOnCast = function(origin, dir) {
     const cd = this._champData(); if (!cd) return;
     const q = cd.Q;
     const lvl = Math.max(1, this.skillLevels.Q || 1);
-    // 전방 판정(사거리 625) - 79차: 원작처럼 시작 폭 90에서 끝 폭 150으로 넓어지는 사다리꼴.
+    // 전방 판정(사거리 625) - 220차: 원작 RectangleWidth 160(반폭) → 폭 320 직사각형(widthStart = widthEnd).
     const wStart = q.widthStart ?? (q.width || 150), wEnd = q.widthEnd ?? (q.width || 150);
     const qRange = lolRangeToWorld(q.range);
     const hits = findEnemiesInLine(origin, dir, q.range, Math.max(wStart, wEnd)).filter((unit) => {
