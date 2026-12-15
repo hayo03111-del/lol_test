@@ -97,6 +97,12 @@ assert(near(computeSkillAim(champ('leesin'), 'Q', at(300)).segments[0].width, W(
   const len = (ms) => computeSkillAim(champ('varus', { _varus: { qCharge: { startedAt: now - ms } } }), 'Q', at(300)).segments[0].len;
   assert(near(len(0), W(895)) && near(len(750), W(1245)) && near(len(3000), W(1595)), '바루스 Q 충전 사거리 895 → 1595 (1.5초)');
   assert(computeSkillAim(champ('varus', { _varus: { qCharge: null } }), 'Q', at(300)).charging === false, '바루스 Q 충전 아님이면 charging=false');
+  // 228차: 원작 VarusQ 조준(varus.bin mTargeterDefinitions) - 사거리 원 1000 → 1600(1.5초), 최대 자리 어두운 원, 최대 길이 어두운 직선
+  const q = (ms) => computeSkillAim(champ('varus', { _varus: { qCharge: { startedAt: now - ms } } }), 'Q', at(300));
+  assert(near(q(0).ringWorld, W(1000)) && near(q(750).ringWorld, W(1300)) && near(q(3000).ringWorld, W(1600)), '바루스 Q: 사거리 원 1000 → 1600');
+  assert(near(q(0).ringMaxWorld, W(1600)) && near(q(0).ghost.len, W(1595)), '바루스 Q: 처음부터 최대 사거리 어두운 원(1600)과 최대 길이 어두운 직선(1595)');
+  const e = computeSkillAim(champ('varus'), 'E', at(2000));
+  assert(SKILL_AIM.varus.E.holdAim && near(e.center.z, W(925)) && near(e.radiusWorld, W(300)), '바루스 E: 누르는 동안 조준(holdAim), 범위 원은 최대 사거리 925로 당김');
 }
 // 11) 즉시 시전: 자기 강화는 항상, 재시전 창은 그 동안만.
 {

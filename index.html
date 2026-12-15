@@ -15419,6 +15419,10 @@ const CAST_MODES = ['normal', 'indicator', 'quick'];
 //  다리우스 Q darius_cleave_outside(바깥 0.97). 텍스처가 없는 모양(사다리꼴·벽 등)은 원작과 같은 청록색 도형으로 그린다.
 const SKILL_AIM_TEX = 'assets/spells/textures/';
 const SKILL_AIM_TEXGEO = { ring: 0.97, aoe: 0.98, cleave: 0.97, coneHalfDeg: 27.5, coneRadius: 0.98, rectBaseInner: 97 / 128, rectTipInner: 385 / 512 };
+// 스킬샷 그림 한 벌: 몸통·머리 파일, 그림 폭 중 판정 폭 비율, 밝기, 머리와 몸통이 겹치는 비율, 높이(어두운 직선은 밝은 직선 아래).
+// 몸통 채움이 아주 어두운 그림이라 기본은 밝힌다. locallinemissile 그림은 테두리가 그림 양 끝(0~511px)에 있다.
+const SKILL_AIM_DEFAULT_LINE = { base: 'skillshot_rectangle_base_r01_v01.png', tip: 'skillshot_rectangle_tip_r01_v01.png', baseInner: 97 / 128, tipInner: 385 / 512, baseGain: 2.2, tipGain: 1.6, tipOverlap: 0.5, y: 0.05 };
+const SKILL_AIM_DARK_LINE = { base: 'locallinemissilebase_dark.png', tip: 'locallinemissiletarget_dark.png', baseInner: 1, tipInner: 1, baseGain: 1.6, tipGain: 1.6, tipOverlap: 0.5, y: 0.048 };
 const SKILL_AIM_STYLE = {
   fill: 0x1fd8e8, fillOpacity: 0.22,     // 114차: 원작 조준 청록색(텍스처 없는 모양)
   edge: 0x6ff6ff, edgeOpacity: 0.85,     // 테두리
@@ -15581,9 +15585,14 @@ const SKILL_AIM = {
     R: { type: 'blink', range: (c, d) => d.dashDistance },                                           // 46차: 지정 위치로 돌진(최대 500)
   },
   varus: {
-    Q: { type: 'charge', minRange: (c, d) => d.minRange, maxRange: (c, d) => d.maxRange, chargeSec: (c, d) => d.rangeChargeDuration || 1.5, width: (c, d) => d.width },
+    // 228차: 원작 VarusQ mTargeterDefinitions(varus.bin) - 사거리 원이 1.5초 동안 1000 → 1600으로 커지고(최대 자리엔 어두운 원
+    //   circularrangeindicator_dark), 직선 뒤에 최대 길이까지 어두운 직선(locallinemissilebase/target_dark)을 미리 깐다.
+    //   직선 길이는 판정과 같은 minRange~maxRange(895~1595 - 원작 표시 925~1550과 30~45 차이)를 쓴다.
+    Q: { type: 'charge', minRange: (c, d) => d.minRange, maxRange: (c, d) => d.maxRange, chargeSec: (c, d) => d.rangeChargeDuration || 1.5, width: (c, d) => d.width,
+      ringMin: (c, d) => d.aimRingMin || 1000, ringMax: (c, d) => d.aimRingMax || 1600 },
     W: { type: 'instant' },
-    E: { type: 'circleAt', range: (c, d) => d.range, radius: (c, d) => d.radius },
+    // 228차: 원작 VarusE - 사거리 원(925) + 커서 자리 범위 원(aoe.tex, 사거리로 당김). 누르고 있는 동안 표시, 떼면 시전(모데카이저 E와 같은 holdAim)
+    E: { type: 'circleAt', range: (c, d) => d.range, radius: (c, d) => d.radius, holdAim: true },
     R: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
   },
   ashe: {
@@ -15653,6 +15662,11 @@ function computeSkillAim(c, slot, point) {
       aim.charging = !!q; aim.chargeFrac = frac;
       aim.segments = [{ len: W(lol), width: W(V('width')) }];
       aim.arrow = true; // 28차: 충전할수록 늘어나는 사거리 끝에 화살촉
+      if (spec.ringMax) { // 228차: 원작 커지는 사거리 원 + 최대 자리 어두운 원 + 최대 길이 어두운 직선
+        aim.ringWorld = W(V('ringMin') + (V('ringMax') - V('ringMin')) * frac);
+        aim.ringMaxWorld = W(V('ringMax'));
+        aim.ghost = { len: aim.rangeWorld, width: W(V('width')) };
+      }
       break;
     }
     case 'circleAt': case 'blink': {
@@ -15759,9 +15773,11 @@ class SkillAimSystem {
     const ringTypes = { circleAt: 1, blink: 1, unit: 1, ally: 1, selfAim: 1, wall: 1 };
     if ((ringTypes[aim.type] || aim.showRange) && aim.rangeWorld > 0 && aim.rangeWorld <= lolRangeToWorld(SKILL_AIM_MAX_DRAW_LOL)) this._texCircle('circularrangeindicator.png', aim.origin, aim.rangeWorld / SKILL_AIM_TEXGEO.ring, 0.9);
     else if (aim.ringWorld > 0) this._texCircle('circularrangeindicator.png', aim.origin, aim.ringWorld / SKILL_AIM_TEXGEO.ring, 0.9); // 206차
+    if (aim.ringMaxWorld > 0) this._texCircle('circularrangeindicator_dark.png', aim.origin, aim.ringMaxWorld / SKILL_AIM_TEXGEO.ring, 1); // 228차: 바루스 Q 최대 사거리
     const maxDraw = lolRangeToWorld(SKILL_AIM_MAX_DRAW_LOL);
     switch (aim.type) {
       case 'line': case 'lineToPoint': case 'charge': case 'dash': case 'rectAtPoint': {
+        if (aim.ghost) this._texSkillshot(aim.origin, yaw, 0, Math.min(aim.ghost.len, maxDraw), aim.ghost.width, true, SKILL_AIM_DARK_LINE); // 228차: 최대 길이 어두운 직선
         let z = 0;
         const last = aim.segments.length - 1;
         aim.segments.forEach((s, i) => {
@@ -15897,14 +15913,15 @@ class SkillAimSystem {
     m.position.set(origin.x + Math.sin(yaw) * h / 2, 0.05, origin.z + Math.cos(yaw) * h / 2);
   }
   // 스킬샷: 몸통(테두리 선 두 줄 + 채움)을 z0~z1로 늘이고, 끝(head=true)에는 화살 머리 그림.
-  _texSkillshot(origin, yaw, z0, z1, width, head) {
+  // 228차: look - 다른 그림 한 벌(바루스 Q 최대 길이 어두운 직선 locallinemissile*_dark). 없으면 원작 기본 스킬샷.
+  _texSkillshot(origin, yaw, z0, z1, width, head, look) {
     if (!(z1 > z0)) return;
-    const G = SKILL_AIM_TEXGEO;
-    const tipLen = head ? Math.min(z1 - z0, width / G.rectTipInner) : 0; // 머리 그림은 정사각형
-    const bodyEnd = z1 - tipLen * 0.5; // 머리 아래쪽 절반은 몸통과 겹친다(그림 속 테두리가 이어짐)
-    const place = (m, a, b, w) => { const len = b - a, mid = (a + b) / 2; m.rotation.y = yaw; m.scale.set(w, 1, len); m.position.set(origin.x + Math.sin(yaw) * mid, 0.05, origin.z + Math.cos(yaw) * mid); };
-    if (bodyEnd > z0) { const b = this._texQuad('skillshot_rectangle_base_r01_v01.png'); b.material.color.setScalar(2.2); place(b, z0, bodyEnd, width / G.rectBaseInner); } // 몸통 채움이 아주 어두운 그림이라 밝힌다
-    if (head) { const t = this._texQuad('skillshot_rectangle_tip_r01_v01.png'); t.material.color.setScalar(1.6); place(t, z1 - tipLen, z1, width / G.rectTipInner); }
+    const L = look || SKILL_AIM_DEFAULT_LINE;
+    const tipLen = head ? Math.min(z1 - z0, width / L.tipInner) : 0; // 머리 그림은 정사각형
+    const bodyEnd = z1 - tipLen * L.tipOverlap; // 머리 아래쪽은 몸통과 겹친다(그림 속 테두리가 이어짐)
+    const place = (m, a, b, w, y) => { const len = b - a, mid = (a + b) / 2; m.rotation.y = yaw; m.scale.set(w, 1, len); m.position.set(origin.x + Math.sin(yaw) * mid, y, origin.z + Math.cos(yaw) * mid); };
+    if (bodyEnd > z0) { const b = this._texQuad(L.base); b.material.color.setScalar(L.baseGain); place(b, z0, bodyEnd, width / L.baseInner, L.y); }
+    if (head) { const t = this._texQuad(L.tip); t.material.color.setScalar(L.tipGain); place(t, z1 - tipLen, z1, width / L.tipInner, L.y); }
   }
   _hideAll() { for (const m of this._meshes) m.visible = false; if (this._tex) for (const m of this._tex) m.visible = false; }
 }

@@ -5148,3 +5148,13 @@ PC 위키 Minion 기준이다(검색 요약 대조).
 - 패시브: 원작 skin0 정의(Varus_Base_Passive/Passive_Minion, 몸 재질을 varus_base_red로)와 붉은 활 빛(P_bow_glow_red)을 처치 시 강화 동안 재생(`_varusPassiveFx`).
 - 포트 도구의 VIDEO_TUNE: W 표식 빛 밝기, W 강화 푸른 빛 크기·밝기만 영상에 맞춰 줄임(해당 이미터에 `videoTuned`).
 - R 뿌리 원기둥 메시를 키움(게렌 같은 큰 대상 몸 밖으로 보이게). E 위로 쏘는 화살은 도착하면 바로 끔.
+
+## 228차: 바루스 Q 충전·E 조준 표시를 원작처럼
+- 원작 varus.bin의 VarusQ 조준 정의(mTargeterDefinitions)대로 Q 충전 표시를 바꿨다.
+  - 사거리 원이 1.5초 동안 1000에서 1600으로 커진다.
+  - 최대 사거리 자리에 어두운 원(circularrangeindicator_dark)이 처음부터 떠 있다.
+  - 늘어나는 직선 뒤로 최대 길이까지 어두운 직선(locallinemissilebase/target_dark)을 미리 깐다.
+  - 직선 길이는 판정과 같은 895~1595를 쓴다. 원작 표시값 925~1550과는 30~45 차이가 난다.
+- E(원작 VarusE: 사거리 925 원 + 커서 자리 aoe 원)는 모데카이저 E와 같은 holdAim으로 바꿨다. 시전 방식과 상관없이 누르고 있는 동안 최대 사거리 원과 범위 원을 띄우고, 떼면 시전한다. 범위 원은 사거리 밖 커서를 최대 사거리로 당긴다.
+- `_texSkillshot`에 그림 한 벌(look)을 넘길 수 있게 해 다른 스킬샷 그림을 쓸 수 있다.
+- 테스트(skill_aim_test): Q 원 1000 → 1300 → 1600, 어두운 원 1600, 어두운 직선 1595, E holdAim과 925 당김.
