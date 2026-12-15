@@ -143,4 +143,19 @@ assert(near(computeSkillAim(champ('chogath', { _chogath: { predationStacks: 4 } 
     '일반·표시기: 직선·부채꼴·대상 지정·벽·자기 중심 범위도 누르는 동안 표시');
   assert(!skillAimHolds(SKILL_AIM.garen.Q, 'normal') && !skillAimHolds(SKILL_AIM.varus.Q, 'normal') && !skillAimHolds(SKILL_AIM.ezreal.Q, 'quick'), '즉시·충전형은 아님, 빠른 시전의 직선은 바로');
 }
+// 231차: 원작에 TargeterDefinitionRange/Aoe가 있는 자기 중심 스킬 - 누르는 동안 원(판정 반경), 봇·빠른 시전은 즉시
+{
+  const circ = [['garen', 'E', 325], ['renekton', 'Q', 400], ['nilah', 'R', 450], ['nautilus', 'E', 590], ['gwen', 'W', 480], ['aatrox', 'R', 600],
+    ['lissandra', 'W', 450], ['wukong', 'R', 315], ['blitzcrank', 'R', 600], ['leesin', 'E', 450], ['vex', 'W', 475], ['ahri', 'W', 600], ['shen', 'W', 350]];
+  for (const [id, s, r] of circ) {
+    const a = computeSkillAim(champ(id), s, at(300));
+    assert(a.type === 'selfCircle' && near(a.radiusWorld, W(r)) && skillAimHolds(SKILL_AIM[id][s], 'normal') && !skillAimHolds(SKILL_AIM[id][s], 'quick'), `${id} ${s}: 누르는 동안 반경 ${r} 원`);
+    assert(skillAimIsInstant(champ(id), s, false) && !skillAimIsInstant(champ(id), s, true), `${id} ${s}: 봇·판정은 즉시, 플레이어는 표시`);
+  }
+  const sh = computeSkillAim(champ('shen', { _shenBladePos: () => ({ x: 3, z: -2 }) }), 'W', at(300));
+  assert(sh.center && sh.center.x === 3 && sh.center.z === -2, '쉔 W: 원은 검 자리 중심');
+  assert(skillAimIsInstant(champ('leesin', { _leesin: { eMarkHits: [{}], eMarkExpiresAt: now + 1000 } }), 'E', true), '리 신 E 두 번째 시전은 표시 없이 바로');
+  const wk = computeSkillAim(champ('wukong', { stats: { attackRange: W(175) } }), 'Q', at(300));
+  assert(near(wk.radiusWorld, W(175 + 135)), '오공 Q: 평타 사거리 + Q 추가 사거리(1레벨 135)');
+}
 console.log(process.exitCode ? '\nSOME CHECKS FAILED' : `\nALL CHECKS PASSED (${pass})`);

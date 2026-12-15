@@ -44,7 +44,8 @@ function aatroxAimStage(c) {
   return q && performance.now() < (q.windowUntil || 0) ? Math.min(3, q.stage || 1) : 1;
 }
 const SKILL_AIM = {
-  garen: { Q: { type: 'instant' }, W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'unit', range: (c, d) => d.range } },
+  garen: { Q: { type: 'instant' }, W: { type: 'instant' }, E: { type: 'selfCircle', radius: (c, d) => d.range, tex: 'circularrangeindicator.png' }, // 231차: 원작 GarenE TargeterDefinitionRange(원은 판정 반경 325 - bin 표시값 660은 기본값)
+   R: { type: 'unit', range: (c, d) => d.range } },
   darius: {
     Q: { type: 'selfCircle', radius: (c, d) => d.range, tex: 'darius_cleave_outside.png' }, W: { type: 'instant' }, // 114차: 원작 Q 범위 표시(키를 누르는 동안)
     E: { type: 'cone', range: (c, d) => d.range, angleDeg: (c, d) => d.coneAngleDeg },             // findEnemiesInRadius(cone)
@@ -57,7 +58,8 @@ const SKILL_AIM = {
     R: { type: 'unit', range: (c, d) => d.range },
   },
   renekton: {
-    Q: { type: 'instant' }, W: { type: 'instant' }, R: { type: 'instant' },
+    W: { type: 'instant' }, R: { type: 'instant' },
+    Q: { type: 'selfCircle', radius: (c, d) => d.range + (c._renekton && c._renekton.rActive ? (d.rRangeBonus || 0) : 0), tex: 'circularrangeindicator.png' }, // 231차: 원작 RenektonCleave Range
     E: { type: 'dash', range: (c, d) => d.range, width: (c, d) => 2 * ((d.halfWidth || 45) + (c._renekton && c._renekton.rActive ? (d.rHalfWidthBonus || 0) : 0)) }, // _renektonFindLineHits 반폭(데이터)
   },
   yasuo: {
@@ -76,7 +78,8 @@ const SKILL_AIM = {
   },
   nilah: {
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.impactRadius },                 // 45차: 원작처럼 고정 길이 600 직선(폭 impactRadius)
-    W: { type: 'instant' }, R: { type: 'instant' },
+    W: { type: 'instant' },
+    R: { type: 'selfCircle', radius: (c, d) => d.damageRadius, tex: 'circularrangeindicator.png' }, // 231차: 원작 NilahR Range(피해 반경 450). NilahW 표시(150)는 몸 크기라 뺐다
     E: { type: 'unit', range: (c, d) => d.range },
   },
   mordekaiser: {
@@ -87,7 +90,7 @@ const SKILL_AIM = {
   },
   nautilus: {
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
-    W: { type: 'instant' }, E: { type: 'instant' },
+    W: { type: 'instant' }, E: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' }, // 231차: 원작 NautilusSplashZone Range
     R: { type: 'unit', range: (c, d) => d.range },
   },
   masteryi: { Q: { type: 'unit', range: (c, d) => d.range }, W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' } },
@@ -98,13 +101,14 @@ const SKILL_AIM = {
     R: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
   },
   shen: { // 105차 - E 판정 폭(halfWidth)·최대 사거리는 데이터, R은 전 맵 아군(커서에 가장 가까운 아군)
-    Q: { type: 'instant' }, W: { type: 'instant' },
+    Q: { type: 'instant' },
+    W: { type: 'selfCircle', radius: (c, d) => d.radius, center: (c) => (typeof c._shenBladePos === 'function' ? c._shenBladePos() : null), tex: 'aoe.png' }, // 231차: 원작 ShenW Aoe 350 - 판정처럼 검 자리 중심
     E: { type: 'dash', range: (c, d) => d.rangeMax, width: (c, d) => 2 * d.halfWidth },
     R: { type: 'ally', range: () => 25000, pickLol: 3000 },
   },
   gwen: { // 107차 - Q 사다리꼴(앞 465), W 즉시(재사용 포함), E 지점 돌진(350), R 직선 1350(뒤 100에서)
     Q: { type: 'trapezoid', range: (c, d) => d.length - d.backOffset, centerHalfWidth: (c, d) => d.nearWidth / 2, startHalfWidth: (c, d) => d.nearWidth / 2, endHalfWidth: (c, d) => d.farWidth / 2 },
-    W: { type: 'instant' },
+    W: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'aoe.png' }, // 231차: 원작 GwenW Aoe(자기 자리)
     E: { type: 'blink', range: (c, d) => d.range },
     R: { type: 'line', range: (c, d) => d.range - d.backOffset, width: (c, d) => d.width },
   },
@@ -113,7 +117,7 @@ const SKILL_AIM = {
       width: (c, d) => aatroxAimStage(c) === 2 ? d.q2.frontWidth : aatroxAimStage(c) === 3 ? d.q3.radius * 2 : d.q1.width },
     W: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     E: { type: 'blink', range: (c, d) => d.range },
-    R: { type: 'instant' },
+    R: { type: 'selfCircle', radius: (c, d) => d.fearRadius, tex: 'circularrangeindicator.png' }, // 231차: 원작 AatroxR Range 600
   },
   rammus: { // 38차
     Q: { type: 'instant' }, W: { type: 'instant' },
@@ -130,19 +134,21 @@ const SKILL_AIM = {
   },
   lissandra: { // 181차 - Q 얼음창 725×75 직선, W 즉시(자기 주변 450), E 갈퀴 1025×125 직선(날아가는 동안은 재사용 순간이동), R 적 챔피언(550) 또는 자신
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
-    W: { type: 'instant' },
+    W: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' }, // 231차: 원작 LissandraW Range 450
     E: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width, instantIf: (c) => !!(c._liss && c._liss.claw) },
     R: { type: 'unit', range: (c, d) => d.range, approach: false }, // 커서 근처 적이 없으면 자신에게(lissandra.js _lissPickRTarget)
   },
   wukong: { // 186차 - Q 즉시(다음 평타 강화), W 커서 방향 돌진 300, E 적 대상(650 - 걸어가서 쓴다), R 즉시(자기 주변 315)
-    Q: { type: 'instant' },
+    // 231차: 원작 MonkeyKingDoubleAttack Range(평타 사거리 + Q 추가 사거리), MonkeyKingSpinToWin Range(원은 판정 반경 315)
+    Q: { type: 'selfCircle', radius: (c, d, lvl) => worldDistanceToLol((c.stats && c.stats.attackRange) || 0) + skillVal(d.rangeBonusByLevel, lvl), tex: 'circularrangeindicator.png' },
     W: { type: 'line', range: (c, d) => d.range, width: () => 60 },
     E: { type: 'unit', range: (c, d) => d.range },
-    R: { type: 'instant' },
+    R: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' },
   },
   blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
-    W: { type: 'instant' }, E: { type: 'instant' }, R: { type: 'instant' },
+    W: { type: 'instant' }, E: { type: 'instant' },
+    R: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' }, // 231차: 원작 StaticField Range 600
   },
   ornn: { // 126차 - Q 균열 750×130, W 불꽃 500×175, E 돌진 650(폭 350), R 정령 2500 직선(재시전: 박치기 450)
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
@@ -161,13 +167,13 @@ const SKILL_AIM = {
     Q: { type: 'line', range: (c, d) => d.range1, width: (c, d) => d.width,                            // 음파 폭(데이터) - 투사체 line 판정과 같다
       instantIf: (c) => !!(c._leesin && c._leesin.qMarkTarget && performance.now() < c._leesin.qMarkExpiresAt) },
     W: { type: 'ally', range: (c, d) => d.range1, pickLol: 150, instantIf: (c) => !!(c._leesin && performance.now() < c._leesin.wMarkReadyUntil) },
-    E: { type: 'instant' },
+    E: { type: 'selfCircle', radius: (c, d) => d.range, tex: 'circularrangeindicator.png', instantIf: (c) => !!(c._leesin && c._leesin.eMarkHits && c._leesin.eMarkHits.length && performance.now() < c._leesin.eMarkExpiresAt) }, // 231차: 원작 LeeSinEOne Range 450(두 번째 시전은 표시 없음)
     R: { type: 'unit', range: (c, d) => d.range },
   },
   vex: {
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width,
       segments: (c, d) => [{ len: d.accelerationDistance, width: d.width }, { len: d.range - d.accelerationDistance, width: d.widthAfterAccel }] },
-    W: { type: 'instant' },
+    W: { type: 'selfCircle', radius: (c, d) => d.range, tex: 'circularrangeindicator.png' }, // 231차: 원작 VexW Range 475
     E: { type: 'circleAt', range: (c, d) => d.range, radiusAt: (c, d, lvl, frac) => d.radiusMin + (d.radiusMax - d.radiusMin) * frac }, // 거리에 비례해 커짐
     R: { type: 'line', range: (c, d, lvl) => skillVal(d.range, Math.min(3, lvl)), width: (c, d) => d.width || 260,          // 28차: 방향 스킬샷
       instantIf: (c) => !!(c._vex && !c._vex.dashActive && c._vex.recastTarget && performance.now() < c._vex.recastReadyUntil) },
@@ -180,7 +186,7 @@ const SKILL_AIM = {
   },
   ahri: {
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
-    W: { type: 'instant' },
+    W: { type: 'selfCircle', radius: (c, d) => d.range, tex: 'circularrangeindicator.png' }, // 231차: 원작 AhriW Range 600
     E: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     R: { type: 'blink', range: (c, d) => d.dashDistance },                                           // 46차: 지정 위치로 돌진(최대 500)
   },
@@ -230,7 +236,7 @@ function skillAimHolds(spec, mode) {
 function skillAimIsInstant(c, slot, forPlayerInput = false) {
   const spec = c && skillAimSpec(c.championId, slot);
   if (!spec || spec.type === 'instant') return true;
-  if (spec.type === 'selfCircle') return !forPlayerInput; // 114차: 자기 중심 범위 미리 보기 - 플레이어가 표시기 방식으로 누를 때만 표시, 봇·판정에는 즉시 스킬
+  if (spec.type === 'selfCircle' && !forPlayerInput) return true; // 114차: 자기 중심 범위 미리 보기 - 플레이어가 표시기 방식으로 누를 때만 표시, 봇·판정에는 즉시 스킬
   return !!(spec.instantIf && spec.instantIf(c));
 }
 // 조준 기하(월드 좌표, 순수 계산 - 단위 테스트 대상). point = 커서 지면 좌표.
@@ -248,7 +254,7 @@ function computeSkillAim(c, slot, point) {
   const W = (lol) => lolRangeToWorld(lol || 0);
   const aim = { type: spec.type, origin: new THREE.Vector3(o.x, 0, o.z), dir, rangeWorld: 0 };
   switch (spec.type) {
-    case 'selfCircle': aim.radiusWorld = W(V('radius')); aim.tex = spec.tex; break;
+    case 'selfCircle': { aim.radiusWorld = W(V('radius')); aim.tex = spec.tex; const ctr = spec.center ? spec.center(c) : null; if (ctr) aim.center = new THREE.Vector3(ctr.x, 0, ctr.z); break; } // 231차: center - 검 자리(쉔 W)
     case 'line': {
       aim.rangeWorld = W(V('range'));
       const segs = spec.segments ? V('segments') : null;
@@ -404,7 +410,7 @@ class SkillAimSystem {
         this._texCircle('aoe.png', aim.center, aim.radiusWorld / SKILL_AIM_TEXGEO.aoe, 0.95); // 114차: 원작 지점 범위
         break;
       case 'cone': this._texCone(aim.origin, yaw, aim.rangeWorld, aim.angleDeg); break; // 114차: 원작 부채꼴
-      case 'selfCircle': this._texCircle(aim.tex || 'aoe.png', aim.origin, aim.radiusWorld / SKILL_AIM_TEXGEO.cleave, 0.95); break;
+      case 'selfCircle': this._texCircle(aim.tex || 'aoe.png', aim.center || aim.origin, aim.radiusWorld / SKILL_AIM_TEXGEO.cleave, 0.95); break;
       case 'trapezoid':
         this._trap(aim.origin, yaw, aim.rangeWorld, aim.startHalfWidth || aim.centerHalfWidth, aim.endHalfWidth);
         this._lane(aim.origin, yaw, aim.rangeWorld, aim.centerHalfWidth); // 세트 W 중앙(고정 피해) 띠
