@@ -471,7 +471,7 @@ CharacterController.prototype._mordeEOnFire = function(ctx) {
         _mordeLolPlay(this, 'Mordekaiser_Base_E_Cast_Ground', 'fixed', { position: origin, dir });
         // 208차: 손에서 먼 끝으로 초록 구슬이 날아가고 그 뒤로 구덩이가 펼쳐진다(공식 E1 영상 0.15~0.35초)
         _mordeLolPlay(this, 'Mordekaiser_Base_E_Cast_Orb', 'path', { position: origin, to: farPt, speed: Math.max(far, 1e-3) / 0.18, stopAfter: 0.18 });
-        _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe', 'fixed', { position: origin.clone().addScaledVector(dir, far - lenW * 0.5), dir: back });
+        _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe', 'fixed', { position: origin.clone().addScaledVector(dir, far - lenW * 0.5 - lolRangeToWorld(440)), dir: back }); // 218차: 원점 = 구덩이의 모데카이저 쪽 끝(길이 880 캡슐)
         this._champTimeout(() => {
           _mordeLolPlay(this, 'Mordekaiser_Base_E_aoe_Splash', 'fixed', { position: farPt, dir: back });
           _mordeLolPlay(this, 'Mordekaiser_Base_E_Spirit', 'path', { position: farPt, to: origin.clone().addScaledVector(dir, far - lenW), speed: lolRangeToWorld(3200), stopAfter: 0.3 });

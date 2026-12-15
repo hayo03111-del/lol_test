@@ -104,16 +104,19 @@ function lolMeshShenSword(sign = 1, axis = 'y', hiltOnly = false, k = 1) {
 
 
 // 113차: 원작 메시(CommunityDragon OBJ → lol_vfx_mesh_data.js)를 삼각형 모양으로. k=[x,y,z] 배율, rotY=Y축 회전(도)
-function lolMeshFromData(name, k = [1, 1, 1], rotY = 0, rotX = 0) { // rotX: X축으로 먼저 기울임(도, +는 위쪽(+Y)을 앞(+Z)으로)
+function lolMeshFromData(name, k = [1, 1, 1], rotY = 0, rotX = 0, rotZ = 0, maxY = Infinity) { // maxY(218차): 원래 Y가 이보다 큰 꼭짓점이 든 삼각형은 뺀다(모데카이저 E 손 - 팔 잘라 내기) // rotX: X축으로 먼저 기울임(도, +는 위쪽(+Y)을 앞(+Z)으로), rotZ(218차): 그보다 먼저 Z축 회전(+X → +Y)
   const d = typeof LOL_VFX_MESH_DATA !== 'undefined' && LOL_VFX_MESH_DATA[name]; if (!d) return null;
-  const n = d[0], c = Math.cos(rotY * _lolDeg), sn = Math.sin(rotY * _lolDeg), cx = Math.cos(rotX * _lolDeg), sx = Math.sin(rotX * _lolDeg), pos = [], uv = [];
+  const n = d[0], c = Math.cos(rotY * _lolDeg), sn = Math.sin(rotY * _lolDeg), cx = Math.cos(rotX * _lolDeg), sx = Math.sin(rotX * _lolDeg), cz = Math.cos(rotZ * _lolDeg), sz = Math.sin(rotZ * _lolDeg), pos = [], uv = [];
   for (let i = 0; i < n; i++) {
-    const x = d[1 + i * 3] / 10 * k[0], y0 = d[2 + i * 3] / 10 * k[1], z0 = d[3 + i * 3] / 10 * k[2];
+    const xr = d[1 + i * 3] / 10 * k[0], yr = d[2 + i * 3] / 10 * k[1], z0 = d[3 + i * 3] / 10 * k[2];
+    const x = xr * cz - yr * sz, y0 = xr * sz + yr * cz;
     const y = y0 * cx - z0 * sx, z = y0 * sx + z0 * cx;
     pos.push([x * c + z * sn, y, -x * sn + z * c]);
     uv.push([d[1 + n * 3 + i * 2] / 1000, d[2 + n * 3 + i * 2] / 1000]);
   }
-  return { pos, uv, idx: d.slice(1 + n * 5), original: true };
+  let idx = d.slice(1 + n * 5);
+  if (maxY < Infinity) { const keep = []; for (let t = 0; t + 2 < idx.length; t += 3) if ([idx[t], idx[t + 1], idx[t + 2]].every((j) => d[2 + j * 3] / 10 <= maxY)) keep.push(idx[t], idx[t + 1], idx[t + 2]); idx = keep; }
+  return { pos, uv, idx, original: true };
 }
 
 
@@ -502,9 +505,10 @@ function _mordeStadiumPt(s, HL, R) {
   d -= 2 * h; const a = Math.PI + d / R; return [R * Math.cos(a), -h + R * Math.sin(a)]; // 뒤 반원
 }
 // 바닥: 가운데에서 둘레로(v 0 → 1) 넓어지는 캡슐 판, uv = 평면(세로로 긴 원작 바닥 텍스처가 길이 방향으로), 가장자리 알파는 원작 텍스처가 맡는다
+// 218차: 가까운 끝(+Z, 모데카이저 쪽)이 원점이고 -Z로 2HL 뻗는다 - Z 크기를 키우면 모데카이저 쪽에서 펼쳐지고, 줄이면 먼 끝이 접혀 온다(공식 E1 영상)
 const _mordeStadiumFloor = (HL, R) => _lolMeshGrid(6, 96, (a, b) => {
   const [x, z] = _mordeStadiumPt(a, HL, R);
-  return { p: [x * b, 0, z * b], uv: [0.5 + x * b / (2 * R), 0.5 - z * b / (2 * HL)] };
+  return { p: [x * b, 0, z * b - HL], uv: [0.5 + x * b / (2 * R), 0.5 - z * b / (2 * HL)] };
 });
 // 둘레 벽: 높이 H, u = 둘레(tile번 반복), v = 아래 0(밝은 쪽) → 위 1
 const _mordeStadiumWall = (HL, R, H, tile) => _lolMeshGrid(1, 96, (a, b) => {
@@ -515,10 +519,17 @@ const _mordeStadiumWall = (HL, R, H, tile) => _lolMeshGrid(1, 96, (a, b) => {
 //   바깥 끝만 살짝 흐린다(원작 e_ledge 텍스처가 안쪽 가시 모양 흐림을 갖고 있다).
 const _mordeStadiumBand = (HL, R, w, tile) => _lolMeshGrid(4, 96, (a, b) => {
   const [xi, zi] = _mordeStadiumPt(a, HL - w, R - w), [xo, zo] = _mordeStadiumPt(a, HL, R);
-  return { p: [xi + (xo - xi) * b, 0, zi + (zo - zi) * b], uv: [a * tile, b], a: Math.min(1, (1 - b) / 0.15) }; // 원작 테두리 텍스처가 안쪽 흐림을 맡는다
+  return { p: [xi + (xo - xi) * b, 0, zi + (zo - zi) * b - HL], uv: [a * tile, b], a: Math.min(1, (1 - b) / 0.15) }; // 원작 테두리 텍스처가 안쪽 흐림을 맡는다
 });
 Object.assign(LOL_VFX_MESH_SHAPES, {
-  mordekaiser_e_pit_rim: () => _mordeStadiumBand(450, 140, 70, 5),
+  // 217차: E 손 - 원작 메시(손바닥 법선 = 메시 X). 218차: 팔은 잘라 내고(원래 Y 24 위) 손만 ×15(길이 330·폭 255 - 공식 영상의 구덩이 폭만 한 손).
+  //   선 손: 손가락이 위(rotZ 180), 손바닥이 모데카이저(+Z)를 보게(rotY 90). 선 손은 ×12 - 손목이 원점에서 265 아래라 위치를 +265 올린다
+  mordekaiser_base_hand_inner: () => lolMeshFromData('mordekaiser_base_hand_inner', [12, 12, 12], 90, 0, 180, 24),
+  mordekaiser_base_hand_outer: () => lolMeshFromData('mordekaiser_base_hand_outer', [12, 12, 12], 90, 0, 180, 24),
+  // 218차: 구덩이 바닥에 엎드린 손(공식 E1 0.4초 - 손가락이 모데카이저 쪽, 손바닥이 바닥) - 같은 원작 메시를 눕힌 것
+  mordekaiser_e_hand_flat_inner: () => lolMeshFromData('mordekaiser_base_hand_inner', [11, 11, 11], -90, 0, 90, 24),
+  mordekaiser_e_hand_flat_outer: () => lolMeshFromData('mordekaiser_base_hand_outer', [11, 11, 11], -90, 0, 90, 24),
+  mordekaiser_e_pit_rim: () => _mordeStadiumBand(440, 130, 30, 6),
   mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
   mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),
   mordekaiser_passive_cyclone: () => _mordeDome(360, 150), // ×0.95·1.5(CycloneDark) → 반경 340, 높이 225

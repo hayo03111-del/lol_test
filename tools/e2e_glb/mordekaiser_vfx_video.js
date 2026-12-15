@@ -33,6 +33,7 @@ const SKILLS = (process.argv[3] || 'BA,Q,W,E,R').split(',');
     window.__e2e.cameraRig.distance = z;
     const rig = window.__e2e.cameraRig, L = window.__e2e.lolRangeToWorld; rig.locked = false; const hold = () => { rig.freePos.set(0, 0, L(Number(window.__camZ || 150))); requestAnimationFrame(hold); }; hold();
   }, Number(process.env.ZOOM || 11.8));
+  if (process.env.CAMZ) await page.evaluate((z) => { window.__camZ = z; }, Number(process.env.CAMZ)); // 218차: 카메라 중심 z(LoL 단위, 기본 150)
   await page.evaluate(async () => {
     const E = window.__e2e, L = E.lolRangeToWorld, T = E.THREE;
     for (const d of E.dummies) d.mesh.position.set(L(4000), 0, L(4000));

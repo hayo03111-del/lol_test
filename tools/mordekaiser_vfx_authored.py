@@ -31,6 +31,10 @@ GREEN = [0.3, 1.0, 0.55]
 GREEN_D = [0.1, 0.65, 0.35]
 Q_IND = [0.3, 1.0, 0.4]  # 215차: Q 예고 테두리(공식 영상의 밝은 초록)
 Q_TEAL = [0.25, 1.0, 0.75]
+E_TEAL = [0.15, 1.0, 0.62]  # 218차: 공식 E 구덩이의 청록빛 초록
+E_TEAL_D = [0.05, 0.75, 0.48]
+E_TEAL_B = [0.25, 1.9, 1.15]  # 더하기 빛(1 넘김 = 밝게)
+PIT_OPEN = [(0, [1, 1, 0.02]), (0.18, [1, 1, 1]), (0.68, [1, 1, 1]), (0.92, [1, 1, 0.1]), (1, [1, 1, 0.05])]  # 218차: 펼침 0.12초 · 접힘 0.45~0.6초
 PIT_GROW = [(0, [1, 1, 0.2]), (0.25, [1, 1, 1]), (1, [1, 1, 1])]  # 216차: E 구덩이가 길이 방향으로 펼쳐진다(0.17초)  # 215차: Q 충전 구(공식 영상의 청록)
 CYAN = [0.4, 1.0, 0.85]
 CYAN_W = [0.82, 1.0, 0.96]
@@ -197,34 +201,37 @@ def build():
     # 208차 비교: 공식은 손에서 나간 초록 구슬을 따라 구덩이가 먼 끝까지 펼쳐지고(0.2초), 먼 끝에서 손톱 손이 솟아(0.55~0.8초)
     #   끌어당길 때 모데카이저 쪽으로 쓸려 오며 구덩이가 사라진다(0.85~1.0초). 녹화는 구덩이가 한 번에 다 깔리고 손톱이 처음부터 있었고
     #   끌어당긴 뒤에도 0.5초 남았다 - 길이 방향으로 펼치고(0.17초), 손톱은 0.3초 늦게, 수명 0.7초(판정 0.5초 + 쓸려 가는 0.2초)
+    # 218차: 공식 E1 영상(10fps)을 처음부터 다시 보고 순서대로 다시 만들었다. 시스템 원점 = 구덩이의 모데카이저 쪽 끝, -Z = 먼 끝.
+    #   0.0~0.12초  모데카이저 쪽에서 밝은 청록 빛이 먼 끝으로 훑고 가며 구덩이가 펼쳐진다(Open + Z 크기 0 → 1)
+    #   0.12~0.45초 짙은 청록 웅덩이(어두운 얼룩) + 얇고 어두운 들쭉날쭉 테두리, 먼 끝에 바닥에 엎드린 어두운 손(손가락이 모데카이저 쪽)
+    #   0.22~0.45초 손이 밝은 초록으로 일어선다
+    #   0.45~0.62초 손이 모데카이저 쪽으로 쓸어 오고 구덩이가 먼 끝부터 접혀 온다(Z 크기 1 → 0) - 판정(0.5초)의 섬광·혼은 E_aoe_Splash·E_Spirit
     add('Mordekaiser_Base_E_aoe', [
-        # 213차(공식 E1 영상 재대조): 공식 구덩이는 진한 초록 웅덩이(갈라진 무늬가 은은함) + 또렷한 밝은 초록 테두리다.
-        #   예전엔 밝은 그물(E_Ground_B_Glow)을 진하게 더해 연두색 물무늬 판처럼 보였다 - 원작 바닥(E_Ground_B, 알파 섞기)을 초록으로 칠해 몸통을 만들고
-        #   그물은 은은하게, 테두리(E_Ground_B_Glow_Edge)는 밝게 한 겹만 둔다.
-        # 216차(공식 E1 프레임 재대조): 구덩이는 끝이 둥근 캡슐이고 진한 초록 바닥 + 어두운 초록 테두리 + 테두리에서 솟는 밝은 초록 벽이다.
-        #   예전 판(gquad)은 세로로 긴 원작 바닥 텍스처를 옆으로 눕혀(텍스처 위 = 로컬 +X) 납작하게 늘였고 끝이 각졌다 -
-        #   캡슐 바닥·둘레 벽 근사 메시(lol_vfx_meshes.js mordekaiser_e_pit_*)에 원작 E_Ground_B·_Glow·_Glow_Edge·E_Ground_Shockwave를 입힌다.
-        em('Pool', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_pit_floor', blend=1, life=0.7, size=[1, 1, 1], local=True, pos=[0, 2, 0], scale=PIT_GROW,
-           color=COL([(0, [0.1, 0.8, 0.35, 0]), (0.1, [0.1, 0.8, 0.35, 0.7]), (0.75, [0.1, 0.8, 0.35, 0.65]), (1, [0.1, 0.8, 0.35, 0])])),
-        em('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_e_pit_floor', life=0.7, size=[1, 1, 1], local=True, pos=[0, 3, 0], scale=PIT_GROW,
-           color=COL([(0, GREEN + [0]), (0.1, [0.12, 0.95, 0.4, 1.0]), (0.75, [0.12, 0.95, 0.4, 0.9]), (1, GREEN + [0])])),
-        em('Caustic', 'Mordekaiser_Base_E_CausticShade_Add', mesh='mordekaiser_e_pit_floor', life=0.7, size=[1, 1, 1], local=True, pos=[0, 4, 0], scale=PIT_GROW, uvscroll=[0.0, 0.35],
-           color=COL([(0, CYAN + [0]), (0.1, CYAN + [0.25]), (0.75, CYAN + [0.2]), (1, CYAN + [0])])),
-        em('Rim', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', mesh='mordekaiser_e_pit_floor', life=0.7, size=[1, 1, 1], local=True, pos=[0, 5, 0], scale=PIT_GROW,
-           color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.7]), (0.75, GREEN + [0.6]), (1, GREEN + [0])])),  # 검은 바탕 + 흰 금 → 더하기(알파로 섞으면 판 전체가 검다)
-        # 217차: 둘레 = 원작 테두리 텍스처(mordekaiser_e_ledge - 바깥은 진한 초록 띠, 안쪽으로 가시처럼 흐려진다)를 둘레 띠 메시에 감는다.
-        #   예전엔 E_Ground_Shockwave를 얇은 벽에 둘러 위에서 보면 연두 선만 보였다.
-        em('Ledge', 'Mordekaiser_E_Ledge', mesh='mordekaiser_e_pit_rim', blend=1, life=0.7, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_GROW,
-           color=COL([(0, [0.75, 1.0, 0.8, 0]), (0.1, [0.75, 1.0, 0.8, 1.0]), (0.75, [0.75, 1.0, 0.8, 0.95]), (1, [0.75, 1.0, 0.8, 0])])),
-        em('RipplesEdge', 'Mordekaiser_Base_E_RipplesEdge', mesh='mordekaiser_e_pit_rim', life=0.7, size=[1, 1, 1], local=True, pos=[0, 7, 0], scale=PIT_GROW, uvscroll=[0.25, 0.0],
-           color=COL([(0, GREEN + [0]), (0.1, GREEN + [0.35]), (0.75, GREEN + [0.3]), (1, GREEN + [0])])),
-        # 먼 끝(시스템 앞이 모데카이저 쪽이라 -z)에서 솟는 손톱 모양 손 - 원작 손 텍스처가 공개되지 않아 Q 바닥 금(손가락처럼 갈라진 모양)을 초록으로 쓴다
-        em('Claws', 'Mordekaiser_Q_GroundHit', prim='quad', size=[150, 160, 150], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 2, -320],
-           delay=0.3, life=0.22, scale=[(0, [0.5] * 3), (0.6, [1] * 3), (1, [1.1] * 3)], color=COL([(0, GREEN + [0]), (0.3, GREEN + [1]), (1, GREEN + [0.9])])),
-        em('ClawsDark', 'Mordekaiser_Q_GroundHit', blend=1, prim='quad', size=[145, 155, 145], nonuniform=True, rot=[90, 0, 0], local=True, ground=True, pos=[0, 1, -320],
-           delay=0.3, life=0.22, scale=[(0, [0.5] * 3), (0.6, [1] * 3), (1, [1.1] * 3)], color=COL([(0, [0.02, 0.15, 0.08, 0]), (0.3, [0.02, 0.15, 0.08, 0.6]), (1, [0.02, 0.15, 0.08, 0.5])])),
-        em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.5, life=0.5, size=[35, 35, 35], sphere=180,
-           vel=[0, 90, 0], color=fade(GREEN, 0.7, 0.1, 0.4)),
+        em('Open', 'Mordekaiser_Z_SoftSphere', life=0.14, size=[330, 330, 330], local=True, pos=[0, 25, -80], vel=[0, 0, -5600],
+           color=COL([(0, CYAN_W + [0.95]), (0.7, [0.3, 1.0, 0.75, 0.8]), (1, [0.3, 1.0, 0.75, 0])])),
+        em('Pool', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 2, 0], scale=PIT_OPEN,
+           color=COL([(0, E_TEAL_D + [0]), (0.08, E_TEAL_D + [0.5]), (0.85, E_TEAL_D + [0.45]), (1, E_TEAL_D + [0])])),
+        em('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 3, 0], scale=PIT_OPEN,
+           color=COL([(0, E_TEAL_B + [0]), (0.08, E_TEAL_B + [1.0]), (0.85, E_TEAL_B + [0.9]), (1, E_TEAL_B + [0])])),
+        em('Blotch', 'Mordekaiser_Base_E_CausticShade_Add', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 4, 0], scale=PIT_OPEN, uvscroll=[0.0, 0.25],
+           color=COL([(0, [0.0, 0.3, 0.2, 0]), (0.1, [0.0, 0.3, 0.2, 0.35]), (0.85, [0.0, 0.3, 0.2, 0.3]), (1, [0.0, 0.3, 0.2, 0])])),  # 공식 구덩이의 어두운 청록 얼룩
+        em('Rim', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 5, 0], scale=PIT_OPEN,
+           color=COL([(0, E_TEAL + [0]), (0.08, E_TEAL + [0.35]), (0.85, E_TEAL + [0.3]), (1, E_TEAL + [0])])),
+        em('Ledge', 'Mordekaiser_E_Ledge', mesh='mordekaiser_e_pit_rim', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_OPEN,
+           color=COL([(0, [0.25, 0.55, 0.42, 0]), (0.08, [0.25, 0.55, 0.42, 1.0]), (0.85, [0.25, 0.55, 0.42, 1.0]), (1, [0.25, 0.55, 0.42, 0])])),  # 얇고 어두운 들쭉날쭉 테두리
+        # 원작 손 메시(mordekaiser_base_hand_inner/outer): 바닥에 엎드린 어두운 손 → 일어선 밝은 손 → 모데카이저 쪽으로 쓸어 옴
+        em('HandFlat', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[-20, 3, -580],
+           delay=0.08, life=0.2, color=COL([(0, [0.02, 0.3, 0.18, 0]), (0.25, [0.02, 0.3, 0.18, 0.85]), (0.8, [0.02, 0.3, 0.18, 0.8]), (1, [0.02, 0.3, 0.18, 0])])),
+        em('HandRise', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_base_hand_outer', size=[1, 1, 1], local=True, pos=[0, 265, -700],
+           delay=0.22, life=0.24, scale=[(0, [0.75] * 3), (0.5, [1, 1, 1]), (1, [1, 1, 1])],
+           color=COL([(0, [0.4, 1.8, 0.9, 0]), (0.3, [0.4, 1.8, 0.9, 0.9]), (1, [0.4, 1.8, 0.9, 0.85])])),
+        em('HandRiseCore', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_base_hand_inner', size=[1, 1, 1], local=True, pos=[0, 266, -700],
+           delay=0.22, life=0.24, scale=[(0, [0.75] * 3), (0.5, [1, 1, 1]), (1, [1, 1, 1])],
+           color=COL([(0, [0.8, 2.0, 1.3, 0]), (0.3, [0.8, 2.0, 1.3, 0.8]), (1, [0.8, 2.0, 1.3, 0.7])])),
+        em('HandSweep', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_base_hand_outer', size=[1, 1, 1], local=True, pos=[0, 265, -700],
+           delay=0.46, life=0.18, vel=[0, 0, 3800], color=COL([(0, [0.4, 1.8, 0.9, 0.85]), (0.6, [0.4, 1.8, 0.9, 0.6]), (1, [0.4, 1.8, 0.9, 0])])),
+        em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.5, life=0.5, size=[35, 35, 35], sphere=180, pos=[0, 0, -420],
+           vel=[0, 90, 0], color=fade(E_TEAL, 0.6, 0.1, 0.4)),
     ])
     # 208차: 손에서 먼 끝으로 날아가는 초록 구슬(공식 E1 영상 0.15~0.35초) - 이 저장소의 이름(정의 공개 안 됨)
     add('Mordekaiser_Base_E_Cast_Orb', [
