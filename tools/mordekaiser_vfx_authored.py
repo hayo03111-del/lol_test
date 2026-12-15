@@ -33,8 +33,11 @@ Q_IND = [0.3, 1.0, 0.4]  # 215차: Q 예고 테두리(공식 영상의 밝은 �
 Q_TEAL = [0.25, 1.0, 0.75]
 E_TEAL = [0.15, 1.0, 0.62]  # 218차: 공식 E 구덩이의 청록빛 초록
 E_TEAL_D = [0.05, 0.75, 0.48]
+E_POOL = [0.24, 2.3, 1.3]  # 219차: 구덩이 바닥색 - 공식 E1 프레임 중앙값 ≈ (15,145,85). Ground_B 텍스처가 어두워(≈0.25) 그만큼 곱해 둔다
+E_HAND = [0.42, 1.0, 0.58]  # 219차: 단색 텍스처(Common_Color-Hold)에 공식 E1 0.5~0.6초 손 색(연두, 반투명)
+E_HAND_C = [0.75, 1.0, 0.78]  # 219차: 손 - 구덩이보다 밝은 연두빛. 손 메시 UV 자리의 Ground_B_Glow 밝기가 ≈0.27(밝은 곳 ≈0.8) - 밝은 곳이 하얗게 날아가지 않게 연두빛으로
 E_TEAL_B = [0.25, 1.9, 1.15]  # 더하기 빛(1 넘김 = 밝게)
-PIT_OPEN = [(0, [1, 1, 0.02]), (0.18, [1, 1, 1]), (0.68, [1, 1, 1]), (0.92, [1, 1, 0.1]), (1, [1, 1, 0.05])]  # 218차: 펼침 0.12초 · 접힘 0.45~0.6초
+PIT_OPEN = [(0, [1, 1, 0.02]), (0.18, [1, 1, 1]), (0.68, [1, 1, 1]), (0.92, [1, 1, 0.04]), (1, [1, 1, 0.02])]  # 218차: 펼침 0.12초 · 접힘 0.45~0.6초
 PIT_GROW = [(0, [1, 1, 0.2]), (0.25, [1, 1, 1]), (1, [1, 1, 1])]  # 216차: E 구덩이가 길이 방향으로 펼쳐진다(0.17초)  # 215차: Q 충전 구(공식 영상의 청록)
 CYAN = [0.4, 1.0, 0.85]
 CYAN_W = [0.82, 1.0, 0.96]
@@ -209,27 +212,30 @@ def build():
     add('Mordekaiser_Base_E_aoe', [
         em('Open', 'Mordekaiser_Z_SoftSphere', life=0.14, size=[330, 330, 330], local=True, pos=[0, 25, -80], vel=[0, 0, -5600],
            color=COL([(0, CYAN_W + [0.95]), (0.7, [0.3, 1.0, 0.75, 0.8]), (1, [0.3, 1.0, 0.75, 0])])),
-        em('Pool', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 2, 0], scale=PIT_OPEN,
-           color=COL([(0, E_TEAL_D + [0]), (0.08, E_TEAL_D + [0.5]), (0.85, E_TEAL_D + [0.45]), (1, E_TEAL_D + [0])])),
-        em('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 3, 0], scale=PIT_OPEN,
+        em('Pool', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 2, 0], scale=PIT_OPEN, nonuniform=True,
+           color=COL([(0, E_POOL + [0]), (0.08, E_POOL + [0.6]), (0.85, E_POOL + [0.55]), (1, E_POOL + [0])])),  # 219차: 공식 구덩이는 밝은 초록(≈ 20,175,100) - 예전엔 어두워 맵 위에서 잘 안 보였다
+        em('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 3, 0], scale=PIT_OPEN, nonuniform=True,
            color=COL([(0, E_TEAL_B + [0]), (0.08, E_TEAL_B + [1.0]), (0.85, E_TEAL_B + [0.9]), (1, E_TEAL_B + [0])])),
-        em('Blotch', 'Mordekaiser_Base_E_CausticShade_Add', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 4, 0], scale=PIT_OPEN, uvscroll=[0.0, 0.25],
-           color=COL([(0, [0.0, 0.3, 0.2, 0]), (0.1, [0.0, 0.3, 0.2, 0.35]), (0.85, [0.0, 0.3, 0.2, 0.3]), (1, [0.0, 0.3, 0.2, 0])])),  # 공식 구덩이의 어두운 청록 얼룩
-        em('Rim', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 5, 0], scale=PIT_OPEN,
-           color=COL([(0, E_TEAL + [0]), (0.08, E_TEAL + [0.35]), (0.85, E_TEAL + [0.3]), (1, E_TEAL + [0])])),
-        em('Ledge', 'Mordekaiser_E_Ledge', mesh='mordekaiser_e_pit_rim', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_OPEN,
-           color=COL([(0, [0.25, 0.55, 0.42, 0]), (0.08, [0.25, 0.55, 0.42, 1.0]), (0.85, [0.25, 0.55, 0.42, 1.0]), (1, [0.25, 0.55, 0.42, 0])])),  # 얇고 어두운 들쭉날쭉 테두리
-        # 원작 손 메시(mordekaiser_base_hand_inner/outer): 바닥에 엎드린 어두운 손 → 일어선 밝은 손 → 모데카이저 쪽으로 쓸어 옴
-        em('HandFlat', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[-20, 3, -580],
-           delay=0.08, life=0.2, color=COL([(0, [0.02, 0.3, 0.18, 0]), (0.25, [0.02, 0.3, 0.18, 0.85]), (0.8, [0.02, 0.3, 0.18, 0.8]), (1, [0.02, 0.3, 0.18, 0])])),
-        em('HandRise', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_base_hand_outer', size=[1, 1, 1], local=True, pos=[0, 265, -700],
-           delay=0.22, life=0.24, scale=[(0, [0.75] * 3), (0.5, [1, 1, 1]), (1, [1, 1, 1])],
-           color=COL([(0, [0.4, 1.8, 0.9, 0]), (0.3, [0.4, 1.8, 0.9, 0.9]), (1, [0.4, 1.8, 0.9, 0.85])])),
-        em('HandRiseCore', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_base_hand_inner', size=[1, 1, 1], local=True, pos=[0, 266, -700],
-           delay=0.22, life=0.24, scale=[(0, [0.75] * 3), (0.5, [1, 1, 1]), (1, [1, 1, 1])],
-           color=COL([(0, [0.8, 2.0, 1.3, 0]), (0.3, [0.8, 2.0, 1.3, 0.8]), (1, [0.8, 2.0, 1.3, 0.7])])),
-        em('HandSweep', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_base_hand_outer', size=[1, 1, 1], local=True, pos=[0, 265, -700],
-           delay=0.46, life=0.18, vel=[0, 0, 3800], color=COL([(0, [0.4, 1.8, 0.9, 0.85]), (0.6, [0.4, 1.8, 0.9, 0.6]), (1, [0.4, 1.8, 0.9, 0])])),
+        em('Blotch', 'Mordekaiser_Base_E_CausticShade_Add', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 4, 0], scale=PIT_OPEN, nonuniform=True, uvscroll=[0.0, 0.25],
+           color=COL([(0, [0.0, 0.3, 0.2, 0]), (0.1, [0.0, 0.3, 0.2, 0.18]), (0.85, [0.0, 0.3, 0.2, 0.15]), (1, [0.0, 0.3, 0.2, 0])])),  # 공식 구덩이의 어두운 청록 얼룩
+        em('Rim', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 5, 0], scale=PIT_OPEN, nonuniform=True,
+           color=COL([(0, E_TEAL + [0]), (0.08, E_TEAL + [0.2]), (0.85, E_TEAL + [0.18]), (1, E_TEAL + [0])])),
+        em('Ledge', 'Mordekaiser_E_Ledge', mesh='mordekaiser_e_pit_rim', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_OPEN, nonuniform=True,
+           color=COL([(0, [0.25, 0.55, 0.42, 0]), (0.08, [0.25, 0.55, 0.42, 0.4]), (0.85, [0.25, 0.55, 0.42, 0.35]), (1, [0.25, 0.55, 0.42, 0])])),  # 얇고 어두운 들쭉날쭉 테두리
+        # 219차: 원작 손 메시(mordekaiser_base_hand_inner/outer, 팔 잘라 냄) - 공식 E1 영상을 확대해 다시 봤다:
+        #   구덩이만 한 손이 바닥에 엎드려(손바닥 가운데, 손가락이 먼 끝으로) 처음엔 어두운 초록 그림자(0.4초), 곧 구덩이와 같은 밝은 초록으로
+        #   비쳐 보이고 손가락 사이가 어둡다(0.5~0.6초), 그리고 움켜쥐며 모데카이저 쪽으로 끌려온다(0.7초). 예전엔 하얀 선 손을 세웠다.
+        em('HandShadow', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[22, 20, -800], **{'pass': 12},
+           delay=0.06, life=0.22, color=COL([(0, [0.02, 0.32, 0.18, 0]), (0.25, [0.02, 0.32, 0.18, 0.6]), (0.7, [0.02, 0.32, 0.18, 0.55]), (1, [0.02, 0.32, 0.18, 0])])),
+        em('HandLit', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[22, 22, -800], **{'pass': 12},
+           delay=0.2, life=0.27, 
+           color=COL([(0, E_HAND + [0]), (0.25, E_HAND + [0.62]), (0.8, E_HAND + [0.6]), (1, E_HAND + [0.55])])),
+        em('HandLitCore', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_inner', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[22, 23, -800], **{'pass': 12},
+           delay=0.2, life=0.27, 
+           color=COL([(0, E_HAND_C + [0]), (0.3, E_HAND_C + [0.35]), (1, E_HAND_C + [0.3])])),
+        em('HandSweep', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[22, 22, -800], **{'pass': 12},
+           delay=0.449, life=0.165, vel=[0, 0, 4700],   # 219차: 구덩이가 접히는 속도(PIT_OPEN 0.68→0.92)와 같이 온다
+           color=COL([(0, E_HAND + [0.6]), (0.6, E_HAND + [0.5]), (1, E_HAND + [0])])),
         em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.5, life=0.5, size=[35, 35, 35], sphere=180, pos=[0, 0, -420],
            vel=[0, 90, 0], color=fade(E_TEAL, 0.6, 0.1, 0.4)),
     ])

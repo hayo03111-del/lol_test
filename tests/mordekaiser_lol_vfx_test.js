@@ -43,14 +43,14 @@ const fes = wsh && wsh.complexEmitterDefinitionData.find((e) => e.emitterName ==
 assert(fes && Math.max(...fes.Color.constantValue.slice(0, 3)) <= 0.41 && fes.reflectionDefinition && fes.reflectionDefinition.fresnel === 0.25, 'W 몸 덮개(fesnelAdd)는 색을 0.4배로 줄인다(168차 엔진 가장자리 감쇠와 함께 옅은 청록 윤기)');
 assert(sys.filter((v) => v.handAuthored === 1).every((v) => (v.complexEmitterDefinitionData || []).every((e) => !/E_Ground_Shockwave/.test(e.texture || '') || (e.primitive && e.primitive.mMesh))), '고리 메시용 띠 텍스처(E_Ground_Shockwave)는 메시(216차 구덩이 벽)에만 - 판에 깔지 않는다(줄무늬 네모)');
 const eaoe = sys.find((v) => v.particleName === 'Mordekaiser_Base_E_aoe');
-assert(eaoe && eaoe.complexEmitterDefinitionData.some((e) => e.emitterName === 'HandRise') && !eaoe.complexEmitterDefinitionData.some((e) => e.emitterName === 'Web'), 'E 구덩이: 먼 끝 손 있음, 네모 판이 보이던 어두운 그물 없음');
+assert(eaoe && eaoe.complexEmitterDefinitionData.some((e) => e.emitterName === 'HandLit') && !eaoe.complexEmitterDefinitionData.some((e) => e.emitterName === 'Web'), 'E 구덩이: 먼 끝 손 있음, 네모 판이 보이던 어두운 그물 없음');
 assert(/'Mordekaiser_Base_Q_Charge_Body', 'unit'/.test(read('src/champions/mordekaiser.js')), 'Q: 내려찍기 직전 몸을 감싸는 초록 구');
 // 208차: Q·E 움직임을 공식 영상에 맞췄다
 const sysOf = (n) => sys.find((v) => v.particleName === n);
 const emOf = (n, e) => (sysOf(n) || { complexEmitterDefinitionData: [] }).complexEmitterDefinitionData.find((x) => x.emitterName === e);
 assert(sysOf('Mordekaiser_Base_Q_Swing') && /'Mordekaiser_Base_Q_Swing', 'bone', \{ bone: 'Buffbone_Glb_Mace_Loc'/.test(read('src/champions/mordekaiser.js')), 'Q: 철퇴를 따라 내려오는 휘두름 자국(철퇴 뼈)');
 assert(emOf('Mordekaiser_Base_Q_Impact', 'Spikes') && emOf('Mordekaiser_Base_Q_Impact', 'Flash').birthScale0.constantValue[0] <= 100, 'Q 내려찍기: 둥근 섬광은 작게, 세운 별 빛살');
-assert(emOf('Mordekaiser_Base_E_aoe', 'Glow').particleLifetime.constantValue <= 0.75 && emOf('Mordekaiser_Base_E_aoe', 'Glow').scale0 && emOf('Mordekaiser_Base_E_aoe', 'HandRise').timeBeforeFirstEmission >= 0.2,
+assert(emOf('Mordekaiser_Base_E_aoe', 'Glow').particleLifetime.constantValue <= 0.75 && emOf('Mordekaiser_Base_E_aoe', 'Glow').scale0 && emOf('Mordekaiser_Base_E_aoe', 'HandLit').timeBeforeFirstEmission >= 0.2,
   'E 구덩이: 길이 방향으로 펼쳐지고 끌어당길 때 사라진다, 손톱은 늦게 솟는다');
 assert(sysOf('Mordekaiser_Base_E_Cast_Orb') && emOf('Mordekaiser_Base_E_Spirit', 'Claw') && !emOf('Mordekaiser_Base_E_Spirit', 'Head'), 'E: 손에서 나가는 구슬, 끌어당길 때 바닥을 쓸고 오는 손톱');
 assert(/duration: 0\.25, elapsed: 0 \}; \/\/ 208차/.test(read('src/champions/mordekaiser.js')), 'E 끌어당기기 0.25초(공식 영상)');

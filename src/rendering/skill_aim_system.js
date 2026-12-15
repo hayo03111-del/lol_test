@@ -76,7 +76,7 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
   },
   mordekaiser: {
-    Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width || 150 },                // findEnemiesInLine
+    Q: { type: 'line', range: (c, d) => d.aimRange || 600, width: (c, d) => d.aimWidth || 90 },        // 219차: 원작 mTargeterDefinitions(TargeterDefinitionLine 길이 600·폭 90 - CommunityDragon mordekaiser.bin)
     W: { type: 'instant' },
     E: { type: 'rectAtPoint', range: (c, d) => d.range, length: (c, d) => d.areaLength || 800, width: (c, d) => d.areaWidth || 200, farExtra: (c, d) => d.areaFarExtra || 0, holdAim: true, showRange: true }, // 216차: 원작 - 누르고 있는 동안 최대 사거리 원+범위, 떼면 시전
     R: { type: 'unit', range: (c, d) => d.range },

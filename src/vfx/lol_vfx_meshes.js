@@ -526,9 +526,10 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   //   선 손: 손가락이 위(rotZ 180), 손바닥이 모데카이저(+Z)를 보게(rotY 90). 선 손은 ×12 - 손목이 원점에서 265 아래라 위치를 +265 올린다
   mordekaiser_base_hand_inner: () => lolMeshFromData('mordekaiser_base_hand_inner', [12, 12, 12], 90, 0, 180, 24),
   mordekaiser_base_hand_outer: () => lolMeshFromData('mordekaiser_base_hand_outer', [12, 12, 12], 90, 0, 180, 24),
-  // 218차: 구덩이 바닥에 엎드린 손(공식 E1 0.4초 - 손가락이 모데카이저 쪽, 손바닥이 바닥) - 같은 원작 메시를 눕힌 것
-  mordekaiser_e_hand_flat_inner: () => lolMeshFromData('mordekaiser_base_hand_inner', [11, 11, 11], -90, 0, 90, 24),
-  mordekaiser_e_hand_flat_outer: () => lolMeshFromData('mordekaiser_base_hand_outer', [11, 11, 11], -90, 0, 90, 24),
+  // 219차: 구덩이 바닥에 엎드린 손(공식 E1 0.4~0.6초 - 구덩이만 한 손, 손바닥은 가운데, 긴 손가락이 먼 끝(-Z, 대상 쪽)으로 펼쳐짐).
+  //   팔은 잘라 낸 원작 메시 ×12(길이 270·폭 200), 두께(원래 X)는 ×9 - 구덩이에서 떠오르는 손(두께가 있어야 바닥에 묻혀 보이지 않는다)
+  mordekaiser_e_hand_flat_inner: () => lolMeshFromData('mordekaiser_base_hand_inner', [9, 12, 12], 90, 0, 90, 24),
+  mordekaiser_e_hand_flat_outer: () => lolMeshFromData('mordekaiser_base_hand_outer', [9, 12, 12], 90, 0, 90, 24),
   mordekaiser_e_pit_rim: () => _mordeStadiumBand(440, 130, 30, 6),
   mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
   mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),
