@@ -9,7 +9,7 @@
  */
 let _netLobbyMode = 'practice';
 function netLobbyCurrentMode() { return _netLobbyMode; }
-const _NL_STORE = { url: 'netServerUrl', name: 'netName', ded: 'netDedicatedUrl', useDed: 'netUseDedicated', size: 'netDedicatedSize' };
+const _NL_STORE = { url: 'netServerUrl', name: 'netName', ded: 'netDedicatedUrl', useDed: 'netUseDedicated2', size: 'netDedicatedSize' };
 // 104차: 전용 서버 기본 주소 - 서버를 배포하면 여기에 wss://…/ws 를 적어 두면 모두가 따로 입력하지 않아도 된다(README 104차 "배포").
 const NET_DEDICATED_DEFAULT_URL = 'wss://lol-test-oy9o.onrender.com/ws'; // 216차: Render 무료(싱가포르)
 function _nlGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -44,7 +44,7 @@ function _nlEl(id) { return document.getElementById(id); }
       <div class="nl-row" id="nlRecentRow" style="display:none"><button type="button" id="nlRecent" style="flex:1"></button></div>
       <label>내 이름<input id="netName" maxlength="24" placeholder="이름"></label>
       <div class="nl-ded" id="nlDed">
-        <label class="nl-check"><input type="checkbox" id="netUseDed"> <b>전용 서버</b>로 하기 - 모두 지연이 같고(방장 없음), 1:1 ~ 5:5, 누가 나가도 판이 이어짐</label>
+        <label class="nl-check"><input type="checkbox" id="netUseDed"> <b>전용 서버</b>로 하기 - 1:1 ~ 5:5, 누가 나가도 판이 이어짐. 서버가 싱가포르에 있어 지연이 큽니다(끄면 브라우저끼리 직접 연결 - 가까우면 100ms 이하)</label>
         <div id="nlDedOpts">
           <label>전용 서버 주소<input id="netDedUrl" placeholder="wss://내서버.onrender.com/ws  (node server/game_server.js)"></label>
           <label>인원(방 만들 때)<select id="netDedSize"><option value="1">1 : 1</option><option value="2">2 : 2</option><option value="3">3 : 3</option><option value="4">4 : 4</option><option value="5">5 : 5</option></select></label>
@@ -87,7 +87,7 @@ function _nlEl(id) { return document.getElementById(id); }
   urlEl.value = _nlGet(_NL_STORE.url);
   nameEl.value = _nlGet(_NL_STORE.name);
   dedUrlEl.value = _nlGet(_NL_STORE.ded) || NET_DEDICATED_DEFAULT_URL;
-  dedEl.checked = _nlGet(_NL_STORE.useDed) === '1' || (!_nlGet(_NL_STORE.useDed) && !!dedUrlEl.value);
+  dedEl.checked = _nlGet(_NL_STORE.useDed) === '1'; // 226차: 기본은 브라우저끼리 직접(한국끼리 보통 100ms 이하). 전용 서버(싱가포르·무료 CPU)는 직접 켤 때만
   dedSizeEl.value = _nlGet(_NL_STORE.size) || '1';
   const dedShow = () => { _nlEl('nlDedOpts').style.display = dedEl.checked ? '' : 'none'; _nlEl('netCreateBtn').textContent = dedEl.checked ? `서버에 방 만들기 (${dedSizeEl.value}:${dedSizeEl.value})` : '방 만들기'; };
   dedEl.addEventListener('change', () => { _nlSet(_NL_STORE.useDed, dedEl.checked ? '1' : '0'); dedShow(); });
