@@ -39,7 +39,7 @@ const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
 // 기본 시뮬레이션 실행기: Playwright로 머리 없는 Chromium 한 개를 띄우고 판마다 페이지 하나(화면을 그리지 않는다).
 function playwrightLauncher({ log }) {
   let browserP = null;
-  return async (room, { simUrl }) => {
+  const getBrowser = async () => {
     const pw = require(process.env.PLAYWRIGHT || 'playwright');
     if (!browserP) {
       const exe = process.env.CHROMIUM_PATH || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
@@ -48,14 +48,36 @@ function playwrightLauncher({ log }) {
           '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
       browserP.catch((e) => { log('Chromium을 띄우지 못했습니다: ' + e.message); browserP = null; });
     }
-    const browser = await browserP;
+    return browserP;
+  };
+  const openPage = async (tag, simUrl) => {
+    const browser = await getBrowser();
     const ctx = await browser.newContext({ viewport: { width: 320, height: 200 } });
     const page = await ctx.newPage();
-    page.on('pageerror', (e) => log(`[sim ${room.code}] 오류 ${e.message}`));
-    page.on('console', (m) => { if (m.type() === 'error') log(`[sim ${room.code}] ${m.text().slice(0, 300)}`); });
+    page.on('pageerror', (e) => log(`[sim ${tag()}] 오류 ${e.message}`));
+    page.on('console', (m) => { if (m.type() === 'error') log(`[sim ${tag()}] ${m.text().slice(0, 300)}`); });
     await page.goto(simUrl, { waitUntil: 'load', timeout: 120000 });
     return { page, close: () => ctx.close().catch(() => {}) };
   };
+  const launch = async (room, { simUrl }) => openPage(() => room.code, simUrl);
+  // 221차: 예비 시뮬레이션 페이지 - 방이 없을 때 미리 게임을 다 불러 둔다(무료 서버의 느린 CPU에서 방 만들기가 30초쯤 걸렸다).
+  //   방이 생기면 attach로 그 방에 붙인다(페이지를 새로 열지 않는다).
+  launch.spare = async ({ simUrl }) => {
+    const label = { code: '예비' };
+    const h = await openPage(() => label.code, simUrl);
+    h.attach = async (room, { wsUrl }) => {
+      label.code = room.code;
+      const until = Date.now() + SIM_BOOT_MS;
+      while (Date.now() < until) {
+        const ok = await h.page.evaluate((a) => !!(window.__netSimAttach && window.__netSimAttach(...a)), [wsUrl, room.code, room.key, room.size]);
+        if (ok) return h;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      throw new Error('예비 시뮬레이션이 준비되지 않았습니다');
+    };
+    return h;
+  };
+  return launch;
 }
 
 function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRooms = Number(process.env.MAX_ROOMS) || 3, lagMs = 0, threeDir = process.env.THREE_DIR || '', simBase = '' } = {}) {
@@ -63,6 +85,17 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
   const badJoins = new Map(); // 주소 → 틀린 코드를 넣은 시각들
   const conns = new Set();
   const launcher = launchSim || playwrightLauncher({ log });
+  // 221차: 예비 시뮬레이션(launcher.spare가 있을 때만) - 방이 maxRooms보다 적으면 하나를 미리 띄워 둔다
+  let spare = null; // { p: Promise<handle>, h: handle|null, failed }
+  const ensureSpare = () => {
+    if (!launcher.spare || spare || server.closing || !server.listening || rooms.size >= maxRooms) return;
+    const port = server.address().port;
+    const simUrl = `${simBase || `http://127.0.0.1:${port}`}/index.html?nolobby&sim=spare&spare=1`;
+    const s = spare = { h: null, p: null };
+    s.p = Promise.resolve(launcher.spare({ simUrl, port })).then((h) => { s.h = h; if (spare !== s) h.close(); log('예비 시뮬레이션 준비됨'); return h; })
+      .catch((e) => { log('예비 시뮬레이션 실패: ' + e.message); if (spare === s) spare = null; return null; });
+  };
+  const takeSpare = () => { const s = spare; spare = null; return s; };
   const send = (conn, obj) => { if (conn && !conn.closed) conn.send(JSON.stringify(obj)); };
   const sendText = (conn, text) => { if (!conn || conn.closed) return; if (lagMs > 0) setTimeout(() => { if (!conn.closed) conn.send(text); }, lagMs); else conn.send(text); };
   const newCode = () => { for (let i = 0; i < 1000; i++) { let c = ''; for (let k = 0; k < 4; k++) c += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)]; if (!rooms.has(c)) return c; } return null; };
@@ -74,6 +107,7 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
     if (room.sim) { room.sim.room = null; room.sim.close(1000, 'room closed'); }
     if (room.handle) room.handle.close();
     log(`방 닫힘 ${room.code} (${why})`);
+    setTimeout(ensureSpare, 1000);
   };
   const admit = (room, conn) => {
     const pid = 'p' + (++room.seq);
@@ -101,7 +135,10 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
     const port = server.address().port;
     const wsUrl = `ws://127.0.0.1:${port}/ws`;
     const simUrl = `${simBase || `http://127.0.0.1:${port}`}/index.html?nolobby&sim=${code}&key=${room.key}&size=${size}&ws=${encodeURIComponent(wsUrl)}`;
-    Promise.resolve(launcher(room, { simUrl, wsUrl, port })).then((h) => { room.handle = h; if (room.closed && h) h.close(); })
+    const sp = takeSpare();
+    const boot = sp ? sp.p.then((h) => (h ? h.attach(room, { wsUrl }) : launcher(room, { simUrl, wsUrl, port }))) : launcher(room, { simUrl, wsUrl, port });
+    if (sp) log(`방 ${code}: 미리 띄운 예비 시뮬레이션을 씀`);
+    Promise.resolve(boot).then((h) => { room.handle = h; if (room.closed && h) h.close(); setTimeout(ensureSpare, 1000); })
       .catch((e) => { log(`시뮬레이션 실패 ${code}: ${e.message}`); closeRoom(room, '서버가 대전을 준비하지 못했습니다'); });
   };
   const onMessage = (conn, text) => {
@@ -193,7 +230,8 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
     }
   }, 5000);
   hb.unref();
-  server.on('close', () => { clearInterval(hb); for (const room of [...rooms.values()]) closeRoom(room, '서버 종료'); for (const c of conns) c.close(1001, 'server closing'); });
+  server.on('listening', () => setTimeout(ensureSpare, 0));
+  server.on('close', () => { server.closing = true; const sp = takeSpare(); if (sp) sp.p.then((h) => h && h.close()); clearInterval(hb); for (const room of [...rooms.values()]) closeRoom(room, '서버 종료'); for (const c of conns) c.close(1001, 'server closing'); });
   server.rooms = rooms;
   return server;
 }

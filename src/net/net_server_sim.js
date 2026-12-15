@@ -295,10 +295,12 @@ function _netSimBoot() {
   const t0 = __gcRealNow();
   // 처음 열린 페이지에는 아직 챔피언이 없다(로비에서 고르기 전) - 미리 하나 불러 둔다(첫 판 준비가 빨라진다)
   if (!(typeof controller !== 'undefined' && controller) && typeof loadChampionFromLibrary === 'function') { try { loadChampionFromLibrary('garen'); } catch (e) { /* 판 시작 때 다시 */ } }
+  const spare = q.get('spare') === '1'; // 221차: 미리 띄워 둔 예비 페이지 - 게임만 불러 두고, 방이 생기면 서버가 __netSimAttach로 붙인다
   const wait = () => {
     if (typeof spawnEnemyBot === 'function' && typeof turrets !== 'undefined' && turrets.length) {
       _netWorkerTickerStart();
-      netSimStart(ws, code, key, size).catch((e) => console.error('[SIM] 서버 연결 실패', e));
+      window.__netSimReady = true;
+      if (!spare) netSimStart(ws, code, key, size).catch((e) => console.error('[SIM] 서버 연결 실패', e));
       return;
     }
     if (__gcRealNow() - t0 > 120000) { console.error('[SIM] 게임을 불러오지 못했습니다'); return; }
@@ -306,4 +308,10 @@ function _netSimBoot() {
   };
   wait();
 }
-if (typeof window !== 'undefined') { window.netSimStart = netSimStart; if (window.__netSimMode) { if (document.readyState === 'complete') _netSimBoot(); else window.addEventListener('load', _netSimBoot); } }
+// 221차: 예비 페이지를 방에 붙인다(game_server.js가 page.evaluate로 부른다). 게임이 다 뜬 뒤에만 true.
+function netSimAttach(ws, code, key, size) {
+  if (!window.__netSimReady) return false;
+  netSimStart(ws, code, key, size).catch((e) => console.error('[SIM] 서버 연결 실패', e));
+  return true;
+}
+if (typeof window !== 'undefined') { window.netSimStart = netSimStart; window.__netSimAttach = netSimAttach; if (window.__netSimMode) { if (document.readyState === 'complete') _netSimBoot(); else window.addEventListener('load', _netSimBoot); } }

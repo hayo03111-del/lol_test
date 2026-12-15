@@ -84,6 +84,29 @@ function assert(cond, msg) { if (!cond) { console.error('FAIL:', msg); process.e
     console.error('FAIL:', e.message); process.exitCode = 1;
   } finally {
     server.close();
-    setTimeout(() => process.exit(process.exitCode || 0), 50);
+    setTimeout(() => Promise.resolve(global.__spareTest).then(() => process.exit(process.exitCode || 0)), 50);
   }
 })();
+
+// 221차: 예비 시뮬레이션 - 방이 없을 때 미리 띄워 두고, 방이 생기면 새로 띄우지 않고 그 페이지를 붙인다. 방이 닫히면 다시 하나 띄운다.
+global.__spareTest = (async () => {
+  if (typeof WebSocket === 'undefined') return;
+  const spares = [], launched = [];
+  const launcher = async (room) => { launched.push(room.code); return { close() {} }; };
+  launcher.spare = async ({ simUrl }) => { const h = { simUrl, attached: null, closed: false, close() { h.closed = true; }, attach: async (room) => { h.attached = room.code; return h; } }; spares.push(h); return h; };
+  const server = createGameServer({ maxRooms: 1, launchSim: launcher });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(50);
+  assert(spares.length === 1 && /spare=1/.test(spares[0].simUrl) && !/key=/.test(spares[0].simUrl), '예비 시뮬레이션: 서버가 뜨면 하나를 미리 띄운다(열쇠 없이)');
+  const ws = await new Promise((res, rej) => { const w = new WebSocket(`ws://127.0.0.1:${server.address().port}/ws`); w.inbox = []; w.onmessage = (e) => w.inbox.push(JSON.parse(e.data)); w.onopen = () => res(w); w.onerror = rej; });
+  ws.send(JSON.stringify({ t: 'dcreate', name: '하나', size: 1 }));
+  await wait(100);
+  const code = (ws.inbox.find((m) => m.t === 'creating') || {}).code;
+  assert(code && spares[0].attached === code && launched.length === 0, '예비 시뮬레이션: 방을 만들면 새로 띄우지 않고 예비 페이지를 그 방에 붙인다');
+  await wait(1100);
+  assert(spares.length === 1, '예비 시뮬레이션: 방이 꽉 찼으면(maxRooms) 더 띄우지 않는다');
+  ws.close(); await wait(50);
+  server.close(); await wait(50);
+  assert(spares.every((h) => h === spares[0] || h.closed), '예비 시뮬레이션: 서버를 닫으면 예비 페이지도 닫는다');
+})().catch((e) => { console.error('FAIL: 예비 시뮬레이션 테스트 오류', e); process.exitCode = 1; });
