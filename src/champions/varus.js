@@ -45,9 +45,22 @@ function _vrLolProjectile(c, proj, name, dir) {
   proj.quietHit = true;
   return true;
 }
+// 227차: 패시브 원작 이펙트 - 몸을 붉은 재질로(Varus_Base_Passive, 유닛 처치는 Passive_Minion), 활 뼈마다 붉은 빛(P_bow_glow_red-*).
+// 원작은 빛을 어느 뼈에 붙이는지 공개하지 않아 활 가운데(WEAPON_1)에 큰 빛, 활 양 날 뼈(CSTM_WEAPON_*)에 중간·작은 빛을 고르게 둔다.
+const VARUS_P_GLOWS = [['red-big', 'BUFFBONE_GLB_WEAPON_1'], ['red-med', 'BUFFBONE_CSTM_WEAPON_1'], ['red-med', 'BUFFBONE_CSTM_WEAPON_4'], ['red-med', 'BUFFBONE_CSTM_WEAPON_7'], ['red-med', 'BUFFBONE_CSTM_WEAPON_10'],
+  ['red-small', 'BUFFBONE_CSTM_WEAPON_2'], ['red-small', 'BUFFBONE_CSTM_WEAPON_5'], ['red-small', 'BUFFBONE_CSTM_WEAPON_8'], ['red-small', 'BUFFBONE_CSTM_WEAPON_11']];
+CharacterController.prototype._varusPassiveFx = function(sec, takedown) {
+  if (!_vrLolPlay(this, takedown ? 'Varus_Base_Passive' : 'Varus_Base_Passive_Minion', 'model', { key: 'pBody' })) return;
+  VARUS_P_GLOWS.forEach(([g, bone], i) => _vrLolPlay(this, 'Varus_Base_P_bow_glow_' + g, 'bone', { bone, key: 'pG' + i }));
+  const until = this._varusPFxUntil = performance.now() + sec * 1000;
+  this._champTimeout(() => { // 강화가 끝나면 끈다(그사이 다시 처치해 늘었으면 그대로)
+    if (this._varusPFxUntil !== until) return;
+    _vrLolStop(this, 'pBody', true); VARUS_P_GLOWS.forEach((g, i) => _vrLolStop(this, 'pG' + i, true));
+  }, sec * 1000);
+};
 // 끌 때까지 남는 이펙트를 모두 끈다(챔피언 교체·사망)
 CharacterController.prototype._varusLolStopAll = function() {
-  for (const k of ['qCh', 'qCh2', 'qWc', 'wEmp']) _vrLolStop(this, k, true);
+  for (const k of ['qCh', 'qCh2', 'qWc', 'wEmp', ...VARUS_P_GLOWS.map((g, i) => 'pG' + i), 'pBody']) _vrLolStop(this, k, true);
   const m = this._varusFx;
   if (m) { for (const key of m.values()) _vrLolStop(this, key.key, true); m.clear(); }
 };
@@ -155,6 +168,7 @@ CharacterController.prototype._varusOnKill = function(target, isChampionTakedown
     lv.takedown = false; lv.asPercent = valueByBreakpoints(p.killAsByLevel, this.champLevel); lv.adRatio = p.killAdPerBonusAsPercent; lv.until = now + durMs;
   }
   applyStatus(this, { id: 'varusLivingVengeance', type: 'AS_BUFF', duration: (lv.until - now) / 1000, value: lv.asPercent / 100 });
+  this._varusPassiveFx((lv.until - now) / 1000, lv.takedown); // 227차
 };
 
 // 매 프레임: 강화 중이면 "추가 공격 속도(%)의 11%/33%"만큼 공격력(bonusAD).

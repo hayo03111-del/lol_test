@@ -15,12 +15,14 @@ const ported = sys.filter((v) => v.portedFrom);
 assert(sys.length >= 38 && ported.length >= 36 && names.has('Varus_Base_Q_Hit_Minion') && names.has('Varus_Base_P_bow_glow_big'), `정의 ${sys.length}개(원작 skin0 정의 + 원작 skin1에서 옮긴 ${ported.length}개)`);
 assert(ported.every((v) => /^Characters\/Varus\/Skins\/Skin1\/Particles\/Varus_Skin01_/.test(v.portedFrom)), '옮긴 정의는 모두 원작 스킨1 정의에서 왔다(손으로 쓴 에미터 없음)');
 assert(!sys.some((v) => v.handAuthored), '손으로 쓴 정의가 없다');
-assert(ported.every((v) => v.recolored), '옮긴 정의는 색조만 기본 배색(자홍·보라)으로 돌렸다(skin1은 호박색·파랑)');
+assert(ported.every((v) => v.recolored || /P_bow_glow_red/.test(v.particleName)), '옮긴 정의는 색조만 기본 배색(자홍·보라)으로 돌렸다(skin1은 호박색·파랑, 패시브 붉은 활 빛은 그대로)');
+assert(names.has('Varus_Base_Passive') && JSON.stringify(d.vfx[P + 'Varus_Base_Passive']).includes('varus_base_red.tex'), '패시브: 원작 skin0 정의 그대로(몸을 붉은 재질 varus_base_red로)');
+const tuned = []; for (const v of sys) for (const e of v.complexEmitterDefinitionData) if (e.videoTuned) tuned.push(v.particleName + '/' + e.emitterName);
+assert(tuned.length <= 8, `공식 영상에 맞춘 값은 몇 곳뿐(${tuned.join(', ')})`);
 { // 남은 호박색(채도 높은 주황) 색이 없다
   const amber = []; const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.__type === 'ValueColor') [o.constantValue, ...((o.dynamics || {}).values || [])].forEach((c) => { if (Array.isArray(c) && c[0] > 0.5 && c[1] > 0.3 && c[2] < c[1] * 0.6 && c[1] < c[0] * 0.95) amber.push(c); }); Object.values(o).forEach(walk); } };
   ported.forEach(walk); assert(amber.length === 0, `옮긴 정의에 호박색이 남지 않았다${amber.length ? ' - ' + JSON.stringify(amber.slice(0, 3)) : ''}`);
 }
-assert(!names.has('Varus_Base_Passive'), '텍스처 없이 몸 재질만 바꾸는 원작 패시브 정의는 뺀다(엔진이 못 그리고 없는 텍스처를 읽었다)');
 const src = read('src/champions/varus.js');
 const called = new Set([...src.matchAll(/'(Varus_Base_[A-Za-z0-9_]+)'(?! \+)/g)].map((m) => m[1])); // 이름 + 중첩 수로 만드는 것은 아래에서 따로 본다
 const missing = [...called].filter((n) => !names.has(n));
@@ -73,6 +75,9 @@ const rt = read('src/champions/varus_lol_vfx.js');
 for (const m of ['unit', 'model', 'bone', 'proj', 'path', 'drop', 'tether']) assert(rt.includes(`at === '${m}'`), `런타임 '${m}' 움직임`);
 assert(/_sound/.test(rt), '소리 이벤트는 이펙트로 내지 않는다');
 assert(/target: beamTarget/.test(rt), 'R 사슬 빔 끝(target)을 엔진 빔에 넘긴다');
+assert(/function _varusLolMisQuat/.test(rt) && /_varusLolMisQuat\(opts\.dir/.test(rt), '미사일은 원작 축(+Y 진행, +Z 위)');
+assert(/buffbone_glb_channel_loc/.test(rt) && /BUFFBONE_GLB_WEAPON_1/.test(rt), '움직이지 않는 화살 끝 뼈 대신 활 앞을 화살 끝으로');
+assert(/_varusPassiveFx\(/.test(src) && /'Varus_Base_P_bow_glow_' \+ g/.test(src), '패시브: 처치하면 붉은 몸·활 빛(강화 동안)');
 const man = read('src/build_manifest.json');
 assert(man.indexOf('src/champions/varus_lol_vfx.js') > man.indexOf('src/champions/varus.js'), '빌드 목록에 varus_lol_vfx.js(varus.js 뒤)');
 const net = read('src/net/net_session.js');

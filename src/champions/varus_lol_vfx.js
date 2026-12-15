@@ -33,6 +33,16 @@ function varusLolBone(c, name) {
   return hit;
 }
 const _varusLolZ = new THREE.Vector3(0, 0, 1);
+// 227차: 원작 바루스 미사일 정의는 로컬 +Y가 날아가는 쪽이다(꼬리 입자 속도·화살 끝 위치가 +Y, 땅 빛 판이 XY 평면).
+// 그래서 미사일은 +Y = 진행 방향, +Z = 위, +X = 진행 × 위로 놓는다(평타 화살 판·땅 빛 판이 바닥과 나란히, R 돌 조각은 +Z 속도로 튀어 올라 중력으로 떨어진다).
+function _varusLolMisQuat(dir, fallback) {
+  const f = dir ? new THREE.Vector3(dir.x, dir.y || 0, dir.z) : null;
+  if (!f || f.lengthSq() < 1e-8) return fallback ? fallback.clone() : new THREE.Quaternion();
+  f.normalize();
+  const up = Math.abs(f.y) > 0.95 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0); // 거의 수직으로 떨어지면 위 대신 바루스 쪽
+  const x = new THREE.Vector3().crossVectors(f, up).normalize(), z = new THREE.Vector3().crossVectors(x, f).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, f, z));
+}
 function _varusLolDirQuat(dir, fallback) {
   const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
   return d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_varusLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
@@ -53,17 +63,28 @@ function varusLolFx(c, name, at = 'unit', opts = {}) {
       attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
       visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
       if (at === 'model') attachModel = u.model || null;
+    } else if (at === 'bone' && /^buffbone_glb_channel_loc$/i.test(opts.bone || '')) {
+      // 227차: 화살 끝 뼈(CHANNEL_LOC)는 이 모델에서 움직이지 않고 발밑에 있다(축은 +Y = 바라보는 쪽, +Z = 위). 그래서 활 앞(BUFFBONE_GLB_WEAPON_1)에서
+      // 바라보는 쪽으로 40 나간 곳을 화살 끝으로 쓰고, 축은 원작 뼈와 같게(+Y 앞, +Z 위) - Q 충전 빛·화살 줄기·땅의 붉은 빛이 활 앞에 선다
+      const w = varusLolBone(c, 'BUFFBONE_GLB_WEAPON_1'), p = new THREE.Vector3(), fwd = new THREE.Vector3();
+      attach = () => {
+        fwd.set(0, 0, 1).applyQuaternion(c.root.quaternion).setY(0).normalize();
+        if (w) w.getWorldPosition(p); else p.copy(c.root.position).setY(c.root.position.y + lolRangeToWorld(130));
+        p.addScaledVector(fwd, lolRangeToWorld(40));
+        return { position: p, quaternion: _varusLolMisQuat(fwd, c.root.quaternion) };
+      };
+      visible = () => c.root.visible !== false;
     } else if (at === 'bone') {
       const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : varusLolBone(c, opts.bone);
       attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
       visible = () => c.root.visible !== false; // 수풀·전장의 안개로 바루스가 안 보이면 활 빛도 그리지 않는다
     } else if (at === 'proj') { // 투사체가 끝나면 이펙트도 멈춘다
-      const pr = opts.proj, q = _varusLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      const pr = opts.proj, q = _varusLolMisQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
       let seen = false;
       attach = () => {
         const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
         if (p) {
-          if (seen && !opts.dir) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_varusLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 화살은 날아가는 쪽을 본다
+          if (seen && !opts.dir) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_varusLolMisQuat({ x: dx, z: dz })); } // 쫓아가는 화살은 날아가는 쪽을 본다
           prev.copy(p); last.copy(p); seen = true;
         } else if (seen) end();
         return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
@@ -81,7 +102,7 @@ function varusLolFx(c, name, at = 'unit', opts = {}) {
       attach = () => { const s = dist((performance.now() - t0) / 1000); if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
     } else if (at === 'drop') { // 227차: 원작 E_Mis_Long 한 발 - 앞(+z)이 떨어지는 쪽을 본다
       const a = opts.from.clone(), b = opts.position.clone(), t0 = performance.now(), dur = Math.max(0.05, opts.duration || 0.5) * 1000, p = new THREE.Vector3();
-      const q = new THREE.Quaternion().setFromUnitVectors(_varusLolZ, b.clone().sub(a).normalize());
+      const q = _varusLolMisQuat(b.clone().sub(a));
       attach = () => { const k = (performance.now() - t0) / dur; if (k >= 1 && sys && !sys._varusEnd) { sys._varusEnd = true; sys.stop(true); } return { position: p.copy(a).lerp(b, Math.min(1, k)), quaternion: q }; }; // 원작 미사일처럼 닿으면 바로 지운다(빛 입자 수명 2초가 공중에 남지 않게)
     } else if (at === 'tether') { // 227차: 원작 R_secondary_beam(빔) - 감염된 대상(빔 출발)에서 덩굴 끝이 opts.duration초 동안 이 대상으로 기어간다
       const a = opts.from, b = opts.unit, t0 = performance.now(), dur = Math.max(0.05, opts.duration || 2) * 1000, p = new THREE.Vector3();

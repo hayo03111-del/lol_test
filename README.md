@@ -5141,3 +5141,10 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - R 오한은 속박 중 0.65·1.2·1.75초에 쌓인다.
   - R 사슬은 0.25초마다 650 안의 적을 찾는다. 2초 안에 600 밖으로 벗어나지 못하면 감염된다.
 - 테스트: `tests/varus_lol_vfx_test.js`.
+
+### 227차 추가: 공식 영상(ability_0110_P1/Q1/W1/E1/R1)에 맞추기
+- 미사일 좌표축을 원작대로(+Y 진행, +Z 위) 맞춤(`_varusLolMisQuat`): Q·평타 바닥 빛이 눕고 화살 모양으로 보인다.
+- 원작에서 화살 끝 뼈(BUFFBONE_GLB_CHANNEL_LOC)는 발밑에 고정돼 있어, 활(BUFFBONE_GLB_WEAPON_1) 앞 40을 화살 끝으로 써서 Q 충전 빛이 활 앞에 뜬다.
+- 패시브: 원작 skin0 정의(Varus_Base_Passive/Passive_Minion, 몸 재질을 varus_base_red로)와 붉은 활 빛(P_bow_glow_red)을 처치 시 강화 동안 재생(`_varusPassiveFx`).
+- 포트 도구의 VIDEO_TUNE: W 표식 빛 밝기, W 강화 푸른 빛 크기·밝기만 영상에 맞춰 줄임(해당 이미터에 `videoTuned`).
+- R 뿌리 원기둥 메시를 키움(게렌 같은 큰 대상 몸 밖으로 보이게). E 위로 쏘는 화살은 도착하면 바로 끔.

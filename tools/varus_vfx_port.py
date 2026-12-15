@@ -11,7 +11,7 @@
   따뜻한 색(빨강~노랑)은 자홍(318~330°)으로, 파랑은 보라(280°)로 돌린다(밝기·채도·알파·시간 변화는 그대로) - recolor().
   - 메시(.scb)는 공개 자료에 없어 엔진이 이름별 근사 모양(src/vfx/lol_vfx_meshes.js)으로 그린다(다른 챔피언과 같다).
   - 원작 기본 스킨 정의 2개(P_bow_glow_big, Q_Hit_Minion)는 skin0.bin 것을 그대로 둔다.
-  - 텍스처 없이 몸 재질만 바꾸는 패시브 정의(Passive·Passive_Minion)는 이 엔진이 그리지 못해 뺀다.
+  - 패시브 정의(Passive·Passive_Minion - 몸을 붉은 재질 varus_base_red로 바꾼다)도 skin0 원작 그대로 둔다.
 
 사용법: python3 tools/varus_vfx_port.py <skin0.bin.json> <skin1.bin.json> <animations skin0.bin.json> <원작 텍스처 폴더(기본 스킨 png)> assets/lolvfx/data/varus_skin0.json
   입력: https://raw.communitydragon.org/latest/game/data/characters/varus/skins/skin0.bin.json · skin1.bin.json
@@ -77,12 +77,50 @@ def recolor(o):
             recolor(x)
 
 
+# 공식 영상(ability_0110_*)에 맞춘 값 몇 개(기본 스킨 정의가 공개되지 않아 skin1 값과 영상이 눈에 띄게 다른 곳만).
+# (이펙트, 에미터) → {'alpha': 알파 배율, 'scale': 크기 배율, 'white': True면 birthColor RGB를 흰색(텍스처 본래 색)}
+VIDEO_TUNE = {
+    ('Varus_Base_W_Counter_Child', 'glow1'): {'alpha': 0.3},  # 오한 구슬: 영상은 어두운 보라 잎에 옅은 분홍 테두리 - 분홍 빛 무리가 잎을 덮지 않게
+    ('Varus_Base_W_Counter_Child', 'counter'): {'white': True},  # 잎은 텍스처 본래 보라색
+    ('Varus_Base_W_Empowerment', 'BlueGlow'): {'scale': 0.45, 'alpha': 0.6},  # W 강화 활 빛: 영상은 활에만 옅게
+    ('Varus_Base_W_Empowerment', 'BlueGlow1'): {'scale': 0.45, 'alpha': 0.6},
+}
+
+
+def _scale_val(v, k):
+    if isinstance(v, dict):
+        if isinstance(v.get('constantValue'), list):
+            v['constantValue'] = [x * k for x in v['constantValue']]
+        dyn = v.get('dynamics')
+        if isinstance(dyn, dict) and isinstance(dyn.get('values'), list):
+            dyn['values'] = [[x * k for x in r] if isinstance(r, list) else r for r in dyn['values']]
+
+
+def video_tune(sysname, v):
+    for e in v.get('complexEmitterDefinitionData', []):
+        t = VIDEO_TUNE.get((sysname, e.get('emitterName')))
+        if not t:
+            continue
+        if 'scale' in t and 'birthScale0' in e:
+            _scale_val(e['birthScale0'], t['scale'])
+        bc = e.setdefault('birthColor', {'constantValue': [1.0, 1.0, 1.0, 1.0], '__type': 'ValueColor'})
+        if isinstance(bc.get('constantValue'), list):
+            c = bc['constantValue']
+            if t.get('white'):
+                c[0] = c[1] = c[2] = 1.0
+            if 'alpha' in t:
+                c[3] = c[3] * t['alpha']
+        if isinstance((bc.get('dynamics') or {}).get('values'), list) and 'alpha' in t:
+            bc['dynamics']['values'] = [r[:3] + [r[3] * t['alpha']] for r in bc['dynamics']['values']]
+        e['videoTuned'] = t
+
+
 def main(skin0, skin1, anim, base_png_dir, out):
     d0 = extract(skin0, anim, out + '.tmp0')
     d1 = extract(skin1, anim, out + '.tmp1')
     res = d0['vfx']['Characters/Varus/Skins/Skin0/Resources']['resourceMap']
     base_paths = {p.split('/')[-1].lower(): p for p in res.values()}
-    keep0 = {k for k, v in d0['vfx'].items() if is_sys(v) and any(e.get('texture') for e in v.get('complexEmitterDefinitionData', []))}
+    keep0 = {k for k, v in d0['vfx'].items() if is_sys(v) and any(e.get('texture') or e.get('materialOverrideDefinitions') for e in v.get('complexEmitterDefinitionData', []))}  # 패시브(몸을 붉은 재질로 바꾸기)도 원작 그대로
     # 이름 바꾸기 표: skin1 경로 → 기본 스킨 이름표의 경로(대소문자는 이름표를 따른다)
     ren = {}
     for k, v in d1['vfx'].items():
@@ -107,6 +145,14 @@ def main(skin0, skin1, anim, base_png_dir, out):
     for k, v in d0['vfx'].items():
         if not is_sys(v) or k in keep0:
             out_vfx[k] = v
+    # 패시브 몸 재질: 원작 정의는 rate가 없어(기본 0) 이 엔진에선 입자가 안 생겨 재질이 바뀌지 않는다 - 강화 동안 켜 두도록 입자 하나를 끌 때까지 둔다
+    for k in keep0:
+        for e in out_vfx[k].get('complexEmitterDefinitionData', []):
+            if e.get('materialOverrideDefinitions') and 'rate' not in e:
+                e['rate'] = {'constantValue': 1.0, '__type': 'ValueFloat'}
+                e['isSingleParticle'] = 1
+                e['particleLifetime'] = {'constantValue': -1.0, '__type': 'ValueFloat'}
+                e['videoTuned'] = {'hold': '강화 동안 재질 유지(rate 없음 → 입자 하나)'}
     for k, v in d1['vfx'].items():
         if not is_sys(v):
             continue
@@ -121,8 +167,11 @@ def main(skin0, skin1, anim, base_png_dir, out):
         v2['particlePath'] = nk
         v2['objectPath'] = nk
         v2['portedFrom'] = k  # 원작 skin1 정의 그대로(이름·텍스처 경로만 기본 스킨으로, 색조만 기본 배색으로)
-        recolor(v2)
-        v2['recolored'] = 'skin1 호박색·파랑 → 기본 자홍·보라(색조만)'
+        if '_P_bow_glow_red' not in nk:  # 패시브 붉은 활 빛은 기본도 붉다(공식 영상 P1) - 색조를 돌리지 않는다
+            recolor(v2)
+        video_tune(v2['particleName'], v2)
+        if '_P_bow_glow_red' not in nk:
+            v2['recolored'] = 'skin1 호박색·파랑 → 기본 자홍·보라(색조만)'
         out_vfx[nk] = v2
     # 자식 이펙트 이름(effectKey Varus_X)은 기본 스킨 이름표로 찾는다 - 엔진이 이름표 키로 찾을 수 있게 그대로 둔다
     s = json.dumps(out_vfx, ensure_ascii=False)

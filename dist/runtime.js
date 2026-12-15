@@ -9281,10 +9281,11 @@ const _varusCross = (w, z0, z1) => ({ parts: [0, 1].map((k) => _lolMeshGrid(1, 1
   const s = -w + 2 * w * a, z = z0 + (z1 - z0) * b;
   return { p: k ? [0, s, z] : [s, 0, z], uv: [a, b] };
 })) });
-// 나선 꼬리(+Z 앞 → 뒤로 L): 반지름 r에서 끝으로 갈수록 좁아지며 감긴다, u = 둘레, v = 앞 0 → 뒤 1
+// 나선 꼬리(+Y로 길이 L - 원작 바루스 미사일은 +Y가 진행 방향이고, 정의의 회전 [180,180,0]이 +Y를 뒤로 돌린다):
+// 반지름 r에서 끝으로 갈수록 좁아지며 감긴다, u = 둘레, v = 밑 0 → 끝 1. 끝·밑은 꼭짓점 알파로 사라진다
 const _varusSwirl = (r, L, turns = 1.5) => _lolMeshGrid(8, 24, (a, b) => {
   const t = a * Math.PI * 2 + b * turns * Math.PI * 2, rr = r * (1 - 0.6 * b);
-  return { p: [Math.sin(t) * rr, Math.cos(t) * rr, -L * b], uv: [a, b], a: Math.sin(Math.min(1, b * 4) * Math.PI / 2) * (1 - b) };
+  return { p: [Math.sin(t) * rr, L * b, Math.cos(t) * rr], uv: [a, b], a: Math.sin(Math.min(1, b * 4) * Math.PI / 2) * (1 - b) };
 });
 Object.assign(LOL_VFX_MESH_SHAPES, {
   // E 지대(배율 8~11): 바닥 원판 반지름 28 → 약 250~310(E 반경 300), 둥근 무늬 텍스처를 평면 좌표로
@@ -9297,8 +9298,8 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   varus_arrow_beam: () => _varusCross(0.2, -0.8, 0.8),
   // W 오한 표식 구슬(배율 3): 물방울 텍스처 십자 판(약 36 × 48)
   varus_base_counter: () => _varusCross(6, -8, 8),
-  // R 적중 감는 덩굴 원통(배율 15~20 × 6): 반지름 5 → 75~100, 높이 22 → 130
-  varus_base_r_root_cylinder_1: () => lolMeshFrustum(5, 4.2, 22, 32),
+  // R 적중 감는 덩굴 원통(배율 7.5~16 × 6): 반지름 8 → 60~130, 높이 30 → 180(공식 영상: 덩굴이 대상 몸보다 크게 감는다)
+  varus_base_r_root_cylinder_1: () => lolMeshFrustum(8, 6.5, 30, 32),
   // R 화살 끝 원뿔(배율 2 × 0.8 → 1.6, X로 90° 눕힘): 반지름 3 → 15(× 3.2 = 48), 길이 40(× 3.2 = 128). 넓은 끝으로 갈수록 사라진다
   sru_dragon_ba2_conemesh: () => _lolMeshGrid(4, 24, (a, b) => { const t = a * Math.PI * 2, r = 3 + 12 * b; return { p: [Math.sin(t) * r, 40 * b, Math.cos(t) * r], uv: [a, 1 - b], a: Math.sin(Math.min(1, (1 - b) * 1.4) * Math.PI / 2) }; }),
   // Q·W 화살 끝 감기는 빛(배율 0.5~1)
@@ -32171,9 +32172,22 @@ function _vrLolProjectile(c, proj, name, dir) {
   proj.quietHit = true;
   return true;
 }
+// 227차: 패시브 원작 이펙트 - 몸을 붉은 재질로(Varus_Base_Passive, 유닛 처치는 Passive_Minion), 활 뼈마다 붉은 빛(P_bow_glow_red-*).
+// 원작은 빛을 어느 뼈에 붙이는지 공개하지 않아 활 가운데(WEAPON_1)에 큰 빛, 활 양 날 뼈(CSTM_WEAPON_*)에 중간·작은 빛을 고르게 둔다.
+const VARUS_P_GLOWS = [['red-big', 'BUFFBONE_GLB_WEAPON_1'], ['red-med', 'BUFFBONE_CSTM_WEAPON_1'], ['red-med', 'BUFFBONE_CSTM_WEAPON_4'], ['red-med', 'BUFFBONE_CSTM_WEAPON_7'], ['red-med', 'BUFFBONE_CSTM_WEAPON_10'],
+  ['red-small', 'BUFFBONE_CSTM_WEAPON_2'], ['red-small', 'BUFFBONE_CSTM_WEAPON_5'], ['red-small', 'BUFFBONE_CSTM_WEAPON_8'], ['red-small', 'BUFFBONE_CSTM_WEAPON_11']];
+CharacterController.prototype._varusPassiveFx = function(sec, takedown) {
+  if (!_vrLolPlay(this, takedown ? 'Varus_Base_Passive' : 'Varus_Base_Passive_Minion', 'model', { key: 'pBody' })) return;
+  VARUS_P_GLOWS.forEach(([g, bone], i) => _vrLolPlay(this, 'Varus_Base_P_bow_glow_' + g, 'bone', { bone, key: 'pG' + i }));
+  const until = this._varusPFxUntil = performance.now() + sec * 1000;
+  this._champTimeout(() => { // 강화가 끝나면 끈다(그사이 다시 처치해 늘었으면 그대로)
+    if (this._varusPFxUntil !== until) return;
+    _vrLolStop(this, 'pBody', true); VARUS_P_GLOWS.forEach((g, i) => _vrLolStop(this, 'pG' + i, true));
+  }, sec * 1000);
+};
 // 끌 때까지 남는 이펙트를 모두 끈다(챔피언 교체·사망)
 CharacterController.prototype._varusLolStopAll = function() {
-  for (const k of ['qCh', 'qCh2', 'qWc', 'wEmp']) _vrLolStop(this, k, true);
+  for (const k of ['qCh', 'qCh2', 'qWc', 'wEmp', ...VARUS_P_GLOWS.map((g, i) => 'pG' + i), 'pBody']) _vrLolStop(this, k, true);
   const m = this._varusFx;
   if (m) { for (const key of m.values()) _vrLolStop(this, key.key, true); m.clear(); }
 };
@@ -32281,6 +32295,7 @@ CharacterController.prototype._varusOnKill = function(target, isChampionTakedown
     lv.takedown = false; lv.asPercent = valueByBreakpoints(p.killAsByLevel, this.champLevel); lv.adRatio = p.killAdPerBonusAsPercent; lv.until = now + durMs;
   }
   applyStatus(this, { id: 'varusLivingVengeance', type: 'AS_BUFF', duration: (lv.until - now) / 1000, value: lv.asPercent / 100 });
+  this._varusPassiveFx((lv.until - now) / 1000, lv.takedown); // 227차
 };
 
 // 매 프레임: 강화 중이면 "추가 공격 속도(%)의 11%/33%"만큼 공격력(bonusAD).
@@ -32742,6 +32757,16 @@ function varusLolBone(c, name) {
   return hit;
 }
 const _varusLolZ = new THREE.Vector3(0, 0, 1);
+// 227차: 원작 바루스 미사일 정의는 로컬 +Y가 날아가는 쪽이다(꼬리 입자 속도·화살 끝 위치가 +Y, 땅 빛 판이 XY 평면).
+// 그래서 미사일은 +Y = 진행 방향, +Z = 위, +X = 진행 × 위로 놓는다(평타 화살 판·땅 빛 판이 바닥과 나란히, R 돌 조각은 +Z 속도로 튀어 올라 중력으로 떨어진다).
+function _varusLolMisQuat(dir, fallback) {
+  const f = dir ? new THREE.Vector3(dir.x, dir.y || 0, dir.z) : null;
+  if (!f || f.lengthSq() < 1e-8) return fallback ? fallback.clone() : new THREE.Quaternion();
+  f.normalize();
+  const up = Math.abs(f.y) > 0.95 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0); // 거의 수직으로 떨어지면 위 대신 바루스 쪽
+  const x = new THREE.Vector3().crossVectors(f, up).normalize(), z = new THREE.Vector3().crossVectors(x, f).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, f, z));
+}
 function _varusLolDirQuat(dir, fallback) {
   const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
   return d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_varusLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
@@ -32762,17 +32787,28 @@ function varusLolFx(c, name, at = 'unit', opts = {}) {
       attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
       visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
       if (at === 'model') attachModel = u.model || null;
+    } else if (at === 'bone' && /^buffbone_glb_channel_loc$/i.test(opts.bone || '')) {
+      // 227차: 화살 끝 뼈(CHANNEL_LOC)는 이 모델에서 움직이지 않고 발밑에 있다(축은 +Y = 바라보는 쪽, +Z = 위). 그래서 활 앞(BUFFBONE_GLB_WEAPON_1)에서
+      // 바라보는 쪽으로 40 나간 곳을 화살 끝으로 쓰고, 축은 원작 뼈와 같게(+Y 앞, +Z 위) - Q 충전 빛·화살 줄기·땅의 붉은 빛이 활 앞에 선다
+      const w = varusLolBone(c, 'BUFFBONE_GLB_WEAPON_1'), p = new THREE.Vector3(), fwd = new THREE.Vector3();
+      attach = () => {
+        fwd.set(0, 0, 1).applyQuaternion(c.root.quaternion).setY(0).normalize();
+        if (w) w.getWorldPosition(p); else p.copy(c.root.position).setY(c.root.position.y + lolRangeToWorld(130));
+        p.addScaledVector(fwd, lolRangeToWorld(40));
+        return { position: p, quaternion: _varusLolMisQuat(fwd, c.root.quaternion) };
+      };
+      visible = () => c.root.visible !== false;
     } else if (at === 'bone') {
       const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : varusLolBone(c, opts.bone);
       attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
       visible = () => c.root.visible !== false; // 수풀·전장의 안개로 바루스가 안 보이면 활 빛도 그리지 않는다
     } else if (at === 'proj') { // 투사체가 끝나면 이펙트도 멈춘다
-      const pr = opts.proj, q = _varusLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
+      const pr = opts.proj, q = _varusLolMisQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
       let seen = false;
       attach = () => {
         const p = pr && !pr.done && pr.mesh ? pr.mesh.position : null;
         if (p) {
-          if (seen && !opts.dir) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_varusLolDirQuat({ x: dx, z: dz })); } // 쫓아가는 화살은 날아가는 쪽을 본다
+          if (seen && !opts.dir) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-8) q.copy(_varusLolMisQuat({ x: dx, z: dz })); } // 쫓아가는 화살은 날아가는 쪽을 본다
           prev.copy(p); last.copy(p); seen = true;
         } else if (seen) end();
         return { position: seen ? last : (pr && pr.mesh ? pr.mesh.position : c.root.position), quaternion: q };
@@ -32790,7 +32826,7 @@ function varusLolFx(c, name, at = 'unit', opts = {}) {
       attach = () => { const s = dist((performance.now() - t0) / 1000); if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
     } else if (at === 'drop') { // 227차: 원작 E_Mis_Long 한 발 - 앞(+z)이 떨어지는 쪽을 본다
       const a = opts.from.clone(), b = opts.position.clone(), t0 = performance.now(), dur = Math.max(0.05, opts.duration || 0.5) * 1000, p = new THREE.Vector3();
-      const q = new THREE.Quaternion().setFromUnitVectors(_varusLolZ, b.clone().sub(a).normalize());
+      const q = _varusLolMisQuat(b.clone().sub(a));
       attach = () => { const k = (performance.now() - t0) / dur; if (k >= 1 && sys && !sys._varusEnd) { sys._varusEnd = true; sys.stop(true); } return { position: p.copy(a).lerp(b, Math.min(1, k)), quaternion: q }; }; // 원작 미사일처럼 닿으면 바로 지운다(빛 입자 수명 2초가 공중에 남지 않게)
     } else if (at === 'tether') { // 227차: 원작 R_secondary_beam(빔) - 감염된 대상(빔 출발)에서 덩굴 끝이 opts.duration초 동안 이 대상으로 기어간다
       const a = opts.from, b = opts.unit, t0 = performance.now(), dur = Math.max(0.05, opts.duration || 2) * 1000, p = new THREE.Vector3();

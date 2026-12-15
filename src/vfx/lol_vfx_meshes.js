@@ -804,10 +804,11 @@ const _varusCross = (w, z0, z1) => ({ parts: [0, 1].map((k) => _lolMeshGrid(1, 1
   const s = -w + 2 * w * a, z = z0 + (z1 - z0) * b;
   return { p: k ? [0, s, z] : [s, 0, z], uv: [a, b] };
 })) });
-// 나선 꼬리(+Z 앞 → 뒤로 L): 반지름 r에서 끝으로 갈수록 좁아지며 감긴다, u = 둘레, v = 앞 0 → 뒤 1
+// 나선 꼬리(+Y로 길이 L - 원작 바루스 미사일은 +Y가 진행 방향이고, 정의의 회전 [180,180,0]이 +Y를 뒤로 돌린다):
+// 반지름 r에서 끝으로 갈수록 좁아지며 감긴다, u = 둘레, v = 밑 0 → 끝 1. 끝·밑은 꼭짓점 알파로 사라진다
 const _varusSwirl = (r, L, turns = 1.5) => _lolMeshGrid(8, 24, (a, b) => {
   const t = a * Math.PI * 2 + b * turns * Math.PI * 2, rr = r * (1 - 0.6 * b);
-  return { p: [Math.sin(t) * rr, Math.cos(t) * rr, -L * b], uv: [a, b], a: Math.sin(Math.min(1, b * 4) * Math.PI / 2) * (1 - b) };
+  return { p: [Math.sin(t) * rr, L * b, Math.cos(t) * rr], uv: [a, b], a: Math.sin(Math.min(1, b * 4) * Math.PI / 2) * (1 - b) };
 });
 Object.assign(LOL_VFX_MESH_SHAPES, {
   // E 지대(배율 8~11): 바닥 원판 반지름 28 → 약 250~310(E 반경 300), 둥근 무늬 텍스처를 평면 좌표로
@@ -820,8 +821,8 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   varus_arrow_beam: () => _varusCross(0.2, -0.8, 0.8),
   // W 오한 표식 구슬(배율 3): 물방울 텍스처 십자 판(약 36 × 48)
   varus_base_counter: () => _varusCross(6, -8, 8),
-  // R 적중 감는 덩굴 원통(배율 15~20 × 6): 반지름 5 → 75~100, 높이 22 → 130
-  varus_base_r_root_cylinder_1: () => lolMeshFrustum(5, 4.2, 22, 32),
+  // R 적중 감는 덩굴 원통(배율 7.5~16 × 6): 반지름 8 → 60~130, 높이 30 → 180(공식 영상: 덩굴이 대상 몸보다 크게 감는다)
+  varus_base_r_root_cylinder_1: () => lolMeshFrustum(8, 6.5, 30, 32),
   // R 화살 끝 원뿔(배율 2 × 0.8 → 1.6, X로 90° 눕힘): 반지름 3 → 15(× 3.2 = 48), 길이 40(× 3.2 = 128). 넓은 끝으로 갈수록 사라진다
   sru_dragon_ba2_conemesh: () => _lolMeshGrid(4, 24, (a, b) => { const t = a * Math.PI * 2, r = 3 + 12 * b; return { p: [Math.sin(t) * r, 40 * b, Math.cos(t) * r], uv: [a, 1 - b], a: Math.sin(Math.min(1, (1 - b) * 1.4) * Math.PI / 2) }; }),
   // Q·W 화살 끝 감기는 빛(배율 0.5~1)
