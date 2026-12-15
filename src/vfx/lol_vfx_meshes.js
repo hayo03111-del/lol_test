@@ -104,31 +104,47 @@ function lolMeshShenSword(sign = 1, axis = 'y', hiltOnly = false, k = 1) {
 
 
 // 113차: 원작 메시(CommunityDragon OBJ → lol_vfx_mesh_data.js)를 삼각형 모양으로. k=[x,y,z] 배율, rotY=Y축 회전(도)
-// 220차: 모데카이저 E 손(공식 E1 0.4~0.6초) - 손바닥은 구덩이 가운데, 가늘고 긴 손가락 넷이 먼 끝(-Z)으로 구덩이 폭만큼 부채꼴로 벌어지고
-//   엄지가 옆으로 뻗는다. 원작 손 메시는 손가락이 짧고 물갈퀴처럼 붙어 있어(장갑처럼 보였다) 손바닥(원래 Y 10~24)만 쓰고 손가락은 가는 띠로 붙인다.
-function _mordeEHand(name, inner) {
+// 220차: 모데카이저 E 손(공식 E1 0.4~0.7초). 손바닥은 원작 손 메시(원래 Y 10~24), 손가락 넷과 엄지는 끝이 가늘어지는 띠로 붙인다.
+//   원작 메시의 손가락은 물갈퀴처럼 붙어 있어 장갑처럼 보였고, 손가락을 길게 늘인 것은 기괴했다 - 길이는 손바닥과 비슷하게(보통 손 비율).
+//   curl(0~1): 손가락이 위(+Y)로 들려 손바닥 쪽(+Z)으로 감긴다 - 0 바닥에 편 손(0.4초), 0.55 대상을 움켜쥐는 손(0.6초), 1 쥔 주먹(0.7초, 끌어옴)
+function _mordeEHand(name, inner, curl = 0) {
   const KN = 10, m = lolMeshFromData(name, [9, 12, 12], 90, 0, 90, 24, KN); if (!m) return null;
   const d = LOL_VFX_MESH_DATA[name], n = d[0];
   let x0 = Infinity, x1 = -Infinity, zs = 0, zc = 0;
   for (let i = 0; i < n; i++) { const ry = d[2 + i * 3] / 10; if (ry >= KN && ry <= KN + 2) { const p = m.pos[i]; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); zs += p[2]; zc++; } }
-  const kz = zc ? zs / zc : 0, sh = inner ? 0.7 : 1; // 손가락 뿌리 줄(손등 쪽 Z) / 속(inner)은 가늘게
-  const fingers = [ // [뿌리 위치 0~1(x0→x1), 각도(도, -Z 기준 +는 +X 쪽), 길이, 뿌리 폭]
-    [0.12, -7, 300, 34], [0.38, -2.5, 345, 36], [0.62, 2.5, 330, 36], [0.86, 7, 285, 32],
+  const kz = zc ? zs / zc : 0, sh = inner ? 0.7 : 1; // 손가락 뿌리 줄(Z) / 속(inner)은 가늘게
+  const fingers = [ // [뿌리 위치 0~1(x0→x1), 각도(도, -Z 기준 +는 +X 쪽), 길이, 뿌리 폭] - 손바닥 길이(≈170)와 비슷한 보통 손
+    [0.12, -9, 150, 40], [0.38, -3, 180, 42], [0.62, 3, 172, 42], [0.86, 9, 140, 38],
   ];
-  const thumbSide = 1; // 엄지: 손바닥 +X 쪽, 손목 가까이에서 옆으로
   const pos = m.pos.slice(), uv = m.uv.slice(), idx = Array.from(m.idx);
-  const strip = (bx, bz, ang, len, w) => {
-    const N = 10, a = ang * _lolDeg, base = pos.length;
+  const tube = (bx, bz, ang, len, w) => { // 손가락: 6각 관(입체) - 뿌리 굵고 끝 가늘게, curl만큼 위로 말린다
+    const N = 10, R = 6, a = ang * _lolDeg, step = len / N, hx = Math.sin(a), hz = -Math.cos(a), sx = -hz, sz = hx, base = pos.length;
+    let cx = bx, cy = 0, cz = bz;
     for (let s = 0; s <= N; s++) {
-      const t = s / N, bend = ang * _lolDeg * 0.35 * t * t; // 끝으로 갈수록 바깥으로 조금 휜다
-      const dx = Math.sin(a + bend), dz = -Math.cos(a + bend), cx = bx + dx * len * t, cz = bz + dz * len * t;
-      const hw = (w * (1 - 0.8 * t)) * 0.5 * sh, nx = -dz, nz = dx;
-      pos.push([cx - nx * hw, 0, cz - nz * hw], [cx + nx * hw, 0, cz + nz * hw]); uv.push([t, 0], [t, 1]);
-      if (s) { const q = base + s * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); }
+      const t = s / N, th = curl * Math.PI * 0.95 * t, fx = hx * Math.cos(th), fz = hz * Math.cos(th), fy = Math.sin(th);
+      if (s) { cx += fx * step; cy += fy * step; cz += fz * step; }
+      const ux = -sz * fy, uy = sz * fx - sx * fz, uz = sx * fy; // U = S × T(손가락 위쪽), 아래에서 정규화
+      const ul = Math.hypot(ux, uy, uz) || 1, r = (w * (1 - 0.55 * t)) * 0.5 * sh;
+      for (let k = 0; k < R; k++) { const ph = k / R * Math.PI * 2, c = Math.cos(ph) * r, v = Math.sin(ph) * r * 0.75; pos.push([cx + sx * c + ux / ul * v, cy + uy / ul * v, cz + sz * c + uz / ul * v]); uv.push([0.5, 0.5]); }
+      if (s) for (let k = 0; k < R; k++) { const a0 = base + (s - 1) * R + k, a1 = base + (s - 1) * R + (k + 1) % R, b0 = a0 + R, b1 = a1 + R; idx.push(a0, b0, a1, a1, b0, b1); }
     }
+    const tip = pos.length; pos.push([cx, cy, cz]); uv.push([0.5, 0.5]); for (let k = 0; k < R; k++) idx.push(base + N * R + k, tip, base + N * R + (k + 1) % R); // 손끝 막음
   };
-  for (const [u, ang, len, w] of fingers) strip(x0 + (x1 - x0) * u, kz + 25, ang, len, w); // 뿌리를 손바닥 안으로 조금 넣어 틈이 없게
-  strip(thumbSide > 0 ? x1 - 15 : x0 + 15, kz + 80, 48 * thumbSide, 150, 40);
+  for (const [u, ang, len, w] of fingers) tube(x0 + (x1 - x0) * u, kz + 20, ang, len, w);
+  tube(x1 - 15, kz + 85, 55 - 40 * curl, 120, 44); // 엄지: 손바닥 +X 쪽에서 옆으로, 쥘수록 안으로
+  // 입체감: 꼭짓점 법선으로 가짜 빛(위·앞에서)을 계산해 UV에 굽는다 - 텍스처는 가운데가 밝고 바깥이 어두운 Mordekaiser_Z_SoftSphere라
+  //   u = 0.5(밝음) ~ 0.82(어두움). 손 메시는 조명을 받지 않는(unlit) 파티클이라 그대로면 납작한 단색 판처럼 보였다.
+  const nrm = pos.map(() => [0, 0, 0]);
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const A = pos[idx[t]], B = pos[idx[t + 1]], C = pos[idx[t + 2]], e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    for (const j of [idx[t], idx[t + 1], idx[t + 2]]) { nrm[j][0] += fn[0]; nrm[j][1] += fn[1]; nrm[j][2] += fn[2]; }
+  }
+  const L = [0.35, 0.85, 0.4], ll = Math.hypot(...L);
+  for (let i = 0; i < pos.length; i++) {
+    const nl = Math.hypot(...nrm[i]) || 1, dl = Math.abs((nrm[i][0] * L[0] + nrm[i][1] * L[1] + nrm[i][2] * L[2]) / (nl * ll));
+    uv[i] = [0.5 + (1 - dl) * 0.32, 0.5];
+  }
   return { pos, uv, idx, original: true };
 }
 
@@ -558,6 +574,9 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   //   팔은 잘라 낸 원작 메시 ×12(길이 270·폭 200), 두께(원래 X)는 ×9 - 구덩이에서 떠오르는 손(두께가 있어야 바닥에 묻혀 보이지 않는다)
   mordekaiser_e_hand_flat_inner: () => _mordeEHand('mordekaiser_base_hand_inner', 1),
   mordekaiser_e_hand_flat_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0),
+  mordekaiser_e_hand_grip_inner: () => _mordeEHand('mordekaiser_base_hand_inner', 1, 0.55),
+  mordekaiser_e_hand_grip_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0, 0.55),
+  mordekaiser_e_hand_fist_outer: () => _mordeEHand('mordekaiser_base_hand_outer', 0, 1),
   mordekaiser_e_pit_rim: () => _mordeStadiumBand(440, 130, 30, 6),
   mordekaiser_e_pit_floor: () => _mordeStadiumFloor(440, 130), // 판정 길이 800·폭 200보다 조금 넓게(공식 영상)
   mordekaiser_e_pit_wall: () => _mordeStadiumWall(440, 130, 45, 6),

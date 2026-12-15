@@ -50,8 +50,8 @@ const sysOf = (n) => sys.find((v) => v.particleName === n);
 const emOf = (n, e) => (sysOf(n) || { complexEmitterDefinitionData: [] }).complexEmitterDefinitionData.find((x) => x.emitterName === e);
 assert(sysOf('Mordekaiser_Base_Q_Swing') && /'Mordekaiser_Base_Q_Swing', 'bone', \{ bone: 'Buffbone_Glb_Mace_Loc'/.test(read('src/champions/mordekaiser.js')), 'Q: 철퇴를 따라 내려오는 휘두름 자국(철퇴 뼈)');
 assert(emOf('Mordekaiser_Base_Q_Impact', 'Spikes') && emOf('Mordekaiser_Base_Q_Impact', 'Flash').birthScale0.constantValue[0] <= 100, 'Q 내려찍기: 둥근 섬광은 작게, 세운 별 빛살');
-assert(emOf('Mordekaiser_Base_E_aoe', 'Glow').particleLifetime.constantValue <= 0.75 && emOf('Mordekaiser_Base_E_aoe', 'Glow').scale0 && emOf('Mordekaiser_Base_E_aoe', 'HandLit').timeBeforeFirstEmission >= 0.2,
-  'E 구덩이: 길이 방향으로 펼쳐지고 끌어당길 때 사라진다, 손톱은 늦게 솟는다');
+assert(emOf('Mordekaiser_Base_E_aoe', 'Glow').particleLifetime.constantValue <= 0.75 && emOf('Mordekaiser_Base_E_aoe', 'Glow').scale0 && emOf('Mordekaiser_Base_E_aoe', 'HandGrip').timeBeforeFirstEmission >= 0.3,
+  'E 구덩이: 길이 방향으로 펼쳐지고 끌어당길 때 사라진다, 손은 0.3초 뒤에 움켜쥔다');
 assert(sysOf('Mordekaiser_Base_E_Cast_Orb') && emOf('Mordekaiser_Base_E_Spirit', 'Claw') && !emOf('Mordekaiser_Base_E_Spirit', 'Head'), 'E: 손에서 나가는 구슬, 끌어당길 때 바닥을 쓸고 오는 손톱');
 assert(/duration: 0\.25, elapsed: 0 \}; \/\/ 208차/.test(read('src/champions/mordekaiser.js')), 'E 끌어당기기 0.25초(공식 영상)');
 assert(/continueIdle: true/.test(read('src/champions/champion_ability_database.js')) && /group\.continueIdle/.test(read('src/core/character_controller.js')), 'E: 멈춰 있으면 Spell3_Cast를 끝까지(잡아당기는 동작)');

@@ -34,8 +34,8 @@ Q_TEAL = [0.25, 1.0, 0.75]
 E_TEAL = [0.15, 1.0, 0.62]  # 218차: 공식 E 구덩이의 청록빛 초록
 E_TEAL_D = [0.05, 0.75, 0.48]
 E_POOL = [0.24, 2.3, 1.3]  # 219차: 구덩이 바닥색 - 공식 E1 프레임 중앙값 ≈ (15,145,85). Ground_B 텍스처가 어두워(≈0.25) 그만큼 곱해 둔다
-E_HAND = [0.42, 1.0, 0.58]  # 219차: 단색 텍스처(Common_Color-Hold)에 공식 E1 0.5~0.6초 손 색(연두, 반투명)
-E_HAND_C = [0.75, 1.0, 0.78]  # 219차: 손 - 구덩이보다 밝은 연두빛. 손 메시 UV 자리의 Ground_B_Glow 밝기가 ≈0.27(밝은 곳 ≈0.8) - 밝은 곳이 하얗게 날아가지 않게 연두빛으로
+E_HAND = [0.32, 1.12, 0.52]  # 219차: 단색 텍스처(Common_Color-Hold)에 공식 E1 0.5~0.6초 손 색(연두, 반투명)
+E_HAND_C = [0.8, 1.1, 0.85]  # 219차: 손 - 구덩이보다 밝은 연두빛. 손 메시 UV 자리의 Ground_B_Glow 밝기가 ≈0.27(밝은 곳 ≈0.8) - 밝은 곳이 하얗게 날아가지 않게 연두빛으로
 E_TEAL_B = [0.25, 1.9, 1.15]  # 더하기 빛(1 넘김 = 밝게)
 PIT_OPEN = [(0, [1, 1, 0.02]), (0.18, [1, 1, 1]), (0.68, [1, 1, 1]), (0.92, [1, 1, 0.04]), (1, [1, 1, 0.02])]  # 218차: 펼침 0.12초 · 접힘 0.45~0.6초
 PIT_GROW = [(0, [1, 1, 0.2]), (0.25, [1, 1, 1]), (1, [1, 1, 1])]  # 216차: E 구덩이가 길이 방향으로 펼쳐진다(0.17초)  # 215차: Q 충전 구(공식 영상의 청록)
@@ -222,20 +222,23 @@ def build():
            color=COL([(0, E_TEAL + [0]), (0.08, E_TEAL + [0.2]), (0.85, E_TEAL + [0.18]), (1, E_TEAL + [0])])),
         em('Ledge', 'Mordekaiser_E_Ledge', mesh='mordekaiser_e_pit_rim', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_OPEN, nonuniform=True,
            color=COL([(0, [0.25, 0.55, 0.42, 0]), (0.08, [0.25, 0.55, 0.42, 0.4]), (0.85, [0.25, 0.55, 0.42, 0.35]), (1, [0.25, 0.55, 0.42, 0])])),  # 얇고 어두운 들쭉날쭉 테두리
-        # 219차: 원작 손 메시(mordekaiser_base_hand_inner/outer, 팔 잘라 냄) - 공식 E1 영상을 확대해 다시 봤다:
-        #   구덩이만 한 손이 바닥에 엎드려(손바닥 가운데, 손가락이 먼 끝으로) 처음엔 어두운 초록 그림자(0.4초), 곧 구덩이와 같은 밝은 초록으로
-        #   비쳐 보이고 손가락 사이가 어둡다(0.5~0.6초), 그리고 움켜쥐며 모데카이저 쪽으로 끌려온다(0.7초). 예전엔 하얀 선 손을 세웠다.
-        em('HandShadow', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 20, -570], **{'pass': 12},
-           delay=0.06, life=0.22, color=COL([(0, [0.02, 0.32, 0.18, 0]), (0.25, [0.02, 0.32, 0.18, 0.6]), (0.7, [0.02, 0.32, 0.18, 0.55]), (1, [0.02, 0.32, 0.18, 0])])),
-        em('HandLit', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[15, 22, -570], **{'pass': 12},
-           delay=0.2, life=0.27, 
-           color=COL([(0, E_HAND + [0]), (0.25, E_HAND + [0.62]), (0.8, E_HAND + [0.6]), (1, E_HAND + [0.55])])),
-        em('HandLitCore', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_inner', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[15, 23, -570], **{'pass': 12},
-           delay=0.2, life=0.27, 
-           color=COL([(0, E_HAND_C + [0]), (0.3, E_HAND_C + [0.35]), (1, E_HAND_C + [0.3])])),
-        em('HandSweep', 'Common_Color-Hold', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], nonuniform=True, local=True, pos=[15, 22, -570], **{'pass': 12},
-           delay=0.449, life=0.165, vel=[0, 0, 3300],   # 220차: 손바닥(-570)이 구덩이가 접히는 동안(0.165초) 모데카이저 발치까지 온다
-           color=COL([(0, E_HAND + [0.6]), (0.6, E_HAND + [0.5]), (1, E_HAND + [0])])),
+        # 220차: 손(원작 손 메시의 손바닥 + 보통 길이 손가락 - lol_vfx_meshes.js _mordeEHand). 공식 E1 영상(10fps)의 손동작을 순서대로:
+        #   0.4초 손바닥이 대상 자리에 엎드려 손가락이 먼 끝으로 펴진 어두운 초록 손 → 0.5초 밝은 연두로 비치며 손가락이 들린다
+        #   → 0.6초 손가락이 위로 말려 대상을 움켜쥔다 → 0.7초 쥔 주먹이 구덩이와 함께 모데카이저 쪽으로 끌려온다.
+        #   손바닥 가운데(메시 Z ≈ 200)가 -600, 손끝이 먼 끝(-825) 안쪽.
+        em('HandShadow', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 20, -800], **{'pass': 12},
+           delay=0.06, life=0.16, color=COL([(0, [0.02, 0.32, 0.18, 0]), (0.3, [0.02, 0.32, 0.18, 0.6]), (0.8, [0.02, 0.32, 0.18, 0.55]), (1, [0.02, 0.32, 0.18, 0])])),
+        em('HandLit', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_flat_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 22, -800], **{'pass': 12},
+           delay=0.18, life=0.13, color=COL([(0, E_HAND + [0.2]), (0.3, E_HAND + [0.62]), (1, E_HAND + [0.6])])),
+        em('HandLitCore', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_flat_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 23, -800], **{'pass': 12},
+           delay=0.18, life=0.13, color=COL([(0, E_HAND_C + [0]), (0.3, E_HAND_C + [0.35]), (1, E_HAND_C + [0.3])])),
+        em('HandGrip', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_grip_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 22, -800], **{'pass': 12},
+           delay=0.31, life=0.14, color=COL([(0, E_HAND + [0.6]), (1, E_HAND + [0.62])])),
+        em('HandGripCore', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_grip_inner', blend=1, size=[1, 1, 1], local=True, pos=[15, 23, -800], **{'pass': 12},
+           delay=0.31, life=0.14, color=COL([(0, E_HAND_C + [0.3]), (1, E_HAND_C + [0.3])])),
+        em('HandSweep', 'Mordekaiser_Z_SoftSphere', mesh='mordekaiser_e_hand_fist_outer', blend=1, size=[1, 1, 1], local=True, pos=[15, 22, -800], **{'pass': 12},
+           delay=0.449, life=0.165, vel=[0, 0, 3150],  # 쥔 주먹(손바닥 -600)이 구덩이가 접히는 0.165초 동안 모데카이저 앞(-80)까지
+           color=COL([(0, E_HAND + [0.62]), (0.6, E_HAND + [0.5]), (1, E_HAND + [0])])),
         em('Souls', 'Mordekaiser_Base_Z_wisps_blend', single=False, rate=40, lifetime=0.5, life=0.5, size=[35, 35, 35], sphere=180, pos=[0, 0, -420],
            vel=[0, 90, 0], color=fade(E_TEAL, 0.6, 0.1, 0.4)),
     ])
