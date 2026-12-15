@@ -15615,6 +15615,11 @@ function skillAimValue(v, c, d, lvl, extra) {
   if (Array.isArray(v)) return skillVal(v, lvl);
   return v;
 }
+// 229차: 누르고 있는 동안 사거리 원과 떨어질 자리·범위를 보여 주고 떼면 시전하는 스킬(원작: 지점 지정 스킬은 키를 누르는 동안
+//   최대 사거리 원 + 범위가 뜬다). 지점·이동 지점·거리를 고르는 직선·지점 직사각형은 시전 방식 설정과 상관없이 이렇게 동작한다.
+//   직선 스킬샷·부채꼴·돌진은 일반 시전이면 예전처럼 누르는 즉시 나간다(75차 요청).
+const SKILL_AIM_HOLD_TYPES = { circleAt: 1, blink: 1, lineToPoint: 1, rectAtPoint: 1 };
+function skillAimHolds(spec) { return !!(spec && (spec.holdAim || SKILL_AIM_HOLD_TYPES[spec.type])); }
 // 조준이 필요 없는(지금 바로 시전하는) 스킬인가.
 function skillAimIsInstant(c, slot, forPlayerInput = false) {
   const spec = c && skillAimSpec(c.championId, slot);
@@ -54443,8 +54448,8 @@ function onSkillKeyDown(slot, code, mousePoint) {
   const targetUnderCursor = targeted && skillAim.pickUnit(controller, slot, mousePoint, lastPointerClient);
   // 205차: 거리를 골라 쓰는 스킬(aimFirst - 올라프 Q)은 일반 시전에서도 원작처럼 키 → 사거리·떨어질 자리 표시 → 좌클릭으로 던진다
   const aimFirst = !!(spec && spec.aimFirst);
-  // 216차: holdAim(모데카이저 E) - 어느 방식이든 누르고 있는 동안 조준(사거리 원+범위), 떼면 시전(원작)
-  const holdAim = !!(spec && spec.holdAim) && !skillAimIsInstant(controller, slot, true);
+  // 216차: holdAim(모데카이저 E) - 어느 방식이든 누르고 있는 동안 조준(사거리 원+범위), 떼면 시전(원작). 229차: 지점 지정 스킬 전부(skillAimHolds)
+  const holdAim = skillAimHolds(spec) && !skillAimIsInstant(controller, slot, true);
   if (holdAim && skillAim.aiming && skillAim.slot === slot && skillAim.heldKey === code) return; // 키 반복
   if (!holdAim && (skillAim.mode === 'quick' || skillAimIsInstant(controller, slot, true) || (skillAim.mode === 'normal' && !aimFirst && (!targeted || targetUnderCursor)))) {
     if (skillAim.aiming && skillAim.mode === 'normal') skillAim.cancel();
@@ -54469,7 +54474,7 @@ function onSkillKeyUp(code) {
     controller._netChargeSlot = null;
     return;
   }
-  if (skillAim.mode !== 'indicator' && !(spec && spec.holdAim)) return; // 일반 시전은 클릭으로 시전(holdAim은 떼면 시전)
+  if (skillAim.mode !== 'indicator' && !skillAimHolds(spec)) return; // 일반 시전은 클릭으로 시전(holdAim은 떼면 시전)
   skillAim.cancel();
   skillAim.cast(controller, slot, p, lastPointerClient);
 }

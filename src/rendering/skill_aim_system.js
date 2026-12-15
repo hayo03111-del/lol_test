@@ -215,6 +215,11 @@ function skillAimValue(v, c, d, lvl, extra) {
   if (Array.isArray(v)) return skillVal(v, lvl);
   return v;
 }
+// 229차: 누르고 있는 동안 사거리 원과 떨어질 자리·범위를 보여 주고 떼면 시전하는 스킬(원작: 지점 지정 스킬은 키를 누르는 동안
+//   최대 사거리 원 + 범위가 뜬다). 지점·이동 지점·거리를 고르는 직선·지점 직사각형은 시전 방식 설정과 상관없이 이렇게 동작한다.
+//   직선 스킬샷·부채꼴·돌진은 일반 시전이면 예전처럼 누르는 즉시 나간다(75차 요청).
+const SKILL_AIM_HOLD_TYPES = { circleAt: 1, blink: 1, lineToPoint: 1, rectAtPoint: 1 };
+function skillAimHolds(spec) { return !!(spec && (spec.holdAim || SKILL_AIM_HOLD_TYPES[spec.type])); }
 // 조준이 필요 없는(지금 바로 시전하는) 스킬인가.
 function skillAimIsInstant(c, slot, forPlayerInput = false) {
   const spec = c && skillAimSpec(c.championId, slot);

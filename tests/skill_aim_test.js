@@ -27,8 +27,8 @@ let now = 1000;
 const ctx = vm.createContext({ console, performance: { now: () => now }, THREE: { Vector3: Vec3, MathUtils: { degToRad: (d) => d * Math.PI / 180 } }, localStorage: { getItem: () => null, setItem() {} } });
 const src = ['src/core/00_global_constants.js', 'src/champions/champion_data.js', 'src/rendering/skill_aim_system.js']
   .map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
-vm.runInContext(src + '\nthis.CD = CHAMPION_DATA; this.computeSkillAim = computeSkillAim; this.skillAimIsInstant = skillAimIsInstant; this.SKILL_AIM = SKILL_AIM; this.W = lolRangeToWorld; this.BASE_UNIT = BASE_UNIT;', ctx);
-const { CD, computeSkillAim, skillAimIsInstant, SKILL_AIM, W } = ctx;
+vm.runInContext(src + '\nthis.CD = CHAMPION_DATA; this.computeSkillAim = computeSkillAim; this.skillAimIsInstant = skillAimIsInstant; this.SKILL_AIM = SKILL_AIM; this.skillAimHolds = skillAimHolds; this.W = lolRangeToWorld; this.BASE_UNIT = BASE_UNIT;', ctx);
+const { CD, computeSkillAim, skillAimIsInstant, SKILL_AIM, W, skillAimHolds } = ctx;
 
 function champ(id, extra = {}) {
   return Object.assign({ championId: id, root: { position: new Vec3(0, 0, 0), quaternion: {} }, skillLevels: { Q: 1, W: 1, E: 1, R: 1 },
@@ -132,4 +132,12 @@ assert(near(computeSkillAim(champ('chogath', { _chogath: { predationStacks: 4 } 
   assert(!skillAimIsInstant(champ('olaf'), 'Q', true), '올라프 Q: 키를 누르면 조준 표시(즉시 시전 아님)');
 }
 
+// 229차: 지점 지정 스킬은 시전 방식과 상관없이 누르는 동안 사거리 원 + 범위, 떼면 시전. 직선 스킬샷·즉시 스킬은 아니다.
+{
+  const holds = [['mordekaiser', 'E'], ['lux', 'E'], ['gwen', 'E'], ['aatrox', 'E'], ['rammus', 'R'], ['olaf', 'Q'], ['chogath', 'Q'], ['vex', 'E'], ['ezreal', 'E'], ['ahri', 'R'], ['varus', 'E'], ['ashe', 'E']];
+  assert(holds.every(([id, s]) => skillAimHolds(SKILL_AIM[id][s])), '지점 지정 스킬 12개 모두 누르는 동안 조준(떼면 시전)');
+  assert(!skillAimHolds(SKILL_AIM.ezreal.Q) && !skillAimHolds(SKILL_AIM.garen.Q) && !skillAimHolds(SKILL_AIM.darius.E), '직선 스킬샷·즉시·부채꼴은 예전 방식 그대로');
+  const all = []; for (const id in SKILL_AIM) for (const s in SKILL_AIM[id]) if (skillAimHolds(SKILL_AIM[id][s])) all.push(id + s);
+  assert(all.length === holds.length, `누르는 동안 조준 스킬 목록(${all.join(',')})`);
+}
 console.log(process.exitCode ? '\nSOME CHECKS FAILED' : `\nALL CHECKS PASSED (${pass})`);
