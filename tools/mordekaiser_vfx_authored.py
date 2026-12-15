@@ -112,9 +112,9 @@ def build():
     # 215차: 공식 Q1 프레임 대조 - 예고는 모데카이저 앞 0.35~1.0 구간(가운데 ≈ 430)의 사다리꼴 물결 테두리이고, 가로·세로가 비슷하다
     #   (예전 반길이 330은 모데카이저 발밑부터 길게 늘어져 손톱 자국 같았다). 색은 밝은 초록(흰빛 겹침 없음).
     add('Mordekaiser_Base_Q_IndicatorTrap', [
-        gquad_up('Edge', 'Mordekaiser_Q_GroundWarning_A', 180, 215, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, [0.45, 1.6, 0.6, 1]), (0.8, Q_IND + [1]), (1, Q_IND + [0])])),
-        gquad_up('EdgeGlow', 'Mordekaiser_Q_GroundWarning_A', 190, 225, life=0.6, color=COL([(0, Q_IND + [0]), (0.12, Q_IND + [0.5]), (0.8, Q_IND + [0.4]), (1, Q_IND + [0])])),
-        gquad_up('Fill', 'Mordekaiser_Q_GroundWarning_B', 175, 210, life=0.6, color=COL([(0, GREEN_D + [0]), (0.2, GREEN_D + [0.45]), (0.8, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
+        gquad_up('Edge', 'Mordekaiser_Q_GroundWarning_A', 180, 285, pos=[0, 0, -60], life=0.6, color=COL([(0, Q_IND + [0]), (0.12, [0.45, 1.6, 0.6, 1]), (0.8, Q_IND + [1]), (1, Q_IND + [0])])),
+        gquad_up('EdgeGlow', 'Mordekaiser_Q_GroundWarning_A', 190, 295, pos=[0, 0, -60], life=0.6, color=COL([(0, Q_IND + [0]), (0.12, Q_IND + [0.5]), (0.8, Q_IND + [0.4]), (1, Q_IND + [0])])),
+        gquad_up('Fill', 'Mordekaiser_Q_GroundWarning_B', 175, 280, pos=[0, 0, -60], life=0.6, color=COL([(0, GREEN_D + [0]), (0.2, GREEN_D + [0.45]), (0.8, GREEN_D + [0.4]), (1, GREEN_D + [0])])),
     ])
     # 철퇴 충전(애니메이션 이벤트 Spell1 - 철퇴 뼈): 철퇴 머리에 초록 빛이 모인다
     # 215차: 빛이 철퇴를 따라가게(bind) - 예전엔 낸 자리에 남아 철퇴가 내려간 뒤 허공에 초록 공이 떠 있었다
@@ -145,10 +145,13 @@ def build():
     ])
     # 내려찍기(공식 Q1 영상 0.9초): 별 모양 청록 섬광(원작 Q_GroundHitGlow) + 바닥 금(Q_GroundHit, 어둡게 1초 남음) + 흙먼지·불티
     impact = [
-        gquad_up('Crack', 'Mordekaiser_Q_GroundHit', 190, 215, blend=2, life=1.3, color=COL([(0, DARK + [0.9]), (0.6, DARK + [0.7]), (1, DARK + [0])])),
+        # 222차: 앞뒤로 길게(반길이 205 → 285, 가운데를 모데카이저 쪽으로 60) - 판정(앞 625)을 덮게. 예고(IndicatorTrap)도 같게.
+        # 222차: 텍스처 가장자리 알파(≈61)가 남아 네모 판 테두리가 비쳐 보였다 - alphaRef로 옅은 가장자리를 잘라 내고(사라질 때도 금이 안쪽부터
+        #   줄어든다), 너무 진하고 오래 남던 어두운 자국을 옅고 짧게(1.3초 → 0.9초)
+        dict(gquad_up('Crack', 'Mordekaiser_Q_GroundHit', 180, 285, pos=[0, 0, -60], blend=2, life=0.9, color=COL([(0, DARK + [0.75]), (0.5, DARK + [0.6]), (1, DARK + [0])])), alphaRef=60),
         # 167차: 금이 0.7초쯤 또렷이 남는다(공식) - 어두운 청록 알파 층을 겹친다
         # 215차: 공식의 금 자리는 회색 돌빛(검은 청록이 아니다)
-        gquad_up('CrackShade', 'Mordekaiser_Q_GroundHit', 190, 215, blend=1, life=1.2, color=COL([(0, [0.22, 0.25, 0.24, 0.85]), (0.6, [0.2, 0.23, 0.22, 0.75]), (1, [0.2, 0.23, 0.22, 0])])),
+        dict(gquad_up('CrackShade', 'Mordekaiser_Q_GroundHit', 180, 285, pos=[0, 0, -60], blend=1, life=0.85, color=COL([(0, [0.22, 0.25, 0.24, 0.7]), (0.5, [0.2, 0.23, 0.22, 0.6]), (1, [0.2, 0.23, 0.22, 0])])), alphaRef=60),
         # 208차 비교: 공식은 땅에 별 모양 청록 금빛이 터지는데 녹화에서는 둥근 흰 공(Flash·Glow·MegaFlash)이 덮어 별이 안 보였다 -
         #   둥근 빛은 작고 옅게, 별은 크게 두 겹
         gquad_up('Star', 'Mordekaiser_Q_GroundHitGlow', 200, 240, life=0.45, color=flash(CYAN_W)),
@@ -213,15 +216,15 @@ def build():
         em('Open', 'Mordekaiser_Z_SoftSphere', life=0.14, size=[330, 330, 330], local=True, pos=[0, 25, -80], vel=[0, 0, -5600],
            color=COL([(0, CYAN_W + [0.95]), (0.7, [0.3, 1.0, 0.75, 0.8]), (1, [0.3, 1.0, 0.75, 0])])),
         em('Pool', 'Mordekaiser_Base_E_Ground_B', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 2, 0], scale=PIT_OPEN, nonuniform=True,
-           color=COL([(0, E_POOL + [0]), (0.08, E_POOL + [0.6]), (0.85, E_POOL + [0.55]), (1, E_POOL + [0])])),  # 219차: 공식 구덩이는 밝은 초록(≈ 20,175,100) - 예전엔 어두워 맵 위에서 잘 안 보였다
+           color=COL([(0, E_POOL + [0]), (0.08, E_POOL + [0.6]), (0.7, E_POOL + [0.55]), (0.88, E_POOL + [0]), (1, E_POOL + [0])])),  # 219차: 공식 구덩이는 밝은 초록(≈ 20,175,100) - 예전엔 어두워 맵 위에서 잘 안 보였다
         em('Glow', 'Mordekaiser_Base_E_Ground_B_Glow', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 3, 0], scale=PIT_OPEN, nonuniform=True,
-           color=COL([(0, E_TEAL_B + [0]), (0.08, E_TEAL_B + [1.0]), (0.85, E_TEAL_B + [0.9]), (1, E_TEAL_B + [0])])),
+           color=COL([(0, E_TEAL_B + [0]), (0.08, E_TEAL_B + [1.0]), (0.7, E_TEAL_B + [0.9]), (0.88, E_TEAL_B + [0]), (1, E_TEAL_B + [0])])),
         em('Blotch', 'Mordekaiser_Base_E_CausticShade_Add', mesh='mordekaiser_e_pit_floor', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 4, 0], scale=PIT_OPEN, nonuniform=True, uvscroll=[0.0, 0.25],
-           color=COL([(0, [0.0, 0.3, 0.2, 0]), (0.1, [0.0, 0.3, 0.2, 0.18]), (0.85, [0.0, 0.3, 0.2, 0.15]), (1, [0.0, 0.3, 0.2, 0])])),  # 공식 구덩이의 어두운 청록 얼룩
+           color=COL([(0, [0.0, 0.3, 0.2, 0]), (0.1, [0.0, 0.3, 0.2, 0.18]), (0.7, [0.0, 0.3, 0.2, 0.15]), (0.88, [0.0, 0.3, 0.2, 0]), (1, [0.0, 0.3, 0.2, 0])])),  # 공식 구덩이의 어두운 청록 얼룩
         em('Rim', 'Mordekaiser_Base_E_Ground_B_Glow_Edge', mesh='mordekaiser_e_pit_floor', life=0.66, size=[1, 1, 1], local=True, pos=[0, 5, 0], scale=PIT_OPEN, nonuniform=True,
-           color=COL([(0, E_TEAL + [0]), (0.08, E_TEAL + [0.2]), (0.85, E_TEAL + [0.18]), (1, E_TEAL + [0])])),
+           color=COL([(0, E_TEAL + [0]), (0.08, E_TEAL + [0.2]), (0.7, E_TEAL + [0.18]), (0.88, E_TEAL + [0]), (1, E_TEAL + [0])])),
         em('Ledge', 'Mordekaiser_E_Ledge', mesh='mordekaiser_e_pit_rim', blend=1, life=0.66, size=[1, 1, 1], local=True, pos=[0, 6, 0], scale=PIT_OPEN, nonuniform=True,
-           color=COL([(0, [0.25, 0.55, 0.42, 0]), (0.08, [0.25, 0.55, 0.42, 0.4]), (0.85, [0.25, 0.55, 0.42, 0.35]), (1, [0.25, 0.55, 0.42, 0])])),  # 얇고 어두운 들쭉날쭉 테두리
+           color=COL([(0, [0.25, 0.55, 0.42, 0]), (0.08, [0.25, 0.55, 0.42, 0.4]), (0.7, [0.25, 0.55, 0.42, 0.35]), (0.88, [0.25, 0.55, 0.42, 0]), (1, [0.25, 0.55, 0.42, 0])])),  # 얇고 어두운 들쭉날쭉 테두리
         # 220차: 손(원작 손 메시의 손바닥 + 보통 길이 손가락 - lol_vfx_meshes.js _mordeEHand). 공식 E1 영상(10fps)의 손동작을 순서대로:
         #   0.4초 손바닥이 대상 자리에 엎드려 손가락이 먼 끝으로 펴진 어두운 초록 손 → 0.5초 밝은 연두로 비치며 손가락이 들린다
         #   → 0.6초 손가락이 위로 말려 대상을 움켜쥔다 → 0.7초 쥔 주먹이 구덩이와 함께 모데카이저 쪽으로 끌려온다.

@@ -120,7 +120,7 @@ function _mordeEHand(name, inner, curl = 0, lift = 0) {
   ];
   const pos = m.pos.slice(), uv = m.uv.slice(), idx = Array.from(m.idx);
   const tube = (bx, bz, ang, len, w) => { // 손가락: 6각 관(입체) - 뿌리 굵고 끝 가늘게, curl만큼 위로 말린다
-    const N = 10, R = 6, a = ang * _lolDeg, step = len / N, hx = Math.sin(a), hz = -Math.cos(a), sx = -hz, sz = hx, base = pos.length;
+    const N = 12, R = 8, a = ang * _lolDeg, step = len / N, hx = Math.sin(a), hz = -Math.cos(a), sx = -hz, sz = hx, base = pos.length;
     let cx = bx, cy = 0, cz = bz;
     for (let s = 0; s <= N; s++) {
       const t = s / N, th = curl * Math.PI * 0.95 * t, fx = hx * Math.cos(th), fz = hz * Math.cos(th), fy = Math.sin(th);
@@ -142,8 +142,12 @@ function _mordeEHand(name, inner, curl = 0, lift = 0) {
     const fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     for (const j of [idx[t], idx[t + 1], idx[t + 2]]) { nrm[j][0] += fn[0]; nrm[j][1] += fn[1]; nrm[j][2] += fn[2]; }
   }
+  { // 222차: 손 전체를 손바닥 가운데 기준으로 0.72배 - 구덩이 폭(260)에 꼭 맞게(전엔 손이 구덩이 폭을 다 덮었다)
+    let cx = 0, cy = 0, cz = 0; for (const p of m.pos) { cx += p[0]; cy += p[1]; cz += p[2]; } const k = m.pos.length || 1; cx /= k; cy /= k; cz /= k;
+    for (let i = 0; i < pos.length; i++) { const [x, y, z] = pos[i]; pos[i] = [cx + (x - cx) * MORDE_E_HAND_SCALE, y * MORDE_E_HAND_SCALE, cz + (z - cz) * MORDE_E_HAND_SCALE]; }
+  }
   if (lift) { // 손목 축으로 일으키기: 손끝(-Z)이 위(+Y)로
-    let wz = -Infinity; for (const p of m.pos) wz = Math.max(wz, p[2]);
+    let wz = -Infinity; for (let i = 0; i < m.pos.length; i++) wz = Math.max(wz, pos[i][2]); // 손바닥(줄인 뒤)의 손목 쪽 끝
     const a = lift * 55 * _lolDeg, ca = Math.cos(a), sa = Math.sin(a);
     for (let i = 0; i < pos.length; i++) { const [x, y, z] = pos[i], dz = z - wz; pos[i] = [x, y * ca - dz * sa, wz + dz * ca + y * sa]; }
   }
@@ -155,6 +159,7 @@ function _mordeEHand(name, inner, curl = 0, lift = 0) {
   return { pos, uv, idx, original: true };
 }
 
+const MORDE_E_HAND_SCALE = 0.72;
 const MORDE_E_HAND_STAGES = { rise1: [0, 0.1], rise2: [0, 0.15], rise3: [0.08, 0.2], rise4: [0.15, 0.2], curl1: [0.3, 0.18], curl2: [0.5, 0.15], curl3: [0.75, 0.12], curl4: [1, 0.1] }; // [curl, lift] - lift 1 = 55°: 222차 처음엔 1까지 세워 손끝이 화면 위로 벗어났다
 function _mordeEHandStages() {
   const o = {};
