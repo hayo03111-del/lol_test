@@ -99,6 +99,9 @@ class TexFxManager {
   constructor(scene) { this.scene = scene; this.list = []; }
   add(fx) {
     fx.t = 0; fx.life = Math.max(0.01, fx.life || 1);
+    // 232차: 전용 서버 시뮬레이션 페이지는 그리지 않고 이 관리자의 update도 돌지 않는다 - 붙이면 영원히 남아(미니언·포탑 탄 꼬리 스프라이트가
+    //   7분에 5만 개) 메모리·프레임이 계속 늘었다. 바로 정리한다.
+    if (typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) { fx.dead = true; this._dispose(fx); return fx; }
     if (fx.obj && !fx.obj.parent) this.scene.add(fx.obj);
     fx.until = fx.until || null;
     this.list.push(fx);

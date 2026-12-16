@@ -762,7 +762,7 @@ function updateTurretCombat(turret, dt) {
   const data = TURRET_DATA[turret.type];
   if (turret.maxHp !== data.maxHp && Number.isFinite(data.maxHp)) turret.maxHp = data.maxHp;
   if (turret.usingRealModel && turret.mesh) turret.mesh.visible = true;
-  if (data.indestructible) { if (turret.mixer) safeMixerUpdate(turret.mixer, dt, `well:${turret.team}`); updateNexusWell(turret, dt); return; } // 우물은 완전히 별도 로직(요청 6) - 항상 매 프레임 그대로 유지
+  if (data.indestructible) { if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && turret.mixer) safeMixerUpdate(turret.mixer, dt, `well:${turret.team}`); updateNexusWell(turret, dt); return; } // 우물은 완전히 별도 로직(요청 6) - 항상 매 프레임 그대로 유지
   if (turret.destroyed) {
     updateTurretAggroBeam(turret, null);
     if (turret._rangeRing) turret._rangeRing.visible = false;
@@ -1053,7 +1053,7 @@ function destroyNexus(nexus) {
 }
 function updateNexusBuildingAnim(dt) {
   for (const n of nexusBuildings) {
-    if (n.mixer) safeMixerUpdate(n.mixer, dt, `nexus:${n.team}`);
+    if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && n.mixer) safeMixerUpdate(n.mixer, dt, `nexus:${n.team}`);
     placeStructLabel(n); // 요청("고정") - 매 프레임 제자리 재확인(75차: 바 아래 가장자리가 모델 위로)
     syncStructBarState(n);
   }
@@ -1221,7 +1221,7 @@ function updateInhibitorBuildingAnim(dt) {
         if (t.textContent !== txt) t.textContent = txt;
       }
     }
-    if (i.mixer) safeMixerUpdate(i.mixer, dt, `inhibitor:${i.team}`);
+    if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && i.mixer) safeMixerUpdate(i.mixer, dt, `inhibitor:${i.team}`);
     placeStructLabel(i); // 요청("고정") - 매 프레임 제자리 재확인(75차: 바 아래 가장자리가 모델 위로)
     syncStructBarState(i);
   }

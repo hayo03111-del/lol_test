@@ -986,17 +986,17 @@ function minionOnScreen(minion) {
   if (f !== _minionFrustumFrame) { _minionFrustumFrame = f; _minionFrustumMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _minionFrustum.setFromProjectionMatrix(_minionFrustumMat); }
   _minionSphere.center.copy(minion.mesh.position); return _minionFrustum.intersectsSphere(_minionSphere);
 }
-function updateDyingMinions(dt) { for (const m of dyingMinions) safeMixerUpdate(m.mixer, dt, `dyingMinion:${m.team}:${m.type}`); }
+function updateDyingMinions(dt) { if (NET_SIM_SKIP_VISUALS) return; for (const m of dyingMinions) safeMixerUpdate(m.mixer, dt, `dyingMinion:${m.team}:${m.type}`); }
 function updateMinionCombat(minion, dt) {
   // 209차: 시야가 숨긴 미니언(안개 속 적)은 다시 켜지 않는다 - 예전엔 매 프레임 켜서 안개 속 적 미니언이 몸째 보였다(시야는 바뀔 때만 숨긴다)
   if (minion.mesh && !(typeof visionSystem !== 'undefined' && visionSystem && visionSystem.isRenderHidden && visionSystem.isRenderHidden(minion))) minion.mesh.visible = true;
-  if (minion.mixer) {
+  if (minion.mixer && !NET_SIM_SKIP_VISUALS) {
     // 151차(최적화): 화면 밖 미니언은 애니메이션을 4프레임에 한 번(지난 시간을 모아서) 갱신한다 - 31마리 믹서 갱신이 미니언 시간의 절반이었다
     minion._animAcc = (minion._animAcc || 0) + dt;
     const onScreen = minionOnScreen(minion);
     if (onScreen || minion._animAcc >= 0.066 * 2 || !(minion._animSkip = ((minion._animSkip || 0) + 1) % 4)) { safeMixerUpdate(minion.mixer, minion._animAcc, `minion:${minion.team}:${minion.type}`); minion._animAcc = 0; }
   }
-  updateMinionHealthBarVisibility(minion); // 요청 21-F/21-G: 거리/사망에 따라 표시 여부·투명도 갱신
+  if (!NET_SIM_SKIP_VISUALS) updateMinionHealthBarVisibility(minion); // 요청 21-F/21-G: 거리/사망에 따라 표시 여부·투명도 갱신
   // 버그 수정(운명의 재 발화를 추가하며 발견): tickStatusEffects()(DOT 틱 +
   // CC 만료 처리)가 지금까지 플레이어/더미에만 호출되고 미니언에는 한
   // 번도 호출된 적이 없었다 - 미니언에 DOT를 걸어도(다리우스 출혈이

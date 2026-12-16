@@ -1862,6 +1862,9 @@ if (typeof window !== 'undefined') globalThis.setTimeout(bootScreenHide, 0); // 
  */
 // 104차: 전용 서버가 띄운 시뮬레이션 페이지(index.html?sim=…)는 화면을 그리지 않는다 - 번들 맨 앞에서 정해 둔다(메인 루프가 시작되기 전).
 if (typeof window !== 'undefined' && typeof location !== 'undefined' && /[?&]sim=/.test(location.search || '')) window.__netSimMode = true;
+// 232차: 전용 서버 시뮬레이션 페이지는 화면을 그리지 않는다 - 미니언·건물의 뼈대 애니메이션(믹서)·체력 바 그리기를 건너뛴다(게임 규칙은 타이머라 영향 없음).
+//   무료 서버(CPU 0.1개)에서 미니언이 쌓이면 이 갱신이 시뮬레이션 시간의 큰 몫이어서 프레임이 밀리고 핑이 치솟았다.
+const NET_SIM_SKIP_VISUALS = typeof window !== 'undefined' && !!window.__netSimMode;
 let __combatActor = null;
 function withCombatActor(actor, fn) {
   const prev = __combatActor;
@@ -12173,6 +12176,9 @@ class TexFxManager {
   constructor(scene) { this.scene = scene; this.list = []; }
   add(fx) {
     fx.t = 0; fx.life = Math.max(0.01, fx.life || 1);
+    // 232차: 전용 서버 시뮬레이션 페이지는 그리지 않고 이 관리자의 update도 돌지 않는다 - 붙이면 영원히 남아(미니언·포탑 탄 꼬리 스프라이트가
+    //   7분에 5만 개) 메모리·프레임이 계속 늘었다. 바로 정리한다.
+    if (typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) { fx.dead = true; this._dispose(fx); return fx; }
     if (fx.obj && !fx.obj.parent) this.scene.add(fx.obj);
     fx.until = fx.until || null;
     this.list.push(fx);
@@ -44255,7 +44261,7 @@ function updateTurretCombat(turret, dt) {
   const data = TURRET_DATA[turret.type];
   if (turret.maxHp !== data.maxHp && Number.isFinite(data.maxHp)) turret.maxHp = data.maxHp;
   if (turret.usingRealModel && turret.mesh) turret.mesh.visible = true;
-  if (data.indestructible) { if (turret.mixer) safeMixerUpdate(turret.mixer, dt, `well:${turret.team}`); updateNexusWell(turret, dt); return; } // 우물은 완전히 별도 로직(요청 6) - 항상 매 프레임 그대로 유지
+  if (data.indestructible) { if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && turret.mixer) safeMixerUpdate(turret.mixer, dt, `well:${turret.team}`); updateNexusWell(turret, dt); return; } // 우물은 완전히 별도 로직(요청 6) - 항상 매 프레임 그대로 유지
   if (turret.destroyed) {
     updateTurretAggroBeam(turret, null);
     if (turret._rangeRing) turret._rangeRing.visible = false;
@@ -44546,7 +44552,7 @@ function destroyNexus(nexus) {
 }
 function updateNexusBuildingAnim(dt) {
   for (const n of nexusBuildings) {
-    if (n.mixer) safeMixerUpdate(n.mixer, dt, `nexus:${n.team}`);
+    if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && n.mixer) safeMixerUpdate(n.mixer, dt, `nexus:${n.team}`);
     placeStructLabel(n); // 요청("고정") - 매 프레임 제자리 재확인(75차: 바 아래 가장자리가 모델 위로)
     syncStructBarState(n);
   }
@@ -44714,7 +44720,7 @@ function updateInhibitorBuildingAnim(dt) {
         if (t.textContent !== txt) t.textContent = txt;
       }
     }
-    if (i.mixer) safeMixerUpdate(i.mixer, dt, `inhibitor:${i.team}`);
+    if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && i.mixer) safeMixerUpdate(i.mixer, dt, `inhibitor:${i.team}`);
     placeStructLabel(i); // 요청("고정") - 매 프레임 제자리 재확인(75차: 바 아래 가장자리가 모델 위로)
     syncStructBarState(i);
   }
@@ -46307,17 +46313,17 @@ function minionOnScreen(minion) {
   if (f !== _minionFrustumFrame) { _minionFrustumFrame = f; _minionFrustumMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _minionFrustum.setFromProjectionMatrix(_minionFrustumMat); }
   _minionSphere.center.copy(minion.mesh.position); return _minionFrustum.intersectsSphere(_minionSphere);
 }
-function updateDyingMinions(dt) { for (const m of dyingMinions) safeMixerUpdate(m.mixer, dt, `dyingMinion:${m.team}:${m.type}`); }
+function updateDyingMinions(dt) { if (NET_SIM_SKIP_VISUALS) return; for (const m of dyingMinions) safeMixerUpdate(m.mixer, dt, `dyingMinion:${m.team}:${m.type}`); }
 function updateMinionCombat(minion, dt) {
   // 209차: 시야가 숨긴 미니언(안개 속 적)은 다시 켜지 않는다 - 예전엔 매 프레임 켜서 안개 속 적 미니언이 몸째 보였다(시야는 바뀔 때만 숨긴다)
   if (minion.mesh && !(typeof visionSystem !== 'undefined' && visionSystem && visionSystem.isRenderHidden && visionSystem.isRenderHidden(minion))) minion.mesh.visible = true;
-  if (minion.mixer) {
+  if (minion.mixer && !NET_SIM_SKIP_VISUALS) {
     // 151차(최적화): 화면 밖 미니언은 애니메이션을 4프레임에 한 번(지난 시간을 모아서) 갱신한다 - 31마리 믹서 갱신이 미니언 시간의 절반이었다
     minion._animAcc = (minion._animAcc || 0) + dt;
     const onScreen = minionOnScreen(minion);
     if (onScreen || minion._animAcc >= 0.066 * 2 || !(minion._animSkip = ((minion._animSkip || 0) + 1) % 4)) { safeMixerUpdate(minion.mixer, minion._animAcc, `minion:${minion.team}:${minion.type}`); minion._animAcc = 0; }
   }
-  updateMinionHealthBarVisibility(minion); // 요청 21-F/21-G: 거리/사망에 따라 표시 여부·투명도 갱신
+  if (!NET_SIM_SKIP_VISUALS) updateMinionHealthBarVisibility(minion); // 요청 21-F/21-G: 거리/사망에 따라 표시 여부·투명도 갱신
   // 버그 수정(운명의 재 발화를 추가하며 발견): tickStatusEffects()(DOT 틱 +
   // CC 만료 처리)가 지금까지 플레이어/더미에만 호출되고 미니언에는 한
   // 번도 호출된 적이 없었다 - 미니언에 DOT를 걸어도(다리우스 출혈이
@@ -58353,6 +58359,20 @@ function netHeadlessFrame() {
   if (typeof updateDyingMinions === 'function') updateDyingMinions(dt);
   netHostFrame(dt);
   st.headlessFrames = (st.headlessFrames || 0) + 1;
+  // 232차: 전용 서버 시뮬레이션 페이지는 화면 루프(animate)가 없어 이펙트 관리자들이 수명이 다한 이펙트를 치우지 않았다 - 초당 4번 모아서 치운다
+  //   (방장 탭이 잠깐 백그라운드인 경우는 돌아오면 화면 루프가 치운다).
+  if (typeof window !== 'undefined' && window.__netSimMode) {
+    st._fxAcc = (st._fxAcc || 0) + dt;
+    if (st._fxAcc >= 0.25) { const a = st._fxAcc; st._fxAcc = 0; _netSimVisualSweep(a); }
+  }
+}
+function _netSimVisualSweep(dt) {
+  const run = (f) => { try { f(); } catch (e) { /* 이펙트 정리 실패는 게임에 영향 없음 */ } };
+  if (typeof vfx !== 'undefined' && vfx) run(() => vfx.update(dt));
+  if (typeof nilahVfx2 !== 'undefined' && nilahVfx2) run(() => nilahVfx2.update(dt));
+  if (typeof lolVfx !== 'undefined' && lolVfx) run(() => lolVfx.update(dt, camera));
+  if (typeof getTexFx === 'function') run(() => { const t = getTexFx(); if (t) t.update(dt); });
+  if (typeof skillTelegraphs !== 'undefined' && skillTelegraphs) run(() => skillTelegraphs.update(dt));
 }
 
 // ================= 참가자(게스트) =================
@@ -59491,13 +59511,15 @@ function _netLagCompUnits() {
 function _netLagCompRecord(st) {
   if (!st.lagHist) st.lagHist = new Map();
   const now = __gcRealNow(); // 102차: 참가자 화면 지연(왕복+보간)은 실제 시간이다
-  for (const u of _netLagCompUnits()) {
+  const units = _netLagCompUnits();
+  for (const u of units) {
     const p = u.root ? u.root.position : u.mesh.position;
     let h = st.lagHist.get(u); if (!h) st.lagHist.set(u, h = []);
     h.push({ t: now, x: p.x, y: p.y, z: p.z });
     while (h.length > 2 && now - h[0].t > 1000) h.shift(); // 1초(점검이 0.6~0.8초 전을 본다)
   }
-  if (st.lagHist.size > 200) for (const u of st.lagHist.keys()) if (!u.root && (u.isDead || !u.mesh)) st.lagHist.delete(u);
+  // 232차: 죽은 유닛은 바로 뺀다 - 예전엔 200개가 넘어야 치워서 죽은 미니언 ~200마리(뼈대·애니메이션째)가 늘 메모리에 남았다(무료 서버 512MB)
+  if (st.lagHist.size > units.length) { const live = new Set(units); for (const u of st.lagHist.keys()) if (!live.has(u)) st.lagHist.delete(u); }
 }
 // v = 행동하는 사람의 view(1:1 방장 모드는 방장 상태 자체)
 function netLagCompMs(v) {

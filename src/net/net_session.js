@@ -923,6 +923,20 @@ function netHeadlessFrame() {
   if (typeof updateDyingMinions === 'function') updateDyingMinions(dt);
   netHostFrame(dt);
   st.headlessFrames = (st.headlessFrames || 0) + 1;
+  // 232차: 전용 서버 시뮬레이션 페이지는 화면 루프(animate)가 없어 이펙트 관리자들이 수명이 다한 이펙트를 치우지 않았다 - 초당 4번 모아서 치운다
+  //   (방장 탭이 잠깐 백그라운드인 경우는 돌아오면 화면 루프가 치운다).
+  if (typeof window !== 'undefined' && window.__netSimMode) {
+    st._fxAcc = (st._fxAcc || 0) + dt;
+    if (st._fxAcc >= 0.25) { const a = st._fxAcc; st._fxAcc = 0; _netSimVisualSweep(a); }
+  }
+}
+function _netSimVisualSweep(dt) {
+  const run = (f) => { try { f(); } catch (e) { /* 이펙트 정리 실패는 게임에 영향 없음 */ } };
+  if (typeof vfx !== 'undefined' && vfx) run(() => vfx.update(dt));
+  if (typeof nilahVfx2 !== 'undefined' && nilahVfx2) run(() => nilahVfx2.update(dt));
+  if (typeof lolVfx !== 'undefined' && lolVfx) run(() => lolVfx.update(dt, camera));
+  if (typeof getTexFx === 'function') run(() => { const t = getTexFx(); if (t) t.update(dt); });
+  if (typeof skillTelegraphs !== 'undefined' && skillTelegraphs) run(() => skillTelegraphs.update(dt));
 }
 
 // ================= 참가자(게스트) =================
@@ -2061,13 +2075,15 @@ function _netLagCompUnits() {
 function _netLagCompRecord(st) {
   if (!st.lagHist) st.lagHist = new Map();
   const now = __gcRealNow(); // 102차: 참가자 화면 지연(왕복+보간)은 실제 시간이다
-  for (const u of _netLagCompUnits()) {
+  const units = _netLagCompUnits();
+  for (const u of units) {
     const p = u.root ? u.root.position : u.mesh.position;
     let h = st.lagHist.get(u); if (!h) st.lagHist.set(u, h = []);
     h.push({ t: now, x: p.x, y: p.y, z: p.z });
     while (h.length > 2 && now - h[0].t > 1000) h.shift(); // 1초(점검이 0.6~0.8초 전을 본다)
   }
-  if (st.lagHist.size > 200) for (const u of st.lagHist.keys()) if (!u.root && (u.isDead || !u.mesh)) st.lagHist.delete(u);
+  // 232차: 죽은 유닛은 바로 뺀다 - 예전엔 200개가 넘어야 치워서 죽은 미니언 ~200마리(뼈대·애니메이션째)가 늘 메모리에 남았다(무료 서버 512MB)
+  if (st.lagHist.size > units.length) { const live = new Set(units); for (const u of st.lagHist.keys()) if (!live.has(u)) st.lagHist.delete(u); }
 }
 // v = 행동하는 사람의 view(1:1 방장 모드는 방장 상태 자체)
 function netLagCompMs(v) {

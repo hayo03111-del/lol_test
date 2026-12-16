@@ -16,6 +16,9 @@
  */
 // 104차: 전용 서버가 띄운 시뮬레이션 페이지(index.html?sim=…)는 화면을 그리지 않는다 - 번들 맨 앞에서 정해 둔다(메인 루프가 시작되기 전).
 if (typeof window !== 'undefined' && typeof location !== 'undefined' && /[?&]sim=/.test(location.search || '')) window.__netSimMode = true;
+// 232차: 전용 서버 시뮬레이션 페이지는 화면을 그리지 않는다 - 미니언·건물의 뼈대 애니메이션(믹서)·체력 바 그리기를 건너뛴다(게임 규칙은 타이머라 영향 없음).
+//   무료 서버(CPU 0.1개)에서 미니언이 쌓이면 이 갱신이 시뮬레이션 시간의 큰 몫이어서 프레임이 밀리고 핑이 치솟았다.
+const NET_SIM_SKIP_VISUALS = typeof window !== 'undefined' && !!window.__netSimMode;
 let __combatActor = null;
 function withCombatActor(actor, fn) {
   const prev = __combatActor;
