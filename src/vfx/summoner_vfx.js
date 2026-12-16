@@ -13,7 +13,7 @@
  * 온라인: summonerFxNet.play(종류, …)를 net_session.js가 복제한다.
  */
 const SSFX_T = (n) => 'assets/summoner/' + n + '.png';
-TEX_FX_PRELOAD.__units = (TEX_FX_PRELOAD.__units || []).concat(["ball32_02", "base_dash_burst", "base_haste_proc_shockwave", "base_snowsparkle_2x2", "flash_halo", "flash_star", "global_ss_barrier_sheen", "global_ss_barrier_sheildflat", "global_ss_clarity_cloudpuff", "global_ss_clarity_manastreak", "global_ss_clarity_softrays_4x1", "global_ss_clarity_sparkle_2x2", "global_ss_clarity_swoosh_2x2", "global_ss_cleanse_bigglow", "global_ss_cleanse_flakes", "global_ss_cleanse_flash_core_2x2", "global_ss_cleanse_ring_3x3", "global_ss_cleanse_shield", "global_ss_cleanse_star_1", "global_ss_flash_cloudpuff", "global_ss_flash_flare_core_2x5", "global_ss_flash_godray", "global_ss_flash_sparkle_2x2", "global_ss_ghost_linger", "global_ss_ghost_swirl", "global_ss_heal_beam", "global_ss_heal_flash_core_2x2", "global_ss_heal_glow-soft", "global_ss_heal_sparkle_2x2", "global_ss_heal_vortex", "global_ss_heal_wisps_2x2", "global_ss_ignite_ashes", "global_ss_ignite_burst", "global_ss_ignite_fire", "global_ss_ignite_glow", "global_ss_ignite_smoke", "global_ss_ignite_sparks", "snow_chunks", "snowball_sparkle", "snowdust", "snowflakes03"].map(SSFX_T)); // 소환사 주문은 어느 챔피언이든 쓴다
+TEX_FX_PRELOAD.__units = (TEX_FX_PRELOAD.__units || []).concat(["global_ss_smite_damagebeam", "global_ss_smite_damagebase", "global_ss_smite_4x4_embers", "ball32_02", "base_dash_burst", "base_haste_proc_shockwave", "base_snowsparkle_2x2", "flash_halo", "flash_star", "global_ss_barrier_sheen", "global_ss_barrier_sheildflat", "global_ss_clarity_cloudpuff", "global_ss_clarity_manastreak", "global_ss_clarity_softrays_4x1", "global_ss_clarity_sparkle_2x2", "global_ss_clarity_swoosh_2x2", "global_ss_cleanse_bigglow", "global_ss_cleanse_flakes", "global_ss_cleanse_flash_core_2x2", "global_ss_cleanse_ring_3x3", "global_ss_cleanse_shield", "global_ss_cleanse_star_1", "global_ss_flash_cloudpuff", "global_ss_flash_flare_core_2x5", "global_ss_flash_godray", "global_ss_flash_sparkle_2x2", "global_ss_ghost_linger", "global_ss_ghost_swirl", "global_ss_heal_beam", "global_ss_heal_flash_core_2x2", "global_ss_heal_glow-soft", "global_ss_heal_sparkle_2x2", "global_ss_heal_vortex", "global_ss_heal_wisps_2x2", "global_ss_ignite_ashes", "global_ss_ignite_burst", "global_ss_ignite_fire", "global_ss_ignite_glow", "global_ss_ignite_smoke", "global_ss_ignite_sparks", "snow_chunks", "snowball_sparkle", "snowdust", "snowflakes03"].map(SSFX_T)); // 소환사 주문은 어느 챔피언이든 쓴다
 const _ssfxV = new THREE.Vector3();
 if (typeof window !== 'undefined') setTimeout(() => { try { ssfxLolLoad(); } catch (e) {} }, 3000); // 게임 시작 뒤 미리 읽어 둔다(첫 사용 때 늦지 않게)
 function _ssfxPos(u) { if (!u) return null; if (u.isVector3) return u; try { return getWorldPosition(u); } catch (e) { return u.root ? u.root.position : u.mesh ? u.mesh.position : null; } }
@@ -254,6 +254,26 @@ function _ssfxExhaust(src, u, durSec) {
 }
 
 /* ---------- 점화(160차: 원작처럼 대상이 큰 주황 불빛에 휩싸인다) ---------- */
+// 253차: 강타 - 원작 텍스처(global_ss_smite_damagebeam 하늘에서 내리꽂는 빛기둥, _damagebase 바닥 섬광, _4x4_embers 불씨).
+// 원작 주문 파티클 정의는 공개되지 않아(다른 소환사 주문과 같음) 배치·시간은 근사다.
+function _ssfxSmite(src, u) {
+  const g = _ssfxGroup(), ps = [];
+  const p0 = _ssfxPos(u); if (!p0) return;
+  const p = p0.clone(), h = _ssfxH();
+  _ssfxPart(g, ps, SSFX_T('global_ss_smite_damagebeam'), p.clone().setY(p.y + h * 2.2), { size0: h * 4.4, size1: h * 4.0, sx: 0.25, life: 0.45, color: 0xffd890, overlay: true, rise: 0.03, fall: 0.55 });
+  _ssfxPart(g, ps, SSFX_T('global_ss_smite_damagebeam'), p.clone().setY(p.y + h * 2.2), { size0: h * 4.4, size1: h * 4.4, sx: 0.12, life: 0.3, color: 0xffffff, overlay: true, rise: 0.02, fall: 0.6 });
+  _ssfxPart(g, ps, SSFX_T('global_ss_smite_damagebase'), p.clone().setY(p.y + h * 0.6), { size0: h * 1.6, size1: h * 3.2, life: 0.5, color: 0xffc060, overlay: true, rise: 0.03, fall: 0.5 });
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * Math.PI * 2, sp = _ssfxRand(1.2, 2.6);
+    _ssfxPart(g, ps, SSFX_T('global_ss_smite_4x4_embers'), p.clone().setY(p.y + h * _ssfxRand(0.3, 1.2)), { size0: _ssfxRand(0.35, 0.6), size1: 0.1, life: _ssfxRand(0.5, 0.9), frames: [4, 4, (Math.random() * 16) | 0], color: 0xffb050,
+      vel: new THREE.Vector3(Math.cos(a) * sp, _ssfxRand(1.0, 2.4), Math.sin(a) * sp), drag: 2.5, grav: 2.0 });
+  }
+  const ground = texFxGroundQuad(SSFX_T('global_ss_smite_damagebase'), BASE_UNIT * 2.6, { additive: true, color: 0xffb040, opacity: 0 }); ground.position.set(p.x, p.y + 0.04, p.z); g.add(ground);
+  getTexFx().add({ obj: g, life: 1.0, update(fx, dt) {
+    ground.material.opacity = 0.9 * texFxEnvelope(fx.t / 1.0, 0.03, 0.6);
+    _ssfxParticles(g, ps, dt);
+  } });
+}
 function _ssfxIgnite(src, u, durSec) {
   const g = _ssfxGroup(), ps = [];
   const p0 = _ssfxPos(u).clone(), c0 = p0.clone().setY(p0.y + _ssfxH());
@@ -449,6 +469,7 @@ const summonerFxNet = {
         case 'snowHit': if (a) { const at = a.isVector3 ? a : _ssfxPos(a).clone(); if (_ssfxLolReady()) _ssfxLolSpawn(SSFX_LOL.snowHit, at.clone().setY(at.y + _ssfxH() * 0.9)); else _ssfxSnowExplosion(at, 1); } break;
         case 'snowTag': if (b) _ssfxSnowTag(a, b, v || 3); break;
         case 'snowDash': if (a) _ssfxSnowDash(a, v || 4); _ssfxSound('dash', a); break;
+        case 'smite': if (b) _ssfxSmite(a, b); break;
       }
     } catch (e) { console.warn('[SSFX]', kind, e); }
   },

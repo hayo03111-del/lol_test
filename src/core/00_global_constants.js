@@ -722,6 +722,7 @@ function calculateDamage({ rawDamage, damageType = DAMAGE_TYPE.PHYSICAL, isCriti
   // 71차: 심연의 가면(받는 마법 피해 증가), 실체화 장비(강화 중 스킬 피해 증가)
   if (damageType === DAMAGE_TYPE.MAGICAL && typeof getMagicVulnerablePercent === 'function') dmg *= (1 + getMagicVulnerablePercent(target));
   if (typeof getItemExtraOutgoingAmp === 'function') dmg *= (1 + getItemExtraOutgoingAmp(ampSource, isBasicAttack));
+  if (typeof riftOutgoingAmp === 'function') dmg *= (1 + riftOutgoingAmp(ampSource)); // 253차: 화학공학 드래곤 영혼
   // 36차: 소환사 주문 탈진 - 탈진에 걸린 공격자가 입히는 모든 피해 감소(summoner_spells.js).
   if (typeof getOutgoingDamageReductionPercent === 'function') dmg *= 1 - getOutgoingDamageReductionPercent(ampSource);
   // 83차: 칼바람 나락 규칙(챔피언 → 챔피언 피해에만).
@@ -784,6 +785,7 @@ function applyDamage(target, result) {
     if (typeof itemOnDamageDealtToTurret === 'function' && turretDmgSource && typeof turretDmgSource.championId === 'string') {
       itemOnDamageDealtToTurret(turretDmgSource, target, turretFinalDmg);
     }
+    if (typeof riftOnStructureDamaged === 'function' && turretFinalDmg > 0) riftOnStructureDamaged(turretDmgSource, target, result); // 253차: 공허의 손길
     return turretFinalDmg;
   }
   if (target.isInhibitor) return applyDamageToInhibitor(target, result);

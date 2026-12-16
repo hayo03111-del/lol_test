@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const ctx = { console, Math, DataView, Uint16Array, Uint32Array, String };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(root, 'src/world/jungle_system.js'), 'utf8') + '\nthis.D = JUNGLE_UNIT_DATA; this.C = SR_JUNGLE_CAMPS; this.stats = jungleStatsFor; this.parse = parseJungleMesh; this.S = JUNGLE_SKIN_SCALE; this.T = JUNGLE_TEXTURE;', ctx);
-const D = ctx.D, C = ctx.C;
+const D = ctx.D, C = ctx.C.filter((c) => !c.epic), E = ctx.C.filter((c) => c.epic); // 253차: 에픽 캠프는 따로 본다
 
 // 1. 원작 bin 값(CharacterRecords/Root)
 assert(D.sru_red.hp === 2300 && D.sru_red.ad === 66 && D.sru_red.armor === 42 && D.sru_red.range === 200 && D.sru_red.as === 0.493, '붉은 덩굴정령 2300/66/42/200/0.493');
@@ -48,4 +48,15 @@ for (const f of ['sr_ground.webp', 'sr_ground_small.webp', 'sr_cliff.webp']) {
 // 6. 250차: 협곡 카메라 이동 범위 = 원작 map11.bin Camera 상수
 assert(/cameraBoundsLol: \{ minX: 300, maxX: 14400, minY: 520, maxY: 14765 \}/.test(srSrc), '카메라 범위(cam_MinX 300, cam_MaxX 14400, cam_MinY 520, cam_MaxY 14765)');
 assert(!/srRiver/.test(srSrc), '강 칸 반투명 판 없음(원작 그림의 강을 그대로)');
+// 7. 253차: 에픽 캠프(위키 V26.01 시각)와 원작 능력치(CharacterRecords + 시작 레벨 성장)
+assert(E.map((c) => c.id + ':' + c.spawn).join(',') === 'dragon:300,grubs:480,herald:900,baron:1200', '에픽 생성 5:00 / 8:00 / 15:00 / 20:00');
+assert(E.find((c) => c.id === 'grubs').despawnAt === 885 && E.find((c) => c.id === 'herald').despawnAt === 1185 && E.find((c) => c.id === 'baron').respawn === 360, '유충 14:45·전령 19:45에 사라짐, 바론 재생성 6:00');
+assert(E.find((c) => c.id === 'grubs').units.length === 3, '공허 유충 3마리');
+const bar = ctx.stats('sru_baron', 1), bar18 = ctx.stats('sru_baron', 18);
+assert(bar.hp === 16300 && bar.level === 11 && bar18.hp === 16300 + 170 * 7 && bar18.ad === 175 + 20 * 7 && bar18.armor === 34 + 8 * 7, '바론 16300(+170)/175(+20), 11레벨부터');
+assert(ctx.stats('sru_dragon_fire', 6).hp === 3625 && ctx.stats('sru_dragon_fire', 18).hp === 3625 + 375 * 12 && ctx.stats('sru_dragon_fire', 18).exp === 400, '드래곤 3625(+375), 경험치 160 → 400');
+assert(ctx.stats('sru_dragon_earth', 6).hp === 4200 && D.sru_dragon_earth.as === 0.25 && D.sru_dragon_air.as === 1.0, '대지 드래곤 4200·공속 0.25, 바람 공속 1.0');
+assert(ctx.stats('sru_dragon_elder', 1).hp === 11500 && ctx.stats('sru_dragon_elder', 1).level === 13, '장로 11500, 13레벨부터');
+assert(ctx.stats('sru_riftherald', 9).hp === 7000 && ctx.stats('sru_horde', 7).hp === 1300 && ctx.stats('sru_horde', 18).hp === 1300 + 200 * 11, '전령 7000(9레벨), 유충 1300(+200, 7레벨)');
+assert(D.sru_baron.immobile && D.sru_baron.range === 900 && ctx.S.sru_baron === 0.9 && ctx.S.sru_dragon_elder === 1.75, '바론 제자리·사거리 900, skinScale 바론 0.9 / 장로 1.75');
 console.log(`jungle_system_test: ${pass} passed`);

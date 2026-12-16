@@ -38,8 +38,12 @@ const SUMMONER_SPELL_DATA = {
   mark: { ddKey: 'SummonerSnowball', nameKo: '표식', cooldown: 80, range: 1600, baseDamage: 10, damagePerLevel: 5, recastSec: 3, dashCdrPercent: 0.25,
     missileSpeed: 1300, halfWidth: 40, dashSpeed: 1500, estimated: true, // [추정] 투사체 속도·폭·돌진 속도(위키에 없음). 피해 10+5×레벨 = 위키 15~100과 같다
     descKo: '직선으로 눈덩이를 던져 처음 맞은 적에게 10+5×레벨 고정 피해와 표식을 남깁니다. 3초 안에 다시 쓰면 표식 대상에게 돌진해 같은 피해를 입히고 재사용 대기시간이 25% 줄어듭니다.' },
+  // 253차: 강타(협곡) - 위키 Module:SpellData Smite: 중형·대형 몬스터·적 미니언에게 600 고정 피해(소환수 40), 사거리 500(가장자리),
+  // 재사용 15초, 충전 2회(90초마다 1회 충전). 처음엔 1회 충전으로 시작한다[근사 - 충전 시작 시각 공개 자료 없음].
+  smite: { ddKey: 'SummonerSmite', nameKo: '강타', cooldown: 15, range: 500, damage: 600, petDamage: 40, maxCharges: 2, rechargeSec: 90, startCharges: 1, targeted: true,
+    descKo: '대상 대형·중형 몬스터나 적 미니언에게 600 고정 피해를 입힙니다(소환수 40). 최대 2회 충전, 90초마다 1회 충전.' },
 };
-const SUMMONER_SPELL_ORDER = ['flash', 'heal', 'ghost', 'barrier', 'exhaust', 'ignite', 'cleanse', 'clarity', 'mark'];
+const SUMMONER_SPELL_ORDER = ['flash', 'heal', 'ghost', 'barrier', 'exhaust', 'ignite', 'cleanse', 'clarity', 'mark', 'smite'];
 const SUMMONER_SLOTS = ['D', 'F'];
 // 정화가 지우는 군중 제어(제압·공중에 뜸 제외 - 원작).
 const CLEANSE_TYPES = new Set(['STUN', 'ROOT', 'SLOW', 'SILENCE', 'CHARM', 'FEAR', 'TAUNT']);
@@ -63,7 +67,18 @@ function ensureSummoners(ctrl) {
 }
 function summonerRemainingSec(ctrl, slot) {
   const s = ensureSummoners(ctrl)[slot];
-  return s ? Math.max(0, (s.readyAt - performance.now()) / 1000) : 0;
+  if (!s) return 0;
+  const now = performance.now();
+  if (s.id === 'smite') { _smiteCharges(s, now); if (!(s.charges > 0)) return Math.max(0, (Math.max(s.readyAt, s.rechargeAt) - now) / 1000); }
+  return Math.max(0, (s.readyAt - now) / 1000);
+}
+// 253차: 강타 충전. 충전이 최대보다 적으면 90초마다 1회씩 찬다.
+function _smiteCharges(s, now = performance.now()) {
+  const d = SUMMONER_SPELL_DATA.smite;
+  if (s.charges == null) { s.charges = d.startCharges; s.rechargeAt = now + d.rechargeSec * 1000; }
+  while (s.charges < d.maxCharges && now >= s.rechargeAt) { s.charges++; s.rechargeAt += d.rechargeSec * 1000; }
+  if (s.charges >= d.maxCharges) s.rechargeAt = Infinity;
+  return s.charges;
 }
 // 슬롯 주문 바꾸기 - 이미 다른 칸에 있는 주문이면 두 칸을 서로 바꾼다(원작처럼 같은 주문 두 개는 못 든다).
 // 연습장이라 바꾼 칸은 바로 쓸 수 있다.
@@ -101,6 +116,7 @@ function castSummonerSpell(ctrl, slot, mousePoint, pointerClient, opts = {}) {
   const now = performance.now();
   const markRecast = id === 'mark' && ctrl._summonerMark && now < ctrl._summonerMark.expiresAt && ctrl._summonerMark.target && ctrl._summonerMark.target.hp > 0;
   if (!markRecast && now < s[slot].readyAt) return _summonerFail(`${d.nameKo} - 재사용 대기시간 ${Math.ceil((s[slot].readyAt - now) / 1000)}초`);
+  if (id === 'smite' && !(_smiteCharges(s[slot], now) > 0)) return _summonerFail(`강타 - 충전 대기 ${Math.ceil((s[slot].rechargeAt - now) / 1000)}초`);
   // 기절 등 행동 불가 중에는 정화만 쓸 수 있다. 속박 중에는 점멸·표식 돌진을 못 쓴다(이동 주문).
   if (id !== 'cleanse' && typeof isCrowdControlled === 'function' && isCrowdControlled(ctrl)) return _summonerFail(`${d.nameKo} - 행동 불가 상태`);
   // 83차: PC 위키 - 정화도 제압 중에는 쓸 수 없다(제압은 정화로 풀리지 않음).
@@ -130,11 +146,13 @@ function castSummonerSpell(ctrl, slot, mousePoint, pointerClient, opts = {}) {
     case 'cleanse': _summonerCleanse(ctrl, d); ok = true; break;
     case 'clarity': ok = _summonerClarity(ctrl, d); break;
     case 'mark': ok = markRecast ? _summonerMarkDash(ctrl, d, slot) : _summonerMarkThrow(ctrl, d, mousePoint); break;
+    case 'smite': ok = _summonerSmite(ctrl, d, pointerClient, opts.target); break;
   }
   if (!ok) return false;
   // 원작: 소환사 주문을 쓰면 귀환이 끊긴다.
   if (ctrl.state === STATE.RECALL && typeof ctrl.cancelRecall === 'function') { ctrl.cancelRecall(); ctrl.setState(STATE.IDLE); if (typeof ctrl._returnToLocomotion === 'function') ctrl._returnToLocomotion(); }
   if (!markRecast) s[slot].readyAt = now + d.cooldown * 1000;
+  if (id === 'smite') { const sm = s[slot]; if (sm.charges >= d.maxCharges) sm.rechargeAt = now + d.rechargeSec * 1000; sm.charges--; }
   if (typeof updateBars === 'function') updateBars(ctrl);
   updateSummonerUI(ctrl, true);
   return true;
@@ -202,6 +220,26 @@ function _summonerIgnite(ctrl, d, pointerClient, explicitTarget = null) {
   applyStatus(target, { id: 'summonerIgniteGrievous', type: 'GRIEVOUS', duration: d.durationSec, value: d.grievousPercent, source: ctrl, summonerDebuff: true });
   if (typeof visionSystem !== 'undefined' && visionSystem && visionSystem.revealUnit) visionSystem.revealUnit(target, d.durationSec, ctrl.team || PLAYER_TEAM);
   _ssFx('ignite', ctrl, target, d.durationSec);
+  return true;
+}
+// 253차: 강타 대상 - 커서 아래(또는 명령 대상·지금 공격 대상) 대형·중형 몬스터, 적 미니언, 적 소환수. 사거리는 가장자리 500.
+function _smiteValidTarget(ctrl, t) {
+  if (!t || !(t.hp > 0) || t.isDead) return false;
+  if (t.isJungleMonster) return !!t.isLargeMonster; // 원작: 소형 몬스터에는 못 쓴다
+  if (t.isMinion) return (t.team || 'RED') !== (ctrl.team || 'BLUE');
+  if (t.isPet || t.isSummonedUnit) return (t.team || 'RED') !== (ctrl.team || 'BLUE');
+  return false;
+}
+function _summonerSmite(ctrl, d, pointerClient, explicitTarget = null) {
+  let t = null;
+  if (_smiteValidTarget(ctrl, explicitTarget)) t = explicitTarget;
+  if (!t && pointerClient && typeof getEnemyHit === 'function') { const h = getEnemyHit(pointerClient.x, pointerClient.y); if (_smiteValidTarget(ctrl, h)) t = h; }
+  if (!t && _smiteValidTarget(ctrl, ctrl.currentTarget)) t = ctrl.currentTarget;
+  if (!t) return _summonerFail('강타 - 대상이 없습니다(커서를 몬스터나 적 미니언 위에)');
+  if (typeof isInRange === 'function' && !isInRange(ctrl, t, d.range)) return _summonerFail('강타 - 사거리 밖입니다');
+  const raw = (t.isPet || t.isSummonedUnit) ? d.petDamage : d.damage;
+  applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.TRUE, isCritical: false, critMultiplier: 1, source: ctrl, isItemEffect: true, isSmite: true });
+  _ssFx('smite', ctrl, t);
   return true;
 }
 function _summonerCleanse(ctrl, d) {
@@ -362,8 +400,8 @@ function updateSummonerUI(ctrl, force) {
   const now = performance.now();
   const markReady = ctrl._summonerMark && now < ctrl._summonerMark.expiresAt;
   const parts = SUMMONER_SLOTS.map((k) => {
-    const r = Math.max(0, (s[k].readyAt - now) / 1000);
-    return `${k}:${s[k].id}:${r > 0 ? Math.ceil(r * 10) : 0}:${s[k].id === 'mark' && markReady ? 'M' : ''}`; // 157차: 0.1초 단위로 갱신(시계 방향 덮개가 부드럽게)
+    const r = summonerRemainingSec(ctrl, k);
+    return `${k}:${s[k].id}:${r > 0 ? Math.ceil(r * 10) : 0}:${s[k].id === 'mark' && markReady ? 'M' : ''}:${s[k].id === 'smite' ? s[k].charges : ''}`; // 157차: 0.1초 단위로 갱신(시계 방향 덮개가 부드럽게)
   });
   const sig = parts.join('|');
   if (!force && sig === _summonerUiSig) return;
@@ -372,7 +410,7 @@ function updateSummonerUI(ctrl, force) {
     const el = document.getElementById('spellSlot' + k);
     if (!el) continue;
     const id = s[k].id;
-    const r = Math.max(0, (s[k].readyAt - now) / 1000);
+    const r = summonerRemainingSec(ctrl, k);
     const recast = id === 'mark' && markReady;
     if (el.dataset.spell !== id) {
       el.dataset.spell = id;
@@ -386,6 +424,9 @@ function updateSummonerUI(ctrl, force) {
     el.classList.toggle('cooling', showCd);
     el.classList.toggle('ready', !showCd);
     el.classList.toggle('recast', !!recast);
+    let ch = el.querySelector('.charges');
+    if (id === 'smite') { if (!ch) { ch = document.createElement('span'); ch.className = 'charges'; ch.style.cssText = 'position:absolute;right:2px;bottom:1px;font:bold 11px sans-serif;color:#fff;text-shadow:0 0 2px #000;z-index:3'; el.appendChild(ch); } ch.textContent = s[k].charges; }
+    else if (ch) ch.remove();
   }
 }
 function _renderSummonerPicker() {

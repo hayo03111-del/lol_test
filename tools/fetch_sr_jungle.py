@@ -32,6 +32,11 @@ MONSTERS = {
     'sruap_turret_chaos5': 'sruap_turret_chaos5/skins/base/sruap_turret_chaos5',
     'sru_storekeepersouth': 'sru_storekeepersouth/skins/base/sru_storekeepersouth',
     'sru_storekeepernorth': 'sru_storekeepernorth/skins/base/sru_storekeepernorth',
+    # 253차: 에픽 몬스터·공허 유충·식물 - 경로 None은 skin0.bin의 simpleSkin(.skn) 경로를 그대로 쓴다(원소 용은 sru_dragon_air 메시를 함께 쓴다)
+    'sru_baron': None, 'sru_riftherald': None, 'sru_horde': None,
+    'sru_dragon_air': None, 'sru_dragon_fire': None, 'sru_dragon_earth': None, 'sru_dragon_water': None,
+    'sru_dragon_hextech': None, 'sru_dragon_chemtech': None, 'sru_dragon_elder': None,
+    'sru_plant_health': None, 'sru_plant_satchel': None, 'sru_plant_vision': None,
 }
 
 
@@ -107,6 +112,8 @@ def main():
         if only and m not in only:
             continue
         sm = skin_props(m)
+        if path is None:
+            path = re.sub(r'^assets/characters/', '', re.sub(r'\.skn$', '', sm['simpleSkin'].lower()))
         hide = set(x.lower() for x in (sm.get('initialSubmeshToHide') or '').replace(' ', ',').split(',') if x)
         listing = get(f'{CD}game/assets/characters/{path}/').decode('utf8', 'replace')
         names = sorted(set(re.findall(r'([A-Za-z0-9_]+)\.obj', listing)))

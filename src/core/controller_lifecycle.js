@@ -114,6 +114,7 @@ CharacterController.prototype._die = function() {
     // AI가 없어 사실상 트리거될 일이 없지만(도란의 방패 피격 회복과 동일한
     // 한계), 향후 그런 기능이 추가되면 자동으로 맞물리도록 범용 훅으로 둔다.
     if (typeof itemOnChampionDeath === 'function') itemOnChampionDeath(this);
+    if (typeof riftOnChampionDeath === 'function') riftOnChampionDeath(this); // 253차: 문장 넘겨주기·바론/장로 버프 잃기
     const hooks = this._ctrlHooks();
     if (hooks.beforeDeathCleanup) hooks.beforeDeathCleanup(this); // 예약 타이머를 지우기 전(레넥톤 R 종료)
     this._clearPending(); this._clearActionTimers();

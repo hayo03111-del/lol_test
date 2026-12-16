@@ -164,6 +164,7 @@ function recomputeItemStats(ctrl) {
   if (ctrl.boots && !(ctrl.items || []).includes(ctrl.boots)) applyOne(ITEM_DATA[ctrl.boots.id]); // 119차: 신발은 보통 인벤토리 안(위에서 이미 적용) - 따로 들고 있는 옛 구조(테스트용 가짜 객체)만
   if (typeof ornnMasterworkAfterItemStats === 'function') ornnMasterworkAfterItemStats(ctrl); // 130차: 오른 걸작 아이템(강화된 칸의 추가 능력치)
   if (typeof itemExtraAfterStats === 'function') itemExtraAfterStats(ctrl); // 71차: 새 아이템(경탄·태초의 빛·큰손) + 시간 버프
+  if (typeof riftApplyStats === 'function') riftApplyStats(ctrl); // 253차: 협곡 버프(문장·바론·드래곤 중첩·영혼)
   // 약간 신비한 신발에서 넘어온 이동속도 보너스(carryoverMoveSpeedOnUpgrade) -
   // 신발을 "신고 있을 때만" 적용된다(둘 다 벗으면 당연히 0, _buyBoots()에서
   // 영구 플래그로 못박아뒀으므로 지금 신은 신발 종류와 무관하게 계속 더해진다).
@@ -1490,6 +1491,7 @@ function _itemThornsOnStruck(ctrl, source, meta) {
 // 40차: 악마사냥꾼의 화살(폭격 개시) - 궁극기를 쓰면(controller_casting.js _dispatchCast가 부름) 8초 동안 다음 3회 평타 강화.
 function itemOnUltimateCast(ctrl) {
   if (typeof itemExtraOnUltimateCast === 'function') itemExtraOnUltimateCast(ctrl); // 71차: 지크의 융합·실험적 마공학판
+  if (typeof riftOnUltimateCast === 'function') riftOnUltimateCast(ctrl); // 253차: 바람 드래곤 영혼
   const slot = (ctrl.items || []).find((s) => ITEM_DATA[s.id] && ITEM_DATA[s.id].openingBarragePassive);
   if (!slot) return;
   const p = ITEM_DATA[slot.id].openingBarragePassive;
@@ -1691,6 +1693,7 @@ function _itemIsAbilityDamage(meta) {
 function itemOnDamageDealt(ctrl, target, finalDmg, damageType, meta = null) {
   if (typeof runeOnDamageDealt === 'function') runeOnDamageDealt(ctrl, target, finalDmg, damageType, meta);
   if (typeof itemExtraOnDamageDealt === 'function') itemExtraOnDamageDealt(ctrl, target, finalDmg, damageType, meta); // 71차
+  if (typeof riftOnDamageDealt === 'function') riftOnDamageDealt(ctrl, target, finalDmg, damageType, meta); // 253차: 장로·드래곤 영혼
   const isAbility = _itemIsAbilityDamage(meta);
   // 처형인의 대검 - 챔피언 대상 물리 피해에 그리버스(고통스러운 상처)를 건다.
   if (target.isChampion && damageType === DAMAGE_TYPE.PHYSICAL && ctrl.itemGrievousOnHitPercent > 0 && typeof applyStatus === 'function') {
@@ -2717,6 +2720,7 @@ function _itemCleaveOnHit(ctrl, target) {
 // 91차: opts.allowSpellblade - 예외로 주문 검을 발동하는 스킬(이즈리얼 Q: 원작에서 Q 시전으로 무장된 주문 검이 Q 적중에 발동).
 function itemOnBasicAttackHit(ctrl, target, isCritical, opts = {}) {
   if (typeof runeOnBasicAttackHit === 'function' && !opts.fromAbility) runeOnBasicAttackHit(ctrl, target);
+  if (typeof riftOnBasicAttackHit === 'function' && !opts.fromAbility) riftOnBasicAttackHit(ctrl, target); // 253차: 붉은 문장
   if (typeof itemExtraOnBasicAttackHit === 'function') itemExtraOnBasicAttackHit(ctrl, target, isCritical, opts); // 71차(주문 검이 아직 무장된 시점)
   // 세계지도집/룬 나침반(재물 공유 - 미니언 처형) - "일정 체력(근거리
   // 챔피언은 50%, 원거리 챔피언은 30%) 이하인 미니언을 평타로 치면 스택을

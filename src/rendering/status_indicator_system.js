@@ -98,6 +98,7 @@ function championStatusEntries(c, now) {
     }
     default: break;
   }
+  if (typeof riftStatusEntries === 'function') out.push(...riftStatusEntries(c, now)); // 253차: 협곡 버프
   return out;
 }
 
