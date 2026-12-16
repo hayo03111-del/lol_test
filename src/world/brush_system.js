@@ -108,7 +108,9 @@ class BrushSystem {
     g.grassCells.forEach((cells, k) => {
       let sx = 0, sz = 0; const pts = cells.map((i) => { const w = srLolToWorld(g.cellCenterLol(i)); sx += w.x; sz += w.z; return w; });
       const brush = { id: this._nextId++, center: new THREE.Vector3(sx / pts.length, 0, sz / pts.length), halfW: 0, halfD: 0, rotY: 0, group: null, mats: [], cellComp: k };
-      if (this.scene) {
+      // 252차: 원작 풀 메시를 이미 받았으면 근사 풀숲(원뿔)은 만들지 않는다(판정만 칸 단위로 쓴다)
+      const srBrushDrawn = typeof srOriginalGeometry !== 'undefined' && srOriginalGeometry && srOriginalGeometry.brushLoaded;
+      if (this.scene && !srBrushDrawn) {
         const mat = this._material().clone(); mat.color.setHex(0x2f6b2c); // 협곡 부쉬: 짙은 풀색
         const per = 4, n = pts.length * per;
         const blades = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 5), mat, n);
@@ -176,6 +178,12 @@ class BrushSystem {
   // 화면: 내 챔피언이 들어가 있는 부쉬는 반투명.
   update(controller) {
     const mine = controller && controller.root ? this.brushAt(controller.root.position) : null;
+    // 252차: 협곡 원작 풀 메시(VertexDeform) - 바람 시간, 내 챔피언 둘레 비침(부쉬 안에 있을 때)
+    if (typeof srGeoShared !== 'undefined' && srGeoShared.player.value) {
+      srGeoShared.time.value = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+      if (controller && controller.root) { const l = srWorldToLol(controller.root.position); srGeoShared.player.value.set(l[0], l[1]); }
+      srGeoShared.seeThrough.value = mine ? 1 : 0;
+    }
     for (const b of this.brushes) {
       const target = b === mine ? BRUSH_CONFIG.insideOpacity : 1;
       if (b.mats[0] && Math.abs(b.mats[0].opacity - target) > 1e-3) b.mats[0].opacity = target;

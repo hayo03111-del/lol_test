@@ -17,7 +17,7 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_ground_out');
   await page.waitForFunction(() => window.__e2e, null, { timeout: 60000 });
   await page.evaluate(() => { const s = document.getElementById('libraryChampSelect'); s.value = 'garen'; s.dispatchEvent(new Event('change')); });
   await page.waitForFunction(() => window.__e2e.turrets.length && window.controller && window.controller.root, null, { timeout: 120000 });
-  await page.waitForFunction(() => { const g = window.__e2eEval("srOriginalGeometry"); return g && g.loaded; }, null, { timeout: 120000 }).catch(() => {}); await page.waitForTimeout(8000);
+  await page.waitForFunction(() => { const g = window.__e2eEval("srOriginalGeometry"); return g && g.loaded && g.brushLoaded; }, null, { timeout: 180000 }).catch(() => {}); await page.waitForTimeout(8000);
   const r = await page.evaluate(() => {
     const E = window.__e2e, ev = window.__e2eEval, out = {};
     let groundTex = null;
@@ -36,8 +36,10 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_ground_out');
       E.cameraRig.distance = dist; c.hp = c.maxHp;
     }, [lol, dist]);
     await page.waitForTimeout(1200);
+    if (process.env.E2E_PRE) await page.evaluate(process.env.E2E_PRE);
     await page.screenshot({ path: path.join(OUT, `ground_${name}.png`) });
   }
+  if (process.env.E2E_PROBE) r.probe = await page.evaluate(process.env.E2E_PROBE);
   r.errors = errors.slice(0, 10);
   console.log(JSON.stringify(r, null, 1));
   await browser.close(); srv.close();

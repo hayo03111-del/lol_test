@@ -5687,3 +5687,22 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - 풀(sru_brush, VertexDeform 흔들림 셰이더 36만 삼각형)과 원소 협곡 변형 레이어(2/4/8/128)는 뺐다. 부쉬는 이전처럼 원작 부쉬 위치에 표시한다.
   - `base_srx.mapgeo`(v18)는 아직 해독하지 못해 v15 `base.mapgeo`를 쓴다.
 - 테스트 `tests/sr_original_geo_test.js`(xxh64 벡터, SRG2 해독, 원작 텍스처 존재, 용 둥지 벽 높이, 바닥 y=0). 브라우저 점검 `tools/e2e_glb/sr_ground_check.js`(E2E_VIEWS로 장면 지정).
+
+## 252차: 우물·배경·풀·안개·맵 이펙트를 원작 그대로
+
+- 우물: 분수 자리에 그리던 팀 색 원(지어낸 표시)을 뺐다. 원작 우물 단상 메시 위에 원작 맵 배치 이펙트가 나온다
+  (`SRU_Order_Platform_waterfall_01/02`, `SRU_Order_platform_godrays`, `SRUAP_Order_laserTurret_idle`, `SRU_Order_fogBase_01`, `SRU_Order_WispFly` 등, 빨강 쪽도 같다).
+- 맵 배치 이펙트: `tools/fetch_sr_mapvfx.py`가 `base_srx.materials.bin`의 MapPlaceableContainer(SRX_Particles·SRX_VFX_River)에서
+  기본 협곡에 보이는 MapParticle 321개(mVisibilityFlags 없음/bit 0)와 원작 정의 118개·텍스처 193장을 뽑아 `assets/lolvfx/data/sr_map.json`에 둔다.
+  `src/world/sr_map_vfx.js`가 원작 파티클 엔진으로 재생한다(폭포·안개·반딧불·나비·버섯빛·횃불·강 물결 등). 화면에서 2600 안의 것만 돌린다.
+  원소 협곡 변형·소리 전용 배치는 뺐다.
+- 배경: 맵 바깥 근사 판(어두운 초록)을 원작 지형을 받으면 숨긴다 - 맵 바깥은 원작 배경 메시(periph·bk_distant_horizon)가 채운다.
+- 안개(시야 밖): 원작 `FogOfWarProperties.Base` = `fogofwaroverlay.tex`(짙은 남색, 알파 약 34%)를 미니맵 범위(14850)에 깔아 섞는다.
+  예전엔 75% 검정으로 칠해 원작보다 훨씬 어두웠다. 지형 셰이더에만 쓰고(유닛 숨김 규칙은 그대로) 섞는 양은 기존 안개 지도 값으로 정한다.
+- 풀: 원작 풀 메시(`sru_brush`, VertexDeform, 36만 삼각형)를 `sr_geo_brush.bin`으로 따로 받아 지형 다음에 그린다.
+  원작 재질 값 그대로: 풀 색 지도(`grasstint_srx.tex`, MapSkins/Default) × 2(감마 공간), WaveAmplitude 8·WaveFrequency 1 흔들림,
+  내 챔피언이 부쉬 안에 있으면 둘레 150~350이 SeeThroughAlphaMin 0.25까지 비친다. 원작 풀을 받으면 247차 근사 풀숲(원뿔)을 숨긴다.
+- 근사: 흔들림 위상·높이 가중(바닥에서 60까지)은 원작 셰이더 소스가 없어 근사했다. 풀 색 지도·안개 그림의 범위는 미니맵 배경 크기(14850)로 맞췄다
+  (원작 부쉬 위치와 풀 색 지도의 초록 얼룩이 가장 잘 겹치는 범위를 계산해 확인).
+- 바닥 높이 격자 `sr_height.bin`(100 LoL 칸): 맵 이펙트를 지형과 같은 기준(그 자리 원작 바닥 높이를 뺌)으로 놓는다.
+- 테스트 `tests/sr_original_geo_test.js` 17개.

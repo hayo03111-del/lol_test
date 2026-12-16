@@ -88,7 +88,7 @@ function writeGeo(groups, file) {
   for (const g of groups) {
     const P = quant(g.pos, 3), U = quant(g.uv, 2), nv = g.pos.length / 3, idx32 = nv > 65535;
     const pos = pad4(Buffer.from(P.q.buffer)), uv = pad4(Buffer.from(U.q.buffer)), idx = pad4(Buffer.from((idx32 ? new Uint32Array(g.idx) : new Uint16Array(g.idx)).buffer));
-    meta.push({ tex: g.tex, alpha: g.alpha, ground: g.ground, nv, ni: g.idx.length, pMin: P.min, pStep: P.step, uMin: U.min, uStep: U.step, idx32, posOff: off, uvOff: off + pos.length, idxOff: off + pos.length + uv.length });
+    meta.push({ tex: g.tex, alpha: g.alpha, ground: g.ground, brush: !!g.brush, nv, ni: g.idx.length, pMin: P.min, pStep: P.step, uMin: U.min, uStep: U.step, idx32, posOff: off, uvOff: off + pos.length, idxOff: off + pos.length + uv.length });
     parts.push(pos, uv, idx); off += pos.length + uv.length + idx.length;
   }
   let js = Buffer.from(JSON.stringify({ groups: meta }), 'utf8'); const pad = (4 - (js.length % 4)) % 4; js = Buffer.concat([js, Buffer.alloc(pad, 32)]);
@@ -116,8 +116,9 @@ function writeGeo(groups, file) {
     const identity = M.every((v, i) => Math.abs(v - I[i]) < 1e-5);
     for (const s of m.submeshes) {
       const mat = mats[s.name]; const tex = diffuseOf(mat), sh = shaderOf(mat);
-      if (!tex || /vertexdeform/i.test(sh) || /\/srs\//.test(tex)) continue;
-      picks.push({ m, s, tex, alpha: /alphatest|alpha/i.test(sh) || /1bitalpha/.test(tex), ground: /grnd_terrain/.test(tex), identity });
+      if (!tex || /\/srs\//.test(tex)) continue;
+      const brush = /vertexdeform/i.test(sh); // 풀(원작 VertexDeform 셰이더: 바람 흔들림 + 풀 색 지도)
+      picks.push({ m, s, tex, alpha: brush || /alphatest|alpha/i.test(sh) || /1bitalpha/.test(tex), ground: /grnd_terrain/.test(tex), brush, identity });
     }
   }
   if (picks.some((p) => !p.identity)) console.warn('단위 행렬이 아닌 모델', picks.filter((p) => !p.identity).length, '- 행렬을 적용한다');
@@ -131,10 +132,17 @@ function writeGeo(groups, file) {
 
   // 걸을 수 있는 바닥 높이 범위(바론 -122 ~ 우물 95) 밖은 원작 높이차를 그대로 둔다(용 둥지 뒤 낭떠러지 -1203 등).
   const clampH = (h) => Math.max(-130, Math.min(100, h));
+  // 2b) 바닥 높이 격자(맵 배치 이펙트 등을 같은 기준으로 내리는 데 쓴다): 'SRH1', f32 min, f32 칸, u32 n, i16[n*n] = clampH(H)
+  {
+    const MINH = -1000, CELLH = 100, NH = 171, hb = Buffer.alloc(16 + NH * NH * 2);
+    hb.write('SRH1', 0, 'latin1'); hb.writeFloatLE(MINH, 4); hb.writeFloatLE(CELLH, 8); hb.writeUInt32LE(NH, 12);
+    for (let j = 0; j < NH; j++) for (let i = 0; i < NH; i++) hb.writeInt16LE(Math.round(clampH(H(MINH + i * CELLH, MINH + j * CELLH))), 16 + (j * NH + i) * 2);
+    fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'sr_height.bin'), hb);
+  }
   // 3) 텍스처별로 합친다(꼭짓점 높이 - 그 자리 바닥 높이)
   const byTex = new Map();
   for (const p of picks) {
-    const key = p.tex; let g = byTex.get(key); if (!g) byTex.set(key, g = { tex: key, alpha: p.alpha, ground: p.ground, pos: [], uv: [], idx: [], remap: new Map() });
+    const key = p.tex; let g = byTex.get(key); if (!g) byTex.set(key, g = { tex: key, alpha: p.alpha, ground: p.ground, brush: p.brush, pos: [], uv: [], idx: [], remap: new Map() });
     const m = p.m, ix = m.indices; const local = new Map();
     for (let i = p.s.indexStart; i < p.s.indexStart + p.s.indexCount; i++) {
       const v = ix[i]; let ni = local.get(v);
@@ -148,8 +156,11 @@ function writeGeo(groups, file) {
   }
   const groups = [...byTex.values()].map((g) => ({ ...g, tex: path.basename(g.tex).replace(/\.tex$/, '') }));
   fs.mkdirSync(OUT, { recursive: true });
-  writeGeo(groups, path.join(OUT, 'sr_geo.bin'));
-  console.log('묶음', groups.length, '삼각형', groups.reduce((s, g) => s + g.idx.length / 3, 0), 'sr_geo.bin', fs.statSync(path.join(OUT, 'sr_geo.bin')).size);
+  // 풀은 따로(지형을 먼저 그리고 풀은 뒤이어 받는다)
+  for (const [file, gs] of [['sr_geo.bin', groups.filter((g) => !g.brush)], ['sr_geo_brush.bin', groups.filter((g) => g.brush)]]) {
+    writeGeo(gs, path.join(OUT, file));
+    console.log(file, '묶음', gs.length, '삼각형', gs.reduce((s, g) => s + g.idx.length / 3, 0), '바이트', fs.statSync(path.join(OUT, file)).size);
+  }
 
   // 4) 텍스처: CommunityDragon .png → webp(최대 TEX_MAX px). 바닥 그림은 249차 sr_ground를 쓰지 않고 원작 메시 UV 그대로 각 타일을 쓴다.
   const texPaths = [...new Set(picks.map((p) => p.tex))];
@@ -173,4 +184,9 @@ im.save(sys.argv[2], 'WEBP', quality=82, method=6)
     total += fs.statSync(out).size;
   }
   console.log('텍스처', texPaths.length, '개', (total / 1e6).toFixed(1), 'MB');
+  // 5) 맵 정보 텍스처(map11.bin MapSkins/Default·FogOfWarProperties.Base): 풀 색 지도, 안개 덮개 - 원본 png 그대로
+  for (const n of ['grasstint_srx', 'fogofwaroverlay']) {
+    const out = path.join(OUT, n + '.png');
+    if (!fs.existsSync(out)) fs.writeFileSync(out, await cached(n + '.png', () => cdn.get(CDRAGON + 'assets/maps/info/map11/' + n + '.png')));
+  }
 })().catch((e) => { console.error(e); process.exit(1); });

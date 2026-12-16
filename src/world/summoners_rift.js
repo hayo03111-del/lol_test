@@ -241,13 +241,34 @@ function srGeoMatrix() {
     s * r, 0, s * r, -s * r * (cx + cz),
     0, 0, 0, 1);
 }
-function srGeoFogShader(fogU) {
+// 252차: 원작 안개(map11.bin FogOfWarProperties.Base = fogofwaroverlay.tex)와 풀(VertexDeform_inst) 값.
+//   안개 덮개 그림은 미니맵 배경과 같은 범위(MinimapBackground mSize 14850)에 깔린다.
+const SR_INFO_SIZE_LOL = 14850;
+const SR_BRUSH_PARAMS = { waveFrequency: 1, waveAmplitude: 8, minDistance: 150, distControl: 200, seeThroughMin: 0.25, seeThroughMax: 1, alphaTest: 0.3 };
+const srGeoShared = { overlay: null, grassTint: null, time: { value: 0 }, player: { value: null }, seeThrough: { value: 0 } };
+function srGeoFogShader(fogU, brush) {
   return (sh) => {
-    Object.assign(sh.uniforms, { uFogMap: fogU.uFogMap, uFogHalf: fogU.uFogHalf, uFogOn: fogU.uFogOn });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ;')
+    if (!srGeoShared.player.value) srGeoShared.player.value = new THREE.Vector2(-1e6, -1e6);
+    Object.assign(sh.uniforms, { uFogMap: fogU.uFogMap, uFogHalf: fogU.uFogHalf, uFogOn: fogU.uFogOn, uFowOverlay: { value: srGeoShared.overlay }, uGrassTint: { value: srGeoShared.grassTint },
+      uInfoSize: { value: SR_INFO_SIZE_LOL }, uTime: srGeoShared.time, uPlayerLol: srGeoShared.player, uSeeThrough: srGeoShared.seeThrough });
+    const P = SR_BRUSH_PARAMS, f = (v) => v.toFixed(3);
+    let vs = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol;\nuniform float uTime;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSrFogXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn;')
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (uFogOn > 0.5) { vec2 fuv = vec2((vSrFogXZ.x + uFogHalf) / (2.0 * uFogHalf), 1.0 - (vSrFogXZ.y + uFogHalf) / (2.0 * uFogHalf)); gl_FragColor.rgb *= 1.0 - texture2D(uFogMap, fuv).a; }');
+    // 지형 메시의 꼭짓점은 원작 LoL 좌표(x, 높이, z) 그대로다.
+    vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSrLol = transformed.xz;' + (brush
+      ? `\n{ float k = clamp(transformed.y / 60.0, 0.0, 1.0); float ph = dot(transformed.xz, vec2(0.013, 0.017)); transformed.x += sin(uTime * ${f(P.waveFrequency)} * 6.2832 + ph) * ${f(P.waveAmplitude)} * k; transformed.z += cos(uTime * ${f(P.waveFrequency)} * 6.2832 + ph * 1.3) * ${f(P.waveAmplitude)} * k; }`
+      : ''));
+    sh.vertexShader = vs;
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn; uniform sampler2D uFowOverlay; uniform sampler2D uGrassTint; uniform float uInfoSize; uniform vec2 uPlayerLol; uniform float uSeeThrough;');
+    const infoUv = 'vec2(vSrLol.x / uInfoSize, 1.0 - vSrLol.y / uInfoSize)';
+    if (brush) {
+      // 원작 VertexDeform: 텍스처 × 풀 색 지도(USE_GRASS_TINT_MAP), 내 챔피언 둘레는 비쳐 보인다(SeeThroughAlphaMin~Max, MinDistance~+DistControlFactor).
+      fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n{ vec3 c = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(1.0 / 2.2)) * texture2D(uGrassTint, ${infoUv}).rgb * 2.0; diffuseColor.rgb = pow(c, vec3(2.2)); }\n`
+        + `if (diffuseColor.a < ${f(P.alphaTest)}) discard;\n`
+        + `diffuseColor.a = mix(1.0, mix(${f(P.seeThroughMin)}, ${f(P.seeThroughMax)}, smoothstep(${f(P.minDistance)}, ${f(P.minDistance + P.distControl)}, distance(vSrLol, uPlayerLol))), uSeeThrough);`);
+    }
+    fs = fs.replace('#include <dithering_fragment>', `#include <dithering_fragment>\nif (uFogOn > 0.5) { vec2 fuv = vec2((vSrFogXZ.x + uFogHalf) / (2.0 * uFogHalf), 1.0 - (vSrFogXZ.y + uFogHalf) / (2.0 * uFogHalf)); float fog = clamp(texture2D(uFogMap, fuv).a / ${f(typeof VISION_CONFIG !== 'undefined' ? VISION_CONFIG.fogOverlay.darkness : 0.75)}, 0.0, 1.0); vec4 ov = texture2D(uFowOverlay, ${infoUv}); gl_FragColor.rgb = mix(gl_FragColor.rgb, ov.rgb, ov.a * fog); }`);
+    sh.fragmentShader = fs;
   };
 }
 function parseSrGeo(buf) {
@@ -263,31 +284,43 @@ function parseSrGeo(buf) {
     idx: g.idx32 ? new Uint32Array(buf, base + g.idxOff, g.ni) : new Uint16Array(buf, base + g.idxOff, g.ni) }));
 }
 let srOriginalGeometry = null; // { group, meshes, loaded }
-function loadSrOriginalGeometry(mapGroup, fogU, fogHook, onLoaded) {
+function loadSrOriginalGeometry(mapGroup, fogU, fogHook, onLoaded, onBrushLoaded) {
   if (typeof fetch !== 'function' || typeof document === 'undefined') return;
   const holder = new THREE.Group(); holder.name = 'srOriginalGeometry';
   holder.matrixAutoUpdate = false; holder.matrix.copy(srGeoMatrix());
-  srOriginalGeometry = { group: holder, meshes: [], loaded: false };
-  fetch(SR_GEO_DIR + 'sr_geo.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((buf) => {
-    const groups = parseSrGeo(buf); const loader = new THREE.TextureLoader();
+  srOriginalGeometry = { group: holder, meshes: [], loaded: false, brushLoaded: false };
+  const loader = new THREE.TextureLoader();
+  const addGroups = (groups) => {
     for (const g of groups) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
       geo.setIndex(new THREE.BufferAttribute(g.idx, 1));
       geo.computeBoundingSphere();
-      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaTest: g.alpha ? 0.3 : 0, transparent: false });
-      mat.onBeforeCompile = srGeoFogShader(fogU); mat.customProgramCacheKey = () => 'srGeoFog';
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaTest: g.brush ? 0 : (g.alpha ? 0.3 : 0), transparent: !!g.brush });
+      mat.onBeforeCompile = srGeoFogShader(fogU, !!g.brush); mat.customProgramCacheKey = () => (g.brush ? 'srGeoBrush' : 'srGeoFog');
       const tex = loader.load(SR_GEO_DIR + g.tex + '.webp', () => { mat.needsUpdate = true; });
       tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       if (typeof renderer !== 'undefined' && renderer && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       mat.map = tex;
       const mesh = new THREE.Mesh(geo, mat); mesh.name = 'srGeo:' + g.tex; mesh.userData.srGeoGround = !!g.ground;
-      mesh.renderOrder = g.ground ? -1 : 0; mesh.onBeforeRender = fogHook;
+      mesh.renderOrder = g.ground ? -1 : (g.brush ? 2 : 0); mesh.onBeforeRender = fogHook; mesh.userData.srGeoBrush = !!g.brush;
       holder.add(mesh); srOriginalGeometry.meshes.push(mesh);
     }
+  };
+  if (!srGeoShared.overlay) {
+    const tl = new THREE.TextureLoader();
+    // 원작 셰이더처럼 감마 공간 값 그대로 곱하고 섞는다(색 공간 변환 없이 읽는다)
+    srGeoShared.overlay = tl.load(SR_GEO_DIR + 'fogofwaroverlay.png'); srGeoShared.grassTint = tl.load(SR_GEO_DIR + 'grasstint_srx.png');
+    srGeoShared.overlay.flipY = false; srGeoShared.grassTint.flipY = false; // 그림 맨 위 줄 = 북쪽(v = 1 - z/14850)
+  }
+  const get = (f) => fetch(SR_GEO_DIR + f).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+  get('sr_geo.bin').then((buf) => {
+    addGroups(parseSrGeo(buf));
     mapGroup.add(holder); srOriginalGeometry.loaded = true;
     if (onLoaded) onLoaded();
+    // 풀(원작 sru_brush 메시)은 뒤이어 받는다. 받으면 247차 근사 풀숲(원뿔)을 숨긴다.
+    return get('sr_geo_brush.bin').then((b) => { addGroups(parseSrGeo(b)); srOriginalGeometry.brushLoaded = true; if (onBrushLoaded) onBrushLoaded(); });
   }).catch((e) => console.warn('[SR] 원작 지형 메시를 받지 못했다 - 근사 지형을 쓴다', e && e.message));
 }
 
@@ -396,17 +429,13 @@ if (uCliffOn > 0.5) {
   ground.onBeforeRender = srFogHook;
   group.add(ground);
   // 251차: 원작 지형 메시(base.mapgeo의 바닥·벽·절벽·맵 바깥 배경)를 받으면 근사 지형 대신 그린다.
-  loadSrOriginalGeometry(group, fogU, srFogHook, () => { ground.visible = false; });
+  loadSrOriginalGeometry(group, fogU, srFogHook, () => { ground.visible = false; outer.visible = false; },
+    () => { if (typeof brushSystem !== 'undefined' && brushSystem) for (const b of brushSystem.brushes) if (b.group && b.cellComp != null) b.group.visible = false; });
   // 격자 밖(맵 바깥) 어두운 바닥
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x1d2a17, roughness: 1 }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; group.add(outer);
   // 250차: 강물 반투명 판(강 칸 50 LoL 네모)을 뺐다 - 원작 바닥 그림에 강이 이미 그려져 있고, 칸 모양 가장자리가 계단처럼 보였다.
-  // 분수(우물) 발판 - 팀 색 문양 원(원작 분수 자리)
-  for (const team of ['BLUE', 'RED']) {
-    const f = srLolToWorld(SR_STRUCTURES_LOL[team].fountain);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(lolRangeToWorld(420), lolRangeToWorld(520), 48), new THREE.MeshBasicMaterial({ color: team === 'BLUE' ? 0x5fb6ff : 0xff6a5a, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(f.x, 0.03, f.z); group.add(ring);
-  }
+  // 252차: 분수 자리에 그리던 팀 색 원(지어낸 표시)을 뺐다 - 원작 우물 단상 메시가 그대로 나온다.
   scene.add(group);
 
   const toLol = (p) => srWorldToLol(p);
@@ -441,7 +470,7 @@ if (uCliffOn > 0.5) {
     blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
     pathBlueToRed: SR_MINION_PATHS_LOL.C.map((q) => srLolToWorld(q)), pathRedToBlue: SR_MINION_PATHS_LOL.C.slice().reverse().map((q) => srLolToWorld(q)),
     clampPosition, isInsidePlayableArea, lineWalkable, findPath, grassComponentAt, minimap, cameraYaw: Math.PI * 1.25,
-    updateSnow() {},
+    updateSnow(dt, focus) { if (typeof srMapVfxUpdate === 'function') srMapVfxUpdate(dt, focus); }, // 252차: 맵 배치 원작 이펙트
   };
 }
 
