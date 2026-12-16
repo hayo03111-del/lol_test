@@ -214,7 +214,7 @@ async function _netSimStartMatch(st) {
 }
 function _netSimWelcome(st, p, resume) {
   return {
-    k: 'welcome', resume, dedicated: true, hostName: st.name, youId: entityId(p.remote), youTeam: p.team, youChamp: p.remote.championId, gt: _netRound(getTurretGameTimeSec()),
+    k: 'welcome', resume, map: GAME_MAP_ID, dedicated: true, hostName: st.name, youId: entityId(p.remote), youTeam: p.team, youChamp: p.remote.championId, gt: _netRound(getTurretGameTimeSec()),
     players: _netSimPlayers(st).filter((q) => q.remote).map((q) => ({ id: entityId(q.remote), champ: q.remote.championId, team: q.team, name: q.name, me: q === p ? 1 : 0 })),
     structs: _netStructures().map(([k, s]) => ({ id: entityId(s), k, tm: _netTeamCode(s.team), ty: s.type || null, x: _netRound(getWorldPosition(s).x), z: _netRound(getWorldPosition(s).z) })),
   };

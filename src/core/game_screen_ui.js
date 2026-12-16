@@ -82,6 +82,13 @@ function _minimapInit() {
   canvas.style.width = canvas.style.height = `${MINIMAP_PX}px`;
   wrap.appendChild(canvas);
   document.body.appendChild(wrap);
+  // 247차: 협곡 - 원작 이동 격자를 칠한 그림(원작 축 그대로, 카메라 225°라 화면 축과 같다)을 바탕으로 쓴다
+  if (howlingAbyssMap.minimap) {
+    const mm = howlingAbyssMap.minimap, ax0 = _minimapAxes();
+    const corners = [mm.cornerTL, mm.cornerBR];
+    let maxR0 = 1; for (const p of corners) maxR0 = Math.max(maxR0, Math.abs(p.dot(ax0.right)), Math.abs(p.dot(ax0.up)));
+    _mm = { wrap, canvas, ctx: canvas.getContext('2d'), dpr, outline: null, bg: mm, scale: (MINIMAP_PX / 2 - 4) / maxR0, acc: 1, iconImg: null, iconFor: null, dragging: false };
+  }
   // 걸을 수 있는 영역 외곽선(clampPosition으로 z마다 좌우 끝을 잰다)
   const zMin = howlingAbyssMap.clampPosition(new THREE.Vector3(0, 0, -1e6)).z, zMax = howlingAbyssMap.clampPosition(new THREE.Vector3(0, 0, 1e6)).z;
   const left = [], right = [];
@@ -91,11 +98,13 @@ function _minimapInit() {
     right.push(new THREE.Vector3(xMax, 0, z)); left.push(new THREE.Vector3(xMin, 0, z));
   }
   const outline = [...right, ...left.reverse()];
+  if (_mm && _mm.bg) _mm.outline = null; else {
   // 화면 방향 축으로 투영한 범위에 맞춰 축척을 정한다
   const ax = _minimapAxes();
   let maxR = 1;
   for (const p of outline) maxR = Math.max(maxR, Math.abs(p.dot(ax.right)), Math.abs(p.dot(ax.up)));
   _mm = { wrap, canvas, ctx: canvas.getContext('2d'), dpr, outline, scale: (MINIMAP_PX / 2 - 8) / maxR, acc: 1, iconImg: null, iconFor: null, dragging: false };
+  }
   const toWorld = (e) => {
     const r = canvas.getBoundingClientRect();
     const px = e.clientX - r.left - MINIMAP_PX / 2, py = e.clientY - r.top - MINIMAP_PX / 2;
@@ -149,11 +158,16 @@ function tickMinimap(dt) {
   ctx.clearRect(0, 0, MINIMAP_PX, MINIMAP_PX);
   // 바탕: 얼음 바다 + 걸을 수 있는 영역
   ctx.fillStyle = '#0c1a24'; ctx.fillRect(0, 0, MINIMAP_PX, MINIMAP_PX);
+  if (_mm.bg) {
+    const a = _mmPt(_mm.bg.cornerTL), b = _mmPt(_mm.bg.cornerBR);
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(_mm.bg.canvas, a.x, a.y, b.x - a.x, b.y - a.y);
+  } else {
   ctx.beginPath();
   _mm.outline.forEach((p, i) => { const q = _mmPt(p); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
   ctx.closePath();
   ctx.fillStyle = '#5b7385'; ctx.fill();
   ctx.strokeStyle = '#a8c3d4'; ctx.lineWidth = 1; ctx.stroke();
+  }
   // 구조물
   const dot = (p, r, fill, stroke = '#000', shape = 'circle') => {
     const q = _mmPt(p);

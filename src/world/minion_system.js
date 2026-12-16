@@ -24,6 +24,7 @@ const MINION_WAVE_INTERVAL_SEC = 25; // 85차: 칼바람(협곡 30초)
 // 85차: 칼바람 웨이브 간격 - 15:00까지 25초, 이후 25:00까지 점점 줄어 13초(PC 위키 ARAM "25-13 (based on minutes)",
 // 2019 개발 노트 "15분 뒤부터 선형 감소"). 첫 웨이브는 0:50.
 function getMinionWaveIntervalSec(gameTimeSec) {
+  if (GAME_MAP_ID === 'sr') return SR_WAVE.WaveSpawnIntervalSecs; // 247차: 협곡 30초(map11.bin BarracksConfig)
   if (gameTimeSec <= 900) return 25;
   return 25 - 12 * Math.min(1, (gameTimeSec - 900) / 600);
 }
@@ -31,7 +32,7 @@ function getMinionWaveIntervalSec(gameTimeSec) {
 // 첫 웨이브가 1:05(65초)여야 한다(65, 95, 125=3번째 웨이브) - 명세에
 // 첫 웨이브 시각이 명시돼 있지 않지만, 2:05가 30초 간격과 딱 맞아떨어지는
 // 유일한 시작점이 65초라 이 값을 채택했다.
-const MINION_FIRST_WAVE_SEC = 50; // 85차: 칼바람 첫 웨이브 0:50(협곡 1:05)
+const MINION_FIRST_WAVE_SEC = GAME_MAP_ID === 'sr' ? SR_WAVE.InitialSpawnTimeSecs : 50; // 85차: 칼바람 첫 웨이브 0:50. 247차: 협곡 0:30(map11.bin BarracksConfig InitialSpawnTimeSecs)
 const MINION_SIEGE_WINDOWS = [
   { fromSec: 125, toSec: 845, everyNWaves: 3 },       // 2:05~14:05: 3웨이브마다
   { fromSec: 845, toSec: 1505, everyNWaves: 2 },      // 14:05~25:05: 2웨이브마다
@@ -46,7 +47,8 @@ const MINION_SIEGE_WINDOWS = [
 // 방어적으로) 예전 고정 좌표로 대체한다.
 const MINION_SPAWN_POINT_BLUE_FALLBACK = new THREE.Vector3(0, 0, -45);
 const MINION_SPAWN_POINT_RED_FALLBACK = new THREE.Vector3(0, 0, 45);
-function getMinionSpawnPoint(team) {
+function getMinionSpawnPoint(team, lane) {
+  if (GAME_MAP_ID === 'sr' && typeof SR_STRUCTURES_LOL !== 'undefined') return srLolToWorld(SR_STRUCTURES_LOL[team === 'RED' ? 'RED' : 'BLUE'].barracks[lane || 'C']); // 247차: 원작 병영 자리
   const nexus = getTeamNexus(team);
   // 59차: 넥서스 중심은 충돌 원 안이라 거기서 나오면 밀려나며 튄다 - 상대 진영 쪽 넥서스 가장자리 바로 앞에서 나온다.
   if (nexus) return getWorldPosition(nexus).clone().add(new THREE.Vector3(0, 0, (team === 'RED' ? -1 : 1) * ((nexus.collisionRadius || 0) + 0.6)));
@@ -93,7 +95,8 @@ function buildHowlingAbyssLaneWaypoints() {
   const redZ = [...mids(r), 0, ...mids(b).reverse(), b[0]];
   return { BLUE: blueZ.map((z) => new THREE.Vector3(0, 0, z)), RED: redZ.map((z) => new THREE.Vector3(0, 0, z)) };
 }
-function getMinionLaneWaypoints(team) {
+function getMinionLaneWaypoints(team, lane) {
+  if (GAME_MAP_ID === 'sr' && typeof getSrMinionLanePath === 'function') return getSrMinionLanePath(team, lane); // 247차: 원작 3라인 경로
   if (!_haLaneWaypointsCache) _haLaneWaypointsCache = buildHowlingAbyssLaneWaypoints();
   if (_haLaneWaypointsCache) return _haLaneWaypointsCache[team === 'RED' ? 'RED' : 'BLUE'];
   return team === 'RED' ? MINION_LANE_WAYPOINTS_RED : MINION_LANE_WAYPOINTS_BLUE;
@@ -108,7 +111,7 @@ function getMinionLaneWaypoints(team) {
 // 칼바람은 첫 웨이브(0:50) 뒤 60초마다 강화된다(협곡 90초). 강화 단계 n = floor((게임 시간 - 50) / 60).
 // 범위(최소→최대)는 위키 값, 단계별 증가량은 근거리 체력 가속 수열(기존 구조)·공성 체력 +85(위키)를 빼면 최대치까지 일정하게 나눴다.
 // 골드는 칼바람 값(근거리 20 / 원거리 17 / 공성·슈퍼 45, 90초마다 +0.125 / +0.35)이고 "게임 시간" 기준이다.
-const MINION_UPGRADE_START_SEC = 50, MINION_UPGRADE_STEP_SEC = 50; // 118차: 위키 ARAM "Minion health upgrades changed to every 50 seconds"(예전 60)
+const MINION_UPGRADE_START_SEC = GAME_MAP_ID === 'sr' ? 0 : 50, MINION_UPGRADE_STEP_SEC = GAME_MAP_ID === 'sr' ? SR_WAVE.UpgradeIntervalSecs : 50; // 247차: 협곡은 90초마다(map11.bin UpgradeIntervalSecs) // 118차: 위키 ARAM "Minion health upgrades changed to every 50 seconds"(예전 60)
 const MINION_STATS = {
   [MINION_TYPE.MELEE]: {
     hpBase: 465, hpMax: 1500, hpStepBase: 22, hpStepAccel: 0.3,

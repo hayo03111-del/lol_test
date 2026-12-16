@@ -22,7 +22,7 @@ const TURRET_TYPE = {
 // 동작하려면 반드시 있어야 하는데 명세에 아예 빠진 값(공격 사거리)은
 // 실제 LoL 표준 포탑 사거리(775)를 임시값으로 쓴다 - 정확한 값이
 // 확정되면 이 상수 하나만 바꾸면 된다.
-const TURRET_ATTACK_RANGE_LOL = 775;
+const TURRET_ATTACK_RANGE_LOL = GAME_MAP_ID === 'sr' ? 750 : 775; // 247차: 협곡 포탑 사거리 750(PC 위키 Turret - Summoner's Rift)
 // Phase 2 요청 13 "포탑 공격 연결" - 이건 게임 수치(데미지/공격속도/사거리)가
 // 아니라 순수 "발사~명중까지 화살이 날아가는 시간"을 결정하는 연출용
 // 파라미터라서 "명세에 없는 수치를 만들지 않는다" 원칙(위 TURRET_ATTACK_RANGE_LOL
@@ -109,6 +109,18 @@ const TURRET_DATA = {
     wellDamagePerSec: 2000, goldReward: 0, xpReward: 0,
   },
 };
+// 247차: 소환사의 협곡 포탑(PC 위키 Turret - Summoner's Rift, 현재 판). 체력 외곽 9000·내부 5000·억제기 4750·넥서스 3500,
+// 방어력·마법 저항력 60. 공격력: 외곽 182 → 0:30부터 분당 +12(13:30에 350), 내부·억제기 187 → 3:00부터 분당 +16(17:00에 427),
+// 넥서스 165 → 3:00부터 분당 +16(17:00에 405). 공속 0.833. 파괴 골드는 팀 전체 보상(외곽·넥서스 50, 내부·억제기 25).
+// 억제기 포탑 초당 3·넥서스 포탑 초당 6 재생. 아직 없는 협곡 전용 특성: 포탑 방패(플레이팅)·보루·수정 과성장·외곽 포탑 약화·강화 방어.
+if (GAME_MAP_ID === 'sr') {
+  const base = { attackSpeed: 0.833, armorMin: 60, armorMax: 60, mrMin: 60, mrMax: 60, armorMrGrowthStartSec: 0, armorMrGrowthEndSec: 0, armorMrGrowthStepSec: 60, armorMrGrowthPerStep: 0,
+    xpReward: 0, hasFortification: false, hasShield: false, hasBastion: false };
+  Object.assign(TURRET_DATA[TURRET_TYPE.OUTER1], base, { name: '외곽 포탑', maxHp: 9000, hpRegenPerSec: 0, adMin: 182, adMax: 350, adGrowthStartSec: 30, adGrowthEndSec: 810, adGrowthStepSec: 60, adGrowthPerStep: 12, goldReward: 50, destroyGoldOverride: 50 });
+  Object.assign(TURRET_DATA[TURRET_TYPE.OUTER2], base, { name: '내부 포탑', maxHp: 5000, hpRegenPerSec: 0, adMin: 187, adMax: 427, adGrowthStartSec: 180, adGrowthEndSec: 1020, adGrowthStepSec: 60, adGrowthPerStep: 16, goldReward: 25, destroyGoldOverride: 25 });
+  Object.assign(TURRET_DATA[TURRET_TYPE.INHIBITOR], base, { name: '억제기 포탑', maxHp: 4750, hpRegenPerSec: 3, adMin: 187, adMax: 427, adGrowthStartSec: 180, adGrowthEndSec: 1020, adGrowthStepSec: 60, adGrowthPerStep: 16, goldReward: 25, destroyGoldOverride: 25, outerFallenDamageReduction: 0 });
+  Object.assign(TURRET_DATA[TURRET_TYPE.NEXUS_TWIN], base, { name: '넥서스 포탑', maxHp: 3500, hpRegenPerSec: 6, adMin: 165, adMax: 405, adGrowthStartSec: 180, adGrowthEndSec: 1020, adGrowthStepSec: 60, adGrowthPerStep: 16, goldReward: 50, destroyGoldOverride: 50 });
+}
 
 // 게임 전체 타이머(요청 35 "포탑 생성 시점이 아니라 게임 전체 타이머
 // 기준"). 이 데모에는 아직 "매치 시작" 개념이 없어 이 모듈이 로드된
@@ -225,6 +237,7 @@ function isStructureProtected(s) {
     else if (t.type === T.INHIBITOR) inhibT = true;
     if (t.type !== T.NEXUS_WELL) nonWell = true;
   }
+  if (GAME_MAP_ID === 'sr') return srIsStructureProtected(s, team);
   if (s.isTurret) {
     if (s.type === T.OUTER1 || s.type === T.NEXUS_WELL) return false;
     if (s.type === T.INHIBITOR) return outer;
@@ -237,6 +250,21 @@ function isStructureProtected(s) {
   }
   if (s.isInhibitor) return outer || inhibT;
   if (s.isNexus) return nonWell; // 넥서스 포탑까지 다 깨지면(그 뒤 억제기가 살아나도) 공격 가능
+  return false;
+}
+// 247차: 협곡 보호 순서(PC 위키 Turret "가장 바깥 구조물만 공격 가능", LeagueSandbox Map11 LoadProtection) - 라인마다
+// 외곽 → 내부 → 억제기 포탑 → 억제기. 넥서스 포탑은 억제기가 하나라도 깨져야, 넥서스는 넥서스 포탑 둘 다 깨져야 공격할 수 있다.
+function srIsStructureProtected(s, team) {
+  const T = TURRET_TYPE;
+  const alive = (type, lane) => turrets.some((t) => t.team === team && !t.destroyed && t.type === type && (lane == null || t.lane === lane));
+  if (s.isTurret) {
+    if (s.type === T.OUTER2) return alive(T.OUTER1, s.lane);
+    if (s.type === T.INHIBITOR) return alive(T.OUTER2, s.lane);
+    if (s.type === T.NEXUS_TWIN) return !inhibitorBuildings.some((b) => b.team === team && b.destroyed);
+    return false;
+  }
+  if (s.isInhibitor) return alive(T.INHIBITOR, s.lane);
+  if (s.isNexus) return alive(T.NEXUS_TWIN, null);
   return false;
 }
 function isValidTurretTarget(turret, target) {

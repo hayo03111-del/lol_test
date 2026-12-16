@@ -45,6 +45,7 @@ function _aramHealMissing(u, pct) {
 
 function buildAramFeatures() {
   if (aramFeaturesBuilt || typeof howlingAbyssMap === 'undefined' || !howlingAbyssMap || !howlingAbyssMap.group) return false;
+  if (howlingAbyssMap.id === 'sr') return false; // 247차: 칼바람 전용(체력 꾸러미·눈덩이 등)은 협곡에 없다
   aramFeaturesBuilt = true;
   const map = howlingAbyssMap;
   const edgeX = (z) => map.clampPosition(new THREE.Vector3(1e6, 0, z)).x; // 아래쪽 벽(+x) 안쪽 끝

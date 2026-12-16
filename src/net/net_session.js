@@ -538,7 +538,7 @@ async function _netHostStartMatch(st) {
 }
 function _netWelcome(st, resume) {
   return {
-    k: 'welcome', resume, hostChamp: controller ? controller.championId : 'garen', hostName: st.name, youChamp: st.remote ? st.remote.championId : null,
+    k: 'welcome', resume, map: GAME_MAP_ID, hostChamp: controller ? controller.championId : 'garen', hostName: st.name, youChamp: st.remote ? st.remote.championId : null,
     hostId: entityId(controller), youId: entityId(st.remote), gt: _netRound(getTurretGameTimeSec()), youTeam: 'RED',
     players: [{ id: entityId(controller), champ: controller ? controller.championId : 'garen', team: 'BLUE', name: st.name, me: 0 }, { id: entityId(st.remote), champ: st.remote ? st.remote.championId : null, team: 'RED', name: st.guestName, me: 1 }], // 104차: 전용 서버와 같은 모양
     structs: _netStructures().map(([k, s]) => ({ id: entityId(s), k, tm: _netTeamCode(s.team), ty: s.type || null, x: _netRound(getWorldPosition(s).x), z: _netRound(getWorldPosition(s).z) })),
@@ -1088,6 +1088,11 @@ function _netGuestLost(st, msg) {
 }
 async function _netGuestStart(st, w) {
   if (st.starting) return;
+  // 247차: 방장(서버)과 맵이 다르면 같은 방 초대 주소에 그 맵을 붙여 다시 연다(맵은 페이지를 열 때 만들어진다).
+  if ((w.map || 'ha') !== GAME_MAP_ID && typeof netInviteLink === 'function' && typeof location !== 'undefined') {
+    const link = netInviteLink();
+    if (link) { const u = new URL(link); if (w.map === 'sr') u.searchParams.set('map', 'sr'); else u.searchParams.delete('map'); _netStatus('방장의 맵으로 바꿔 다시 들어가는 중…'); location.href = u.toString(); return; }
+  }
   // 재접속(같은 페이지): 화면 상태는 그대로 두고 이어서 받는다.
   if (w.resume && st.ready) { st.client.sendMsg({ k: 'ready' }); _netToast('다시 연결했습니다'); _netStatus(`대전 중 - ${st.hostName}`); return; }
   st.starting = true;

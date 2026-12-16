@@ -100,7 +100,37 @@ class BrushSystem {
   }
 
   // 칼바람 나락 맵이 있으면 원작 6곳, 없으면 연습장 2곳.
+  // 247차(협곡): 원작 이동 격자의 풀숲 칸(HAS_GRASS)을 이어진 덩어리마다 부쉬 하나로 만든다. 판정은 칸 단위(brushAt).
+  addCellBrushes(map) {
+    const g = map.nav; if (!g) return;
+    this._cellBrushMap = map; this._cellBrushes = [];
+    const cellW = lolRangeToWorld(g.cell);
+    g.grassCells.forEach((cells, k) => {
+      let sx = 0, sz = 0; const pts = cells.map((i) => { const w = srLolToWorld(g.cellCenterLol(i)); sx += w.x; sz += w.z; return w; });
+      const brush = { id: this._nextId++, center: new THREE.Vector3(sx / pts.length, 0, sz / pts.length), halfW: 0, halfD: 0, rotY: 0, group: null, mats: [], cellComp: k };
+      if (this.scene) {
+        const mat = this._material().clone(); mat.color.setHex(0x2f6b2c); // 협곡 부쉬: 짙은 풀색
+        const per = 4, n = pts.length * per;
+        const blades = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 5), mat, n);
+        let seed = brush.id * 9301 + 49297; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), at = new THREE.Vector3();
+        let j = 0;
+        for (const p of pts) for (let t = 0; t < per; t++) {
+          const h = 0.6 + rnd() * 0.5, r = 0.2 + rnd() * 0.14;
+          at.set(p.x + (rnd() - 0.5) * cellW, h / 2, p.z + (rnd() - 0.5) * cellW);
+          q.setFromAxisAngle(up, rnd() * Math.PI);
+          blades.setMatrixAt(j++, m4.compose(at, q, sc.set(r, h, r)));
+        }
+        blades.instanceMatrix.needsUpdate = true;
+        const group = new THREE.Group(); group.add(blades); this.scene.add(group);
+        brush.group = group; brush.mats = [mat];
+      }
+      this.brushes.push(brush); this._cellBrushes[k] = brush;
+    });
+  }
+
   addDefaultLayout() {
+    if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.id === 'sr') { this.addCellBrushes(howlingAbyssMap); return; }
     const onMap = typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.group;
     if (!onMap) { for (const b of BRUSH_CONFIG.defaultLayout) this.addBrush(b); return; }
     for (const b of BRUSH_CONFIG.howlingAbyssLayout) this.addBrush(howlingAbyssBrushPlacement(b, howlingAbyssMap));
@@ -115,12 +145,15 @@ class BrushSystem {
       }
     }
     this.brushes = [];
+    this._cellBrushMap = null; this._cellBrushes = null;
   }
 
   // 월드 좌표가 들어 있는 부쉬(없으면 null).
   brushAt(pos) {
     if (!pos) return null;
+    if (this._cellBrushMap) { const k = this._cellBrushMap.grassComponentAt(pos); if (k >= 0 && this._cellBrushes[k]) return this._cellBrushes[k]; }
     for (const b of this.brushes) {
+      if (b.cellComp != null) continue;
       const dx = pos.x - b.center.x, dz = pos.z - b.center.z;
       const c = Math.cos(-b.rotY), s = Math.sin(-b.rotY);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;

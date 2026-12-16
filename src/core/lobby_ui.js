@@ -200,6 +200,23 @@ function lobbyApplyPending(ctrl, spells = null) {
 
 if (typeof document !== 'undefined') {
   const start = _lobbyEl('lobbyStartBtn'); if (start) start.addEventListener('click', lobbyStart);
+  // 247차: 맵 선택(칼바람 나락 / 소환사의 협곡). 맵은 페이지를 열 때 만들어지므로 바꾸면 주소(?map=sr)를 바꿔 다시 연다.
+  if (start && !_lobbyEl('lobbyMapSelect')) {
+    const wrap = document.createElement('label'); wrap.id = 'lobbyMapRow';
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:13px;color:#c8aa6e;margin:6px 0;';
+    wrap.textContent = '맵';
+    const sel = document.createElement('select'); sel.id = 'lobbyMapSelect'; sel.style.cssText = 'flex:1;padding:4px;background:#0a1015;color:#f0e6d2;border:1px solid #785a28;';
+    for (const [v, t] of [['ha', '칼바람 나락'], ['sr', '소환사의 협곡']]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+    sel.value = typeof GAME_MAP_ID !== 'undefined' ? GAME_MAP_ID : 'ha';
+    sel.addEventListener('change', () => {
+      const u = new URL(location.href);
+      if (sel.value === 'sr') u.searchParams.set('map', 'sr'); else u.searchParams.delete('map');
+      location.href = u.toString();
+    });
+    wrap.appendChild(sel);
+    const status = _lobbyEl('lobbyLoadStatus');
+    start.parentNode.insertBefore(wrap, status || start);
+  }
   const reset = _lobbyEl('lobbyResetRunes'); if (reset) reset.addEventListener('click', () => { lobbyState.page = runeDefaultPage(lobbyState.champ); _renderLobbyRunes(); });
   const open = _lobbyEl('openLobbyBtn'); if (open) open.addEventListener('click', openLobby);
   const params = new URLSearchParams(location.search);

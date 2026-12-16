@@ -165,6 +165,24 @@ CharacterController.prototype._clampToWalkableArea = function(pos) {
     return pos;
 };
 
+// 247차: 길찾기 경유점. 맵이 findPath를 주면(협곡) 목적지가 크게 바뀌었거나 0.4초가 지났을 때만 다시 찾는다(쫓아갈 때
+// 매 프레임 찾지 않게). 지금 경유점에 닿으면 다음 경유점으로. 길이 없거나 다른 세계(죽음의 세계)면 목적지로 곧장.
+CharacterController.prototype._navAim = function(pos, goal) {
+    const map = typeof howlingAbyssMap !== 'undefined' ? howlingAbyssMap : null;
+    if (!map || typeof map.findPath !== 'function' || (this.realmId && this.realmId !== 'main')) return goal;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const nav = this._nav || (this._nav = { path: null, goal: new THREE.Vector3(1e9, 0, 1e9), at: -1e9 });
+    const moved = Math.hypot(goal.x - nav.goal.x, goal.z - nav.goal.z);
+    if (moved > 1.2 || (moved > 0.15 && now - nav.at > 400)) {
+      nav.goal.copy(goal); nav.at = now;
+      nav.path = map.lineWalkable(pos, goal) ? null : map.findPath(pos, goal);
+      if (nav.path && nav.path.length) nav.path.pop(); // 마지막은 목적지 자체
+    }
+    const p = nav.path;
+    while (p && p.length && Math.hypot(p[0].x - pos.x, p[0].z - pos.z) < 0.12) p.shift();
+    return (p && p.length) ? p[0] : goal;
+};
+
 CharacterController.prototype._commitMove = function(point) {
     // 업데이트(SequencePlayer 충돌 방지): W Entry Chain처럼 Gameplay Action을
     // 점유하지 않는 순수 애니메이션 시퀀스가 재생 중일 때도 이동 명령은
@@ -220,7 +238,9 @@ CharacterController.prototype.updateMovement = function(dt) {
     toTarget.y = 0;
     const dist = toTarget.length();
     // 152차: 가는 길을 막는 구조물·챔피언을 접선 방향으로 돌아간다(목적지 옆 유닛에 막혔으면 그 자리에서 도착).
-    const steer = (dist >= 0.08 && !this._dashState && typeof this._steerAroundObstacles === 'function') ? this._steerAroundObstacles(pos, this.targetPos) : null;
+    // 247차: 벽이 있는 맵(협곡)에서는 목적지까지 원작 이동 격자로 길을 찾아 경유점을 따라 걷는다(직선으로 갈 수 있으면 그대로).
+    const aim = (dist >= 0.08 && !this._dashState) ? this._navAim(pos, this.targetPos) : this.targetPos;
+    const steer = (dist >= 0.08 && !this._dashState && typeof this._steerAroundObstacles === 'function') ? this._steerAroundObstacles(pos, aim) : null;
     const blockedArrive = !!(steer && steer.arrive);
     if (dist < 0.08 || blockedArrive) {
       if (!blockedArrive) pos.copy(this.targetPos);
@@ -252,11 +272,13 @@ CharacterController.prototype.updateMovement = function(dt) {
       this.playFirstAvailable(this.championId === 'yasuo' ? ['Idle1_Raw'] : this._idleClips(), { loop: THREE.LoopRepeat, fade: 0.12 });
       return;
     }
+    let stepLimit = dist;
+    if (aim !== this.targetPos) { toTarget.subVectors(aim, pos).setY(0); stepLimit = Math.max(0.001, toTarget.length()); }
     if (steer) toTarget.set(steer.x, 0, steer.z); else toTarget.normalize();
     this.moveDir.copy(toTarget);
     // 요청 5/21: 프레임과 무관하게 항상 dt 기반, 최종 이동속도는 스탯에서 유도.
     const finalSpeed = getFinalMoveSpeed(this.stats);
-    const step = Math.min(dist, finalSpeed * dt);
+    const step = Math.min(stepLimit, finalSpeed * dt);
     pos.addScaledVector(toTarget, step);
     // 149차: 걷는 도중에도 이동 가능 영역 안에 둔다. 예전엔 목적지만 영역 안으로 보정해, 넓은 기지 쪽에서 좁은 다리 쪽으로
     // 비스듬히 걸으면 직선 경로가 벽 밖으로 최대 약 670유닛 나갔다. 벽에 닿으면 벽을 따라 미끄러지며 목적지로 간다.

@@ -503,7 +503,7 @@ function haFlipWinding(g) {
 // 원작 텍스처로 바꿔 끼운다.
 const HOWLING_ABYSS_ENABLED = true;
 let howlingAbyssMap = null;
-if (HOWLING_ABYSS_ENABLED) { try { howlingAbyssMap = createHowlingAbyssMap(scene); } catch (e) { console.warn('[MAP] 칼바람 나락 생성 실패 - 연습장으로 대체', e); howlingAbyssMap = null; } }
+if (HOWLING_ABYSS_ENABLED) { try { howlingAbyssMap = GAME_MAP_ID === 'sr' ? createSummonersRiftMap(scene) : createHowlingAbyssMap(scene); } catch (e) { console.warn('[MAP] 맵 생성 실패 - 연습장으로 대체', e); howlingAbyssMap = null; } } // 247차: ?map=sr 이면 소환사의 협곡
 if (!howlingAbyssMap) howlingAbyssMap={group:null,laneMinX:-140,laneMaxX:140,laneMinZ:-140,laneMaxZ:140,spawnBlue:new THREE.Vector3(0,0,0),spawnRed:new THREE.Vector3(0,0,0),blueNexus:null,redNexus:null,blueTurret:null,redTurret:null,pathBlueToRed:[],pathRedToBlue:[],clampPosition(p){p.x=THREE.MathUtils.clamp(p.x,-140,140);p.z=THREE.MathUtils.clamp(p.z,-140,140);return p;},isInsidePlayableArea(p){return p.x>=-140&&p.x<=140&&p.z>=-140&&p.z<=140;},updateSnow(){}};
 // 맵이 있으면 연습장 바닥은 숨긴다(다리 아래가 심연이어야 한다).
 if (howlingAbyssMap.group && typeof ground !== 'undefined' && ground) ground.visible = false;
@@ -524,6 +524,7 @@ function spawnHowlingAbyssStructures() {
   if (howlingAbyssStructuresSpawned || !howlingAbyssMap || !howlingAbyssMap.group) return false;
   howlingAbyssStructuresSpawned = true;
   if (typeof resetTurretGameClock === 'function') resetTurretGameClock();
+  if (howlingAbyssMap.id === 'sr') return spawnSummonersRiftStructures(); // 247차
   const R = HA_STRUCTURE_RADIUS_LOL;
   const asTurret = (t) => { t.radius = t.collisionRadius = lolRangeToWorld(R.turret); t.selectionRadius = t.radius * 1.3; return t; };
   for (const team of ['BLUE', 'RED']) {

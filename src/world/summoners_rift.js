@@ -1,0 +1,382 @@
+/* ============================================================
+   247차: 소환사의 협곡(맵 11) - 사용자 요청 "Build Summoners Rift"
+   ------------------------------------------------------------
+   주소에 ?map=sr 이 붙으면(로비의 "맵" 선택) 칼바람 나락 대신 이 맵을 만든다. 맵 객체는 칼바람 맵과 같은 모양
+   (group·clampPosition·spawnBlue/Red …)이라 이동·카메라·와드·스킬 경계 코드가 그대로 쓴다.
+
+   원작 자료(CLAUDE.md 원작 재현 원칙)
+   - 걸을 수 있는 곳·풀숲·강: 원작 이동 격자(LeagueSandbox-Default AIMesh/Map11/AIPath.aimesh_ngrid, 50유닛 칸) - SR_NAV.
+   - 포탑·억제기·넥서스·분수·병영 좌표, 미니언 라인 경로: LeagueSandbox GameServer Maps/Map11 LevelScriptObjects.cs ·
+     LevelScript.cs(원작 게임 파일에서 옮긴 값). 출현 지점·상점: LeagueSandbox-Default Maps/Map11.
+   - 웨이브 시각·간격·구성: CommunityDragon map11.bin BarracksConfig(SR_WAVE).
+   근사(원작 자료가 공개되지 않은 부분): 지형 메시(.mapgeo)가 없어 이동 격자에서 벽 높이를 세우고(벽 = 걸을 수 없는 칸,
+   가장자리에서 높아지는 언덕), 바닥 색은 격자(라인·강·기지·정글)로 칠한 뒤 원작 협곡 바닥 텍스처
+   (kitpieces/srx terrain_toplane_ground_a)를 무늬로 겹친다. 높낮이(강이 낮은 것)는 게임 판정에 넣지 않았다(전부 높이 0).
+
+   좌표: 원작은 파랑 기지 왼쪽 아래(0,0) → 빨강 오른쪽 위(14,800). 이 월드는 칼바람과 같이 파랑 -z → 빨강 +z이고 미드가
+   z축이다. 카메라를 225°(칼바람 45°의 반대)에서 보게 해 화면에서는 원작처럼 파랑 왼쪽 아래, 탑 라인이 왼쪽 위다.
+   ============================================================ */
+const SR_CENTER_LOL = [7358.65, 7412.48]; // 이동 격자 범위(-1.1~14,718.4 / 32.8~14,792.2)의 가운데
+function srLolToWorld(xz) {
+  const dx = xz[0] - SR_CENTER_LOL[0], dz = xz[1] - SR_CENTER_LOL[1];
+  return new THREE.Vector3(lolRangeToWorld((dz - dx) / Math.SQRT2), 0, lolRangeToWorld((dx + dz) / Math.SQRT2));
+}
+function srWorldToLol(p) {
+  const a = p.x / lolRangeToWorld(1), b = p.z / lolRangeToWorld(1);
+  return [SR_CENTER_LOL[0] + (b - a) / Math.SQRT2, SR_CENTER_LOL[1] + (a + b) / Math.SQRT2];
+}
+
+// 원작 구조물(LeagueSandbox GameServer Maps/Map11/LevelScriptObjects.cs CreateBuildings). 라인 L = 탑, C = 미드, R = 봇.
+const SR_STRUCTURES_LOL = {
+  BLUE: {
+    lanes: {
+      L: { outer: [981.28345, 10441.454], inner: [1512.892, 6699.57], inhibTurret: [1169.9619, 4287.4434], inhibitor: [1171.8285, 3571.784] },
+      C: { outer: [5846.0967, 6396.7505], inner: [5048.0703, 4812.8936], inhibTurret: [3651.9016, 3696.424], inhibitor: [3203.0286, 3208.784] },
+      R: { outer: [10504.246, 1029.7169], inner: [6919.156, 1483.5986], inhibTurret: [4281.712, 1253.5687], inhibitor: [3452.5286, 1236.884] },
+    },
+    nexusTurrets: [[1748.2611, 2270.7068], [2177.64, 1807.6298]],
+    nexus: [1551.3535, 1659.627],
+    fountain: [105.92846, 134.49403],
+    barracks: { L: [1109.416, 2091.567], C: [2008.126, 2079.599], R: [2034.091, 1171.083] },
+  },
+  RED: {
+    lanes: {
+      L: { outer: [4318.3037, 13875.8], inner: [7943.152, 13411.799], inhibTurret: [10481.091, 13650.535], inhibitor: [11261.665, 13676.563] },
+      C: { outer: [8955.434, 8510.48], inner: [9767.701, 10113.608], inhibTurret: [11134.814, 11207.938], inhibitor: [11598.124, 11667.8125] },
+      R: { outer: [13866.243, 4505.2236], inner: [13327.417, 8226.276], inhibTurret: [13624.748, 10572.771], inhibitor: [13604.601, 11316.011] },
+    },
+    nexusTurrets: [[13052.915, 12612.381], [12611.182, 13084.111]],
+    nexus: [13142.73, 12964.941],
+    fountain: [14576.36, 14693.827],
+    barracks: { L: [12800.61, 13745.36], C: [12776.26, 12784.75], R: [13719.46, 12845.7] },
+  },
+};
+// 원작 미니언 경로(LeagueSandbox GameServer Maps/Map11/LevelScript.cs MinionPaths, 파랑 기준 - 빨강은 거꾸로 걷는다).
+const SR_MINION_PATHS_LOL = {
+  L: [[1341, 2274], [1544, 3567], [1410, 4262], [1232, 6666], [1295, 10400], [1371, 11375], [2206, 12601], [3239, 13402], [4300, 13575], [7960, 13656], [10490, 13900], [11258, 14000], [12707, 13542]],
+  C: [[2126, 2172], [2850, 2926], [3318.8, 2859], [3914, 3535], [4839, 5004], [7450, 7450], [10012, 9926], [11385, 10950], [11864, 11420], [11902, 11960], [12723, 12773]],
+  R: [[2271, 1352], [2943, 1251], [3453, 1569], [4302, 1542], [4764, 1219], [6890, 1200], [10508, 1311], [11262, 1424], [11919, 1815], [12575, 2450], [13157, 3060], [13536, 3831], [13571, 4500], [13653, 8236], [13626, 10040], [13336, 10542], [13300, 11314], [13606, 11720], [13606, 12525]],
+};
+const SR_LANES = ['L', 'C', 'R'];
+// 원작 충돌 반경(LoL): 포탑 88.4, 넥서스 353, 억제기 214(같은 LevelScriptObjects.cs CreateNexus/CreateInhibitor 인자).
+const SR_STRUCTURE_RADIUS_LOL = { turret: 88.4, nexus: 353, inhibitor: 214 };
+
+// ---------- 이동 격자 ----------
+function srDecodeRle(b64, n) {
+  const bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary');
+  const out = new Uint8Array(n);
+  let i = 0, o = 0, v = 0;
+  while (i < bin.length && o < n) {
+    let run = 0, shift = 0, byte;
+    do { byte = bin.charCodeAt(i++); run |= (byte & 0x7f) << shift; shift += 7; } while (byte & 0x80);
+    if (v) out.fill(1, o, Math.min(n, o + run));
+    o += run; v ^= 1;
+  }
+  return out;
+}
+function createSrNavGrid(nav = SR_NAV) {
+  const cx = nav.cx, cy = nav.cy, n = cx * cy, cell = nav.cell;
+  const walk = srDecodeRle(nav.walk, n), grass = srDecodeRle(nav.grass, n), river = srDecodeRle(nav.river, n);
+  for (let i = 0; i < n; i++) if (!walk[i]) grass[i] = 0; // 벽 속 풀숲 표시는 판정에 쓰지 않는다
+  // 걸을 수 없는 칸 → 가장 가까운 걸을 수 있는 칸(다중 출발 BFS, 8방향) + 벽 깊이(칸 수, 벽 높이용)
+  const nearest = new Int32Array(n).fill(-1), depth = new Uint16Array(n);
+  const queue = new Int32Array(n); let qh = 0, qt = 0;
+  for (let i = 0; i < n; i++) if (walk[i]) { nearest[i] = i; queue[qt++] = i; }
+  while (qh < qt) {
+    const i = queue[qh++], x = i % cx, z = (i - x) / cx;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const nx = x + dx, nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= cx || nz >= cy) continue;
+      const j = nz * cx + nx;
+      if (nearest[j] !== -1) continue;
+      nearest[j] = nearest[i]; depth[j] = depth[i] + 1; queue[qt++] = j;
+    }
+  }
+  // 풀숲 덩어리(이어진 칸끼리 하나의 부쉬 - 원작도 이어진 풀숲 안끼리는 서로 보인다)
+  const grassComp = new Int32Array(n).fill(-1); const comps = [];
+  for (let s = 0; s < n; s++) {
+    if (!grass[s] || grassComp[s] !== -1) continue;
+    const id = comps.length, cells = []; grassComp[s] = id; let h = 0; const st = [s];
+    while (h < st.length) {
+      const i = st[h++]; cells.push(i); const x = i % cx, z = (i - x) / cx;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= cx || nz >= cy) continue;
+        const j = nz * cx + nx; if (grass[j] && grassComp[j] === -1) { grassComp[j] = id; st.push(j); }
+      }
+    }
+    comps.push(cells);
+  }
+  const g = {
+    cx, cy, cell, minX: nav.minX, minZ: nav.minZ, walk, grass, river, nearest, depth, grassComp, grassCells: comps,
+    cellOfLol(x, z) { const c = Math.floor((x - nav.minX) / cell), r = Math.floor((z - nav.minZ) / cell); return (c < 0 || r < 0 || c >= cx || r >= cy) ? -1 : r * cx + c; },
+    cellCenterLol(i) { const c = i % cx, r = (i - c) / cx; return [nav.minX + (c + 0.5) * cell, nav.minZ + (r + 0.5) * cell]; },
+    isWalkableLol(x, z) { const i = g.cellOfLol(x, z); return i >= 0 && walk[i] === 1; },
+    // LoL 좌표를 걸을 수 있는 곳으로(제자리 배열 반환). 벽 속이면 가장 가까운 걸을 수 있는 칸 안의 가장 가까운 점 - 벽을 따라 미끄러진다.
+    clampLol(x, z) {
+      const lo = 0.5, hiX = nav.minX + cx * cell - lo, hiZ = nav.minZ + cy * cell - lo;
+      x = Math.min(hiX, Math.max(nav.minX + lo, x)); z = Math.min(hiZ, Math.max(nav.minZ + lo, z));
+      const i = g.cellOfLol(x, z);
+      if (i >= 0 && walk[i]) return [x, z];
+      const j = i >= 0 ? nearest[i] : -1;
+      if (j < 0) return [x, z];
+      const c = j % cx, r = (j - c) / cx, x0 = nav.minX + c * cell, z0 = nav.minZ + r * cell;
+      return [Math.min(x0 + cell - lo, Math.max(x0 + lo, x)), Math.min(z0 + cell - lo, Math.max(z0 + lo, z))];
+    },
+    // 두 점 사이 직선이 걸을 수 있는 칸만 지나는지(칸 단위 레이 - 모서리를 스치는 칸도 검사).
+    lineWalkableLol(ax, az, bx, bz) {
+      const fx = (ax - nav.minX) / cell, fz = (az - nav.minZ) / cell, tx = (bx - nav.minX) / cell, tz = (bz - nav.minZ) / cell;
+      let x = Math.floor(fx), z = Math.floor(fz); const ex = Math.floor(tx), ez = Math.floor(tz);
+      const dx = tx - fx, dz = tz - fz, sx = Math.sign(dx), sz = Math.sign(dz);
+      const tdx = sx ? Math.abs(1 / dx) : Infinity, tdz = sz ? Math.abs(1 / dz) : Infinity;
+      let tmx = sx > 0 ? (x + 1 - fx) * tdx : sx < 0 ? (fx - x) * tdx : Infinity;
+      let tmz = sz > 0 ? (z + 1 - fz) * tdz : sz < 0 ? (fz - z) * tdz : Infinity;
+      for (let guard = 0; guard < 2000; guard++) {
+        if (x < 0 || z < 0 || x >= cx || z >= cy || !walk[z * cx + x]) return false;
+        if (x === ex && z === ez) return true;
+        if (Math.abs(tmx - tmz) < 1e-9) { // 정확히 모서리를 지나면 옆 두 칸도 막혔는지 본다
+          if (!walk[z * cx + x + sx] && !walk[(z + sz) * cx + x]) return false;
+          x += sx; z += sz; tmx += tdx; tmz += tdz;
+        } else if (tmx < tmz) { x += sx; tmx += tdx; } else { z += sz; tmz += tdz; }
+      }
+      return false;
+    },
+    // A*(8방향, 벽 모서리 대각선 금지) + 줄 당기기. LoL 좌표 경로(출발점 제외, 도착점 포함). 길이 없으면 null.
+    findPathLol(ax, az, bx, bz, maxExpand = 60000) {
+      const [sx0, sz0] = g.clampLol(ax, az), [gx0, gz0] = g.clampLol(bx, bz);
+      if (g.lineWalkableLol(sx0, sz0, gx0, gz0)) return [[gx0, gz0]];
+      const s = g.cellOfLol(sx0, sz0), t = g.cellOfLol(gx0, gz0);
+      if (s < 0 || t < 0) return null;
+      const gScore = g._gs || (g._gs = new Float32Array(n)), came = g._came || (g._came = new Int32Array(n)), stamp = g._stamp || (g._stamp = new Uint32Array(n)), closed = g._closed || (g._closed = new Uint32Array(n));
+      g._gen = (g._gen || 0) + 1; const gen = g._gen;
+      const heap = [], hf = []; // 이진 힙(셀, f)
+      const push = (i, f) => { heap.push(i); hf.push(f); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= hf[k]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; [hf[p], hf[k]] = [hf[k], hf[p]]; k = p; } };
+      const pop = () => { const top = heap[0], lastI = heap.pop(), lastF = hf.pop(); if (heap.length) { heap[0] = lastI; hf[0] = lastF; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && hf[l] < hf[m]) m = l; if (r < heap.length && hf[r] < hf[m]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; [hf[m], hf[k]] = [hf[k], hf[m]]; k = m; } } return top; };
+      const tx = t % cx, tz = (t - tx) / cx;
+      const hfun = (i) => { const x = i % cx, z = (i - x) / cx, ddx = Math.abs(x - tx), ddz = Math.abs(z - tz); return Math.max(ddx, ddz) + 0.4142 * Math.min(ddx, ddz); };
+      stamp[s] = gen; gScore[s] = 0; came[s] = -1; push(s, hfun(s));
+      let found = false, expand = 0;
+      while (heap.length) {
+        const i = pop();
+        if (closed[i] === gen) continue; closed[i] = gen;
+        if (i === t) { found = true; break; }
+        if (++expand > maxExpand) break;
+        const x = i % cx, z = (i - x) / cx;
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dz) continue;
+          const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= cx || nz >= cy) continue;
+          const j = nz * cx + nx; if (!walk[j] || closed[j] === gen) continue;
+          if (dx && dz && (!walk[z * cx + nx] || !walk[nz * cx + x])) continue;
+          const ng = gScore[i] + (dx && dz ? 1.4142 : 1);
+          if (stamp[j] === gen && ng >= gScore[j]) continue;
+          stamp[j] = gen; gScore[j] = ng; came[j] = i; push(j, ng + hfun(j));
+        }
+      }
+      if (!found) return null;
+      const cells = []; for (let i = t; i !== -1; i = came[i]) cells.push(i); cells.reverse();
+      const pts = cells.map((i) => g.cellCenterLol(i)); pts[0] = [sx0, sz0]; pts[pts.length - 1] = [gx0, gz0];
+      // 줄 당기기: 보이는 가장 먼 점으로 건너뛴다
+      const out = []; let a = 0;
+      while (a < pts.length - 1) {
+        let b = pts.length - 1;
+        while (b > a + 1 && !g.lineWalkableLol(pts[a][0], pts[a][1], pts[b][0], pts[b][1])) b--;
+        out.push(pts[b]); a = b;
+      }
+      return out;
+    },
+  };
+  return g;
+}
+
+// ---------- 바닥 텍스처(격자로 칠한 뒤 원작 바닥 무늬를 겹친다) ----------
+function srPaintGround(g, pxPerCell) {
+  if (typeof document === 'undefined') return null;
+  const { cx, cy } = g;
+  const small = document.createElement('canvas'); small.width = cx; small.height = cy;
+  const sctx = small.getContext('2d'); const img = sctx.createImageData(cx, cy);
+  // 라인(미니언 경로에서 LoL 330 안) - 흙길
+  const segs = [];
+  for (const k of SR_LANES) { const p = SR_MINION_PATHS_LOL[k]; for (let i = 0; i + 1 < p.length; i++) segs.push([p[i], p[i + 1]]); }
+  const segDist = (x, z) => { let best = Infinity; for (const [a, b] of segs) { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz; let t = ((x - a[0]) * vx + (z - a[1]) * vz) / l2; t = Math.max(0, Math.min(1, t)); const ex = a[0] + vx * t - x, ez = a[1] + vz * t - z; best = Math.min(best, ex * ex + ez * ez); } return Math.sqrt(best); };
+  const fb = SR_STRUCTURES_LOL.BLUE.fountain, fr = SR_STRUCTURES_LOL.RED.fountain;
+  let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let r = 0; r < cy; r++) for (let c = 0; c < cx; c++) {
+    const i = r * cx + c, [x, z] = g.cellCenterLol(i), o = ((cy - 1 - r) * cx + c) * 4; // 캔버스 위 = 원작 +z(빨강 쪽)
+    const nz = 0.9 + rnd() * 0.2;
+    let col;
+    if (!g.walk[i]) {
+      const d = g.depth[i];
+      col = d <= 1 ? [92, 84, 66] : d <= 2 ? [58, 66, 44] : [30, 50, 30]; // 벽 가장자리 바위 → 안쪽 숲
+    } else if (g.river[i]) col = [46, 104, 128];
+    else {
+      const base = Math.min(Math.hypot(x - fb[0], z - fb[1]), Math.hypot(x - fr[0], z - fr[1]));
+      if (base < 3900) col = [112, 120, 118]; // 기지 돌바닥
+      else if (segDist(x, z) < 330) col = [128, 112, 78]; // 라인 흙길
+      else col = [72, 104, 52]; // 정글 풀밭
+    }
+    img.data[o] = col[0] * nz; img.data[o + 1] = col[1] * nz; img.data[o + 2] = col[2] * nz; img.data[o + 3] = 255;
+  }
+  sctx.putImageData(img, 0, 0);
+  const canvas = document.createElement('canvas'); canvas.width = cx * pxPerCell; canvas.height = cy * pxPerCell;
+  const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
+  return { canvas, ctx, small };
+}
+
+function createSummonersRiftMap(scene) {
+  const g = createSrNavGrid(SR_NAV);
+  const L = lolRangeToWorld(1);
+  const group = new THREE.Group(); group.name = 'summonersRift';
+  // 지형: 격자 꼭짓점마다 높이(걸을 수 있는 칸에 닿으면 0, 벽 안쪽으로 갈수록 높아진다). 평면 UV로 바닥 텍스처를 입힌다.
+  const WALL_H = lolRangeToWorld(240);
+  const { cx, cy, cell } = g;
+  const vx = cx + 1, vz = cy + 1;
+  const pos = new Float32Array(vx * vz * 3), uv = new Float32Array(vx * vz * 2);
+  for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) {
+    let touchWalk = false, d = 99;
+    for (const [dc, dr] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+      const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= cx || rr >= cy) continue;
+      const i = rr * cx + cc; if (g.walk[i]) touchWalk = true; else d = Math.min(d, g.depth[i]);
+    }
+    const h = touchWalk ? 0 : WALL_H * Math.pow(Math.min(1, d / 3), 0.6);
+    const w = srLolToWorld([g.minX + c * cell, g.minZ + r * cell]);
+    const k = r * vx + c;
+    pos[k * 3] = w.x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = w.z;
+    uv[k * 2] = c / cx; uv[k * 2 + 1] = r / cy;
+  }
+  // 칸 경계의 계단 모양을 줄인다: 벽 꼭짓점(높이 > 0)만 이웃 평균으로 몇 번 다듬는다(걸을 수 있는 칸에 닿은 꼭짓점은 0 그대로).
+  { const hs = new Float32Array(vx * vz); for (let k = 0; k < hs.length; k++) hs[k] = pos[k * 3 + 1];
+    const tmp = new Float32Array(hs.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) {
+        const k = r * vx + c; if (hs[k] <= 0) { tmp[k] = 0; continue; }
+        let sum = 0, cnt = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= vz || cc >= vx) continue; sum += hs[rr * vx + cc]; cnt++; }
+        tmp[k] = Math.max(WALL_H * 0.25, sum / cnt);
+      }
+      hs.set(tmp);
+    }
+    for (let k = 0; k < hs.length; k++) pos[k * 3 + 1] = hs[k]; }
+  const idx = new Uint32Array(cx * cy * 6); let ii = 0;
+  for (let r = 0; r < cy; r++) for (let c = 0; c < cx; c++) {
+    const a = r * vx + c, b = a + 1, d2 = a + vx, e = d2 + 1;
+    idx[ii++] = a; idx[ii++] = e; idx[ii++] = b; idx[ii++] = a; idx[ii++] = d2; idx[ii++] = e;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  // 삼각형 감기 방향이 좌표 변환(거울)에 따라 뒤집힐 수 있다 - 법선이 아래를 보면 뒤집는다.
+  { const nrm = geo.attributes.normal; let up = 0; for (let i = 0; i < nrm.count; i += 97) up += nrm.getY(i); if (up < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } geo.index.needsUpdate = true; geo.computeVertexNormals(); } }
+  const painted = srPaintGround(g, 4);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+  if (painted) {
+    const tex = new THREE.CanvasTexture(painted.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = true;
+    if (typeof renderer !== 'undefined' && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    groundMat.map = tex;
+    // 원작 협곡 바닥 텍스처(kitpieces/srx)를 무늬로 겹친다(저장소 사본 → 없으면 CommunityDragon).
+    const detail = new Image(); detail.crossOrigin = 'anonymous';
+    let triedRemote = false;
+    detail.onload = () => {
+      try {
+        const ctx = painted.ctx, W = painted.canvas.width, H = painted.canvas.height, tile = 512;
+        ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.55;
+        for (let y = 0; y < H; y += tile) for (let x = 0; x < W; x += tile) ctx.drawImage(detail, x, y, tile, tile);
+        ctx.restore(); tex.needsUpdate = true; groundMat.userData.textureSource = detail.src;
+      } catch (e) { /* 텍스처 실패해도 칠한 바닥은 남는다 */ }
+    };
+    detail.onerror = () => { if (!triedRemote) { triedRemote = true; detail.src = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_toplane_ground_a.png'; } };
+    detail.src = 'assets/maps/summoners_rift/terrain_toplane_ground_a.webp';
+  } else groundMat.color.setHex(0x4a6a3a);
+  const ground = new THREE.Mesh(geo, groundMat); ground.receiveShadow = true; ground.name = 'srTerrain';
+  group.add(ground);
+  // 격자 밖(맵 바깥) 어두운 바닥
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x14200f, roughness: 1 }));
+  outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; group.add(outer);
+  // 강물 표면(반투명, 바닥 바로 위) - 강 칸만 덮는다
+  {
+    const wpos = [], widx = [];
+    for (let i = 0; i < g.river.length; i++) if (g.river[i]) {
+      const c = i % cx, r = (i - c) / cx, base = wpos.length / 3;
+      for (const [dc, dr] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const w = srLolToWorld([g.minX + (c + dc) * cell, g.minZ + (r + dr) * cell]); wpos.push(w.x, 0.015, w.z); }
+      widx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setIndex(widx);
+    const water = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x4aa3c8, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+    water.name = 'srRiver'; water.renderOrder = 1; group.add(water);
+  }
+  // 분수(우물) 발판 - 팀 색 문양 원(원작 분수 자리)
+  for (const team of ['BLUE', 'RED']) {
+    const f = srLolToWorld(SR_STRUCTURES_LOL[team].fountain);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(lolRangeToWorld(420), lolRangeToWorld(520), 48), new THREE.MeshBasicMaterial({ color: team === 'BLUE' ? 0x5fb6ff : 0xff6a5a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(f.x, 0.03, f.z); group.add(ring);
+  }
+  scene.add(group);
+
+  const toLol = (p) => srWorldToLol(p);
+  function clampPosition(p) {
+    const [x, z] = toLol(p); const [cxl, czl] = g.clampLol(x, z);
+    if (cxl !== x || czl !== z) { const w = srLolToWorld([cxl, czl]); p.x = w.x; p.z = w.z; }
+    return p;
+  }
+  function isInsidePlayableArea(p) { const [x, z] = toLol(p); return g.isWalkableLol(x, z); }
+  function lineWalkable(a, b) { const [ax, az] = toLol(a), [bx, bz] = toLol(b); return g.lineWalkableLol(ax, az, bx, bz); }
+  // 길찾기: 월드 좌표 경유점 목록(도착점 포함). 직선으로 갈 수 있으면 [도착점].
+  function findPath(a, b) {
+    const [ax, az] = toLol(a), [bx, bz] = toLol(b);
+    const lp = g.findPathLol(ax, az, bx, bz);
+    return lp ? lp.map((q) => srLolToWorld(q)) : null;
+  }
+  function grassComponentAt(p) { const [x, z] = toLol(p); const i = g.cellOfLol(x, z); return i >= 0 ? g.grassComp[i] : -1; }
+  // 미니맵: 격자를 원작 축 그대로 그린 작은 그림 + 그 네 귀퉁이의 월드 위치
+  const minimap = painted ? { canvas: painted.small, cornerTL: srLolToWorld([g.minX, g.minZ + cy * cell]), cornerBR: srLolToWorld([g.minX + cx * cell, g.minZ]) } : null;
+  const ext = lolRangeToWorld(cx * cell) * 0.75;
+  return {
+    id: 'sr', group, scale: 1, lengthScale: 1, texturedMaterials: { groundMat }, nav: g,
+    laneMinX: -ext, laneMaxX: ext, laneMinZ: -ext, laneMaxZ: ext,
+    spawnBlue: srLolToWorld(SR_SPAWN_LOL.BLUE), spawnRed: srLolToWorld(SR_SPAWN_LOL.RED),
+    blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
+    pathBlueToRed: SR_MINION_PATHS_LOL.C.map((q) => srLolToWorld(q)), pathRedToBlue: SR_MINION_PATHS_LOL.C.slice().reverse().map((q) => srLolToWorld(q)),
+    clampPosition, isInsidePlayableArea, lineWalkable, findPath, grassComponentAt, minimap, cameraYaw: Math.PI * 1.25,
+    updateSnow() {},
+  };
+}
+
+// 라인별 미니언 경로(월드). 빨강은 파랑 경로를 거꾸로 걷는다.
+let _srLanePathCache = null;
+function getSrMinionLanePath(team, lane) {
+  if (!_srLanePathCache) {
+    _srLanePathCache = { BLUE: {}, RED: {} };
+    for (const k of SR_LANES) {
+      const pts = SR_MINION_PATHS_LOL[k].map((q) => srLolToWorld(q));
+      _srLanePathCache.BLUE[k] = pts;
+      _srLanePathCache.RED[k] = pts.slice().reverse().map((v) => v.clone());
+    }
+  }
+  return _srLanePathCache[team === 'RED' ? 'RED' : 'BLUE'][lane || 'C'];
+}
+
+// 구조물 배치(칼바람 spawnHowlingAbyssStructures와 같은 시점 - 첫 챔피언 로드 때 한 번).
+// 포탑 종류: 외곽 OUTER1, 내부 OUTER2(원작 "Inner turret"), 억제기 포탑 INHIBITOR, 넥서스 포탑 NEXUS_TWIN, 분수 NEXUS_WELL.
+// 협곡 능력치는 turret_system.js의 SR_TURRET_DATA(PC 위키 Turret - Summoner's Rift)를 쓴다. 각 구조물에 lane을 달아 보호
+// 순서를 라인별로 판정한다(isStructureProtected).
+function spawnSummonersRiftStructures() {
+  const R = SR_STRUCTURE_RADIUS_LOL;
+  const asTurret = (t, lane) => { t.radius = t.collisionRadius = lolRangeToWorld(R.turret); t.selectionRadius = t.radius * 1.3; t.lane = lane; return t; };
+  for (const team of ['BLUE', 'RED']) {
+    const s = SR_STRUCTURES_LOL[team];
+    for (const lane of SR_LANES) {
+      const l = s.lanes[lane];
+      turrets.push(asTurret(createTurret(TURRET_TYPE.OUTER1, srLolToWorld(l.outer), team), lane));
+      turrets.push(asTurret(createTurret(TURRET_TYPE.OUTER2, srLolToWorld(l.inner), team), lane));
+      turrets.push(asTurret(createTurret(TURRET_TYPE.INHIBITOR, srLolToWorld(l.inhibTurret), team), lane));
+      const inh = createInhibitorBuilding(srLolToWorld(l.inhibitor), team, lolRangeToWorld(R.inhibitor)); inh.lane = lane;
+      inhibitorBuildings.push(inh);
+    }
+    for (const nt of s.nexusTurrets) turrets.push(asTurret(createTurret(TURRET_TYPE.NEXUS_TWIN, srLolToWorld(nt), team), null));
+    turrets.push(createTurret(TURRET_TYPE.NEXUS_WELL, srLolToWorld(s.fountain), team));
+    nexusBuildings.push(createNexusBuilding(srLolToWorld(s.nexus), team, lolRangeToWorld(R.nexus)));
+  }
+  return true;
+}

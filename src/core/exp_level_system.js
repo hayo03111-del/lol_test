@@ -171,7 +171,38 @@ let minionSimTime = 0;
 // 94차: 미니언 AI 시각(추격 포기 4초·도움 요청 3초·챔피언 공격 기록)도 게임 루프 시간으로 잰다 - 일시정지가 4초를 넘으면 풀릴 때 대상을 포기하던 문제.
 function minionAiNowMs() { return minionSimTime * 1000; }
 let pendingMinionSpawns = [];
+// 247차: 협곡 웨이브 구성(map11.bin BarracksConfig) - 종류별 일정표에서 지금 시각의 구간을 골라 웨이브 번호로 돌아가며 센다
+// (공성: 처음엔 [0,0,1] = 3웨이브마다, 14:00부터 2웨이브마다, 25:00부터 매 웨이브). 슈퍼: 그 라인의 상대 억제기가 깨졌으면
+// 깨진 억제기 수에 따라 [1,1,2]마리. 슈퍼가 나오는 라인엔 공성이 나오지 않는다(원작).
+function srWaveComposition(team, lane, waveIndex, gameTimeSec) {
+  const count = (unit) => {
+    const sch = SR_WAVE.units[unit].schedule; let cur = sch[0];
+    for (const s of sch) if (gameTimeSec >= s.from) cur = s;
+    return cur.counts[(waveIndex - 1) % cur.counts.length];
+  };
+  const enemy = team === 'RED' ? 'BLUE' : 'RED';
+  const down = inhibitorBuildings.filter((i) => i.team === enemy && i.destroyed).length;
+  const laneDown = inhibitorBuildings.some((i) => i.team === enemy && i.lane === lane && i.destroyed);
+  const per = SR_WAVE.units.super.perInhibitorDown;
+  const supers = laneDown ? per[Math.min(per.length, down) - 1] : 0;
+  const out = [];
+  for (let i = 0; i < supers; i++) out.push(MINION_TYPE.SUPER);
+  for (let i = 0; i < count('melee'); i++) out.push(MINION_TYPE.MELEE);
+  if (!supers) for (let i = 0; i < count('siege'); i++) out.push(MINION_TYPE.SIEGE);
+  for (let i = 0; i < count('caster'); i++) out.push(MINION_TYPE.CASTER);
+  return out;
+}
 function spawnMinionWave(team, gameTimeSec) {
+  if (GAME_MAP_ID === 'sr') {
+    const waveIndex = team === 'RED' ? ++redMinionWaveCounter : ++minionWaveCounter;
+    for (const lane of SR_LANES) {
+      const pos = getMinionSpawnPoint(team, lane);
+      srWaveComposition(team, lane, waveIndex, gameTimeSec).forEach((type, i) => {
+        pendingMinionSpawns.push({ at: minionSimTime + i * SR_WAVE.MinionSpawnIntervalSecs, type, pos: pos.clone(), gameTimeSec, team, laneOffset: 0, lane });
+      });
+    }
+    return;
+  }
   const waveIndex = team === 'RED' ? ++redMinionWaveCounter : ++minionWaveCounter;
   const spawnPoint = getMinionSpawnPoint(team);
   const waypoints = getMinionLaneWaypoints(team);
@@ -279,7 +310,7 @@ function disposeMinionHealthBar(minion) {
   if (hb.el && hb.el.parentNode) hb.el.parentNode.removeChild(hb.el);
 }
 
-function createMinion(type, position, gameTimeSec, team = 'BLUE') {
+function createMinion(type, position, gameTimeSec, team = 'BLUE', lane = null) {
   const stats = getMinionStats(type, gameTimeSec);
   const assetKey = team.toLowerCase() + type[0].toUpperCase() + type.slice(1);
   const asset = minionBuildingAssets[assetKey];
@@ -338,7 +369,17 @@ function createMinion(type, position, gameTimeSec, team = 'BLUE') {
   };
   // 59차: 지금 자리보다 앞(상대 진영 쪽)에 있는 첫 웨이포인트부터 따라간다 - 넥서스 앞에서 나온 미니언이 넥서스 쪽(뒤)의
   // 첫 지점으로 되돌아가거나, 라인 중간에 만든 미니언이 자기 기지로 걸어가지 않게.
-  { const wps = getMinionLaneWaypoints(team), dir = team === 'RED' ? -1 : 1; let i = 0;
+  minion.lane = lane;
+  if (lane) { // 247차(협곡): 경로가 꺾여 z만으로는 앞뒤를 알 수 없다 - 가장 가까운 구간의 끝 웨이포인트부터
+    const wps = getMinionLaneWaypoints(team, lane); let best = Infinity, bi = 0;
+    for (let i = 0; i + 1 < wps.length; i++) {
+      const a = wps[i], b = wps[i + 1], vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((position.x - a.x) * vx + (position.z - a.z) * vz) / l2));
+      const d = Math.hypot(a.x + vx * t - position.x, a.z + vz * t - position.z);
+      if (d < best) { best = d; bi = i + 1; }
+    }
+    minion.waypointIndex = bi;
+  } else { const wps = getMinionLaneWaypoints(team), dir = team === 'RED' ? -1 : 1; let i = 0;
     while (i < wps.length && (wps[i].z - position.z) * dir < 0.5) i++;
     minion.waypointIndex = Math.min(i, Math.max(0, wps.length - 1)); }
   drawMinionHealthBar(minion); // 요청 23: 생성 즉시 풀피 상태로 그려둔다
@@ -778,7 +819,7 @@ function updateMinionMovement(minion, dt) {
     const tp = getWorldPosition(target);
     dirX = tp.x - minion.mesh.position.x; dirZ = tp.z - minion.mesh.position.z;
   } else {
-    const waypoints = getMinionLaneWaypoints(minion.team);
+    const waypoints = getMinionLaneWaypoints(minion.team, minion.lane);
     // 117차: 싸우다 적이 없어지면 원작처럼 그 자리에서 계속 전진한다. 예전엔 전투로 앞으로 나간 뒤에도 지나간 웨이포인트로
     // 되돌아가(뒤로 걸어가) 줄을 다시 맞췄다 → 지금 위치가 이미 지난 웨이포인트는 건너뛴다(구간 방향으로 투영해 앞이면 통과).
     minionSkipPassedWaypoints(minion, waypoints);
@@ -1179,7 +1220,7 @@ function updateMinions(dt) {
     const due = pendingMinionSpawns.filter((p) => minionSimTime >= p.at);
     if (due.length) {
       pendingMinionSpawns = pendingMinionSpawns.filter((p) => minionSimTime < p.at);
-      for (const p of due) if (!gameEnded) { const m = createMinion(p.type, p.pos, p.gameTimeSec, p.team); m.laneOffset = p.laneOffset || 0; minions.push(m); }
+      for (const p of due) if (!gameEnded) { const m = createMinion(p.type, p.pos, p.gameTimeSec, p.team, p.lane || null); m.laneOffset = p.laneOffset || 0; minions.push(m); }
     }
   }
   const gameTimeSec = getTurretGameTimeSec();

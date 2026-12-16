@@ -201,7 +201,7 @@ function netInviteLink() {
   const st = netState; if (!st || !st.code) return '';
   const base = location.origin + location.pathname;
   const url = st.client && st.client.url !== 'p2p' ? st.client.url : '';
-  return `${base}?room=${st.code}${url ? '&server=' + encodeURIComponent(url) : ''}${st.dedicated ? '&ded=1' : ''}`;
+  return `${base}?room=${st.code}${url ? '&server=' + encodeURIComponent(url) : ''}${st.dedicated ? '&ded=1' : ''}${typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr' ? '&map=sr' : ''}`; // 247차: 맵도 함께
 }
 function openNetLobby() {
   if (typeof openLobby === 'function' && !(typeof isLobbyOpen === 'function' && isLobbyOpen())) openLobby();

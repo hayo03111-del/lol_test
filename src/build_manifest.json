@@ -20,6 +20,8 @@
     "src/rendering/renderer_scene_camera.js",
     "src/rendering/lighting.js",
     "src/rendering/ground.js",
+    "src/world/summoners_rift_data.js",
+    "src/world/summoners_rift.js",
     "src/world/howling_abyss.js",
     "src/rendering/move_marker.js",
     "src/rendering/vfx_core.js",

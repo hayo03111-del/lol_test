@@ -94,6 +94,8 @@ const ATTACK_RANGE = 5.5 * BASE_UNIT / 1.0;
 const WORLD_DISTANCE_SCALE = (ATTACK_RANGE / 175) * 0.25 * 1.10; // 표시/실효과만 +10%; CHAMPION_DATA 원본 수치는 변경하지 않음
 // LoL 원본 수치(사거리/속도) → 이 월드의 Three.js 거리로 변환.
 function lolRangeToWorld(lolRange) { return (lolRange || 0) * WORLD_DISTANCE_SCALE; }
+// 247차: 맵 선택 - 주소 ?map=sr 이면 소환사의 협곡(src/world/summoners_rift.js), 아니면 칼바람 나락. 로비 "맵" 선택이 주소를 바꿔 다시 연다.
+const GAME_MAP_ID = (() => { try { return new URLSearchParams(location.search).get('map') === 'sr' ? 'sr' : 'ha'; } catch (e) { return 'ha'; } })();
 // 역변환 - 디버그 패널 등에서 "지금 이 월드 거리가 LoL 기준 몇 유닛인지" 표시할 때 사용.
 function worldDistanceToLol(worldDistance) { return (worldDistance || 0) / WORLD_DISTANCE_SCALE; }
 

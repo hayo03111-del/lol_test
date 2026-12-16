@@ -393,6 +393,8 @@ const ATTACK_RANGE = 5.5 * BASE_UNIT / 1.0;
 const WORLD_DISTANCE_SCALE = (ATTACK_RANGE / 175) * 0.25 * 1.10; // 표시/실효과만 +10%; CHAMPION_DATA 원본 수치는 변경하지 않음
 // LoL 원본 수치(사거리/속도) → 이 월드의 Three.js 거리로 변환.
 function lolRangeToWorld(lolRange) { return (lolRange || 0) * WORLD_DISTANCE_SCALE; }
+// 247차: 맵 선택 - 주소 ?map=sr 이면 소환사의 협곡(src/world/summoners_rift.js), 아니면 칼바람 나락. 로비 "맵" 선택이 주소를 바꿔 다시 연다.
+const GAME_MAP_ID = (() => { try { return new URLSearchParams(location.search).get('map') === 'sr' ? 'sr' : 'ha'; } catch (e) { return 'ha'; } })();
 // 역변환 - 디버그 패널 등에서 "지금 이 월드 거리가 LoL 기준 몇 유닛인지" 표시할 때 사용.
 function worldDistanceToLol(worldDistance) { return (worldDistance || 0) / WORLD_DISTANCE_SCALE; }
 
@@ -7175,7 +7177,7 @@ const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerH
 // applyCameraDistanceForChampion() (추가 수정사항 12) once a GLB loads;
 // these are just sane defaults for before anything is loaded.
 const cameraRig = {
-  yaw: Math.PI * 0.25,
+  yaw: (typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr') ? Math.PI * 1.25 : Math.PI * 0.25, // 247차: 협곡은 225°에서 본다(화면에서 원작처럼 파랑 왼쪽 아래)
   pitch: THREE.MathUtils.degToRad(56), // 73차: 원작 카메라 각도(약 56°)
   distance: 19.45, // 73차: 원작 최대 거리 2,250 LoL(챔피언을 불러오면 applyCameraDistanceForChampion이 정확히 다시 맞춘다)
   minDistance: 10.7,
@@ -7325,6 +7327,400 @@ function createBlobShadow(radius) {
   return mesh;
 }
 
+
+/* ===== src/world/summoners_rift_data.js ===== */
+/* 247차: 소환사의 협곡 원작 데이터 - tools/fetch_sr_data.py가 만든 파일(손으로 고치지 않는다).
+   SR_NAV: LeagueSandbox-Default AIMesh/Map11/AIPath.aimesh_ngrid(원작 이동 격자, 50유닛 칸). 칸 순서는 z(행) → x(열),
+   walk/grass/river는 0부터 시작하는 교대 길이(varint, base64). grass = HAS_GRASS(풀숲), river = 바닥 높이 -20 미만.
+   SR_WAVE: CommunityDragon map11.bin BarracksConfig. 출현 지점·상점: LeagueSandbox-Default Maps/Map11. */
+const SR_NAV = {"minX": -1.1049, "minZ": 32.7558, "cell": 50.0, "cx": 295, "cy": 296, "walk": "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", "grass": "uiEInwIIoAIHvA4CpQIEowIGoQIHoAIJnwIJoAIIoAIIoAIJoAIIoAIIoAIHoQIHoQIGogIEpAICgQQEowIHTALRAQtIA9EBC0cF0AEKSAbTAQZIB9UBAkoGogIGoQIHoQIGogIGogIFogIGogIFogIGogIFowIF4QEDPgXgAQU+BOABCtoBBj0K1QEMPArVAQw+CNUBBwMCPgSjAgTCAQNeA8MBA6QCA6QCAy8G7wEDLQrtAQknC+wBCScDBQOcAgIHAkUEowIFoQIGoQIGoQIFogIFoQIGoQIFogIFogIFowIEog8BpgIFJwL5AQUmA/kBBSYD+QEGJQP5AQYkBPkBBiME+wEFIwT7AQImBE4C0wEDTgSjAgSjAgSeAgmeAgmeAgmeAgmeAgmjAgSjAgWjAgSjAgPlAQM8AuUBBaECBqECBaICBaMCA/UPAqMCBaECBqICBqICBhoDhQIHFwWFAggWBYYCBxcFhQIHFwSHAgYXBIcCBhcDiAIGogIFowICbAGkAgOkAgOkAgNsA7UBA2sEtQEDagWAAQYvA2kGgAEGLwNpBYABBzACaQSBAQcxAWkDwBQHfwSdAQaAAQScAQd/BGsCMAd/BGsEtAEEawWyAQRsBLMBBGwEawNGA2wEaQa0AQRoCLMBBGoIsQEEawiwAQROAxwHrwEETgQcB64BA08FHAetAQFSBhsHgAIIGQeBAgYbBqICBKQCAfAPA6MCBaICBqECBqECBqECBd0IAqQCBKMCBKMCBqECCZ4CCZ4CCZ4CCZ4CBaICBKMCBKMCBKMCBE4C1AEDTQMkBfoBBCQF+gEDJQX6AQMlBfoBAyYE+gECJwT5AQMpAvkBA6QCA9wIAaYCA6MCBKMCA6MCBKMCBKICBKMCBKICBKMCBKICBaICBUUB2wEFRQMHAtIBBEQGBAQlCqMBA0UNJQqkAQEeASgLLQPCAQMoCS4DwgEEXgPCAQReA8IBBKICBT4BCAPUAQk+DNQBCT4M1AEKPgvUAQs/BtcBC6ICBdwBBkEC3gEGogIGoQIGoQIHoQIGoQIGoQIHoQIGoQIFowIDpAICUwSjAgmeAgzOAQJLDM0BBE4HzQEGTwTMAQlPAs4BCZ8CCp4CCZ8CCKACBqICBaMCBKQCAgcDowIFogIIngILnAIMnQIKnwIIoQIGowIEpQICmwwDoQIInwIJtSE=", "river": "8YIBAaUCA6MCBaECB54CCpwCC5sCDZgCEJYCEpACGI8CGI4CGo0CG4wCGo0CGY4CGY4CGJACF5ECFpICFPoBBBUU+QEIEhT4AQoRE/gBDBAT9wEODhT2ARANFPQBEwwU8wEVChT0ARYJFPMBGAgU8wEYBxXzARgGFfQBFwUX9AEWBRj1ARQFGPYBEwUZ9gETBBn4ARMCGfkBLfsBLPwBKv4BKIgCHokCHokCHYgCHocCH4YCIYQCI4ECJvEBAQsr7gEEBi7uATjuATjvATECA/ABMAQC8QEvBQHxAS/4AS78ASr9ASj+ASf+ASb/ASWBAiWAAif+ASr8ASn9ASj9ASj+ASf/ASCHAh6KAhyMAhmPAhaSAhOVAhGXAg6bAgqeAgigAgaiAgOlAgKiIgGmAgSiAgahAgieAgqdAguaAg+WAhKUAhWQAhiOAhmMAhqMAhqLAhuAAgEJHP8BBgQd/gEp/AEq/AEp/QEpgAImgwIiggIkgQIkgQIl/wEmgAIn/gEs+gEt+AEv8QECBC/xAQMDMPABBAIw8AEFAi/xATbwASwGAvIBKP8BJYICI4QCIYYCH4cCHokCHIsCHIoCHokCJYECJoECJ/8BFgES/gEVAxL9ARQFEfwBFAYS+wESBxT5ARIHFfkBEQgV+AERCRX4ARAKFfcBEAsV9wEQDBT2ARAOEvcBEA8R9gEREA74ARERDPgBERQJ+QERGAP6ARKVAhOTAhSTAhWRAhiPAhiOAhiOAhmNAhqNAhmNAhqNAhmQAhaSAhGXAg+ZAg2bAgudAgmfAgeiAgKmAgHvggE="};
+const SR_WAVE = {"InitialSpawnTimeSecs": 30.0, "WaveSpawnIntervalSecs": 30.0, "MinionSpawnIntervalSecs": 0.800000011920929, "UpgradeIntervalSecs": 90.0, "MoveSpeedIncreaseInitialDelaySecs": 600.0, "MoveSpeedIncreaseIntervalSecs": 300.0, "MoveSpeedIncreaseIncrement": 25, "MoveSpeedIncreaseMaxTimes": 4, "ExpRadius": 1500.0, "goldRadius": 1250.0, "units": {"super": {"perInhibitorDown": [1, 1, 2]}, "melee": {"schedule": [{"from": 0, "counts": [3]}, {"from": 840, "counts": [2, 3]}, {"from": 1500, "counts": [2]}]}, "siege": {"schedule": [{"from": 0, "counts": [0, 0, 1]}, {"from": 840, "counts": [1, 0]}, {"from": 1500, "counts": [1]}]}, "caster": {"schedule": [{"from": 0, "counts": [3]}, {"from": 1800, "counts": [2]}]}}};
+const SR_SPAWN_LOL = { BLUE: [560, 568], RED: [14114, 14181] };
+const SR_SHOP_LOL = { BLUE: [208.305, 1297.362], RED: [13744.157, 14822.366] };
+
+/* ===== src/world/summoners_rift.js ===== */
+/* ============================================================
+   247차: 소환사의 협곡(맵 11) - 사용자 요청 "Build Summoners Rift"
+   ------------------------------------------------------------
+   주소에 ?map=sr 이 붙으면(로비의 "맵" 선택) 칼바람 나락 대신 이 맵을 만든다. 맵 객체는 칼바람 맵과 같은 모양
+   (group·clampPosition·spawnBlue/Red …)이라 이동·카메라·와드·스킬 경계 코드가 그대로 쓴다.
+
+   원작 자료(CLAUDE.md 원작 재현 원칙)
+   - 걸을 수 있는 곳·풀숲·강: 원작 이동 격자(LeagueSandbox-Default AIMesh/Map11/AIPath.aimesh_ngrid, 50유닛 칸) - SR_NAV.
+   - 포탑·억제기·넥서스·분수·병영 좌표, 미니언 라인 경로: LeagueSandbox GameServer Maps/Map11 LevelScriptObjects.cs ·
+     LevelScript.cs(원작 게임 파일에서 옮긴 값). 출현 지점·상점: LeagueSandbox-Default Maps/Map11.
+   - 웨이브 시각·간격·구성: CommunityDragon map11.bin BarracksConfig(SR_WAVE).
+   근사(원작 자료가 공개되지 않은 부분): 지형 메시(.mapgeo)가 없어 이동 격자에서 벽 높이를 세우고(벽 = 걸을 수 없는 칸,
+   가장자리에서 높아지는 언덕), 바닥 색은 격자(라인·강·기지·정글)로 칠한 뒤 원작 협곡 바닥 텍스처
+   (kitpieces/srx terrain_toplane_ground_a)를 무늬로 겹친다. 높낮이(강이 낮은 것)는 게임 판정에 넣지 않았다(전부 높이 0).
+
+   좌표: 원작은 파랑 기지 왼쪽 아래(0,0) → 빨강 오른쪽 위(14,800). 이 월드는 칼바람과 같이 파랑 -z → 빨강 +z이고 미드가
+   z축이다. 카메라를 225°(칼바람 45°의 반대)에서 보게 해 화면에서는 원작처럼 파랑 왼쪽 아래, 탑 라인이 왼쪽 위다.
+   ============================================================ */
+const SR_CENTER_LOL = [7358.65, 7412.48]; // 이동 격자 범위(-1.1~14,718.4 / 32.8~14,792.2)의 가운데
+function srLolToWorld(xz) {
+  const dx = xz[0] - SR_CENTER_LOL[0], dz = xz[1] - SR_CENTER_LOL[1];
+  return new THREE.Vector3(lolRangeToWorld((dz - dx) / Math.SQRT2), 0, lolRangeToWorld((dx + dz) / Math.SQRT2));
+}
+function srWorldToLol(p) {
+  const a = p.x / lolRangeToWorld(1), b = p.z / lolRangeToWorld(1);
+  return [SR_CENTER_LOL[0] + (b - a) / Math.SQRT2, SR_CENTER_LOL[1] + (a + b) / Math.SQRT2];
+}
+
+// 원작 구조물(LeagueSandbox GameServer Maps/Map11/LevelScriptObjects.cs CreateBuildings). 라인 L = 탑, C = 미드, R = 봇.
+const SR_STRUCTURES_LOL = {
+  BLUE: {
+    lanes: {
+      L: { outer: [981.28345, 10441.454], inner: [1512.892, 6699.57], inhibTurret: [1169.9619, 4287.4434], inhibitor: [1171.8285, 3571.784] },
+      C: { outer: [5846.0967, 6396.7505], inner: [5048.0703, 4812.8936], inhibTurret: [3651.9016, 3696.424], inhibitor: [3203.0286, 3208.784] },
+      R: { outer: [10504.246, 1029.7169], inner: [6919.156, 1483.5986], inhibTurret: [4281.712, 1253.5687], inhibitor: [3452.5286, 1236.884] },
+    },
+    nexusTurrets: [[1748.2611, 2270.7068], [2177.64, 1807.6298]],
+    nexus: [1551.3535, 1659.627],
+    fountain: [105.92846, 134.49403],
+    barracks: { L: [1109.416, 2091.567], C: [2008.126, 2079.599], R: [2034.091, 1171.083] },
+  },
+  RED: {
+    lanes: {
+      L: { outer: [4318.3037, 13875.8], inner: [7943.152, 13411.799], inhibTurret: [10481.091, 13650.535], inhibitor: [11261.665, 13676.563] },
+      C: { outer: [8955.434, 8510.48], inner: [9767.701, 10113.608], inhibTurret: [11134.814, 11207.938], inhibitor: [11598.124, 11667.8125] },
+      R: { outer: [13866.243, 4505.2236], inner: [13327.417, 8226.276], inhibTurret: [13624.748, 10572.771], inhibitor: [13604.601, 11316.011] },
+    },
+    nexusTurrets: [[13052.915, 12612.381], [12611.182, 13084.111]],
+    nexus: [13142.73, 12964.941],
+    fountain: [14576.36, 14693.827],
+    barracks: { L: [12800.61, 13745.36], C: [12776.26, 12784.75], R: [13719.46, 12845.7] },
+  },
+};
+// 원작 미니언 경로(LeagueSandbox GameServer Maps/Map11/LevelScript.cs MinionPaths, 파랑 기준 - 빨강은 거꾸로 걷는다).
+const SR_MINION_PATHS_LOL = {
+  L: [[1341, 2274], [1544, 3567], [1410, 4262], [1232, 6666], [1295, 10400], [1371, 11375], [2206, 12601], [3239, 13402], [4300, 13575], [7960, 13656], [10490, 13900], [11258, 14000], [12707, 13542]],
+  C: [[2126, 2172], [2850, 2926], [3318.8, 2859], [3914, 3535], [4839, 5004], [7450, 7450], [10012, 9926], [11385, 10950], [11864, 11420], [11902, 11960], [12723, 12773]],
+  R: [[2271, 1352], [2943, 1251], [3453, 1569], [4302, 1542], [4764, 1219], [6890, 1200], [10508, 1311], [11262, 1424], [11919, 1815], [12575, 2450], [13157, 3060], [13536, 3831], [13571, 4500], [13653, 8236], [13626, 10040], [13336, 10542], [13300, 11314], [13606, 11720], [13606, 12525]],
+};
+const SR_LANES = ['L', 'C', 'R'];
+// 원작 충돌 반경(LoL): 포탑 88.4, 넥서스 353, 억제기 214(같은 LevelScriptObjects.cs CreateNexus/CreateInhibitor 인자).
+const SR_STRUCTURE_RADIUS_LOL = { turret: 88.4, nexus: 353, inhibitor: 214 };
+
+// ---------- 이동 격자 ----------
+function srDecodeRle(b64, n) {
+  const bin = typeof atob === 'function' ? atob(b64) : Buffer.from(b64, 'base64').toString('binary');
+  const out = new Uint8Array(n);
+  let i = 0, o = 0, v = 0;
+  while (i < bin.length && o < n) {
+    let run = 0, shift = 0, byte;
+    do { byte = bin.charCodeAt(i++); run |= (byte & 0x7f) << shift; shift += 7; } while (byte & 0x80);
+    if (v) out.fill(1, o, Math.min(n, o + run));
+    o += run; v ^= 1;
+  }
+  return out;
+}
+function createSrNavGrid(nav = SR_NAV) {
+  const cx = nav.cx, cy = nav.cy, n = cx * cy, cell = nav.cell;
+  const walk = srDecodeRle(nav.walk, n), grass = srDecodeRle(nav.grass, n), river = srDecodeRle(nav.river, n);
+  for (let i = 0; i < n; i++) if (!walk[i]) grass[i] = 0; // 벽 속 풀숲 표시는 판정에 쓰지 않는다
+  // 걸을 수 없는 칸 → 가장 가까운 걸을 수 있는 칸(다중 출발 BFS, 8방향) + 벽 깊이(칸 수, 벽 높이용)
+  const nearest = new Int32Array(n).fill(-1), depth = new Uint16Array(n);
+  const queue = new Int32Array(n); let qh = 0, qt = 0;
+  for (let i = 0; i < n; i++) if (walk[i]) { nearest[i] = i; queue[qt++] = i; }
+  while (qh < qt) {
+    const i = queue[qh++], x = i % cx, z = (i - x) / cx;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const nx = x + dx, nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= cx || nz >= cy) continue;
+      const j = nz * cx + nx;
+      if (nearest[j] !== -1) continue;
+      nearest[j] = nearest[i]; depth[j] = depth[i] + 1; queue[qt++] = j;
+    }
+  }
+  // 풀숲 덩어리(이어진 칸끼리 하나의 부쉬 - 원작도 이어진 풀숲 안끼리는 서로 보인다)
+  const grassComp = new Int32Array(n).fill(-1); const comps = [];
+  for (let s = 0; s < n; s++) {
+    if (!grass[s] || grassComp[s] !== -1) continue;
+    const id = comps.length, cells = []; grassComp[s] = id; let h = 0; const st = [s];
+    while (h < st.length) {
+      const i = st[h++]; cells.push(i); const x = i % cx, z = (i - x) / cx;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= cx || nz >= cy) continue;
+        const j = nz * cx + nx; if (grass[j] && grassComp[j] === -1) { grassComp[j] = id; st.push(j); }
+      }
+    }
+    comps.push(cells);
+  }
+  const g = {
+    cx, cy, cell, minX: nav.minX, minZ: nav.minZ, walk, grass, river, nearest, depth, grassComp, grassCells: comps,
+    cellOfLol(x, z) { const c = Math.floor((x - nav.minX) / cell), r = Math.floor((z - nav.minZ) / cell); return (c < 0 || r < 0 || c >= cx || r >= cy) ? -1 : r * cx + c; },
+    cellCenterLol(i) { const c = i % cx, r = (i - c) / cx; return [nav.minX + (c + 0.5) * cell, nav.minZ + (r + 0.5) * cell]; },
+    isWalkableLol(x, z) { const i = g.cellOfLol(x, z); return i >= 0 && walk[i] === 1; },
+    // LoL 좌표를 걸을 수 있는 곳으로(제자리 배열 반환). 벽 속이면 가장 가까운 걸을 수 있는 칸 안의 가장 가까운 점 - 벽을 따라 미끄러진다.
+    clampLol(x, z) {
+      const lo = 0.5, hiX = nav.minX + cx * cell - lo, hiZ = nav.minZ + cy * cell - lo;
+      x = Math.min(hiX, Math.max(nav.minX + lo, x)); z = Math.min(hiZ, Math.max(nav.minZ + lo, z));
+      const i = g.cellOfLol(x, z);
+      if (i >= 0 && walk[i]) return [x, z];
+      const j = i >= 0 ? nearest[i] : -1;
+      if (j < 0) return [x, z];
+      const c = j % cx, r = (j - c) / cx, x0 = nav.minX + c * cell, z0 = nav.minZ + r * cell;
+      return [Math.min(x0 + cell - lo, Math.max(x0 + lo, x)), Math.min(z0 + cell - lo, Math.max(z0 + lo, z))];
+    },
+    // 두 점 사이 직선이 걸을 수 있는 칸만 지나는지(칸 단위 레이 - 모서리를 스치는 칸도 검사).
+    lineWalkableLol(ax, az, bx, bz) {
+      const fx = (ax - nav.minX) / cell, fz = (az - nav.minZ) / cell, tx = (bx - nav.minX) / cell, tz = (bz - nav.minZ) / cell;
+      let x = Math.floor(fx), z = Math.floor(fz); const ex = Math.floor(tx), ez = Math.floor(tz);
+      const dx = tx - fx, dz = tz - fz, sx = Math.sign(dx), sz = Math.sign(dz);
+      const tdx = sx ? Math.abs(1 / dx) : Infinity, tdz = sz ? Math.abs(1 / dz) : Infinity;
+      let tmx = sx > 0 ? (x + 1 - fx) * tdx : sx < 0 ? (fx - x) * tdx : Infinity;
+      let tmz = sz > 0 ? (z + 1 - fz) * tdz : sz < 0 ? (fz - z) * tdz : Infinity;
+      for (let guard = 0; guard < 2000; guard++) {
+        if (x < 0 || z < 0 || x >= cx || z >= cy || !walk[z * cx + x]) return false;
+        if (x === ex && z === ez) return true;
+        if (Math.abs(tmx - tmz) < 1e-9) { // 정확히 모서리를 지나면 옆 두 칸도 막혔는지 본다
+          if (!walk[z * cx + x + sx] && !walk[(z + sz) * cx + x]) return false;
+          x += sx; z += sz; tmx += tdx; tmz += tdz;
+        } else if (tmx < tmz) { x += sx; tmx += tdx; } else { z += sz; tmz += tdz; }
+      }
+      return false;
+    },
+    // A*(8방향, 벽 모서리 대각선 금지) + 줄 당기기. LoL 좌표 경로(출발점 제외, 도착점 포함). 길이 없으면 null.
+    findPathLol(ax, az, bx, bz, maxExpand = 60000) {
+      const [sx0, sz0] = g.clampLol(ax, az), [gx0, gz0] = g.clampLol(bx, bz);
+      if (g.lineWalkableLol(sx0, sz0, gx0, gz0)) return [[gx0, gz0]];
+      const s = g.cellOfLol(sx0, sz0), t = g.cellOfLol(gx0, gz0);
+      if (s < 0 || t < 0) return null;
+      const gScore = g._gs || (g._gs = new Float32Array(n)), came = g._came || (g._came = new Int32Array(n)), stamp = g._stamp || (g._stamp = new Uint32Array(n)), closed = g._closed || (g._closed = new Uint32Array(n));
+      g._gen = (g._gen || 0) + 1; const gen = g._gen;
+      const heap = [], hf = []; // 이진 힙(셀, f)
+      const push = (i, f) => { heap.push(i); hf.push(f); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= hf[k]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; [hf[p], hf[k]] = [hf[k], hf[p]]; k = p; } };
+      const pop = () => { const top = heap[0], lastI = heap.pop(), lastF = hf.pop(); if (heap.length) { heap[0] = lastI; hf[0] = lastF; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && hf[l] < hf[m]) m = l; if (r < heap.length && hf[r] < hf[m]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; [hf[m], hf[k]] = [hf[k], hf[m]]; k = m; } } return top; };
+      const tx = t % cx, tz = (t - tx) / cx;
+      const hfun = (i) => { const x = i % cx, z = (i - x) / cx, ddx = Math.abs(x - tx), ddz = Math.abs(z - tz); return Math.max(ddx, ddz) + 0.4142 * Math.min(ddx, ddz); };
+      stamp[s] = gen; gScore[s] = 0; came[s] = -1; push(s, hfun(s));
+      let found = false, expand = 0;
+      while (heap.length) {
+        const i = pop();
+        if (closed[i] === gen) continue; closed[i] = gen;
+        if (i === t) { found = true; break; }
+        if (++expand > maxExpand) break;
+        const x = i % cx, z = (i - x) / cx;
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dz) continue;
+          const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= cx || nz >= cy) continue;
+          const j = nz * cx + nx; if (!walk[j] || closed[j] === gen) continue;
+          if (dx && dz && (!walk[z * cx + nx] || !walk[nz * cx + x])) continue;
+          const ng = gScore[i] + (dx && dz ? 1.4142 : 1);
+          if (stamp[j] === gen && ng >= gScore[j]) continue;
+          stamp[j] = gen; gScore[j] = ng; came[j] = i; push(j, ng + hfun(j));
+        }
+      }
+      if (!found) return null;
+      const cells = []; for (let i = t; i !== -1; i = came[i]) cells.push(i); cells.reverse();
+      const pts = cells.map((i) => g.cellCenterLol(i)); pts[0] = [sx0, sz0]; pts[pts.length - 1] = [gx0, gz0];
+      // 줄 당기기: 보이는 가장 먼 점으로 건너뛴다
+      const out = []; let a = 0;
+      while (a < pts.length - 1) {
+        let b = pts.length - 1;
+        while (b > a + 1 && !g.lineWalkableLol(pts[a][0], pts[a][1], pts[b][0], pts[b][1])) b--;
+        out.push(pts[b]); a = b;
+      }
+      return out;
+    },
+  };
+  return g;
+}
+
+// ---------- 바닥 텍스처(격자로 칠한 뒤 원작 바닥 무늬를 겹친다) ----------
+function srPaintGround(g, pxPerCell) {
+  if (typeof document === 'undefined') return null;
+  const { cx, cy } = g;
+  const small = document.createElement('canvas'); small.width = cx; small.height = cy;
+  const sctx = small.getContext('2d'); const img = sctx.createImageData(cx, cy);
+  // 라인(미니언 경로에서 LoL 330 안) - 흙길
+  const segs = [];
+  for (const k of SR_LANES) { const p = SR_MINION_PATHS_LOL[k]; for (let i = 0; i + 1 < p.length; i++) segs.push([p[i], p[i + 1]]); }
+  const segDist = (x, z) => { let best = Infinity; for (const [a, b] of segs) { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz; let t = ((x - a[0]) * vx + (z - a[1]) * vz) / l2; t = Math.max(0, Math.min(1, t)); const ex = a[0] + vx * t - x, ez = a[1] + vz * t - z; best = Math.min(best, ex * ex + ez * ez); } return Math.sqrt(best); };
+  const fb = SR_STRUCTURES_LOL.BLUE.fountain, fr = SR_STRUCTURES_LOL.RED.fountain;
+  let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let r = 0; r < cy; r++) for (let c = 0; c < cx; c++) {
+    const i = r * cx + c, [x, z] = g.cellCenterLol(i), o = ((cy - 1 - r) * cx + c) * 4; // 캔버스 위 = 원작 +z(빨강 쪽)
+    const nz = 0.9 + rnd() * 0.2;
+    let col;
+    if (!g.walk[i]) {
+      const d = g.depth[i];
+      col = d <= 1 ? [92, 84, 66] : d <= 2 ? [58, 66, 44] : [30, 50, 30]; // 벽 가장자리 바위 → 안쪽 숲
+    } else if (g.river[i]) col = [46, 104, 128];
+    else {
+      const base = Math.min(Math.hypot(x - fb[0], z - fb[1]), Math.hypot(x - fr[0], z - fr[1]));
+      if (base < 3900) col = [112, 120, 118]; // 기지 돌바닥
+      else if (segDist(x, z) < 330) col = [128, 112, 78]; // 라인 흙길
+      else col = [72, 104, 52]; // 정글 풀밭
+    }
+    img.data[o] = col[0] * nz; img.data[o + 1] = col[1] * nz; img.data[o + 2] = col[2] * nz; img.data[o + 3] = 255;
+  }
+  sctx.putImageData(img, 0, 0);
+  const canvas = document.createElement('canvas'); canvas.width = cx * pxPerCell; canvas.height = cy * pxPerCell;
+  const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
+  return { canvas, ctx, small };
+}
+
+function createSummonersRiftMap(scene) {
+  const g = createSrNavGrid(SR_NAV);
+  const L = lolRangeToWorld(1);
+  const group = new THREE.Group(); group.name = 'summonersRift';
+  // 지형: 격자 꼭짓점마다 높이(걸을 수 있는 칸에 닿으면 0, 벽 안쪽으로 갈수록 높아진다). 평면 UV로 바닥 텍스처를 입힌다.
+  const WALL_H = lolRangeToWorld(240);
+  const { cx, cy, cell } = g;
+  const vx = cx + 1, vz = cy + 1;
+  const pos = new Float32Array(vx * vz * 3), uv = new Float32Array(vx * vz * 2);
+  for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) {
+    let touchWalk = false, d = 99;
+    for (const [dc, dr] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+      const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= cx || rr >= cy) continue;
+      const i = rr * cx + cc; if (g.walk[i]) touchWalk = true; else d = Math.min(d, g.depth[i]);
+    }
+    const h = touchWalk ? 0 : WALL_H * Math.pow(Math.min(1, d / 3), 0.6);
+    const w = srLolToWorld([g.minX + c * cell, g.minZ + r * cell]);
+    const k = r * vx + c;
+    pos[k * 3] = w.x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = w.z;
+    uv[k * 2] = c / cx; uv[k * 2 + 1] = r / cy;
+  }
+  // 칸 경계의 계단 모양을 줄인다: 벽 꼭짓점(높이 > 0)만 이웃 평균으로 몇 번 다듬는다(걸을 수 있는 칸에 닿은 꼭짓점은 0 그대로).
+  { const hs = new Float32Array(vx * vz); for (let k = 0; k < hs.length; k++) hs[k] = pos[k * 3 + 1];
+    const tmp = new Float32Array(hs.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) {
+        const k = r * vx + c; if (hs[k] <= 0) { tmp[k] = 0; continue; }
+        let sum = 0, cnt = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= vz || cc >= vx) continue; sum += hs[rr * vx + cc]; cnt++; }
+        tmp[k] = Math.max(WALL_H * 0.25, sum / cnt);
+      }
+      hs.set(tmp);
+    }
+    for (let k = 0; k < hs.length; k++) pos[k * 3 + 1] = hs[k]; }
+  const idx = new Uint32Array(cx * cy * 6); let ii = 0;
+  for (let r = 0; r < cy; r++) for (let c = 0; c < cx; c++) {
+    const a = r * vx + c, b = a + 1, d2 = a + vx, e = d2 + 1;
+    idx[ii++] = a; idx[ii++] = e; idx[ii++] = b; idx[ii++] = a; idx[ii++] = d2; idx[ii++] = e;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  // 삼각형 감기 방향이 좌표 변환(거울)에 따라 뒤집힐 수 있다 - 법선이 아래를 보면 뒤집는다.
+  { const nrm = geo.attributes.normal; let up = 0; for (let i = 0; i < nrm.count; i += 97) up += nrm.getY(i); if (up < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } geo.index.needsUpdate = true; geo.computeVertexNormals(); } }
+  const painted = srPaintGround(g, 4);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+  if (painted) {
+    const tex = new THREE.CanvasTexture(painted.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = true;
+    if (typeof renderer !== 'undefined' && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    groundMat.map = tex;
+    // 원작 협곡 바닥 텍스처(kitpieces/srx)를 무늬로 겹친다(저장소 사본 → 없으면 CommunityDragon).
+    const detail = new Image(); detail.crossOrigin = 'anonymous';
+    let triedRemote = false;
+    detail.onload = () => {
+      try {
+        const ctx = painted.ctx, W = painted.canvas.width, H = painted.canvas.height, tile = 512;
+        ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.55;
+        for (let y = 0; y < H; y += tile) for (let x = 0; x < W; x += tile) ctx.drawImage(detail, x, y, tile, tile);
+        ctx.restore(); tex.needsUpdate = true; groundMat.userData.textureSource = detail.src;
+      } catch (e) { /* 텍스처 실패해도 칠한 바닥은 남는다 */ }
+    };
+    detail.onerror = () => { if (!triedRemote) { triedRemote = true; detail.src = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_toplane_ground_a.png'; } };
+    detail.src = 'assets/maps/summoners_rift/terrain_toplane_ground_a.webp';
+  } else groundMat.color.setHex(0x4a6a3a);
+  const ground = new THREE.Mesh(geo, groundMat); ground.receiveShadow = true; ground.name = 'srTerrain';
+  group.add(ground);
+  // 격자 밖(맵 바깥) 어두운 바닥
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x14200f, roughness: 1 }));
+  outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; group.add(outer);
+  // 강물 표면(반투명, 바닥 바로 위) - 강 칸만 덮는다
+  {
+    const wpos = [], widx = [];
+    for (let i = 0; i < g.river.length; i++) if (g.river[i]) {
+      const c = i % cx, r = (i - c) / cx, base = wpos.length / 3;
+      for (const [dc, dr] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const w = srLolToWorld([g.minX + (c + dc) * cell, g.minZ + (r + dr) * cell]); wpos.push(w.x, 0.015, w.z); }
+      widx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setIndex(widx);
+    const water = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x4aa3c8, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+    water.name = 'srRiver'; water.renderOrder = 1; group.add(water);
+  }
+  // 분수(우물) 발판 - 팀 색 문양 원(원작 분수 자리)
+  for (const team of ['BLUE', 'RED']) {
+    const f = srLolToWorld(SR_STRUCTURES_LOL[team].fountain);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(lolRangeToWorld(420), lolRangeToWorld(520), 48), new THREE.MeshBasicMaterial({ color: team === 'BLUE' ? 0x5fb6ff : 0xff6a5a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(f.x, 0.03, f.z); group.add(ring);
+  }
+  scene.add(group);
+
+  const toLol = (p) => srWorldToLol(p);
+  function clampPosition(p) {
+    const [x, z] = toLol(p); const [cxl, czl] = g.clampLol(x, z);
+    if (cxl !== x || czl !== z) { const w = srLolToWorld([cxl, czl]); p.x = w.x; p.z = w.z; }
+    return p;
+  }
+  function isInsidePlayableArea(p) { const [x, z] = toLol(p); return g.isWalkableLol(x, z); }
+  function lineWalkable(a, b) { const [ax, az] = toLol(a), [bx, bz] = toLol(b); return g.lineWalkableLol(ax, az, bx, bz); }
+  // 길찾기: 월드 좌표 경유점 목록(도착점 포함). 직선으로 갈 수 있으면 [도착점].
+  function findPath(a, b) {
+    const [ax, az] = toLol(a), [bx, bz] = toLol(b);
+    const lp = g.findPathLol(ax, az, bx, bz);
+    return lp ? lp.map((q) => srLolToWorld(q)) : null;
+  }
+  function grassComponentAt(p) { const [x, z] = toLol(p); const i = g.cellOfLol(x, z); return i >= 0 ? g.grassComp[i] : -1; }
+  // 미니맵: 격자를 원작 축 그대로 그린 작은 그림 + 그 네 귀퉁이의 월드 위치
+  const minimap = painted ? { canvas: painted.small, cornerTL: srLolToWorld([g.minX, g.minZ + cy * cell]), cornerBR: srLolToWorld([g.minX + cx * cell, g.minZ]) } : null;
+  const ext = lolRangeToWorld(cx * cell) * 0.75;
+  return {
+    id: 'sr', group, scale: 1, lengthScale: 1, texturedMaterials: { groundMat }, nav: g,
+    laneMinX: -ext, laneMaxX: ext, laneMinZ: -ext, laneMaxZ: ext,
+    spawnBlue: srLolToWorld(SR_SPAWN_LOL.BLUE), spawnRed: srLolToWorld(SR_SPAWN_LOL.RED),
+    blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
+    pathBlueToRed: SR_MINION_PATHS_LOL.C.map((q) => srLolToWorld(q)), pathRedToBlue: SR_MINION_PATHS_LOL.C.slice().reverse().map((q) => srLolToWorld(q)),
+    clampPosition, isInsidePlayableArea, lineWalkable, findPath, grassComponentAt, minimap, cameraYaw: Math.PI * 1.25,
+    updateSnow() {},
+  };
+}
+
+// 라인별 미니언 경로(월드). 빨강은 파랑 경로를 거꾸로 걷는다.
+let _srLanePathCache = null;
+function getSrMinionLanePath(team, lane) {
+  if (!_srLanePathCache) {
+    _srLanePathCache = { BLUE: {}, RED: {} };
+    for (const k of SR_LANES) {
+      const pts = SR_MINION_PATHS_LOL[k].map((q) => srLolToWorld(q));
+      _srLanePathCache.BLUE[k] = pts;
+      _srLanePathCache.RED[k] = pts.slice().reverse().map((v) => v.clone());
+    }
+  }
+  return _srLanePathCache[team === 'RED' ? 'RED' : 'BLUE'][lane || 'C'];
+}
+
+// 구조물 배치(칼바람 spawnHowlingAbyssStructures와 같은 시점 - 첫 챔피언 로드 때 한 번).
+// 포탑 종류: 외곽 OUTER1, 내부 OUTER2(원작 "Inner turret"), 억제기 포탑 INHIBITOR, 넥서스 포탑 NEXUS_TWIN, 분수 NEXUS_WELL.
+// 협곡 능력치는 turret_system.js의 SR_TURRET_DATA(PC 위키 Turret - Summoner's Rift)를 쓴다. 각 구조물에 lane을 달아 보호
+// 순서를 라인별로 판정한다(isStructureProtected).
+function spawnSummonersRiftStructures() {
+  const R = SR_STRUCTURE_RADIUS_LOL;
+  const asTurret = (t, lane) => { t.radius = t.collisionRadius = lolRangeToWorld(R.turret); t.selectionRadius = t.radius * 1.3; t.lane = lane; return t; };
+  for (const team of ['BLUE', 'RED']) {
+    const s = SR_STRUCTURES_LOL[team];
+    for (const lane of SR_LANES) {
+      const l = s.lanes[lane];
+      turrets.push(asTurret(createTurret(TURRET_TYPE.OUTER1, srLolToWorld(l.outer), team), lane));
+      turrets.push(asTurret(createTurret(TURRET_TYPE.OUTER2, srLolToWorld(l.inner), team), lane));
+      turrets.push(asTurret(createTurret(TURRET_TYPE.INHIBITOR, srLolToWorld(l.inhibTurret), team), lane));
+      const inh = createInhibitorBuilding(srLolToWorld(l.inhibitor), team, lolRangeToWorld(R.inhibitor)); inh.lane = lane;
+      inhibitorBuildings.push(inh);
+    }
+    for (const nt of s.nexusTurrets) turrets.push(asTurret(createTurret(TURRET_TYPE.NEXUS_TWIN, srLolToWorld(nt), team), null));
+    turrets.push(createTurret(TURRET_TYPE.NEXUS_WELL, srLolToWorld(s.fountain), team));
+    nexusBuildings.push(createNexusBuilding(srLolToWorld(s.nexus), team, lolRangeToWorld(R.nexus)));
+  }
+  return true;
+}
 
 /* ===== src/world/howling_abyss.js ===== */
 /* ============================================================
@@ -7832,7 +8228,7 @@ function haFlipWinding(g) {
 // 원작 텍스처로 바꿔 끼운다.
 const HOWLING_ABYSS_ENABLED = true;
 let howlingAbyssMap = null;
-if (HOWLING_ABYSS_ENABLED) { try { howlingAbyssMap = createHowlingAbyssMap(scene); } catch (e) { console.warn('[MAP] 칼바람 나락 생성 실패 - 연습장으로 대체', e); howlingAbyssMap = null; } }
+if (HOWLING_ABYSS_ENABLED) { try { howlingAbyssMap = GAME_MAP_ID === 'sr' ? createSummonersRiftMap(scene) : createHowlingAbyssMap(scene); } catch (e) { console.warn('[MAP] 맵 생성 실패 - 연습장으로 대체', e); howlingAbyssMap = null; } } // 247차: ?map=sr 이면 소환사의 협곡
 if (!howlingAbyssMap) howlingAbyssMap={group:null,laneMinX:-140,laneMaxX:140,laneMinZ:-140,laneMaxZ:140,spawnBlue:new THREE.Vector3(0,0,0),spawnRed:new THREE.Vector3(0,0,0),blueNexus:null,redNexus:null,blueTurret:null,redTurret:null,pathBlueToRed:[],pathRedToBlue:[],clampPosition(p){p.x=THREE.MathUtils.clamp(p.x,-140,140);p.z=THREE.MathUtils.clamp(p.z,-140,140);return p;},isInsidePlayableArea(p){return p.x>=-140&&p.x<=140&&p.z>=-140&&p.z<=140;},updateSnow(){}};
 // 맵이 있으면 연습장 바닥은 숨긴다(다리 아래가 심연이어야 한다).
 if (howlingAbyssMap.group && typeof ground !== 'undefined' && ground) ground.visible = false;
@@ -7853,6 +8249,7 @@ function spawnHowlingAbyssStructures() {
   if (howlingAbyssStructuresSpawned || !howlingAbyssMap || !howlingAbyssMap.group) return false;
   howlingAbyssStructuresSpawned = true;
   if (typeof resetTurretGameClock === 'function') resetTurretGameClock();
+  if (howlingAbyssMap.id === 'sr') return spawnSummonersRiftStructures(); // 247차
   const R = HA_STRUCTURE_RADIUS_LOL;
   const asTurret = (t) => { t.radius = t.collisionRadius = lolRangeToWorld(R.turret); t.selectionRadius = t.radius * 1.3; return t; };
   for (const team of ['BLUE', 'RED']) {
@@ -13308,7 +13705,37 @@ class BrushSystem {
   }
 
   // 칼바람 나락 맵이 있으면 원작 6곳, 없으면 연습장 2곳.
+  // 247차(협곡): 원작 이동 격자의 풀숲 칸(HAS_GRASS)을 이어진 덩어리마다 부쉬 하나로 만든다. 판정은 칸 단위(brushAt).
+  addCellBrushes(map) {
+    const g = map.nav; if (!g) return;
+    this._cellBrushMap = map; this._cellBrushes = [];
+    const cellW = lolRangeToWorld(g.cell);
+    g.grassCells.forEach((cells, k) => {
+      let sx = 0, sz = 0; const pts = cells.map((i) => { const w = srLolToWorld(g.cellCenterLol(i)); sx += w.x; sz += w.z; return w; });
+      const brush = { id: this._nextId++, center: new THREE.Vector3(sx / pts.length, 0, sz / pts.length), halfW: 0, halfD: 0, rotY: 0, group: null, mats: [], cellComp: k };
+      if (this.scene) {
+        const mat = this._material().clone(); mat.color.setHex(0x2f6b2c); // 협곡 부쉬: 짙은 풀색
+        const per = 4, n = pts.length * per;
+        const blades = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 5), mat, n);
+        let seed = brush.id * 9301 + 49297; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), at = new THREE.Vector3();
+        let j = 0;
+        for (const p of pts) for (let t = 0; t < per; t++) {
+          const h = 0.6 + rnd() * 0.5, r = 0.2 + rnd() * 0.14;
+          at.set(p.x + (rnd() - 0.5) * cellW, h / 2, p.z + (rnd() - 0.5) * cellW);
+          q.setFromAxisAngle(up, rnd() * Math.PI);
+          blades.setMatrixAt(j++, m4.compose(at, q, sc.set(r, h, r)));
+        }
+        blades.instanceMatrix.needsUpdate = true;
+        const group = new THREE.Group(); group.add(blades); this.scene.add(group);
+        brush.group = group; brush.mats = [mat];
+      }
+      this.brushes.push(brush); this._cellBrushes[k] = brush;
+    });
+  }
+
   addDefaultLayout() {
+    if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.id === 'sr') { this.addCellBrushes(howlingAbyssMap); return; }
     const onMap = typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.group;
     if (!onMap) { for (const b of BRUSH_CONFIG.defaultLayout) this.addBrush(b); return; }
     for (const b of BRUSH_CONFIG.howlingAbyssLayout) this.addBrush(howlingAbyssBrushPlacement(b, howlingAbyssMap));
@@ -13323,12 +13750,15 @@ class BrushSystem {
       }
     }
     this.brushes = [];
+    this._cellBrushMap = null; this._cellBrushes = null;
   }
 
   // 월드 좌표가 들어 있는 부쉬(없으면 null).
   brushAt(pos) {
     if (!pos) return null;
+    if (this._cellBrushMap) { const k = this._cellBrushMap.grassComponentAt(pos); if (k >= 0 && this._cellBrushes[k]) return this._cellBrushes[k]; }
     for (const b of this.brushes) {
+      if (b.cellComp != null) continue;
       const dx = pos.x - b.center.x, dz = pos.z - b.center.z;
       const c = Math.cos(-b.rotY), s = Math.sin(-b.rotY);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -17094,6 +17524,24 @@ CharacterController.prototype._clampToWalkableArea = function(pos) {
     return pos;
 };
 
+// 247차: 길찾기 경유점. 맵이 findPath를 주면(협곡) 목적지가 크게 바뀌었거나 0.4초가 지났을 때만 다시 찾는다(쫓아갈 때
+// 매 프레임 찾지 않게). 지금 경유점에 닿으면 다음 경유점으로. 길이 없거나 다른 세계(죽음의 세계)면 목적지로 곧장.
+CharacterController.prototype._navAim = function(pos, goal) {
+    const map = typeof howlingAbyssMap !== 'undefined' ? howlingAbyssMap : null;
+    if (!map || typeof map.findPath !== 'function' || (this.realmId && this.realmId !== 'main')) return goal;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const nav = this._nav || (this._nav = { path: null, goal: new THREE.Vector3(1e9, 0, 1e9), at: -1e9 });
+    const moved = Math.hypot(goal.x - nav.goal.x, goal.z - nav.goal.z);
+    if (moved > 1.2 || (moved > 0.15 && now - nav.at > 400)) {
+      nav.goal.copy(goal); nav.at = now;
+      nav.path = map.lineWalkable(pos, goal) ? null : map.findPath(pos, goal);
+      if (nav.path && nav.path.length) nav.path.pop(); // 마지막은 목적지 자체
+    }
+    const p = nav.path;
+    while (p && p.length && Math.hypot(p[0].x - pos.x, p[0].z - pos.z) < 0.12) p.shift();
+    return (p && p.length) ? p[0] : goal;
+};
+
 CharacterController.prototype._commitMove = function(point) {
     // 업데이트(SequencePlayer 충돌 방지): W Entry Chain처럼 Gameplay Action을
     // 점유하지 않는 순수 애니메이션 시퀀스가 재생 중일 때도 이동 명령은
@@ -17149,7 +17597,9 @@ CharacterController.prototype.updateMovement = function(dt) {
     toTarget.y = 0;
     const dist = toTarget.length();
     // 152차: 가는 길을 막는 구조물·챔피언을 접선 방향으로 돌아간다(목적지 옆 유닛에 막혔으면 그 자리에서 도착).
-    const steer = (dist >= 0.08 && !this._dashState && typeof this._steerAroundObstacles === 'function') ? this._steerAroundObstacles(pos, this.targetPos) : null;
+    // 247차: 벽이 있는 맵(협곡)에서는 목적지까지 원작 이동 격자로 길을 찾아 경유점을 따라 걷는다(직선으로 갈 수 있으면 그대로).
+    const aim = (dist >= 0.08 && !this._dashState) ? this._navAim(pos, this.targetPos) : this.targetPos;
+    const steer = (dist >= 0.08 && !this._dashState && typeof this._steerAroundObstacles === 'function') ? this._steerAroundObstacles(pos, aim) : null;
     const blockedArrive = !!(steer && steer.arrive);
     if (dist < 0.08 || blockedArrive) {
       if (!blockedArrive) pos.copy(this.targetPos);
@@ -17181,11 +17631,13 @@ CharacterController.prototype.updateMovement = function(dt) {
       this.playFirstAvailable(this.championId === 'yasuo' ? ['Idle1_Raw'] : this._idleClips(), { loop: THREE.LoopRepeat, fade: 0.12 });
       return;
     }
+    let stepLimit = dist;
+    if (aim !== this.targetPos) { toTarget.subVectors(aim, pos).setY(0); stepLimit = Math.max(0.001, toTarget.length()); }
     if (steer) toTarget.set(steer.x, 0, steer.z); else toTarget.normalize();
     this.moveDir.copy(toTarget);
     // 요청 5/21: 프레임과 무관하게 항상 dt 기반, 최종 이동속도는 스탯에서 유도.
     const finalSpeed = getFinalMoveSpeed(this.stats);
-    const step = Math.min(dist, finalSpeed * dt);
+    const step = Math.min(stepLimit, finalSpeed * dt);
     pos.addScaledVector(toTarget, step);
     // 149차: 걷는 도중에도 이동 가능 영역 안에 둔다. 예전엔 목적지만 영역 안으로 보정해, 넓은 기지 쪽에서 좁은 다리 쪽으로
     // 비스듬히 걸으면 직선 경로가 벽 밖으로 최대 약 670유닛 나갔다. 벽에 닿으면 벽을 따라 미끄러지며 목적지로 간다.
@@ -42096,7 +42548,7 @@ const TURRET_TYPE = {
 // 동작하려면 반드시 있어야 하는데 명세에 아예 빠진 값(공격 사거리)은
 // 실제 LoL 표준 포탑 사거리(775)를 임시값으로 쓴다 - 정확한 값이
 // 확정되면 이 상수 하나만 바꾸면 된다.
-const TURRET_ATTACK_RANGE_LOL = 775;
+const TURRET_ATTACK_RANGE_LOL = GAME_MAP_ID === 'sr' ? 750 : 775; // 247차: 협곡 포탑 사거리 750(PC 위키 Turret - Summoner's Rift)
 // Phase 2 요청 13 "포탑 공격 연결" - 이건 게임 수치(데미지/공격속도/사거리)가
 // 아니라 순수 "발사~명중까지 화살이 날아가는 시간"을 결정하는 연출용
 // 파라미터라서 "명세에 없는 수치를 만들지 않는다" 원칙(위 TURRET_ATTACK_RANGE_LOL
@@ -42183,6 +42635,18 @@ const TURRET_DATA = {
     wellDamagePerSec: 2000, goldReward: 0, xpReward: 0,
   },
 };
+// 247차: 소환사의 협곡 포탑(PC 위키 Turret - Summoner's Rift, 현재 판). 체력 외곽 9000·내부 5000·억제기 4750·넥서스 3500,
+// 방어력·마법 저항력 60. 공격력: 외곽 182 → 0:30부터 분당 +12(13:30에 350), 내부·억제기 187 → 3:00부터 분당 +16(17:00에 427),
+// 넥서스 165 → 3:00부터 분당 +16(17:00에 405). 공속 0.833. 파괴 골드는 팀 전체 보상(외곽·넥서스 50, 내부·억제기 25).
+// 억제기 포탑 초당 3·넥서스 포탑 초당 6 재생. 아직 없는 협곡 전용 특성: 포탑 방패(플레이팅)·보루·수정 과성장·외곽 포탑 약화·강화 방어.
+if (GAME_MAP_ID === 'sr') {
+  const base = { attackSpeed: 0.833, armorMin: 60, armorMax: 60, mrMin: 60, mrMax: 60, armorMrGrowthStartSec: 0, armorMrGrowthEndSec: 0, armorMrGrowthStepSec: 60, armorMrGrowthPerStep: 0,
+    xpReward: 0, hasFortification: false, hasShield: false, hasBastion: false };
+  Object.assign(TURRET_DATA[TURRET_TYPE.OUTER1], base, { name: '외곽 포탑', maxHp: 9000, hpRegenPerSec: 0, adMin: 182, adMax: 350, adGrowthStartSec: 30, adGrowthEndSec: 810, adGrowthStepSec: 60, adGrowthPerStep: 12, goldReward: 50, destroyGoldOverride: 50 });
+  Object.assign(TURRET_DATA[TURRET_TYPE.OUTER2], base, { name: '내부 포탑', maxHp: 5000, hpRegenPerSec: 0, adMin: 187, adMax: 427, adGrowthStartSec: 180, adGrowthEndSec: 1020, adGrowthStepSec: 60, adGrowthPerStep: 16, goldReward: 25, destroyGoldOverride: 25 });
+  Object.assign(TURRET_DATA[TURRET_TYPE.INHIBITOR], base, { name: '억제기 포탑', maxHp: 4750, hpRegenPerSec: 3, adMin: 187, adMax: 427, adGrowthStartSec: 180, adGrowthEndSec: 1020, adGrowthStepSec: 60, adGrowthPerStep: 16, goldReward: 25, destroyGoldOverride: 25, outerFallenDamageReduction: 0 });
+  Object.assign(TURRET_DATA[TURRET_TYPE.NEXUS_TWIN], base, { name: '넥서스 포탑', maxHp: 3500, hpRegenPerSec: 6, adMin: 165, adMax: 405, adGrowthStartSec: 180, adGrowthEndSec: 1020, adGrowthStepSec: 60, adGrowthPerStep: 16, goldReward: 50, destroyGoldOverride: 50 });
+}
 
 // 게임 전체 타이머(요청 35 "포탑 생성 시점이 아니라 게임 전체 타이머
 // 기준"). 이 데모에는 아직 "매치 시작" 개념이 없어 이 모듈이 로드된
@@ -42299,6 +42763,7 @@ function isStructureProtected(s) {
     else if (t.type === T.INHIBITOR) inhibT = true;
     if (t.type !== T.NEXUS_WELL) nonWell = true;
   }
+  if (GAME_MAP_ID === 'sr') return srIsStructureProtected(s, team);
   if (s.isTurret) {
     if (s.type === T.OUTER1 || s.type === T.NEXUS_WELL) return false;
     if (s.type === T.INHIBITOR) return outer;
@@ -42311,6 +42776,21 @@ function isStructureProtected(s) {
   }
   if (s.isInhibitor) return outer || inhibT;
   if (s.isNexus) return nonWell; // 넥서스 포탑까지 다 깨지면(그 뒤 억제기가 살아나도) 공격 가능
+  return false;
+}
+// 247차: 협곡 보호 순서(PC 위키 Turret "가장 바깥 구조물만 공격 가능", LeagueSandbox Map11 LoadProtection) - 라인마다
+// 외곽 → 내부 → 억제기 포탑 → 억제기. 넥서스 포탑은 억제기가 하나라도 깨져야, 넥서스는 넥서스 포탑 둘 다 깨져야 공격할 수 있다.
+function srIsStructureProtected(s, team) {
+  const T = TURRET_TYPE;
+  const alive = (type, lane) => turrets.some((t) => t.team === team && !t.destroyed && t.type === type && (lane == null || t.lane === lane));
+  if (s.isTurret) {
+    if (s.type === T.OUTER2) return alive(T.OUTER1, s.lane);
+    if (s.type === T.INHIBITOR) return alive(T.OUTER2, s.lane);
+    if (s.type === T.NEXUS_TWIN) return !inhibitorBuildings.some((b) => b.team === team && b.destroyed);
+    return false;
+  }
+  if (s.isInhibitor) return alive(T.INHIBITOR, s.lane);
+  if (s.isNexus) return alive(T.NEXUS_TWIN, null);
   return false;
 }
 function isValidTurretTarget(turret, target) {
@@ -43575,6 +44055,7 @@ const MINION_WAVE_INTERVAL_SEC = 25; // 85차: 칼바람(협곡 30초)
 // 85차: 칼바람 웨이브 간격 - 15:00까지 25초, 이후 25:00까지 점점 줄어 13초(PC 위키 ARAM "25-13 (based on minutes)",
 // 2019 개발 노트 "15분 뒤부터 선형 감소"). 첫 웨이브는 0:50.
 function getMinionWaveIntervalSec(gameTimeSec) {
+  if (GAME_MAP_ID === 'sr') return SR_WAVE.WaveSpawnIntervalSecs; // 247차: 협곡 30초(map11.bin BarracksConfig)
   if (gameTimeSec <= 900) return 25;
   return 25 - 12 * Math.min(1, (gameTimeSec - 900) / 600);
 }
@@ -43582,7 +44063,7 @@ function getMinionWaveIntervalSec(gameTimeSec) {
 // 첫 웨이브가 1:05(65초)여야 한다(65, 95, 125=3번째 웨이브) - 명세에
 // 첫 웨이브 시각이 명시돼 있지 않지만, 2:05가 30초 간격과 딱 맞아떨어지는
 // 유일한 시작점이 65초라 이 값을 채택했다.
-const MINION_FIRST_WAVE_SEC = 50; // 85차: 칼바람 첫 웨이브 0:50(협곡 1:05)
+const MINION_FIRST_WAVE_SEC = GAME_MAP_ID === 'sr' ? SR_WAVE.InitialSpawnTimeSecs : 50; // 85차: 칼바람 첫 웨이브 0:50. 247차: 협곡 0:30(map11.bin BarracksConfig InitialSpawnTimeSecs)
 const MINION_SIEGE_WINDOWS = [
   { fromSec: 125, toSec: 845, everyNWaves: 3 },       // 2:05~14:05: 3웨이브마다
   { fromSec: 845, toSec: 1505, everyNWaves: 2 },      // 14:05~25:05: 2웨이브마다
@@ -43597,7 +44078,8 @@ const MINION_SIEGE_WINDOWS = [
 // 방어적으로) 예전 고정 좌표로 대체한다.
 const MINION_SPAWN_POINT_BLUE_FALLBACK = new THREE.Vector3(0, 0, -45);
 const MINION_SPAWN_POINT_RED_FALLBACK = new THREE.Vector3(0, 0, 45);
-function getMinionSpawnPoint(team) {
+function getMinionSpawnPoint(team, lane) {
+  if (GAME_MAP_ID === 'sr' && typeof SR_STRUCTURES_LOL !== 'undefined') return srLolToWorld(SR_STRUCTURES_LOL[team === 'RED' ? 'RED' : 'BLUE'].barracks[lane || 'C']); // 247차: 원작 병영 자리
   const nexus = getTeamNexus(team);
   // 59차: 넥서스 중심은 충돌 원 안이라 거기서 나오면 밀려나며 튄다 - 상대 진영 쪽 넥서스 가장자리 바로 앞에서 나온다.
   if (nexus) return getWorldPosition(nexus).clone().add(new THREE.Vector3(0, 0, (team === 'RED' ? -1 : 1) * ((nexus.collisionRadius || 0) + 0.6)));
@@ -43644,7 +44126,8 @@ function buildHowlingAbyssLaneWaypoints() {
   const redZ = [...mids(r), 0, ...mids(b).reverse(), b[0]];
   return { BLUE: blueZ.map((z) => new THREE.Vector3(0, 0, z)), RED: redZ.map((z) => new THREE.Vector3(0, 0, z)) };
 }
-function getMinionLaneWaypoints(team) {
+function getMinionLaneWaypoints(team, lane) {
+  if (GAME_MAP_ID === 'sr' && typeof getSrMinionLanePath === 'function') return getSrMinionLanePath(team, lane); // 247차: 원작 3라인 경로
   if (!_haLaneWaypointsCache) _haLaneWaypointsCache = buildHowlingAbyssLaneWaypoints();
   if (_haLaneWaypointsCache) return _haLaneWaypointsCache[team === 'RED' ? 'RED' : 'BLUE'];
   return team === 'RED' ? MINION_LANE_WAYPOINTS_RED : MINION_LANE_WAYPOINTS_BLUE;
@@ -43659,7 +44142,7 @@ function getMinionLaneWaypoints(team) {
 // 칼바람은 첫 웨이브(0:50) 뒤 60초마다 강화된다(협곡 90초). 강화 단계 n = floor((게임 시간 - 50) / 60).
 // 범위(최소→최대)는 위키 값, 단계별 증가량은 근거리 체력 가속 수열(기존 구조)·공성 체력 +85(위키)를 빼면 최대치까지 일정하게 나눴다.
 // 골드는 칼바람 값(근거리 20 / 원거리 17 / 공성·슈퍼 45, 90초마다 +0.125 / +0.35)이고 "게임 시간" 기준이다.
-const MINION_UPGRADE_START_SEC = 50, MINION_UPGRADE_STEP_SEC = 50; // 118차: 위키 ARAM "Minion health upgrades changed to every 50 seconds"(예전 60)
+const MINION_UPGRADE_START_SEC = GAME_MAP_ID === 'sr' ? 0 : 50, MINION_UPGRADE_STEP_SEC = GAME_MAP_ID === 'sr' ? SR_WAVE.UpgradeIntervalSecs : 50; // 247차: 협곡은 90초마다(map11.bin UpgradeIntervalSecs) // 118차: 위키 ARAM "Minion health upgrades changed to every 50 seconds"(예전 60)
 const MINION_STATS = {
   [MINION_TYPE.MELEE]: {
     hpBase: 465, hpMax: 1500, hpStepBase: 22, hpStepAccel: 0.3,
@@ -43776,6 +44259,7 @@ function _aramHealMissing(u, pct) {
 
 function buildAramFeatures() {
   if (aramFeaturesBuilt || typeof howlingAbyssMap === 'undefined' || !howlingAbyssMap || !howlingAbyssMap.group) return false;
+  if (howlingAbyssMap.id === 'sr') return false; // 247차: 칼바람 전용(체력 꾸러미·눈덩이 등)은 협곡에 없다
   aramFeaturesBuilt = true;
   const map = howlingAbyssMap;
   const edgeX = (z) => map.clampPosition(new THREE.Vector3(1e6, 0, z)).x; // 아래쪽 벽(+x) 안쪽 끝
@@ -44073,7 +44557,38 @@ let minionSimTime = 0;
 // 94차: 미니언 AI 시각(추격 포기 4초·도움 요청 3초·챔피언 공격 기록)도 게임 루프 시간으로 잰다 - 일시정지가 4초를 넘으면 풀릴 때 대상을 포기하던 문제.
 function minionAiNowMs() { return minionSimTime * 1000; }
 let pendingMinionSpawns = [];
+// 247차: 협곡 웨이브 구성(map11.bin BarracksConfig) - 종류별 일정표에서 지금 시각의 구간을 골라 웨이브 번호로 돌아가며 센다
+// (공성: 처음엔 [0,0,1] = 3웨이브마다, 14:00부터 2웨이브마다, 25:00부터 매 웨이브). 슈퍼: 그 라인의 상대 억제기가 깨졌으면
+// 깨진 억제기 수에 따라 [1,1,2]마리. 슈퍼가 나오는 라인엔 공성이 나오지 않는다(원작).
+function srWaveComposition(team, lane, waveIndex, gameTimeSec) {
+  const count = (unit) => {
+    const sch = SR_WAVE.units[unit].schedule; let cur = sch[0];
+    for (const s of sch) if (gameTimeSec >= s.from) cur = s;
+    return cur.counts[(waveIndex - 1) % cur.counts.length];
+  };
+  const enemy = team === 'RED' ? 'BLUE' : 'RED';
+  const down = inhibitorBuildings.filter((i) => i.team === enemy && i.destroyed).length;
+  const laneDown = inhibitorBuildings.some((i) => i.team === enemy && i.lane === lane && i.destroyed);
+  const per = SR_WAVE.units.super.perInhibitorDown;
+  const supers = laneDown ? per[Math.min(per.length, down) - 1] : 0;
+  const out = [];
+  for (let i = 0; i < supers; i++) out.push(MINION_TYPE.SUPER);
+  for (let i = 0; i < count('melee'); i++) out.push(MINION_TYPE.MELEE);
+  if (!supers) for (let i = 0; i < count('siege'); i++) out.push(MINION_TYPE.SIEGE);
+  for (let i = 0; i < count('caster'); i++) out.push(MINION_TYPE.CASTER);
+  return out;
+}
 function spawnMinionWave(team, gameTimeSec) {
+  if (GAME_MAP_ID === 'sr') {
+    const waveIndex = team === 'RED' ? ++redMinionWaveCounter : ++minionWaveCounter;
+    for (const lane of SR_LANES) {
+      const pos = getMinionSpawnPoint(team, lane);
+      srWaveComposition(team, lane, waveIndex, gameTimeSec).forEach((type, i) => {
+        pendingMinionSpawns.push({ at: minionSimTime + i * SR_WAVE.MinionSpawnIntervalSecs, type, pos: pos.clone(), gameTimeSec, team, laneOffset: 0, lane });
+      });
+    }
+    return;
+  }
   const waveIndex = team === 'RED' ? ++redMinionWaveCounter : ++minionWaveCounter;
   const spawnPoint = getMinionSpawnPoint(team);
   const waypoints = getMinionLaneWaypoints(team);
@@ -44181,7 +44696,7 @@ function disposeMinionHealthBar(minion) {
   if (hb.el && hb.el.parentNode) hb.el.parentNode.removeChild(hb.el);
 }
 
-function createMinion(type, position, gameTimeSec, team = 'BLUE') {
+function createMinion(type, position, gameTimeSec, team = 'BLUE', lane = null) {
   const stats = getMinionStats(type, gameTimeSec);
   const assetKey = team.toLowerCase() + type[0].toUpperCase() + type.slice(1);
   const asset = minionBuildingAssets[assetKey];
@@ -44240,7 +44755,17 @@ function createMinion(type, position, gameTimeSec, team = 'BLUE') {
   };
   // 59차: 지금 자리보다 앞(상대 진영 쪽)에 있는 첫 웨이포인트부터 따라간다 - 넥서스 앞에서 나온 미니언이 넥서스 쪽(뒤)의
   // 첫 지점으로 되돌아가거나, 라인 중간에 만든 미니언이 자기 기지로 걸어가지 않게.
-  { const wps = getMinionLaneWaypoints(team), dir = team === 'RED' ? -1 : 1; let i = 0;
+  minion.lane = lane;
+  if (lane) { // 247차(협곡): 경로가 꺾여 z만으로는 앞뒤를 알 수 없다 - 가장 가까운 구간의 끝 웨이포인트부터
+    const wps = getMinionLaneWaypoints(team, lane); let best = Infinity, bi = 0;
+    for (let i = 0; i + 1 < wps.length; i++) {
+      const a = wps[i], b = wps[i + 1], vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((position.x - a.x) * vx + (position.z - a.z) * vz) / l2));
+      const d = Math.hypot(a.x + vx * t - position.x, a.z + vz * t - position.z);
+      if (d < best) { best = d; bi = i + 1; }
+    }
+    minion.waypointIndex = bi;
+  } else { const wps = getMinionLaneWaypoints(team), dir = team === 'RED' ? -1 : 1; let i = 0;
     while (i < wps.length && (wps[i].z - position.z) * dir < 0.5) i++;
     minion.waypointIndex = Math.min(i, Math.max(0, wps.length - 1)); }
   drawMinionHealthBar(minion); // 요청 23: 생성 즉시 풀피 상태로 그려둔다
@@ -44680,7 +45205,7 @@ function updateMinionMovement(minion, dt) {
     const tp = getWorldPosition(target);
     dirX = tp.x - minion.mesh.position.x; dirZ = tp.z - minion.mesh.position.z;
   } else {
-    const waypoints = getMinionLaneWaypoints(minion.team);
+    const waypoints = getMinionLaneWaypoints(minion.team, minion.lane);
     // 117차: 싸우다 적이 없어지면 원작처럼 그 자리에서 계속 전진한다. 예전엔 전투로 앞으로 나간 뒤에도 지나간 웨이포인트로
     // 되돌아가(뒤로 걸어가) 줄을 다시 맞췄다 → 지금 위치가 이미 지난 웨이포인트는 건너뛴다(구간 방향으로 투영해 앞이면 통과).
     minionSkipPassedWaypoints(minion, waypoints);
@@ -45081,7 +45606,7 @@ function updateMinions(dt) {
     const due = pendingMinionSpawns.filter((p) => minionSimTime >= p.at);
     if (due.length) {
       pendingMinionSpawns = pendingMinionSpawns.filter((p) => minionSimTime < p.at);
-      for (const p of due) if (!gameEnded) { const m = createMinion(p.type, p.pos, p.gameTimeSec, p.team); m.laneOffset = p.laneOffset || 0; minions.push(m); }
+      for (const p of due) if (!gameEnded) { const m = createMinion(p.type, p.pos, p.gameTimeSec, p.team, p.lane || null); m.laneOffset = p.laneOffset || 0; minions.push(m); }
     }
   }
   const gameTimeSec = getTurretGameTimeSec();
@@ -53193,6 +53718,13 @@ function _minimapInit() {
   canvas.style.width = canvas.style.height = `${MINIMAP_PX}px`;
   wrap.appendChild(canvas);
   document.body.appendChild(wrap);
+  // 247차: 협곡 - 원작 이동 격자를 칠한 그림(원작 축 그대로, 카메라 225°라 화면 축과 같다)을 바탕으로 쓴다
+  if (howlingAbyssMap.minimap) {
+    const mm = howlingAbyssMap.minimap, ax0 = _minimapAxes();
+    const corners = [mm.cornerTL, mm.cornerBR];
+    let maxR0 = 1; for (const p of corners) maxR0 = Math.max(maxR0, Math.abs(p.dot(ax0.right)), Math.abs(p.dot(ax0.up)));
+    _mm = { wrap, canvas, ctx: canvas.getContext('2d'), dpr, outline: null, bg: mm, scale: (MINIMAP_PX / 2 - 4) / maxR0, acc: 1, iconImg: null, iconFor: null, dragging: false };
+  }
   // 걸을 수 있는 영역 외곽선(clampPosition으로 z마다 좌우 끝을 잰다)
   const zMin = howlingAbyssMap.clampPosition(new THREE.Vector3(0, 0, -1e6)).z, zMax = howlingAbyssMap.clampPosition(new THREE.Vector3(0, 0, 1e6)).z;
   const left = [], right = [];
@@ -53202,11 +53734,13 @@ function _minimapInit() {
     right.push(new THREE.Vector3(xMax, 0, z)); left.push(new THREE.Vector3(xMin, 0, z));
   }
   const outline = [...right, ...left.reverse()];
+  if (_mm && _mm.bg) _mm.outline = null; else {
   // 화면 방향 축으로 투영한 범위에 맞춰 축척을 정한다
   const ax = _minimapAxes();
   let maxR = 1;
   for (const p of outline) maxR = Math.max(maxR, Math.abs(p.dot(ax.right)), Math.abs(p.dot(ax.up)));
   _mm = { wrap, canvas, ctx: canvas.getContext('2d'), dpr, outline, scale: (MINIMAP_PX / 2 - 8) / maxR, acc: 1, iconImg: null, iconFor: null, dragging: false };
+  }
   const toWorld = (e) => {
     const r = canvas.getBoundingClientRect();
     const px = e.clientX - r.left - MINIMAP_PX / 2, py = e.clientY - r.top - MINIMAP_PX / 2;
@@ -53260,11 +53794,16 @@ function tickMinimap(dt) {
   ctx.clearRect(0, 0, MINIMAP_PX, MINIMAP_PX);
   // 바탕: 얼음 바다 + 걸을 수 있는 영역
   ctx.fillStyle = '#0c1a24'; ctx.fillRect(0, 0, MINIMAP_PX, MINIMAP_PX);
+  if (_mm.bg) {
+    const a = _mmPt(_mm.bg.cornerTL), b = _mmPt(_mm.bg.cornerBR);
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(_mm.bg.canvas, a.x, a.y, b.x - a.x, b.y - a.y);
+  } else {
   ctx.beginPath();
   _mm.outline.forEach((p, i) => { const q = _mmPt(p); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
   ctx.closePath();
   ctx.fillStyle = '#5b7385'; ctx.fill();
   ctx.strokeStyle = '#a8c3d4'; ctx.lineWidth = 1; ctx.stroke();
+  }
   // 구조물
   const dot = (p, r, fill, stroke = '#000', shape = 'circle') => {
     const q = _mmPt(p);
@@ -56566,7 +57105,7 @@ async function _netHostStartMatch(st) {
 }
 function _netWelcome(st, resume) {
   return {
-    k: 'welcome', resume, hostChamp: controller ? controller.championId : 'garen', hostName: st.name, youChamp: st.remote ? st.remote.championId : null,
+    k: 'welcome', resume, map: GAME_MAP_ID, hostChamp: controller ? controller.championId : 'garen', hostName: st.name, youChamp: st.remote ? st.remote.championId : null,
     hostId: entityId(controller), youId: entityId(st.remote), gt: _netRound(getTurretGameTimeSec()), youTeam: 'RED',
     players: [{ id: entityId(controller), champ: controller ? controller.championId : 'garen', team: 'BLUE', name: st.name, me: 0 }, { id: entityId(st.remote), champ: st.remote ? st.remote.championId : null, team: 'RED', name: st.guestName, me: 1 }], // 104차: 전용 서버와 같은 모양
     structs: _netStructures().map(([k, s]) => ({ id: entityId(s), k, tm: _netTeamCode(s.team), ty: s.type || null, x: _netRound(getWorldPosition(s).x), z: _netRound(getWorldPosition(s).z) })),
@@ -57116,6 +57655,11 @@ function _netGuestLost(st, msg) {
 }
 async function _netGuestStart(st, w) {
   if (st.starting) return;
+  // 247차: 방장(서버)과 맵이 다르면 같은 방 초대 주소에 그 맵을 붙여 다시 연다(맵은 페이지를 열 때 만들어진다).
+  if ((w.map || 'ha') !== GAME_MAP_ID && typeof netInviteLink === 'function' && typeof location !== 'undefined') {
+    const link = netInviteLink();
+    if (link) { const u = new URL(link); if (w.map === 'sr') u.searchParams.set('map', 'sr'); else u.searchParams.delete('map'); _netStatus('방장의 맵으로 바꿔 다시 들어가는 중…'); location.href = u.toString(); return; }
+  }
   // 재접속(같은 페이지): 화면 상태는 그대로 두고 이어서 받는다.
   if (w.resume && st.ready) { st.client.sendMsg({ k: 'ready' }); _netToast('다시 연결했습니다'); _netStatus(`대전 중 - ${st.hostName}`); return; }
   st.starting = true;
@@ -58805,7 +59349,7 @@ async function _netSimStartMatch(st) {
 }
 function _netSimWelcome(st, p, resume) {
   return {
-    k: 'welcome', resume, dedicated: true, hostName: st.name, youId: entityId(p.remote), youTeam: p.team, youChamp: p.remote.championId, gt: _netRound(getTurretGameTimeSec()),
+    k: 'welcome', resume, map: GAME_MAP_ID, dedicated: true, hostName: st.name, youId: entityId(p.remote), youTeam: p.team, youChamp: p.remote.championId, gt: _netRound(getTurretGameTimeSec()),
     players: _netSimPlayers(st).filter((q) => q.remote).map((q) => ({ id: entityId(q.remote), champ: q.remote.championId, team: q.team, name: q.name, me: q === p ? 1 : 0 })),
     structs: _netStructures().map(([k, s]) => ({ id: entityId(s), k, tm: _netTeamCode(s.team), ty: s.type || null, x: _netRound(getWorldPosition(s).x), z: _netRound(getWorldPosition(s).z) })),
   };
@@ -59111,6 +59655,23 @@ function lobbyApplyPending(ctrl, spells = null) {
 
 if (typeof document !== 'undefined') {
   const start = _lobbyEl('lobbyStartBtn'); if (start) start.addEventListener('click', lobbyStart);
+  // 247차: 맵 선택(칼바람 나락 / 소환사의 협곡). 맵은 페이지를 열 때 만들어지므로 바꾸면 주소(?map=sr)를 바꿔 다시 연다.
+  if (start && !_lobbyEl('lobbyMapSelect')) {
+    const wrap = document.createElement('label'); wrap.id = 'lobbyMapRow';
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:13px;color:#c8aa6e;margin:6px 0;';
+    wrap.textContent = '맵';
+    const sel = document.createElement('select'); sel.id = 'lobbyMapSelect'; sel.style.cssText = 'flex:1;padding:4px;background:#0a1015;color:#f0e6d2;border:1px solid #785a28;';
+    for (const [v, t] of [['ha', '칼바람 나락'], ['sr', '소환사의 협곡']]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+    sel.value = typeof GAME_MAP_ID !== 'undefined' ? GAME_MAP_ID : 'ha';
+    sel.addEventListener('change', () => {
+      const u = new URL(location.href);
+      if (sel.value === 'sr') u.searchParams.set('map', 'sr'); else u.searchParams.delete('map');
+      location.href = u.toString();
+    });
+    wrap.appendChild(sel);
+    const status = _lobbyEl('lobbyLoadStatus');
+    start.parentNode.insertBefore(wrap, status || start);
+  }
   const reset = _lobbyEl('lobbyResetRunes'); if (reset) reset.addEventListener('click', () => { lobbyState.page = runeDefaultPage(lobbyState.champ); _renderLobbyRunes(); });
   const open = _lobbyEl('openLobbyBtn'); if (open) open.addEventListener('click', openLobby);
   const params = new URLSearchParams(location.search);
@@ -59322,7 +59883,7 @@ function netInviteLink() {
   const st = netState; if (!st || !st.code) return '';
   const base = location.origin + location.pathname;
   const url = st.client && st.client.url !== 'p2p' ? st.client.url : '';
-  return `${base}?room=${st.code}${url ? '&server=' + encodeURIComponent(url) : ''}${st.dedicated ? '&ded=1' : ''}`;
+  return `${base}?room=${st.code}${url ? '&server=' + encodeURIComponent(url) : ''}${st.dedicated ? '&ded=1' : ''}${typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr' ? '&map=sr' : ''}`; // 247차: 맵도 함께
 }
 function openNetLobby() {
   if (typeof openLobby === 'function' && !(typeof isLobbyOpen === 'function' && isLobbyOpen())) openLobby();

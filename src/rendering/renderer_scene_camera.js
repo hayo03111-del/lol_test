@@ -82,7 +82,7 @@ const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerH
 // applyCameraDistanceForChampion() (추가 수정사항 12) once a GLB loads;
 // these are just sane defaults for before anything is loaded.
 const cameraRig = {
-  yaw: Math.PI * 0.25,
+  yaw: (typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr') ? Math.PI * 1.25 : Math.PI * 0.25, // 247차: 협곡은 225°에서 본다(화면에서 원작처럼 파랑 왼쪽 아래)
   pitch: THREE.MathUtils.degToRad(56), // 73차: 원작 카메라 각도(약 56°)
   distance: 19.45, // 73차: 원작 최대 거리 2,250 LoL(챔피언을 불러오면 applyCameraDistanceForChampion이 정확히 다시 맞춘다)
   minDistance: 10.7,
