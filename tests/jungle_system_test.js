@@ -1,0 +1,39 @@
+// 248차: 협곡 정글 몬스터 - 원작 값(능력치·레벨 배율·타이머·캠프 구성)과 메시 파일(LJM1) 해독을 node에서 점검한다.
+const fs = require('fs'), path = require('path'), vm = require('vm');
+let pass = 0; const assert = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exit(1); } pass++; console.log('ok: ' + m); };
+const root = path.join(__dirname, '..');
+const ctx = { console, Math, DataView, Uint16Array, Uint32Array, String };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(root, 'src/world/jungle_system.js'), 'utf8') + '\nthis.D = JUNGLE_UNIT_DATA; this.C = SR_JUNGLE_CAMPS; this.stats = jungleStatsFor; this.parse = parseJungleMesh; this.S = JUNGLE_SKIN_SCALE; this.T = JUNGLE_TEXTURE;', ctx);
+const D = ctx.D, C = ctx.C;
+
+// 1. 원작 bin 값(CharacterRecords/Root)
+assert(D.sru_red.hp === 2300 && D.sru_red.ad === 66 && D.sru_red.armor === 42 && D.sru_red.range === 200 && D.sru_red.as === 0.493, '붉은 덩굴정령 2300/66/42/200/0.493');
+assert(D.sru_gromp.hp === 2050 && D.sru_gromp.ms === 330 && D.sru_gromp.as === 0.425, '심술두꺼비 2050, 이속 330, 공속 0.425');
+assert(D.sru_krugminimini.hp === 60 && D.sru_krug.split.count === 4 && D.sru_krugmini.split.count === 2, '돌거북 분열: 고대 4, 돌거북 2(작은 돌거북 체력 60)');
+assert(D.sru_crab.peaceful && D.sru_red.currentHpBonusPct === 0.05, '바위게 반격 없음, 붉은 덩굴정령 현재 체력 5%');
+assert(ctx.S.sru_red === 2.075 && ctx.S.sru_krugminimini === 0.475 && ctx.S.sru_blue === 1.37, 'skinScale(skin0.bin)');
+
+// 2. 레벨 배율(위키 Template:Jungle_monster_stat): 3레벨 체력 ×1.2, 18레벨 ×2.35, 공격력 18레벨 ×3, 버프 체력 2300 + 230/레벨(3레벨부터)
+assert(ctx.stats('sru_gromp', 1).hp === 2050 && Math.abs(ctx.stats('sru_gromp', 3).hp - 2460) < 1e-6 && Math.abs(ctx.stats('sru_gromp', 18).hp - 2050 * 2.35) < 1e-6, '심술두꺼비 체력 2050 → 2460(3) → 4817.5(18)');
+assert(Math.abs(ctx.stats('sru_red', 3).hp - 2760) < 1e-6 && Math.abs(ctx.stats('sru_red', 18).hp - 6210) < 1e-6, '버프 체력 2760(3) ~ 6210(18)');
+assert(Math.abs(ctx.stats('sru_red', 18).ad - 198) < 1e-6 && Math.abs(ctx.stats('sru_red', 3).ad - 72.6) < 1e-6, '버프 공격력 72.6(3) ~ 198(18)');
+assert(Math.abs(ctx.stats('sru_gromp', 18).exp - 180) < 1e-6 && Math.abs(ctx.stats('sru_gromp', 3).exp - 150) < 1e-6, '경험치 ×1.25(3) ~ ×1.5(8레벨 이상)');
+
+// 3. 캠프: 14곳, 지금 구성(버프 1, 늑대 3, 칼날부리 6, 돌거북 2, 두꺼비 1, 바위게 1), 위키 시각
+assert(C.length === 14, '캠프 14곳(양 팀 6 + 바위게 2)');
+const count = (id) => C.find((c) => c.id === id).units.length;
+assert(count('blueBlue') === 1 && count('redRed') === 1 && count('blueWolves') === 3 && count('redRaptors') === 6 && count('blueKrugs') === 2 && count('blueGromp') === 1 && count('crabTop') === 1, '캠프 구성');
+assert(C.filter((c) => c.spawn === 55).length === 8 && C.filter((c) => c.spawn === 67).length === 4 && C.filter((c) => c.spawn === 175).length === 2, '첫 생성 0:55(버프·늑대·칼날부리) / 1:07(돌거북·두꺼비) / 2:55(바위게)');
+assert(C.filter((c) => c.respawn === 300).length === 4 && C.filter((c) => c.respawn === 150).length === 2 && C.filter((c) => c.respawn === 135).length === 8, '재생성 5:00 / 2:30 / 2:15');
+assert(C.find((c) => c.id === 'blueGromp').leash === 450 && C.find((c) => c.id === 'blueRed').leash === 650, '추적 범위 두꺼비 450, 나머지 650');
+
+// 4. 메시 파일: 모든 몬스터 메시·텍스처가 있고 LJM1로 읽힌다
+for (const k of Object.keys(ctx.T)) {
+  const buf = fs.readFileSync(path.join(root, 'assets/jungle', k + '.bin'));
+  const m = ctx.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+  let maxIdx = 0; for (const i of m.idx) if (i > maxIdx) maxIdx = i;
+  assert(m.nv > 500 && m.ni % 3 === 0 && maxIdx < m.nv && m.max[1] > 40, `${k}: 꼭짓점 ${m.nv}, 삼각형 ${m.ni / 3}, 높이 ${Math.round(m.max[1])}`);
+  assert(fs.existsSync(path.join(root, 'assets/jungle', ctx.T[k] + '.webp')), `${k} 텍스처 ${ctx.T[k]}.webp`);
+}
+console.log(`jungle_system_test: ${pass} passed`);

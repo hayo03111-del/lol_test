@@ -2760,6 +2760,7 @@ function applyDamage(target, result) {
   // 대상 종류만 보고 전용 함수로 넘겨주면 지금까지 만든 모든 챔피언의
   // 모든 스킬(직선/범위/AOE)에 새 대상 종류가 자동으로 적용된다 - 개별
   // 스킬 코드를 하나도 건드릴 필요가 없다(요청 20-C와 동일한 원칙).
+  if (target.isJungleMonster) return applyDamageToJungleMonster(target, result); // 248차: 협곡 정글 몬스터
   if (target.isMinion) return applyDamageToMinion(target, result, true); // applyDamage()는 항상 챔피언(플레이어) 스킬/공격 경로에서만 호출됨
   // 59차: 원작처럼 챔피언 스킬 피해는 구조물(포탑·억제기·넥서스)에 들어가지 않는다 - 기본 공격(과 그 적중 효과)만 들어간다.
   // 예전엔 범위 스킬이 전부 이 공용 진입점을 거쳐 포탑까지 깎았다. 예외는 피해 정보에 canDamageStructures를 붙인 효과
@@ -3423,6 +3424,7 @@ function getAllEnemyUnits(ignoreRealm = false) { // ignoreRealm: 죽음의 세�
   if (typeof minions !== 'undefined') {
     for (const m of minions) if (m.team && m.team !== myTeam && !m.isDead) list.push(m);
   }
+  if (typeof jungleMonsters !== 'undefined') for (const u of jungleMonsters) if (!u.isDead) list.push(u); // 248차: 정글 몬스터(중립 - 누구에게나 공격 대상)
   return list;
 }
 // 시야 시스템(vision_system.js) 연동 - "실제로 보이는" 적만 타게팅/
@@ -15145,6 +15147,7 @@ class VisionSystem {
     if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.team === team && b.hp > 0) out.push(b); // 96차: 아군 봇
     if (typeof minions !== 'undefined') for (const m of minions) if (m && !m.isDead && m.team === team) out.push(m);
     if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (u.team === team) out.push(u); // 192차: 오공 분신
+    if (typeof jungleMonsters !== 'undefined') for (const u of jungleMonsters) if (u && !u.isDead) out.push(u); // 248차: 중립 몬스터는 두 팀 모두에게 "상대" - 상대 팀 시야 계산에도 넣는다
     return out;
   }
 
@@ -47338,6 +47341,434 @@ let placedDummies = []; // 요청: 사용자가 직접 설치하는 추가 허�
 let dummyPlaceMode = false;
 
 
+/* ===== src/world/jungle_system.js ===== */
+/* ============================================================
+   248차: 소환사의 협곡 정글 몬스터(중립 몬스터 캠프)
+   ------------------------------------------------------------
+   원작 자료(어디서 왔는지):
+   - 능력치: CommunityDragon latest game/data/characters/<몬스터>/<몬스터>.bin CharacterRecords/Root
+     (baseHP·baseDamage·armor·MR·이동 속도·공격 사거리·공격 속도·selection/gameplay 반경·healthBarHeight·minionScoreValue·
+      basicAttack mAttackCastTime/mAttackDelayCastOffsetPercent), skins/skin0.bin skinScale.
+   - 레벨 성장·골드·경험치·첫 생성/재생성 시간·추적 범위(leash): 공식 위키(V26.01) 몬스터 정보 상자와 Template:Jungle_monster_stat
+     (게임 데이터에서 옮긴 값) - 체력 ×1.0(1~2레벨), ×1.2~2.0(3~11), ×2.05~2.35(12~18) / 공격력 ×1, 1.1, 1.15 … 3.0 /
+     경험치 ×1, 1, 1.25 … 1.5(8레벨까지). 버프 몬스터 체력은 2300 + 230/레벨(3레벨부터).
+   - 캠프 위치·바라보는 방향: LeagueSandbox GameServer Maps/Map11/NeutralMinionSpawn.cs(같은 원작 좌표계, 247차 이동 격자와 같은 판).
+     지금 패치 구성(파랑·빨강 버프 1마리, 칼날부리 1+5, 돌거북 고대+일반)에 맞춰 옛 캠프의 작은 몬스터는 뺐고, 칼날부리 두 마리는
+     같은 캠프 다른 작은 칼날부리 자리를 큰 칼날부리 기준으로 돌려 놓았다[근사 - 원작 자리 공개 자료 없음].
+   - 메시·텍스처: tools/fetch_sr_jungle.py가 원작 .skn(CommunityDragon OBJ, 묶인 자세)과 skin0.bin 텍스처를 assets/jungle로 옮긴 것.
+   근사(원작 자료가 공개되지 않은 부분): 뼈대(.skl)·동작(.anm)이 없어 정적 메시이고, 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽을 때
+   가라앉기는 게임 쪽에서 몸 전체를 움직여 흉내 낸다. 바위게는 두 둥지 사이 강을 천천히 오간다(원작 경로 공개 자료 없음).
+   ============================================================ */
+
+// 몬스터 종류별 원작 값(LoL 단위). hp/ad: 1레벨 값, hpBuff: 버프 몬스터 체력식(2300 + 230/레벨, 3레벨부터)
+const JUNGLE_UNIT_DATA = {
+  sru_blue:          { name: '푸른 파수꾼',   hp: 2300, hpBuff: true, ad: 66, as: 0.493, range: 100, armor: 42, mr: 42, ms: 275, gold: 90, exp: 95, cs: 4, sel: 120, col: 131, selH: 190, bar: 128, cast: 0.567, large: true, buff: 'blue' },
+  sru_red:           { name: '붉은 덩굴정령', hp: 2300, hpBuff: true, ad: 66, as: 0.493, range: 200, armor: 42, mr: 42, ms: 275, gold: 90, exp: 95, cs: 4, sel: 145, col: 120, selH: 100, bar: 90, cast: 0.53, large: true, buff: 'red', currentHpBonusPct: 0.05 },
+  sru_gromp:         { name: '심술두꺼비',    hp: 2050, ad: 70, as: 0.425, range: 150, armor: 42, mr: 42, ms: 330, gold: 80, exp: 120, cs: 4, sel: 155, col: 120, selH: 120, bar: 80, castOffset: -0.12, large: true },
+  sru_murkwolf:      { name: '내셔 늑대',     hp: 1600, ad: 30, as: 0.625, range: 175, armor: 42, mr: 42, ms: 525, gold: 55, exp: 50, cs: 2, sel: 100, col: 80, selH: 120, bar: 65, cast: 0.5, large: true },
+  sru_murkwolfmini:  { name: '늑대',          hp: 630, ad: 10, as: 0.625, range: 175, armor: 20, mr: 20, ms: 525, gold: 15, exp: 15, cs: 1, sel: 80, col: 50, selH: 100, bar: 48, cast: 0.5 },
+  sru_razorbeak:     { name: '칼날부리 대장', hp: 1200, ad: 17, as: 0.667, range: 200, armor: 42, mr: 42, ms: 450, gold: 35, exp: 20, cs: 2, sel: 70, col: 75, selH: 100, bar: 67, cast: 0.3, large: true },
+  sru_razorbeakmini: { name: '칼날부리',      hp: 500, ad: 7, as: 1.0, range: 125, armor: 20, mr: 20, ms: 525, gold: 8, exp: 10, cs: 0.4, sel: 80, col: 50, selH: 100, bar: 38, cast: 0.4 },
+  sru_krug:          { name: '고대 돌거북',   hp: 1350, ad: 57, as: 0.613, range: 150, armor: 42, mr: 42, ms: 250, gold: 15, exp: 15, cs: 2, sel: 100, col: 100, selH: 120, bar: 79, cast: 0.6, large: true, split: { kind: 'sru_krugminimini', count: 4 } },
+  sru_krugmini:      { name: '돌거북',        hp: 650, ad: 20, as: 0.613, range: 110, armor: 20, mr: 20, ms: 350, gold: 10, exp: 10, cs: 0.5, sel: 60, col: 50, selH: 120, bar: 61, castOffset: 0.11, split: { kind: 'sru_krugminimini', count: 2 } },
+  sru_krugminimini:  { name: '작은 돌거북',   hp: 60, ad: 13, as: 0.613, range: 110, armor: 20, mr: 20, ms: 400, gold: 14, exp: 16, cs: 0.25, sel: 50, col: 25, selH: 55, bar: 30, castOffset: 0.11, mesh: 'sru_krugmini' },
+  sru_crab:          { name: '협곡 바위게',   hp: 1550, ad: 35, as: 0.638, range: 300, armor: 42, mr: 42, ms: 255, gold: 55, exp: 100, cs: 4, sel: 110, col: 50, selH: 100, bar: 61, castOffset: -0.12, large: true, peaceful: true },
+};
+// skin0.bin skinScale(사용 메시 기준) - 작은 돌거북은 돌거북 메시를 0.475로 쓴다
+const JUNGLE_SKIN_SCALE = { sru_blue: 1.37, sru_red: 2.075, sru_gromp: 1.0, sru_murkwolf: 1.2, sru_murkwolfmini: 0.95, sru_razorbeak: 1.4, sru_razorbeakmini: 0.8,
+  sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75 };
+const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_gromp: 'sru_gromp_base_tx_cm', sru_murkwolf: 'sru_murkwolf', sru_murkwolfmini: 'sru_murkwolfmini',
+  sru_razorbeak: 'sru_razorbeak_tx_cm', sru_razorbeakmini: 'sru_razorbeak_mini_tx_cm', sru_krug: 'sru_krug_base_tx_cm', sru_krugmini: 'sru_krugmini_base_tx_cm', sru_crab: 'sru_crab_tx_cm' };
+// 위키 Template:Jungle_monster_stat - 몬스터 레벨별 배율(인덱스 = 레벨 1~18)
+const JUNGLE_HP_MULT = [0, 1, 1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35];
+const JUNGLE_AD_MULT = [0, 1, 1, 1.1, 1.15, 1.2, 1.25, 1.35, 1.45, 1.55, 1.65, 1.8, 1.95, 2.1, 2.25, 2.4, 2.6, 2.8, 3.0];
+const JUNGLE_EXP_MULT = [0, 1, 1, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5];
+// 캠프(LoL 좌표). spawn: 첫 생성(게임 시각 초), respawn: 마지막 몬스터가 죽은 뒤(초), leash: 추적 범위(위키)
+// units: [종류, [x, z], [바라보는 x, z]]
+const SR_JUNGLE_CAMPS = [
+  { id: 'blueBlue', name: '파랑 팀 푸른 파수꾼', spawn: 55, respawn: 300, leash: 650, units: [['sru_blue', [3871.49, 7901.05], [3420.61, 8190.70]]] },
+  { id: 'blueWolves', name: '파랑 팀 늑대', spawn: 55, respawn: 135, leash: 650, units: [['sru_murkwolf', [3780.63, 6443.98], [3700.63, 6385.98]], ['sru_murkwolfmini', [3980.63, 6443.98], [3758.92, 6225.84]], ['sru_murkwolfmini', [3730.63, 6593.98], [3540.37, 6472.31]]] },
+  { id: 'blueRaptors', name: '파랑 팀 칼날부리', spawn: 55, respawn: 135, leash: 650, units: [['sru_razorbeak', [6706.68, 5521.04], [6958.63, 5460.98]], ['sru_razorbeakmini', [6929.63, 5647.93], [6949.26, 5549.06]], ['sru_razorbeakmini', [7060.46, 5499.27], [6958.63, 5460.98]], ['sru_razorbeakmini', [6914.72, 5325.35], [6989.54, 5328.87]],
+    ['sru_razorbeakmini', [6800.0, 5700.0], [6949.26, 5549.06], 'approx'], ['sru_razorbeakmini', [6780.0, 5340.0], [6989.54, 5328.87], 'approx']] },
+  { id: 'blueRed', name: '파랑 팀 붉은 덩굴정령', spawn: 55, respawn: 300, leash: 650, units: [['sru_red', [7862.24, 4111.19], [7622.39, 3947.19]]] },
+  { id: 'blueKrugs', name: '파랑 팀 돌거북', spawn: 67, respawn: 135, leash: 650, units: [['sru_krugmini', [8323.47, 2754.95], [8319.63, 2641.98]], ['sru_krug', [8532.47, 2737.95], [8569.63, 2633.98]]] },
+  { id: 'blueGromp', name: '파랑 팀 심술두꺼비', spawn: 67, respawn: 135, leash: 450, units: [['sru_gromp', [2090.63, 8427.98], [2338.02, 8448.13]]] },
+  { id: 'redBlue', name: '빨강 팀 푸른 파수꾼', spawn: 55, respawn: 300, leash: 650, units: [['sru_blue', [10931.73, 6990.84], [11428.63, 6740.70]]] },
+  { id: 'redWolves', name: '빨강 팀 늑대', spawn: 55, respawn: 135, leash: 650, units: [['sru_murkwolf', [11008.15, 8387.41], [11127.63, 8502.98]], ['sru_murkwolfmini', [11058.15, 8217.41], [11285.83, 8381.71]], ['sru_murkwolfmini', [10808.15, 8387.41], [11024.73, 8585.54]]] },
+  { id: 'redRaptors', name: '빨강 팀 칼날부리', spawn: 55, respawn: 135, leash: 650, units: [['sru_razorbeak', [7987.00, 9471.39], [7901.63, 9479.98]], ['sru_razorbeakmini', [7887.00, 9312.39], [7901.63, 9479.98]], ['sru_razorbeakmini', [7757.00, 9451.39], [7795.70, 9491.01]], ['sru_razorbeakmini', [7854.39, 9610.47], [7849.23, 9644.08]],
+    ['sru_razorbeakmini', [7780.0, 9300.0], [7901.63, 9479.98], 'approx'], ['sru_razorbeakmini', [7920.0, 9640.0], [7849.23, 9644.08], 'approx']] },
+  { id: 'redRed', name: '빨강 팀 붉은 덩굴정령', spawn: 55, respawn: 300, leash: 650, units: [['sru_red', [7016.87, 10775.55], [7257.23, 11071.28]]] },
+  { id: 'redKrugs', name: '빨강 팀 돌거북', spawn: 67, respawn: 135, leash: 650, units: [['sru_krugmini', [6317.09, 12146.46], [6365.63, 12226.98]], ['sru_krug', [6547.09, 12156.46], [6517.63, 12232.98]]] },
+  { id: 'redGromp', name: '빨강 팀 심술두꺼비', spawn: 67, respawn: 135, leash: 450, units: [['sru_gromp', [12703.63, 6443.98], [12323.83, 6272.77]]] },
+  { id: 'crabBot', name: '아래쪽 바위게', spawn: 175, respawn: 150, leash: 650, crab: true, units: [['sru_crab', [10500.0, 5170.0], [9830.0, 5780.0]]] },
+  { id: 'crabTop', name: '위쪽 바위게', spawn: 175, respawn: 150, leash: 650, crab: true, units: [['sru_crab', [4400.0, 9600.0], [5240.0, 8950.0]]] },
+];
+const JUNGLE_TEAM = 'NEUTRAL';
+const JUNGLE_COMBAT_TIMEOUT_SEC = 8; // 대상을 8초 동안 때리지 못하면 초기화(위키 Monster "patience" - 근사값)
+
+let jungleMonsters = [];
+let jungleCamps = [];
+let _jungleDying = [];
+let _jungleSimTime = 0;
+const _jungleAssets = {}; // 메시 이름 → { geometry, material } | 'loading' | 'failed'
+
+function jungleActive() { return typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr' && typeof srLolToWorld === 'function'; }
+function jungleMeshName(kind) { return (JUNGLE_UNIT_DATA[kind] && JUNGLE_UNIT_DATA[kind].mesh) || kind; }
+
+// assets/jungle/<메시>.bin(LJM1) → BufferGeometry. 형식은 tools/fetch_sr_jungle.py 설명.
+function parseJungleMesh(buf) {
+  const dv = new DataView(buf);
+  const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+  if (magic !== 'LJM1') throw new Error('not LJM1');
+  const nv = dv.getUint32(4, true), ni = dv.getUint32(8, true);
+  const mn = [dv.getFloat32(12, true), dv.getFloat32(16, true), dv.getFloat32(20, true)];
+  const mx = [dv.getFloat32(24, true), dv.getFloat32(28, true), dv.getFloat32(32, true)];
+  let o = 36;
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+  for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) { pos[i * 3 + k] = mn[k] + dv.getUint16(o, true) / 65535 * (mx[k] - mn[k]); o += 2; }
+  for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) nrm[i * 3 + k] = dv.getInt8(o + k) / 127; o += 4; }
+  for (let i = 0; i < nv; i++) { uv[i * 2] = dv.getInt16(o, true) / 4096; uv[i * 2 + 1] = dv.getInt16(o + 2, true) / 4096; o += 4; }
+  const idx = nv < 65536 ? new Uint16Array(buf.slice(o, o + ni * 2)) : new Uint32Array(buf.slice(o, o + ni * 4));
+  return { pos, nrm, uv, idx, min: mn, max: mx, nv, ni };
+}
+function loadJungleAsset(meshName) {
+  if (_jungleAssets[meshName]) return;
+  if (typeof fetch !== 'function' || typeof THREE === 'undefined') { _jungleAssets[meshName] = 'failed'; return; }
+  _jungleAssets[meshName] = 'loading';
+  fetch(`assets/jungle/${meshName}.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((buf) => {
+    const m = parseJungleMesh(buf);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(m.idx, 1));
+    g.computeBoundingSphere();
+    const tex = new THREE.TextureLoader().load(`assets/jungle/${JUNGLE_TEXTURE[meshName]}.webp`);
+    tex.flipY = false; // OBJ v는 원작 .skn 그대로(위가 0)
+    if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0, alphaTest: 0.3, side: THREE.DoubleSide });
+    _jungleAssets[meshName] = { geometry: g, material: mat, height: m.max[1] };
+    for (const u of jungleMonsters) if (jungleMeshName(u.kind) === meshName && !u.usingRealModel) attachJungleModel(u);
+  }).catch((err) => { console.warn('[JUNGLE] 메시 로딩 실패', meshName, err && err.message); _jungleAssets[meshName] = 'failed'; });
+}
+function attachJungleModel(u) {
+  const a = _jungleAssets[jungleMeshName(u.kind)];
+  if (!a || typeof a !== 'object') return false;
+  if (u._fallback) { u.body.remove(u._fallback); u._fallback = null; }
+  const s = lolRangeToWorld(1) * (JUNGLE_SKIN_SCALE[u.kind] || 1);
+  const mesh = new THREE.Mesh(a.geometry, a.material);
+  mesh.scale.setScalar(s);
+  mesh.castShadow = false;
+  u.bodyModel.add(mesh);
+  u.modelMesh = mesh;
+  u.usingRealModel = true;
+  return true;
+}
+
+function jungleMonsterLevel() {
+  const champs = typeof listChampionUnits === 'function' ? listChampionUnits().filter((c) => c && !c.isTrainingDummy) : [];
+  if (!champs.length) return 1;
+  const avg = champs.reduce((s, c) => s + (c.champLevel || 1), 0) / champs.length;
+  return Math.max(1, Math.min(18, Math.floor(avg))); // [근사] 평균 레벨 내림
+}
+function jungleStatsFor(kind, level) {
+  const d = JUNGLE_UNIT_DATA[kind];
+  const lv = Math.max(1, Math.min(18, level | 0));
+  const hp = d.hpBuff ? (lv < 3 ? d.hp : d.hp + d.hp * 0.1 * (lv - 1)) : d.hp * JUNGLE_HP_MULT[lv]; // 버프: 2760(3) ~ 6210(18), 230씩
+  return { hp, ad: d.ad * JUNGLE_AD_MULT[lv], exp: d.exp * JUNGLE_EXP_MULT[Math.min(8, lv)], gold: d.gold };
+}
+
+function createJungleMonster(kind, lolPos, lolFace, camp, level) {
+  const d = JUNGLE_UNIT_DATA[kind];
+  const st = jungleStatsFor(kind, level);
+  const pos = srLolToWorld(lolPos);
+  const group = new THREE.Group();
+  group.position.set(pos.x, 0, pos.z);
+  // 옛 스크립트 좌표가 이동 격자(벽) 안이면 가장 가까운 걸을 수 있는 칸으로 옮긴다(파랑 팀 칼날부리 캠프 몇 마리가 1~2칸 안쪽)
+  if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && typeof howlingAbyssMap.clampPosition === 'function') howlingAbyssMap.clampPosition(group.position);
+  pos.x = group.position.x; pos.z = group.position.z;
+  const body = new THREE.Group(); group.add(body); // 바라보는 방향(yaw)
+  const bodyModel = new THREE.Group(); body.add(bodyModel); // 숨쉬기·공격 몸짓
+  const modelHeight = lolRangeToWorld((_jungleAssets[jungleMeshName(kind)] && _jungleAssets[jungleMeshName(kind)].height || d.selH) * (JUNGLE_SKIN_SCALE[kind] || 1));
+  const u = {
+    kind, name: d.name, camp, team: JUNGLE_TEAM, mesh: group, body, bodyModel, modelMesh: null, usingRealModel: false,
+    isJungleMonster: true, isMonster: true, isLargeMonster: !!d.large, isMinion: false, isChampion: false, isTurret: false, isStructure: false, isTrainingDummy: false,
+    hp: st.hp, maxHp: st.hp, armor: d.armor, magicResist: d.mr, attackDamage: st.ad, attackSpeed: d.as, attackRange: d.range,
+    moveSpeedLol: d.ms, moveSpeedWorld: lolRangeToWorld(d.ms), level, expValue: st.exp, goldValue: st.gold, csValue: d.cs,
+    radius: lolRangeToWorld(d.col), collisionRadius: lolRangeToWorld(d.col), selectionRadius: lolRangeToWorld(d.sel), selectionHeight: lolRangeToWorld(d.selH),
+    modelHeight, home: new THREE.Vector3(pos.x, 0, pos.z), homeYaw: 0, statusEffects: [],
+    state: 'idle', aggroTarget: null, attackCooldown: 0, _pendingHit: null, _lastHitBy: null, _lastDamagedAt: -1e9, _lastAttackLandedAt: -1e9,
+    isDead: false, destroyed: false, realmId: 'main', _anim: { t: Math.random() * 10, lunge: 0, moving: 0 },
+  };
+  const f = srLolToWorld(lolFace);
+  u.homeYaw = Math.atan2(f.x - pos.x, f.z - pos.z);
+  body.rotation.y = u.homeYaw;
+  // 메시를 아직 못 받았으면 몸통 크기 원기둥(받으면 곧바로 원작 메시로 바뀐다)
+  const meshName = jungleMeshName(kind);
+  loadJungleAsset(meshName);
+  if (!attachJungleModel(u)) {
+    const r = lolRangeToWorld(d.col) * 0.8, h = lolRangeToWorld(d.selH) * 0.8;
+    const fb = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), new THREE.MeshStandardMaterial({ color: 0x5a6b4a, roughness: 0.9 }));
+    fb.position.y = h / 2; bodyModel.add(fb); u._fallback = fb;
+  }
+  if (typeof createBlobShadow === 'function') group.add(createBlobShadow(lolRangeToWorld(d.col) / 0.9 * 0.5));
+  if (typeof createMinionHealthBar === 'function' && typeof document !== 'undefined') {
+    const headY = lolRangeToWorld(d.bar * (JUNGLE_SKIN_SCALE[kind] || 1)) + 0.25;
+    u.healthBar = createMinionHealthBar(group, 'melee', Math.max(headY, modelHeight + 0.1));
+    if (u.healthBar && u.healthBar.el) { u.healthBar.el.style.width = (d.large ? 86 : 56) + 'px'; u.healthBar.el.classList.add('monster'); }
+    if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
+  }
+  if (typeof scene !== 'undefined' && scene) scene.add(group);
+  jungleMonsters.push(u);
+  return u;
+}
+
+function initJungleCamps() {
+  jungleCamps = SR_JUNGLE_CAMPS.map((c) => ({ def: c, id: c.id, alive: [], nextSpawnAt: c.spawn, everSpawned: false }));
+  if (typeof document !== 'undefined') for (const k of Object.keys(JUNGLE_TEXTURE)) loadJungleAsset(k); // 첫 생성 전에 미리 받는다
+}
+function spawnJungleCamp(camp) {
+  const lv = jungleMonsterLevel();
+  camp.alive = camp.def.units.map(([kind, p, f]) => createJungleMonster(kind, p, f, camp, lv));
+  camp.everSpawned = true;
+  camp.nextSpawnAt = Infinity;
+  if (camp.def.crab) for (const u of camp.alive) { u._crabA = srLolToWorld(camp.def.units[0][1]); u._crabB = srLolToWorld(camp.def.units[0][2]); u._crabToB = true; }
+  if (typeof emitGameEvent === 'function') emitGameEvent('campSpawn', { camp: camp.id });
+}
+
+function jungleUnitsOf(camp) { return camp ? camp.alive.filter((u) => !u.isDead) : []; }
+function isJungleTargetValid(u, t) {
+  if (!t || t.isDead || t.destroyed || !(t.hp > 0)) return false;
+  if (typeof isChampionAlive === 'function' && (t.isChampion || typeof t.championId === 'string') && !isChampionAlive(t)) return false;
+  if (t.isUntargetable) return false;
+  const tp = getWorldPosition(t);
+  if (!tp) return false;
+  const leash = lolRangeToWorld(u.camp.def.leash + 300); // 대상이 캠프 추적 범위(+ 공격 여유) 밖이면 놓는다
+  return Math.hypot(tp.x - u.home.x, tp.z - u.home.z) <= leash;
+}
+function jungleAggroCamp(u, attacker) {
+  if (!attacker || u.camp.def.crab) return;
+  for (const m of jungleUnitsOf(u.camp)) {
+    if (m.state === 'reset') continue;
+    if (!m.aggroTarget || m.aggroTarget === attacker || !isJungleTargetValid(m, m.aggroTarget)) { m.aggroTarget = attacker; m.state = 'combat'; if (m._combatStartAt == null) m._combatStartAt = _jungleSimTime; }
+  }
+}
+function jungleStartReset(u) {
+  u.state = 'reset'; u.aggroTarget = null; u._pendingHit = null; u._combatStartAt = null;
+}
+
+// 챔피언(또는 스킬)이 몬스터를 때릴 때 - applyDamage()가 이리로 보낸다.
+function applyDamageToJungleMonster(u, result) {
+  if (!u || u.isDead || !result) return 0;
+  const src0 = result.source;
+  const champ = (src0 && (src0.isChampion || typeof src0.championId === 'string') && !src0.isTrainingDummy) ? src0
+    : (typeof combatPerspective === 'function' ? combatPerspective() : (typeof controller !== 'undefined' ? controller : null));
+  const finalDmg = calculateDamage({ ...result, target: u });
+  u.hp = Math.max(0, u.hp - finalDmg);
+  u._lastDamagedAt = _jungleSimTime;
+  if (champ) {
+    u._lastHitBy = champ;
+    if (typeof applyItemVamp === 'function') applyItemVamp(champ, finalDmg, { target: u, isBasicAttack: !!result.isBasicAttack, isStatusTick: !!result.isStatusTick, isAoE: !!result.isAoE, isPet: !!result.isPet });
+    if (typeof applyItemPhysicalVamp === 'function') applyItemPhysicalVamp(champ, finalDmg, result.damageType || DAMAGE_TYPE.PHYSICAL, !!result.isBasicAttack);
+    if (typeof itemOnDamageDealt === 'function') itemOnDamageDealt(champ, u, finalDmg, result.damageType || DAMAGE_TYPE.PHYSICAL, { isBasicAttack: !!result.isBasicAttack, isStatusTick: !!result.isStatusTick, isItemEffect: !!result.isItemEffect, isAbility: result.isAbility, isOnHitBonus: !!result.isOnHitBonus });
+    if (typeof leesinOmnivampOnDamage === 'function') leesinOmnivampOnDamage(champ, u, finalDmg, result);
+    if (u.state !== 'reset') jungleAggroCamp(u, champ);
+  }
+  if (typeof _evDamage === 'function') _evDamage(champ, u, finalDmg, result);
+  if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
+  if (u.hp <= 0) killJungleMonster(u);
+  return finalDmg;
+}
+
+function killJungleMonster(u) {
+  if (u.isDead) return;
+  u.isDead = true; u.destroyed = true; u.hp = 0;
+  if (u.healthBar && u.healthBar.sprite) u.healthBar.sprite.visible = false;
+  const killer = u._lastHitBy && (u._lastHitBy.isChampion || typeof u._lastHitBy.championId === 'string') ? u._lastHitBy : null;
+  if (typeof emitGameEvent === 'function') emitGameEvent('death', { entityId: typeof entityId === 'function' ? entityId(u) : null, kind: 'monster', killerId: killer && typeof entityId === 'function' ? entityId(killer) : null });
+  if (killer && !(typeof gameEnded !== 'undefined' && gameEnded)) {
+    const at = u.mesh.position.clone().add(new THREE.Vector3(0, (u.modelHeight || 1) + 0.3, 0));
+    if (typeof grantGold === 'function') grantGold(killer, u.goldValue, { at });
+    if (typeof gainExperience === 'function') gainExperience(killer, u.expValue);
+    if (typeof ensureScore === 'function') { const s = ensureScore(killer); if (s) s.cs = (s.cs || 0) + (u.csValue || 1); }
+    if (typeof killer._asActor === 'function') killer._asActor(() => {
+      if (killer.championId === 'varus' && typeof killer._varusOnKill === 'function') killer._varusOnKill(u, false);
+      if (killer.championId === 'garen' && typeof killer._garenOnTakedown === 'function') killer._garenOnTakedown();
+    });
+  }
+  // 돌거북: 죽으면 작은 돌거북으로 나뉜다(위키 - 고대 돌거북 4, 돌거북 2). 나뉜 몬스터는 같은 캠프·같은 대상.
+  const d = JUNGLE_UNIT_DATA[u.kind];
+  if (d.split && u.camp) {
+    for (let i = 0; i < d.split.count; i++) {
+      const a = (i / d.split.count) * Math.PI * 2 + 0.4, r = lolRangeToWorld(70);
+      const lol = srWorldToLol({ x: u.mesh.position.x + Math.cos(a) * r, z: u.mesh.position.z + Math.sin(a) * r });
+      const face = srWorldToLol({ x: u.mesh.position.x + Math.cos(a) * r * 2, z: u.mesh.position.z + Math.sin(a) * r * 2 });
+      const s = createJungleMonster(d.split.kind, lol, face, u.camp, u.level);
+      s.home.copy(u.home);
+      u.camp.alive.push(s);
+      if (killer) { s.aggroTarget = killer; s.state = 'combat'; s._combatStartAt = _jungleSimTime; }
+    }
+  }
+  jungleMonsters = jungleMonsters.filter((m) => m !== u);
+  if (typeof controller !== 'undefined' && controller && controller.currentTarget === u) {
+    controller.currentTarget = null;
+    if (controller.attackOrderActive) { controller.attackOrderAnchor = u; controller.isChasing = false; } else if (typeof targetRing !== 'undefined') targetRing.clear();
+  }
+  if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.currentTarget === u) { b.currentTarget = null; b.attackOrderActive = false; }
+  u._dieAt = _jungleSimTime;
+  _jungleDying.push(u);
+  if (u.camp && !jungleUnitsOf(u.camp).length) u.camp.nextSpawnAt = (typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0) + u.camp.def.respawn;
+}
+
+function _jungleMoveToward(u, tx, tz, dt, speedWorld, stopDist = 0) {
+  const p = u.mesh.position, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+  if (d <= stopDist + 1e-4) return true;
+  const step = Math.min(d - stopDist, speedWorld * dt);
+  p.x += dx / d * step; p.z += dz / d * step;
+  if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && typeof howlingAbyssMap.clampPosition === 'function') howlingAbyssMap.clampPosition(p);
+  u.body.rotation.y = Math.atan2(dx, dz);
+  u._anim.moving = 1;
+  return false;
+}
+function _jungleSpeed(u) { return typeof getUnitMoveSpeedWorld === 'function' ? getUnitMoveSpeedWorld(u) : lolRangeToWorld(u.moveSpeedLol); } // 둔화 반영
+
+function updateJungleMonster(u, dt) {
+  if (u.isDead) return;
+  if (typeof tickStatusEffects === 'function') tickStatusEffects(u, dt);
+  if (u.hp <= 0) { killJungleMonster(u); return; }
+  u._anim.moving = 0;
+  const stunned = typeof isStunned === 'function' && isStunned(u);
+  const rooted = typeof isRooted === 'function' && isRooted(u);
+  if (u._pendingHit && _jungleSimTime >= u._pendingHit.at) { const h = u._pendingHit; u._pendingHit = null; if (!stunned) h.fn(); }
+  u.attackCooldown = Math.max(0, u.attackCooldown - dt);
+  const d = JUNGLE_UNIT_DATA[u.kind];
+  const p = u.mesh.position;
+  const leashW = lolRangeToWorld(u.camp.def.leash);
+  if (u.state === 'combat') {
+    const t = u.aggroTarget;
+    const farFromHome = Math.hypot(p.x - u.home.x, p.z - u.home.z) > leashW;
+    const bored = _jungleSimTime - Math.max(u._lastAttackLandedAt, u._lastDamagedAt, u._combatStartAt || 0) > JUNGLE_COMBAT_TIMEOUT_SEC;
+    if (!isJungleTargetValid(u, t) || farFromHome || bored) {
+      // 같은 캠프의 다른 몬스터가 다른 대상을 잡고 있으면 그쪽으로, 아니면 초기화
+      const other = jungleUnitsOf(u.camp).map((m) => m.aggroTarget).find((x) => x && x !== t && isJungleTargetValid(u, x));
+      if (other && !farFromHome && !bored) u.aggroTarget = other; else jungleStartReset(u);
+    }
+  }
+  if (u.state === 'combat' && u.aggroTarget && !d.peaceful) {
+    const t = u.aggroTarget, tp = getWorldPosition(t);
+    const reach = lolRangeToWorld(u.attackRange) + getCollisionRadius(u) + (getCollisionRadius(t) || 0);
+    const dist = Math.hypot(tp.x - p.x, tp.z - p.z);
+    if (dist > reach) { if (!stunned && !rooted && !u._pendingHit) _jungleMoveToward(u, tp.x, tp.z, dt, _jungleSpeed(u), reach * 0.95); }
+    else {
+      u.body.rotation.y = Math.atan2(tp.x - p.x, tp.z - p.z);
+      if (!stunned && u.attackCooldown <= 0 && !u._pendingHit) {
+        const total = 1 / u.attackSpeed;
+        u.attackCooldown = total;
+        // 원작 시전 시점: mAttackCastTime, 없으면 공격 주기 × (0.3 + mAttackDelayCastOffsetPercent)
+        const cast = d.cast != null ? Math.min(d.cast, total * 0.9) : total * (0.3 + (d.castOffset || 0));
+        u._anim.lunge = cast; u._anim.lungeT = 0;
+        u._pendingHit = { at: _jungleSimTime + cast, fn: () => {
+          if (!isJungleTargetValid(u, t)) return;
+          let raw = u.attackDamage;
+          if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
+          applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
+          u._lastAttackLandedAt = _jungleSimTime;
+        } };
+      }
+    }
+  } else if (u.state === 'combat' && d.peaceful) {
+    // 바위게: 맞으면 반격하지 않는다(Special_Peaceful) - 제자리에서 버틴다
+  } else if (u.state === 'reset') {
+    const home = u.home;
+    if (!stunned && !rooted && _jungleMoveToward(u, home.x, home.z, dt, _jungleSpeed(u) * 1.0, 0.02)) {
+      u.state = 'idle'; u.hp = u.maxHp; u.body.rotation.y = u.homeYaw; u._lastHitBy = null;
+      if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
+    }
+  } else if (u.camp.def.crab && !stunned && !rooted) {
+    // 바위게 순찰: 두 둥지 사이 강을 천천히(전투 밖 이동 속도 255 - 100 = 155, 위키)
+    const g = u._crabToB ? u._crabB : u._crabA;
+    if (_jungleMoveToward(u, g.x, g.z, dt, lolRangeToWorld(u.moveSpeedLol - 100), 0.05)) u._crabToB = !u._crabToB;
+    u.home.set(p.x, 0, p.z);
+  }
+  _jungleAnimate(u, dt);
+  if (typeof updateMinionHealthBarVisibility === 'function') updateMinionHealthBarVisibility(u);
+}
+// [근사] 원작 동작 파일이 없어 몸 전체를 움직인다: 대기 숨쉬기, 걸을 때 흔들림, 공격 시전 동안 앞으로 숙였다 돌아오기.
+function _jungleAnimate(u, dt) {
+  const a = u._anim, m = u.bodyModel;
+  if (!m) return;
+  a.t += dt;
+  let sy = 1 + Math.sin(a.t * 2.2) * 0.015, bob = 0, pitch = 0, fwd = 0;
+  if (a.moving) bob = Math.abs(Math.sin(a.t * 9)) * 0.04;
+  if (a.lunge > 0) {
+    a.lungeT += dt;
+    const k = a.lungeT / a.lunge;
+    const s = k < 1 ? Math.sin(k * Math.PI * 0.5) : Math.max(0, 1 - (k - 1) * 3);
+    pitch = 0.18 * s; fwd = lolRangeToWorld(25) * s;
+    if (k > 1.34) a.lunge = 0;
+  }
+  m.scale.set(1, sy, 1);
+  m.position.set(0, bob, fwd);
+  m.rotation.x = pitch;
+}
+function _jungleAnimateDying(u, dt) {
+  const k = (_jungleSimTime - u._dieAt) / 1.2;
+  if (u.bodyModel) { u.bodyModel.position.y = -k * (u.modelHeight || 1) * 0.6; u.bodyModel.rotation.z = k * 0.5; }
+  return k >= 1;
+}
+
+function updateJungle(dt) {
+  if (!jungleActive()) return;
+  if (!jungleCamps.length) initJungleCamps();
+  _jungleSimTime += dt;
+  const gt = typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0;
+  if (!(typeof gameEnded !== 'undefined' && gameEnded)) for (const c of jungleCamps) if (!jungleUnitsOf(c).length && gt >= c.nextSpawnAt) spawnJungleCamp(c);
+  for (const u of [...jungleMonsters]) updateJungleMonster(u, dt);
+  if (_jungleDying.length) {
+    const keep = [];
+    for (const u of _jungleDying) {
+      if (_jungleAnimateDying(u, dt)) { if (typeof disposeMinionHealthBar === 'function') disposeMinionHealthBar(u); if (u.mesh.parent) u.mesh.parent.remove(u.mesh); }
+      else keep.push(u);
+    }
+    _jungleDying = keep;
+  }
+}
+function resetJungle() {
+  for (const u of [...jungleMonsters, ..._jungleDying]) {
+    if (typeof disposeMinionHealthBar === 'function') disposeMinionHealthBar(u);
+    if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh);
+    u.isDead = true; u.destroyed = true;
+  }
+  jungleMonsters = []; _jungleDying = []; jungleCamps = []; _jungleSimTime = 0;
+}
+// 미니맵 아이콘용: 살아 있는 캠프의 대표 위치
+function jungleCampMarkers() {
+  return jungleCamps.map((c) => ({ id: c.id, alive: jungleUnitsOf(c).length > 0, lol: c.def.units[0][1], large: c.def.units.some(([k]) => JUNGLE_UNIT_DATA[k].buff) }));
+}
+
+// ---------------- 온라인(방장 → 참가자): 참가자 화면용 겉모습만 ----------------
+function netGuestJungleMonster(e, getRec, setRec) {
+  const kind = String(e.ty || '').slice(2);
+  if (!JUNGLE_UNIT_DATA[kind]) return null;
+  const lol = srWorldToLol({ x: e.x || 0, z: e.z || 0 });
+  const u = createJungleMonster(kind, lol, [lol[0], lol[1] + 1], { def: { leash: 99999, units: [] }, alive: [] }, 1);
+  u._netGuest = true;
+  return u;
+}
+function netGuestJungleRemove(u) {
+  if (!u || u.isDead) return;
+  u.isDead = true; u.destroyed = true;
+  if (u.healthBar && u.healthBar.sprite) u.healthBar.sprite.visible = false;
+  jungleMonsters = jungleMonsters.filter((m) => m !== u);
+  if (typeof controller !== 'undefined' && controller && controller.currentTarget === u) { controller.currentTarget = null; if (typeof targetRing !== 'undefined') targetRing.clear(); }
+  u._dieAt = _jungleSimTime; _jungleDying.push(u);
+}
+function netGuestJungleTick(dt) {
+  _jungleSimTime += dt;
+  for (const u of jungleMonsters) { _jungleAnimate(u, dt); if (typeof updateMinionHealthBarVisibility === 'function') updateMinionHealthBarVisibility(u); }
+  if (_jungleDying.length) _jungleDying = _jungleDying.filter((u) => { if (_jungleAnimateDying(u, dt)) { if (typeof disposeMinionHealthBar === 'function') disposeMinionHealthBar(u); if (u.mesh.parent) u.mesh.parent.remove(u.mesh); return false; } return true; });
+}
+
 /* ===== src/core/reward_system.js ===== */
 /* ============================================================
    62차 골드·경험치 보상 시스템(칼바람 나락 기준)
@@ -51800,6 +52231,7 @@ function entityKind(unit) {
   if (typeof CharacterController !== 'undefined' && unit instanceof CharacterController) return 'champion';
   if (unit.isWard) return 'ward';
   if (unit.isMinion) return 'minion';
+  if (unit.isJungleMonster) return 'monster'; // 248차
   if (unit.isTurret) return 'turret';
   if (unit.isInhibitor) return 'inhibitor';
   if (unit.isNexus) return 'nexus';
@@ -51817,6 +52249,7 @@ function listEntities() {
   if (typeof placedDummies !== 'undefined' && placedDummies) placedDummies.forEach(add);
   if (typeof placedAllies !== 'undefined' && placedAllies) placedAllies.forEach(add);
   if (typeof minions !== 'undefined' && minions) minions.forEach(add);
+  if (typeof jungleMonsters !== 'undefined' && jungleMonsters) jungleMonsters.forEach(add); // 248차
   if (typeof turrets !== 'undefined' && turrets) turrets.forEach(add);
   if (typeof inhibitorBuildings !== 'undefined' && inhibitorBuildings) inhibitorBuildings.forEach(add);
   if (typeof nexusBuildings !== 'undefined' && nexusBuildings) nexusBuildings.forEach(add);
@@ -51838,6 +52271,7 @@ function findEntityById(id) {
   if (typeof placedDummies !== 'undefined' && (u = _findIn(placedDummies, id))) return u;
   if (typeof placedAllies !== 'undefined' && (u = _findIn(placedAllies, id))) return u;
   if (typeof minions !== 'undefined' && (u = _findIn(minions, id))) return u;
+  if (typeof jungleMonsters !== 'undefined' && (u = _findIn(jungleMonsters, id))) return u; // 248차
   if (typeof turrets !== 'undefined' && (u = _findIn(turrets, id))) return u;
   if (typeof inhibitorBuildings !== 'undefined' && (u = _findIn(inhibitorBuildings, id))) return u;
   if (typeof nexusBuildings !== 'undefined' && (u = _findIn(nexusBuildings, id))) return u;
@@ -57480,6 +57914,7 @@ function _simulateStepBody(dt) {
   if (typeof updateEnemyBots === 'function') updateEnemyBots(dt); // 95차: 적 챔피언 봇(두뇌 → 컨트롤러)
   updateDummyAI(dt);
   if (typeof updateMinions === 'function') updateMinions(dt); // 59차: 미니언 웨이브·이동·전투
+  if (typeof updateJungle === 'function') updateJungle(dt); // 248차: 협곡 정글 몬스터
   if (typeof updateAramFeatures === 'function') updateAramFeatures(dt); // 74차: 회복 유물·서리 관문
   if (typeof rewardTick === 'function') rewardTick(dt); // 62차: 기본 골드 수급·떠오르는 골드 숫자
   updateTurrets(dt); // 20차: 원작 위치에 배치한 포탑(공격·우물 회복/피해)
@@ -58591,7 +59026,7 @@ function netApplyControlLock() {
 
 // ---------------- 연출 복제(방장 → 참가자) ----------------
 function _netIsUnit(v) {
-  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 192차: 오공 분신
+  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isJungleMonster || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 192차: 오공 분신
 }
 function _netUnitByObject(o) {
   const champs = [typeof controller !== 'undefined' ? controller : null, ...(typeof enemyBots !== 'undefined' ? enemyBots : [])];
@@ -59030,6 +59465,11 @@ function _netSnapBase(st) {
     const p = m.mesh.position;
     all.push({ i: entityId(m), k: 'm', tm: _netTeamCode(m.team), ty: m.type, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: m.body && m.body !== m.mesh ? _netRound(_netYawOf(m.body), 100) : 0,
       hp: _netRound(m.hp, 10), mh: _netRound(m.maxHp, 10), cl: m.currentClipName || null, ai: m.attackClipIndex || 0, ts: m.currentAction ? _netRound(m.currentAction.timeScale, 100) : 1 });
+  }
+  if (typeof jungleMonsters !== 'undefined') for (const u of jungleMonsters) { // 248차: 정글 몬스터(종류 'j:<원작 이름>', 팀 N) - 참가자 화면은 겉모습만
+    if (!u || u.isDead || !u.mesh) continue;
+    const p = u.mesh.position;
+    all.push({ i: entityId(u), k: 'm', tm: 'N', ty: 'j:' + u.kind, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: _netRound(_netYawOf(u.body), 100), hp: _netRound(u.hp, 10), mh: _netRound(u.maxHp, 10), lg: u._anim && u._anim.lunge > 0 ? 1 : 0 });
   }
   for (const [k, s] of _netStructures()) {
     const e = { i: entityId(s), k, hp: _netRound(s.hp, 10), mh: _netRound(s.maxHp, 10), d: s.destroyed ? 1 : 0 };
@@ -59553,6 +59993,7 @@ function _netGuestRemove(st, id) {
   const e = st.state.get(id) || (st.units.get(id) && st.units.get(id).lastE); st.state.delete(id);
   const rec = st.units.get(id); st.units.delete(id);
   if (rec && rec.kind === 'm') _netGuestMinionDie(rec.obj);
+  else if (rec && rec.kind === 'j' && typeof netGuestJungleRemove === 'function') netGuestJungleRemove(rec.obj); // 248차
   else if (rec && rec.kind === 'w' && typeof wardSystem !== 'undefined' && wardSystem) wardSystem.destroy(rec.obj, e && e.hp > 0 ? 'expired' : 'killed');
 }
 function _netGuestEvent(st, ev) {
@@ -59636,6 +60077,21 @@ function _netGuestMinion(st, e, t, later) {
   if (e.hid && !st.units.get(e.i)) return; // 처음 보는데 안개 속 - 보일 때 만든다
   let rec = st.units.get(e.i);
   if (later && !rec) return; // 그사이 사라졌다
+  if (!rec && typeof e.ty === 'string' && e.ty.startsWith('j:')) { // 248차: 정글 몬스터
+    const u = typeof netGuestJungleMonster === 'function' ? netGuestJungleMonster(e) : null;
+    if (!u) return;
+    assignEntityId(u, e.i);
+    rec = { kind: 'j', obj: u, samples: [] };
+    st.units.set(e.i, rec);
+  }
+  if (rec && rec.kind === 'j') {
+    const u = rec.obj; rec.lastE = e;
+    if (later) { if (e.hid) return; } else { if (_netGuestHide(rec, e)) return; _netPushSample(rec, t, e); }
+    if (e.hp != null) u.hp = e.hp; if (e.mh != null) u.maxHp = e.mh;
+    if (e.lg && u._anim && !(u._anim.lunge > 0)) { u._anim.lunge = 0.4; u._anim.lungeT = 0; }
+    if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
+    return;
+  }
   if (!rec) {
     const m = createMinion(e.ty, new THREE.Vector3(e.x, e.y, e.z), getTurretGameTimeSec(), _netTeamName(e.tm));
     assignEntityId(m, e.i);
@@ -60001,6 +60457,7 @@ function netGuestTick(dt) {
     }
   }
   _netGuestAramTick(dt);
+  if (typeof netGuestJungleTick === 'function') netGuestJungleTick(dt); // 248차: 정글 몬스터 겉모습
   _netMirrorTick(st, dt);
   if (typeof wardSystem !== 'undefined' && wardSystem && typeof wardSystem.update === 'function') wardSystem.update(dt); // 와드 연출·보이기(지우기는 방장 스냅샷)
 }
@@ -61920,6 +62377,7 @@ function resetGame() {
   // 1) 미니언
   for (const m of [...minions, ...dyingMinions]) { if (typeof disposeMinionHealthBar === 'function') disposeMinionHealthBar(m); m.isDead = true; m.destroyed = true; _resetDisposeObject3D(m.mesh); }
   minions = []; dyingMinions = []; pendingMinionSpawns = [];
+  if (typeof resetJungle === 'function') resetJungle(); // 248차
   minionWaveCounter = 0; redMinionWaveCounter = 0; lastMinionWaveSec = -Infinity; minionSimTime = 0;
   // 2) 구조물(첫 생성 때와 같은 함수로 다시 세운다) + 게임 시계
   if (typeof projectiles !== 'undefined' && projectiles && projectiles.projectiles) { // 포탑 포탄까지 모두(projectiles.clear()는 포탑 것은 남긴다)

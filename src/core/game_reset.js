@@ -16,6 +16,7 @@ function resetGame() {
   // 1) 미니언
   for (const m of [...minions, ...dyingMinions]) { if (typeof disposeMinionHealthBar === 'function') disposeMinionHealthBar(m); m.isDead = true; m.destroyed = true; _resetDisposeObject3D(m.mesh); }
   minions = []; dyingMinions = []; pendingMinionSpawns = [];
+  if (typeof resetJungle === 'function') resetJungle(); // 248차
   minionWaveCounter = 0; redMinionWaveCounter = 0; lastMinionWaveSec = -Infinity; minionSimTime = 0;
   // 2) 구조물(첫 생성 때와 같은 함수로 다시 세운다) + 게임 시계
   if (typeof projectiles !== 'undefined' && projectiles && projectiles.projectiles) { // 포탑 포탄까지 모두(projectiles.clear()는 포탑 것은 남긴다)

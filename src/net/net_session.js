@@ -327,7 +327,7 @@ function netApplyControlLock() {
 
 // ---------------- 연출 복제(방장 → 참가자) ----------------
 function _netIsUnit(v) {
-  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 192차: 오공 분신
+  return !!v && ((typeof CharacterController !== 'undefined' && v instanceof CharacterController) || v.isMinion || v.isJungleMonster || v.isTurret || v.isInhibitor || v.isNexus || v.isWard || v.isTrainingDummy || v.isWukongClone); // 192차: 오공 분신
 }
 function _netUnitByObject(o) {
   const champs = [typeof controller !== 'undefined' ? controller : null, ...(typeof enemyBots !== 'undefined' ? enemyBots : [])];
@@ -766,6 +766,11 @@ function _netSnapBase(st) {
     const p = m.mesh.position;
     all.push({ i: entityId(m), k: 'm', tm: _netTeamCode(m.team), ty: m.type, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: m.body && m.body !== m.mesh ? _netRound(_netYawOf(m.body), 100) : 0,
       hp: _netRound(m.hp, 10), mh: _netRound(m.maxHp, 10), cl: m.currentClipName || null, ai: m.attackClipIndex || 0, ts: m.currentAction ? _netRound(m.currentAction.timeScale, 100) : 1 });
+  }
+  if (typeof jungleMonsters !== 'undefined') for (const u of jungleMonsters) { // 248차: 정글 몬스터(종류 'j:<원작 이름>', 팀 N) - 참가자 화면은 겉모습만
+    if (!u || u.isDead || !u.mesh) continue;
+    const p = u.mesh.position;
+    all.push({ i: entityId(u), k: 'm', tm: 'N', ty: 'j:' + u.kind, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: _netRound(_netYawOf(u.body), 100), hp: _netRound(u.hp, 10), mh: _netRound(u.maxHp, 10), lg: u._anim && u._anim.lunge > 0 ? 1 : 0 });
   }
   for (const [k, s] of _netStructures()) {
     const e = { i: entityId(s), k, hp: _netRound(s.hp, 10), mh: _netRound(s.maxHp, 10), d: s.destroyed ? 1 : 0 };
@@ -1289,6 +1294,7 @@ function _netGuestRemove(st, id) {
   const e = st.state.get(id) || (st.units.get(id) && st.units.get(id).lastE); st.state.delete(id);
   const rec = st.units.get(id); st.units.delete(id);
   if (rec && rec.kind === 'm') _netGuestMinionDie(rec.obj);
+  else if (rec && rec.kind === 'j' && typeof netGuestJungleRemove === 'function') netGuestJungleRemove(rec.obj); // 248차
   else if (rec && rec.kind === 'w' && typeof wardSystem !== 'undefined' && wardSystem) wardSystem.destroy(rec.obj, e && e.hp > 0 ? 'expired' : 'killed');
 }
 function _netGuestEvent(st, ev) {
@@ -1372,6 +1378,21 @@ function _netGuestMinion(st, e, t, later) {
   if (e.hid && !st.units.get(e.i)) return; // 처음 보는데 안개 속 - 보일 때 만든다
   let rec = st.units.get(e.i);
   if (later && !rec) return; // 그사이 사라졌다
+  if (!rec && typeof e.ty === 'string' && e.ty.startsWith('j:')) { // 248차: 정글 몬스터
+    const u = typeof netGuestJungleMonster === 'function' ? netGuestJungleMonster(e) : null;
+    if (!u) return;
+    assignEntityId(u, e.i);
+    rec = { kind: 'j', obj: u, samples: [] };
+    st.units.set(e.i, rec);
+  }
+  if (rec && rec.kind === 'j') {
+    const u = rec.obj; rec.lastE = e;
+    if (later) { if (e.hid) return; } else { if (_netGuestHide(rec, e)) return; _netPushSample(rec, t, e); }
+    if (e.hp != null) u.hp = e.hp; if (e.mh != null) u.maxHp = e.mh;
+    if (e.lg && u._anim && !(u._anim.lunge > 0)) { u._anim.lunge = 0.4; u._anim.lungeT = 0; }
+    if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
+    return;
+  }
   if (!rec) {
     const m = createMinion(e.ty, new THREE.Vector3(e.x, e.y, e.z), getTurretGameTimeSec(), _netTeamName(e.tm));
     assignEntityId(m, e.i);
@@ -1737,6 +1758,7 @@ function netGuestTick(dt) {
     }
   }
   _netGuestAramTick(dt);
+  if (typeof netGuestJungleTick === 'function') netGuestJungleTick(dt); // 248차: 정글 몬스터 겉모습
   _netMirrorTick(st, dt);
   if (typeof wardSystem !== 'undefined' && wardSystem && typeof wardSystem.update === 'function') wardSystem.update(dt); // 와드 연출·보이기(지우기는 방장 스냅샷)
 }

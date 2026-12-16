@@ -1744,6 +1744,7 @@ function _simulateStepBody(dt) {
   if (typeof updateEnemyBots === 'function') updateEnemyBots(dt); // 95차: 적 챔피언 봇(두뇌 → 컨트롤러)
   updateDummyAI(dt);
   if (typeof updateMinions === 'function') updateMinions(dt); // 59차: 미니언 웨이브·이동·전투
+  if (typeof updateJungle === 'function') updateJungle(dt); // 248차: 협곡 정글 몬스터
   if (typeof updateAramFeatures === 'function') updateAramFeatures(dt); // 74차: 회복 유물·서리 관문
   if (typeof rewardTick === 'function') rewardTick(dt); // 62차: 기본 골드 수급·떠오르는 골드 숫자
   updateTurrets(dt); // 20차: 원작 위치에 배치한 포탑(공격·우물 회복/피해)

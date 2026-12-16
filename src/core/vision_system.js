@@ -171,6 +171,7 @@ class VisionSystem {
     if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.team === team && b.hp > 0) out.push(b); // 96차: 아군 봇
     if (typeof minions !== 'undefined') for (const m of minions) if (m && !m.isDead && m.team === team) out.push(m);
     if (typeof liveWukongClones === 'function') for (const u of liveWukongClones()) if (u.team === team) out.push(u); // 192차: 오공 분신
+    if (typeof jungleMonsters !== 'undefined') for (const u of jungleMonsters) if (u && !u.isDead) out.push(u); // 248차: 중립 몬스터는 두 팀 모두에게 "상대" - 상대 팀 시야 계산에도 넣는다
     return out;
   }
 

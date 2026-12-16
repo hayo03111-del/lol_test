@@ -64,6 +64,7 @@ function getAllEnemyUnits(ignoreRealm = false) { // ignoreRealm: 죽음의 세�
   if (typeof minions !== 'undefined') {
     for (const m of minions) if (m.team && m.team !== myTeam && !m.isDead) list.push(m);
   }
+  if (typeof jungleMonsters !== 'undefined') for (const u of jungleMonsters) if (!u.isDead) list.push(u); // 248차: 정글 몬스터(중립 - 누구에게나 공격 대상)
   return list;
 }
 // 시야 시스템(vision_system.js) 연동 - "실제로 보이는" 적만 타게팅/
