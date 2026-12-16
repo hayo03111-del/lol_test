@@ -9279,6 +9279,68 @@ function srPaintGround(g, pxPerCell) {
   return { canvas, ctx, small };
 }
 
+// 251차: 원작 협곡 지형 메시(tools/fetch_sr_mapgeo.js가 만든 assets/maps/summoners_rift/geo/sr_geo.bin + 텍스처).
+// 원작 좌표(LoL x, 높이 y(바닥 = 0으로 맞춤), z)를 행렬 하나로 월드에 놓는다. 원작 셰이더(DefaultEnv_Flat)처럼 빛을 받지 않고 텍스처 색 그대로 그린다.
+const SR_GEO_DIR = 'assets/maps/summoners_rift/geo/';
+function srGeoMatrix() {
+  const s = lolRangeToWorld(1), r = Math.SQRT1_2, cx = SR_CENTER_LOL[0], cz = SR_CENTER_LOL[1];
+  // srLolToWorld: wx = s·((z-cz) - (x-cx))/√2, wz = s·((x-cx) + (z-cz))/√2
+  return new THREE.Matrix4().set(
+    -s * r, 0, s * r, s * r * (cx - cz),
+    0, s, 0, 0,
+    s * r, 0, s * r, -s * r * (cx + cz),
+    0, 0, 0, 1);
+}
+function srGeoFogShader(fogU) {
+  return (sh) => {
+    Object.assign(sh.uniforms, { uFogMap: fogU.uFogMap, uFogHalf: fogU.uFogHalf, uFogOn: fogU.uFogOn });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSrFogXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (uFogOn > 0.5) { vec2 fuv = vec2((vSrFogXZ.x + uFogHalf) / (2.0 * uFogHalf), 1.0 - (vSrFogXZ.y + uFogHalf) / (2.0 * uFogHalf)); gl_FragColor.rgb *= 1.0 - texture2D(uFogMap, fuv).a; }');
+  };
+}
+function parseSrGeo(buf) {
+  const dv = new DataView(buf);
+  if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'SRG2') throw new Error('SRG2 아님');
+  const jl = dv.getUint32(4, true);
+  const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl)));
+  const base = 8 + jl;
+  const deq = (q, dim, min, step) => { const f = new Float32Array(q.length); for (let i = 0; i < q.length; i++) { const d = i % dim; f[i] = min[d] + q[i] * step[d]; } return f; };
+  return meta.groups.map((g) => ({ ...g,
+    pos: deq(new Uint16Array(buf, base + g.posOff, g.nv * 3), 3, g.pMin, g.pStep),
+    uv: deq(new Uint16Array(buf, base + g.uvOff, g.nv * 2), 2, g.uMin, g.uStep),
+    idx: g.idx32 ? new Uint32Array(buf, base + g.idxOff, g.ni) : new Uint16Array(buf, base + g.idxOff, g.ni) }));
+}
+let srOriginalGeometry = null; // { group, meshes, loaded }
+function loadSrOriginalGeometry(mapGroup, fogU, fogHook, onLoaded) {
+  if (typeof fetch !== 'function' || typeof document === 'undefined') return;
+  const holder = new THREE.Group(); holder.name = 'srOriginalGeometry';
+  holder.matrixAutoUpdate = false; holder.matrix.copy(srGeoMatrix());
+  srOriginalGeometry = { group: holder, meshes: [], loaded: false };
+  fetch(SR_GEO_DIR + 'sr_geo.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((buf) => {
+    const groups = parseSrGeo(buf); const loader = new THREE.TextureLoader();
+    for (const g of groups) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(g.idx, 1));
+      geo.computeBoundingSphere();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaTest: g.alpha ? 0.3 : 0, transparent: false });
+      mat.onBeforeCompile = srGeoFogShader(fogU); mat.customProgramCacheKey = () => 'srGeoFog';
+      const tex = loader.load(SR_GEO_DIR + g.tex + '.webp', () => { mat.needsUpdate = true; });
+      tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      if (typeof renderer !== 'undefined' && renderer && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      mat.map = tex;
+      const mesh = new THREE.Mesh(geo, mat); mesh.name = 'srGeo:' + g.tex; mesh.userData.srGeoGround = !!g.ground;
+      mesh.renderOrder = g.ground ? -1 : 0; mesh.onBeforeRender = fogHook;
+      holder.add(mesh); srOriginalGeometry.meshes.push(mesh);
+    }
+    mapGroup.add(holder); srOriginalGeometry.loaded = true;
+    if (onLoaded) onLoaded();
+  }).catch((e) => console.warn('[SR] 원작 지형 메시를 받지 못했다 - 근사 지형을 쓴다', e && e.message));
+}
+
 function createSummonersRiftMap(scene) {
   const g = createSrNavGrid(SR_NAV);
   const L = lolRangeToWorld(1);
@@ -9373,7 +9435,7 @@ if (uCliffOn > 0.5) {
   };
   groundMat.customProgramCacheKey = () => 'srTerrainFogCliff';
   const ground = new THREE.Mesh(geo, groundMat); ground.receiveShadow = true; ground.name = 'srTerrain';
-  ground.onBeforeRender = () => {
+  const srFogHook = () => {
     const vs = typeof visionSystem !== 'undefined' ? visionSystem : null;
     const fm = vs && vs._fogMesh;
     if (!fm || !vs._fogTexture) { fogU.uFogOn.value = 0; return; }
@@ -9381,7 +9443,10 @@ if (uCliffOn > 0.5) {
     fogU.uFogMap.value = vs._fogTexture; fogU.uFogHalf.value = vs._worldHalf;
     fogU.uFogOn.value = fm.visible ? 1 : 0;
   };
+  ground.onBeforeRender = srFogHook;
   group.add(ground);
+  // 251차: 원작 지형 메시(base.mapgeo의 바닥·벽·절벽·맵 바깥 배경)를 받으면 근사 지형 대신 그린다.
+  loadSrOriginalGeometry(group, fogU, srFogHook, () => { ground.visible = false; });
   // 격자 밖(맵 바깥) 어두운 바닥
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x1d2a17, roughness: 1 }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; group.add(outer);

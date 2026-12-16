@@ -17,7 +17,7 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_ground_out');
   await page.waitForFunction(() => window.__e2e, null, { timeout: 60000 });
   await page.evaluate(() => { const s = document.getElementById('libraryChampSelect'); s.value = 'garen'; s.dispatchEvent(new Event('change')); });
   await page.waitForFunction(() => window.__e2e.turrets.length && window.controller && window.controller.root, null, { timeout: 120000 });
-  await page.waitForTimeout(4000);
+  await page.waitForFunction(() => { const g = window.__e2eEval("srOriginalGeometry"); return g && g.loaded; }, null, { timeout: 120000 }).catch(() => {}); await page.waitForTimeout(8000);
   const r = await page.evaluate(() => {
     const E = window.__e2e, ev = window.__e2eEval, out = {};
     let groundTex = null;
@@ -28,7 +28,7 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_ground_out');
     out.minimap = !!mm;
     return out;
   });
-  const views = [['fountain_blue', [600, 700], 30], ['shop_blue', [208, 1297], 14], ['mid', [7400, 7400], 34], ['dragon', [9866, 4414], 30], ['baron', [5007, 10471], 30], ['top', [1500, 12500], 34], ['shop_red', [13744, 14822], 14]];
+  const views = process.env.E2E_VIEWS ? JSON.parse(process.env.E2E_VIEWS) : [['fountain_blue', [600, 700], 30], ['shop_blue', [208, 1297], 14], ['mid', [7400, 7400], 34], ['dragon', [9866, 4414], 30], ['baron', [5007, 10471], 30], ['top', [1500, 12500], 34], ['shop_red', [13744, 14822], 14]];
   for (const [name, lol, dist] of views) {
     await page.evaluate(([lol, dist]) => {
       const E = window.__e2e, c = window.controller, ev = window.__e2eEval;

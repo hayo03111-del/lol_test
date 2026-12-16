@@ -5668,3 +5668,22 @@ PC 위키 Minion 기준이다(검색 요약 대조).
 - **점검**
   - `tests/jungle_system_test.js` 47개
   - `tools/e2e_glb/sr_ground_check.js` 화면(미드·용 둥지·바론 둥지 등)
+
+## 251차: 협곡 원작 지형 메시(벽·둥지·우물·쉼터)를 원작 파일에서 그대로
+
+- 벽이 원작과 달랐던 근본 원인: 지금까지는 원작 지형 메시(.mapgeo)가 CommunityDragon에 공개되지 않아 이동 격자 높이로 벽을 지어냈다.
+  이번에는 Riot 공식 패치 CDN에서 `Map11.wad.client`(2.5GB) 중 필요한 부분만 HTTP Range로 받아
+  원작 `data/maps/mapgeometry/map11/base.mapgeo`(v15, 모델 1262개)를 그대로 꺼냈다.
+  - `tools/riot_cdn.js`: sieve → RMAN 매니페스트(여러 zstd 프레임 + flatbuffer) 해독, 번들 청크 Range 읽기, WAD v3 목차, xxh64 경로 해시.
+  - `tools/mapgeo_parse.js`: mapgeo v13+ 해독(꼭짓점 형식·색인·서브메시·레이어).
+  - `tools/fetch_sr_mapgeo.js`: 기본 협곡 레이어(bit 0) 모델만 골라 텍스처별로 묶고 `assets/maps/summoners_rift/geo/sr_geo.bin`(SRG2, 위치·UV 16비트 양자화, 7.1MB)과
+    원작 텍스처(CommunityDragon `kitpieces/summoners_rift` png → webp 1024px) 112장을 만든다.
+  - 환경 허용 호스트: `sieve.services.riotcdn.net`, `lol.secure.dyn.riotcdn.net`, `lol.dyn.riotcdn.net`(Node는 `NODE_USE_ENV_PROXY=1`).
+- 게임: `loadSrOriginalGeometry`가 원작 메시를 원작 재질(조명 없는 DefaultEnv_Flat, 1bit 알파 0.3)로 그리고, 다 받으면 이전 근사 지형을 숨긴다(못 받으면 이전 지형 유지).
+  시야 안개는 같은 셰이더에서 칠한다. 벽·용/바론 둥지·우물 단상·상점·탑/바텀 쉼터(강 입구와 라인 옆 오목한 벽)·맵 바깥 배경이 모두 원작 메시 그대로다.
+- 근사한 부분(README에 밝힘):
+  - 우리 게임은 바닥을 평면(y=0)으로 다루므로 꼭짓점 높이에서 그 자리 원작 바닥 높이(25 LoL 격자, 가파른 치마 면 제외)를 뺀다.
+    걸을 수 있는 높이(-130~100) 밖은 높이차를 그대로 둔다 - 용 둥지 뒤 낭떠러지(원작 바닥 -1203)를 빼서 둥지 벽이 1200 솟던 문제를 이것으로 고쳤다.
+  - 풀(sru_brush, VertexDeform 흔들림 셰이더 36만 삼각형)과 원소 협곡 변형 레이어(2/4/8/128)는 뺐다. 부쉬는 이전처럼 원작 부쉬 위치에 표시한다.
+  - `base_srx.mapgeo`(v18)는 아직 해독하지 못해 v15 `base.mapgeo`를 쓴다.
+- 테스트 `tests/sr_original_geo_test.js`(xxh64 벡터, SRG2 해독, 원작 텍스처 존재, 용 둥지 벽 높이, 바닥 y=0). 브라우저 점검 `tools/e2e_glb/sr_ground_check.js`(E2E_VIEWS로 장면 지정).
