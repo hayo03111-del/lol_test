@@ -5362,3 +5362,19 @@ PC 위키 Minion 기준이다(검색 요약 대조).
 - 원작 재현 원칙(원작 파츠를 그대로 써서 원작과 똑같이)을 CLAUDE.md 작업 규칙에 적어 두었다.
 - 새 단위 테스트 `tests/yasuo_lol_vfx_test.js`(정의 53개·스킬 코드가 부르는 이름·애니메이션 이벤트·텍스처·메시·게임 데이터 값·온라인),
   새 브라우저 점검 `tools/e2e_glb/yasuo_vfx_check.js`(평타·Q1·Q2·Q3·W·적 화면 W·E·EQ3·R 모두 원작 이펙트가 나오고 판정 피해가 들어간다, 오류 없음).
+
+## 242차: 야스오 - 원작 yasuo.bin의 이펙트 연결 그대로
+
+원작 캐릭터 정의(`characters/yasuo/yasuo.bin`)에서 주문마다 붙은 이펙트 이름을 읽어, 추측으로 붙였던 연결을 원작대로 바꿨다.
+
+- 평타 적중: 원작은 `YasuoBasicAttack`·`2`·`3`·`4`의 `mHitEffectKey`가 `Yasuo_BA_hit_tar_01~04`이고,
+  `YasuoCritAttack`·`2`·`3`·`4`가 `Yasuo_BA_Crit_hit_01~04`다. 즉 적중 이펙트 번호는 실제로 휘두른 동작(Attack1~4) 번호를 따른다.
+  예전에는 동작과 상관없이 1~4를 따로 돌려서 동작과 이펙트 번호가 어긋날 수 있었다. 이제 스윙 시작 때 동작 번호를 기록해 그 번호로 낸다
+  (치명타도 같은 동작 순서를 쓴다).
+- R 잔상(`Yasuo_R_dash`): 원작은 `YasuoR_TeleportVFX_Mis`·`YasuoRKnockUpComboVFX`의 `mMissileEffectKey`다.
+  몸에 붙는 이펙트가 아니라 투사체다(`FixedSpeedMovement` 속도 2000, 시작·대상 높이 100).
+  이제 순간 이동 전 자리에서 공중에 뜬 대상마다 속도 2000으로 날아간다. 이 투사체는 값(출발점·방향·거리·속도)만으로 움직여 온라인에서도 똑같이 보인다.
+- 원작 자료에 없는 것: CommunityDragon에는 야스오 파티클 메시(.scb)가 하나도 공개돼 있지 않다. 그래서 241차의 메시 근사는 그대로 둔다
+  (원작 정의의 크기·회전·텍스처를 따른다).
+- 점검: `tests/yasuo_lol_vfx_test.js` 26개(동작 번호 → 적중 번호, R_dash 투사체 값), 브라우저 점검에서 `BA_trail_4` → `BA_hit_tar_04`,
+  `BA_trail_1` → `BA_hit_tar_01`, R에서 `R_dash` 생성 확인.

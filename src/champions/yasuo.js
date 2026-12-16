@@ -468,6 +468,7 @@ CharacterController.prototype._yasuoCastR = function(free=false) {
     // Move Yasuo to the anchor first, then arrange every airborne target in
     // front of him. They remain individual units; only their positions are
     // repositioned for the R strike.
+    const rStartPos = this.root.position.clone(); // 242차: R_dash 투사체 출발점(순간 이동 전 자리)
     const yasuoPos = anchorPos.clone();
     yasuoPos.y = this.root.position.y; // 27차: 대상의 공중 높이를 복사하지 않는다(예전엔 야스오도 그 높이에 떠 있었다)
     this.root.position.copy(yasuoPos);
@@ -513,7 +514,14 @@ CharacterController.prototype._yasuoCastR = function(free=false) {
     });
 
     // 241차: 원작 R - 순간 이동 잔상, 칼 빛(몸 덧칠), 대상마다 타격·착지
-    _yasuoLol(this, 'Yasuo_Base_R_dash', 'unit', { stopAfter: 0.3 });
+    // 242차: 원작 yasuo.bin - YasuoR_TeleportVFX_Mis·YasuoRKnockUpComboVFX의 mMissileEffectKey가 Yasuo_R_dash다.
+    // 즉 R_dash는 몸에 붙는 것이 아니라 순간 이동 전 자리에서 대상마다 날아가는 투사체(FixedSpeedMovement 2000, 높이 100).
+    for (const t of targets) {
+      const tp = getWorldPosition(t); if (!tp) continue;
+      const d = new THREE.Vector3(tp.x - rStartPos.x, 0, tp.z - rStartPos.z), len = d.length();
+      if (len < 1e-4) continue;
+      _yasuoLol(this, 'Yasuo_Base_R_dash', 'path', { position: rStartPos, dir: d.normalize(), length: len, speed: lolRangeToWorld(2000), height: 100 });
+    }
     _yasuoLol(this, 'Yasuo_Base_R_SwordGlow', 'model', { stopAfter: dur });
     this.currentActionKey='yasuoR';
     this.currentPhase='ACTIVE';
@@ -714,9 +722,12 @@ CHAMPION_ATTACK_HOOKS.yasuo = {
   adjustAttackResult(c, result, willCrit) {
     if (willCrit && c._yasuo.rArmorBuffUntil > performance.now()) result.bonusArmorIgnorePercent = c._champData().R.armorIgnoreBonusPercent;
   },
-  // 241차: 원작 평타 적중(1~4타 차례로, 치명타는 BA_Crit_hit)
+  // 241차: 원작 평타 적중(치명타는 BA_Crit_hit)
+  // 242차: 원작 yasuo.bin - YasuoBasicAttack/2/3/4의 mHitEffectKey가 BA_hit_tar_01~04, YasuoCritAttack/2/3/4가 BA_Crit_hit_01~04다.
+  // 즉 적중 이펙트 번호는 실제로 휘두른 평타 동작(Attack1~4) 번호를 따른다(치명타도 같은 순서 - CRIT_PRESERVES_SEQUENCE).
+  onAttackSwingStart(c, { key }) { const m = /^attack([1-4])$/.exec(key || ''); c._yasuoLolBaN = m ? +m[1] : 1; },
   onHit(c, target, ctx) {
-    const n = c._yasuoLolBaN = ((c._yasuoLolBaN || 0) % 4) + 1;
+    const n = c._yasuoLolBaN || 1;
     _yasuoLol(c, ctx && ctx.isCritical ? 'Yasuo_Base_BA_Crit_hit_0' + n : 'Yasuo_base_BA_hit_tar_0' + n, 'unit', { unit: target });
   },
 };

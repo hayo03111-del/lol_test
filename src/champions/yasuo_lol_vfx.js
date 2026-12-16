@@ -46,7 +46,7 @@ function _yasuoLolViewerIsEnemy(c) {
 }
 // 이펙트 하나. at:
 //   'unit'·'model'(opts.unit 또는 야스오를 따라감, opts.height(LoL 단위)만큼 위) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑)
-//   | 'fixed'(opts.position·opts.dir) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
+//   | 'fixed'(opts.position·opts.dir) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다, opts.height만큼 띄움)
 //   | 'wall'(바람 장막: opts.position에서 opts.dir로 yasuoWindwallOffsetWorld만큼 나아가고 opts.duration초 뒤 멈춘다)
 // name이 'W_windwall'로 시작하는 '#N'(1~5)이면 보는 사람 기준 아군/적 장막 정의를 고른다.
 function yasuoLolFx(c, name, at = 'unit', opts = {}) {
@@ -71,6 +71,7 @@ function yasuoLolFx(c, name, at = 'unit', opts = {}) {
     } else if (at === 'path') {
       const start = (opts.position || c.root.position).clone(), q = _yasuoLolDirQuat(opts.dir, c.root.quaternion), d = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
       const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), v = opts.speed || lolRangeToWorld(1200);
+      if (opts.height) start.y += lolRangeToWorld(opts.height); // 242차: 투사체 높이(원작 mOffsetInitialTargetHeight)
       attach = () => { const s = v * (performance.now() - t0) / 1000; if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
     } else if (at === 'wall') { // 값만으로 움직인다(참가자 화면에는 야스오의 장막 상태가 없다): opts.position 시작점, opts.dir, opts.duration초
       const wall = { createdAt: performance.now() }, origin = (opts.position || c.root.position).clone(), d = _yasuoLolDirQuat(opts.dir, c.root.quaternion);

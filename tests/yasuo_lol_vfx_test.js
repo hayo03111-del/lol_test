@@ -58,4 +58,14 @@ const net = read('src/net/net_session.js');
 assert(/\['yasuoLolFxNet', 'play'\]/.test(net) && /\['yasuoLolFxNet', 'stop'\]/.test(net) && /yasuoLolFxNet: typeof yasuoLolFxNet/.test(net), '온라인 복제: NET_FX_METHODS에 yasuoLolFxNet.play/stop');
 assert(/yasuoLolFxNet\.play\(c, name,/.test(rt), '애니메이션 이벤트(평타 휘두름)도 복제되는 play로 낸다');
 assert(/assets\/lolvfx\/data\/yasuo_skin0\.json/.test(rt) && /championId !== 'yasuo'/.test(rt), '재생 모듈: 야스오 데이터·이름만 쓴다');
+// 242차: 원작 yasuo.bin 효과 연결 - 평타 적중 번호는 실제 휘두른 동작(Attack1~4), R_dash는 대상마다 날아가는 투사체(속도 2000)
+{
+  const m = /onAttackSwingStart\(c, \{ key \}\) \{([^\n]+)\},/.exec(src);
+  const fn = m && new Function('c', 'key', m[1]);
+  const got = fn ? ['attack1', 'attack2', 'attack3', 'attack4', 'crit'].map((k) => { const c = {}; fn(c, k); return c._yasuoLolBaN; }).join(',') : '';
+  assert(got === '1,2,3,4,1', `평타 동작 번호 → 적중 이펙트 _01~_04(${got})`);
+  assert(/const n = c\._yasuoLolBaN \|\| 1;/.test(src) && !/% 4\) \+ 1/.test(src), '적중 이펙트가 독립 순환이 아니라 동작 번호를 따른다');
+  assert(/'Yasuo_Base_R_dash', 'path', \{ position: rStartPos, dir: d\.normalize\(\), length: len, speed: lolRangeToWorld\(2000\), height: 100 \}/.test(src), 'R_dash: 순간 이동 전 자리에서 대상까지 속도 2000 투사체');
+  assert(/if \(opts\.height\) start\.y \+= lolRangeToWorld\(opts\.height\)/.test(rt), 'path 모드가 높이를 받는다');
+}
 console.log(`\n${pass}개 통과`);
