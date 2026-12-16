@@ -5253,3 +5253,4 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - Render 서비스가 Blueprint가 아니어서 render.yaml의 GAME_BASE가 들어가지 않았다(/status가 "local"). 그래서 Dockerfile에 ENV GAME_BASE를 넣었다.
   - /status에 up(서버가 켜진 뒤 초)을 더했다. 다시 배포됐는지 이걸로 본다.
   - 서버 파일을 바꾸지 않는 커밋에는 메시지에 [skip render]를 붙여 Render 자동 배포를 건너뛴다(Build Filters를 대시보드에서 넣기 전까지).
+  - 확인: Render /status가 "game":"pages"로 바뀌었다(Dockerfile ENV 적용).
