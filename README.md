@@ -5254,3 +5254,14 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - /status에 up(서버가 켜진 뒤 초)을 더했다. 다시 배포됐는지 이걸로 본다.
   - 서버 파일을 바꾸지 않는 커밋에는 메시지에 [skip render]를 붙여 Render 자동 배포를 건너뛴다(Build Filters를 대시보드에서 넣기 전까지).
   - 확인: Render /status가 "game":"pages"로 바뀌었다(Dockerfile ENV 적용).
+
+## 235차: Render에서 판 시작 때 서버가 꺼지던 문제(메모리 512MB 초과)
+- 실제 Render 서버로 두 명 대전을 시험했다. 방 만들기 3.8초, 시작 12.7초까지는 됐지만 판이 시작된 뒤 스냅샷이 한 번도 오지 않았고, 서버가 다시 켜져 있었다(/status up 14초).
+- 판 시작 순간(챔피언·맵 불러오기)의 메모리를 0.5초 간격으로 쟀다. 시뮬레이션 Chromium이 최고 419MB였다. Node 서버와 컨테이너 몫을 더하면 512MB를 넘는다.
+- 시뮬레이션 Chromium 옵션을 바꿨다.
+  - 네트워크·GPU 보조 프로세스를 본체에 합친다: --in-process-gpu, NetworkServiceInProcess.
+  - 페이지를 렌더러 하나에 모은다: --renderer-process-limit=1, 사이트 격리 끔.
+  - 대기 438MB → 387MB. Render와 같은 조건(MAX_ROOMS=1)에서 판 시작 최고 419MB → 349MB, 판 도중 280~290MB.
+  - 판과 예비 페이지가 함께 떠도(MAX_ROOMS 3) 죽지 않는다(233차 --single-process와 다름).
+  - 그림 끄기(imagesEnabled=false)는 게임 준비가 끝나지 않아 뺐다.
+- GitHub Pages에서 받는 파일은 통째로 메모리에 담지 않고 받는 대로 흘려보낸다.

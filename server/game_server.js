@@ -29,6 +29,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Readable } = require('stream');
 const { WsConn, WS_GUID, CONTENT_TYPES, ROOT } = require('./relay.js');
 
 const ROOM_IDLE_MS = 90000;      // 아무도 들어오지 않은 방은 90초 뒤 닫는다(나간 경우는 leaveCloseMs - 225차)
@@ -46,7 +47,10 @@ function playwrightLauncher({ log }) {
       browserP = pw.chromium.launch({ headless: true, executablePath: exe,
         // 233차: 시뮬레이션 페이지는 그리지 않는다(WebGL 없이 빈 렌더러) - GPU를 끈다.
         // 234차: --single-process는 뺐다 - 판 도중 다음 판 예비 페이지를 열면 Chromium 전체가 죽었다.
-        args: ['--disable-gpu', '--disable-software-rasterizer', '--no-zygote',
+        // 235차: 보조 프로세스(네트워크·GPU)를 본체에 합치고 페이지를 렌더러 하나에 모은다(대기 438MB → 387MB). Render에서 판 시작 때 512MB를 넘겨 서버가 꺼졌다.
+        args: ['--disable-gpu', '--disable-software-rasterizer', '--no-zygote', '--in-process-gpu', '--renderer-process-limit=1',
+          '--enable-features=NetworkServiceInProcess2,NetworkServiceInProcess', '--disable-site-isolation-trials',
+          '--disable-features=IsolateOrigins,site-per-process,AudioServiceOutOfProcess',
           '--no-sandbox', '--disable-dev-shm-usage', '--disable-extensions', '--mute-audio',
           '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
       browserP.catch((e) => { log('Chromium을 띄우지 못했습니다: ' + e.message); browserP = null; });
@@ -218,7 +222,13 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
   const serveFromGameBase = (url, res, fallback) => {
     const file = url === '/' || url.endsWith('/') ? url + 'index.html' : url;
     fetch(gameBase.replace(/\/$/, '') + encodeURI(file), { signal: AbortSignal.timeout(20000) })
-      .then(async (r) => { if (!r.ok) throw new Error('HTTP ' + r.status); sendFile(res, file, Buffer.from(await r.arrayBuffer())); })
+      .then(async (r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (threeDir && /(^|\/)index\.html$/.test(file)) return sendFile(res, file, Buffer.from(await r.arrayBuffer())); // 점검용 three 주소 바꾸기
+        // 235차: 통째로 메모리에 담지 않고 받는 대로 흘려보낸다(큰 모델 파일 - Render 512MB)
+        res.writeHead(200, { 'content-type': CONTENT_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
+        Readable.fromWeb(r.body).on('error', () => res.destroy()).pipe(res);
+      })
       .catch((e) => { if (!res.headersSent) { if (/index\.html$/.test(file)) log(`게임 사이트에서 ${file}을(를) 받지 못해 서버 사본을 씁니다: ${e.message}`); fallback(); } });
   };
   const serveLocal = (url, res) => {
