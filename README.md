@@ -5378,3 +5378,28 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   (원작 정의의 크기·회전·텍스처를 따른다).
 - 점검: `tests/yasuo_lol_vfx_test.js` 26개(동작 번호 → 적중 번호, R_dash 투사체 값), 브라우저 점검에서 `BA_trail_4` → `BA_hit_tar_04`,
   `BA_trail_1` → `BA_hit_tar_01`, R에서 `R_dash` 생성 확인.
+
+## 243차: 야스오 - 남은 원작 이펙트 정의까지 모두 연결
+
+원작 리소스 목록(skin0.bin의 ResourceResolver)에 있는데 아직 안 쓰던 정의를 원작 정의 그대로 붙였다. 새로 지어낸 에미터·값은 없다.
+
+- 장막 막기 충격 `Yasuo_Base_W_windwall_big_impact`: 바람 장막이 적 투사체를 막는 자리에서 터진다
+  (정의의 생성 소리 `Play_sfx_Yasuo_YasuoWMovingWall_hit` = 장막 적중). 온라인에도 복제된다.
+- R 대상 줄 `Yasuo_base_R_indicator_beam` / `Yasuo_base_R_cantcast_beam`:
+  - R 범위 안에서 공중에 뜬 적 챔피언마다 야스오에서 원작 빔으로 잇는다
+    (생성 소리 `YasuoRLeashParticle` = yasuo.bin의 `YasuoRLeashParticle`).
+  - R을 쓸 수 있으면 indicator, 재사용 대기 중이면 cantcast 빔이다.
+  - 야스오를 조종하는 사람 화면에만 보인다(시전자 표시라 복제하지 않는다).
+  - 엔진 쪽에서는 야스오 재생 함수가 빔 끝(target)을 넘기도록 했다.
+- EQ 범위 고리 `Yasuo_Base_Q3_Indicator_Ring`: 정의의 배율 38은 반지름 약 215로, EQ 원형 범위와 같다.
+  E로 돌진하는 동안 Q를 쓸 수 있으면 조종하는 사람에게만 보인다.
+- 원작 캐릭터 값 재대조:
+  - 선택 높이 180, 선택 반경 120, 이동 충돌 반경 32, 모델 배율 0.93, 치명타 배율 2.0이다. 모두 이미 원작과 같다.
+- 근사한 부분: 위 표시 두 가지(R 줄·EQ 고리)가 언제 켜지는지는 원작 스크립트(비공개)가 정한다. 그래서 정의 이름·소리·크기로 정했다.
+  메시(.scb)는 여전히 공개되지 않아 241차 근사를 쓴다.
+- 점검:
+  - `tests/yasuo_lol_vfx_test.js` 31개 통과.
+  - 브라우저 점검(`yasuo_vfx_check.js`):
+    - 장막에 막힌 투사체가 `W_windwall_big_impact`를 낸다.
+    - E 돌진 중 `Q3_Indicator_Ring`이 나온다.
+    - 띄운 적에게 `R_indicator_beam`이 이어지고, R을 쓴 뒤에는 `R_cantcast_beam`으로 바뀐다.

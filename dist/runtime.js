@@ -12784,7 +12784,7 @@ class ProjectileSystem {
         const wall=y._yasuo.windwall, wp=(wall.origin||y.root.position).clone().addScaledVector(wall.dir, yasuoWindwallOffsetWorld(wall)), rel=proj.mesh.position.clone().sub(wp); rel.y=0; const along=rel.dot(wall.dir), side=Math.abs(rel.x*(-wall.dir.z)+rel.z*wall.dir.x);
         const crossed = proj._wwAlong != null && Math.sign(proj._wwAlong) !== Math.sign(along) && Math.max(side, proj._wwSide ?? side) <= wall.width*0.5;
         proj._wwAlong = along; proj._wwSide = side;
-        if((Math.abs(along)<=0.45 && side<=wall.width*0.5) || crossed){ this._remove(i, true); return; }
+        if((Math.abs(along)<=0.45 && side<=wall.width*0.5) || crossed){ if (typeof yasuoLolPlay === 'function') yasuoLolPlay(y, 'Yasuo_Base_W_windwall_big_impact', 'fixed', { position: proj.mesh.position.clone(), dir: wall.dir.clone().negate() }); this._remove(i, true); return; } // 243차: 원작 장막 막기 충격(소리 YasuoWMovingWall_hit)
       }
     }
     if (proj.line) { this._updateLine(proj, i, dt); return; }
@@ -24275,6 +24275,9 @@ CharacterController.prototype._yasuoCastE = function(mouseWorldPoint, free=false
     });
     // 241차: 원작 돌진(잔상·바람)과 대상 표식 고리(같은 대상 재사용 대기 10~6초 동안, 레벨별 E_timer1~5)
     _yasuoLol(this, 'Yasuo_Base_E_Dash', 'unit', { stopAfter: this._yasuo.eDashDuration });
+    // 243차: 원작 Yasuo_Base_Q3_Indicator_Ring(배율 38 = 반지름 약 215 - EQ 원형 범위). 돌진 중 Q를 쓸 수 있으면 조종하는 사람에게만 보인다.
+    if (typeof controller !== 'undefined' && controller === this && typeof yasuoLolFx === 'function' && this.skillLevels && this.skillLevels.Q > 0 && !((this.cooldowns && this.cooldowns.Q) > this._yasuo.eDashDuration))
+      yasuoLolFx(this, 'Yasuo_Base_Q3_Indicator_Ring', 'unit', { stopAfter: this._yasuo.eDashDuration });
     _yasuoLol(this, 'Yasuo_base_E_timer' + Math.max(1, Math.min(5, Number(lvl) || 1)), 'unit', { unit: target, stopAfter: this._yasuoLevelValue(e.targetCooldown, lvl) });
 
     // Independent completion timer: only finishes the dash state after the actual
@@ -24715,7 +24718,7 @@ function yasuoLolFx(c, name, at = 'unit', opts = {}) {
     let boundObject = opts.boundObject || null;
     if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
     if (!boundObject && at === 'bone') boundObject = { size: 130, height: 130 };
-    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, target: opts.target || null, groundY: c.root.position.y, scale: opts.scale, boundObject }); // 243차: target = 빔 끝(함수/위치)
     if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000);
     if (s && opts.key) { const m = c._yasuoLolKeyed || (c._yasuoLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
     return s;
@@ -24765,6 +24768,26 @@ function yasuoLolVfxUpdate(c) {
   const full = c._yasuo.flow >= 100 && c.hp > 0;
   if (full && c._yasuoLolFlowFull === false) yasuoLolPlay(c, 'Yasuo_Base_passive_activate', 'unit');
   c._yasuoLolFlowFull = full;
+  yasuoLolLocalIndicators(c);
+}
+// 243차: 야스오를 조종하는 사람에게만 보이는 원작 표시(온라인 복제 안 함 - 원작도 시전자 화면 표시다).
+//   R 대상 줄: 원작 Yasuo_base_R_indicator_beam(생성 소리 YasuoRLeashParticle = yasuo.bin의 YasuoRLeashParticle)을
+//   R 범위 안 공중에 뜬 적 챔피언마다 잇는다. R을 아직 못 쓰면(재사용 대기) 원작 Yasuo_base_R_cantcast_beam.
+function yasuoLolLocalIndicators(c) {
+  const mine = typeof controller !== 'undefined' && controller === c;
+  const beams = c._yasuoLolRBeams || (c._yasuoLolRBeams = new Map());
+  const want = new Map();
+  if (mine && c.hp > 0 && c.skillLevels && c.skillLevels.R > 0 && typeof c._yasuoRCandidates === 'function') {
+    const ready = !((c.cooldowns && c.cooldowns.R) > 0);
+    for (const t of c._yasuoRCandidates()) want.set(t, ready ? 'Yasuo_base_R_indicator_beam' : 'Yasuo_base_R_cantcast_beam');
+  }
+  for (const [t, b] of beams) if (want.get(t) !== b.name) { b.sys && b.sys.stop(true); beams.delete(t); }
+  for (const [t, name] of want) {
+    if (beams.has(t)) continue;
+    const p = new THREE.Vector3();
+    const sys = yasuoLolFx(c, name, 'unit', { height: 100, target: () => { const w = getWorldPosition(t); return w ? p.copy(w).setY(w.y + lolRangeToWorld(100)) : null; } });
+    beams.set(t, { name, sys });
+  }
 }
 if (typeof window !== 'undefined') { window.yasuoLolVfxActive = yasuoLolVfxActive; window.yasuoLolVfxLoad = yasuoLolVfxLoad; window.yasuoLolFx = yasuoLolFx; } // 점검 도구용
 

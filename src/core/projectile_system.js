@@ -201,7 +201,7 @@ class ProjectileSystem {
         const wall=y._yasuo.windwall, wp=(wall.origin||y.root.position).clone().addScaledVector(wall.dir, yasuoWindwallOffsetWorld(wall)), rel=proj.mesh.position.clone().sub(wp); rel.y=0; const along=rel.dot(wall.dir), side=Math.abs(rel.x*(-wall.dir.z)+rel.z*wall.dir.x);
         const crossed = proj._wwAlong != null && Math.sign(proj._wwAlong) !== Math.sign(along) && Math.max(side, proj._wwSide ?? side) <= wall.width*0.5;
         proj._wwAlong = along; proj._wwSide = side;
-        if((Math.abs(along)<=0.45 && side<=wall.width*0.5) || crossed){ this._remove(i, true); return; }
+        if((Math.abs(along)<=0.45 && side<=wall.width*0.5) || crossed){ if (typeof yasuoLolPlay === 'function') yasuoLolPlay(y, 'Yasuo_Base_W_windwall_big_impact', 'fixed', { position: proj.mesh.position.clone(), dir: wall.dir.clone().negate() }); this._remove(i, true); return; } // 243차: 원작 장막 막기 충격(소리 YasuoWMovingWall_hit)
       }
     }
     if (proj.line) { this._updateLine(proj, i, dt); return; }

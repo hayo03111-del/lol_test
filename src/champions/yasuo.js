@@ -423,6 +423,9 @@ CharacterController.prototype._yasuoCastE = function(mouseWorldPoint, free=false
     });
     // 241차: 원작 돌진(잔상·바람)과 대상 표식 고리(같은 대상 재사용 대기 10~6초 동안, 레벨별 E_timer1~5)
     _yasuoLol(this, 'Yasuo_Base_E_Dash', 'unit', { stopAfter: this._yasuo.eDashDuration });
+    // 243차: 원작 Yasuo_Base_Q3_Indicator_Ring(배율 38 = 반지름 약 215 - EQ 원형 범위). 돌진 중 Q를 쓸 수 있으면 조종하는 사람에게만 보인다.
+    if (typeof controller !== 'undefined' && controller === this && typeof yasuoLolFx === 'function' && this.skillLevels && this.skillLevels.Q > 0 && !((this.cooldowns && this.cooldowns.Q) > this._yasuo.eDashDuration))
+      yasuoLolFx(this, 'Yasuo_Base_Q3_Indicator_Ring', 'unit', { stopAfter: this._yasuo.eDashDuration });
     _yasuoLol(this, 'Yasuo_base_E_timer' + Math.max(1, Math.min(5, Number(lvl) || 1)), 'unit', { unit: target, stopAfter: this._yasuoLevelValue(e.targetCooldown, lvl) });
 
     // Independent completion timer: only finishes the dash state after the actual

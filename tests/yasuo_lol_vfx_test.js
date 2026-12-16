@@ -68,4 +68,15 @@ assert(/assets\/lolvfx\/data\/yasuo_skin0\.json/.test(rt) && /championId !== 'ya
   assert(/'Yasuo_Base_R_dash', 'path', \{ position: rStartPos, dir: d\.normalize\(\), length: len, speed: lolRangeToWorld\(2000\), height: 100 \}/.test(src), 'R_dash: 순간 이동 전 자리에서 대상까지 속도 2000 투사체');
   assert(/if \(opts\.height\) start\.y \+= lolRangeToWorld\(opts\.height\)/.test(rt), 'path 모드가 높이를 받는다');
 }
+// 243차: 남은 원작 정의도 쓴다 - 장막 막기 충격·R 대상 줄(가능/불가)·EQ 범위 고리. 모두 원작 정의 그대로(지어낸 에미터 없음).
+{
+  const ps = read('src/core/projectile_system.js');
+  assert(/yasuoLolPlay\(y, 'Yasuo_Base_W_windwall_big_impact', 'fixed'/.test(ps), '장막이 투사체를 막으면 원작 W_windwall_big_impact');
+  assert(/'Yasuo_base_R_indicator_beam' : 'Yasuo_base_R_cantcast_beam'/.test(rt) && /controller === c/.test(rt), 'R 대상 줄: 조종하는 사람에게만, R 가능이면 indicator, 아니면 cantcast');
+  assert(/target: opts\.target \|\| null/.test(rt), '빔 끝(target)을 엔진에 넘긴다');
+  assert(/yasuoLolFx\(this, 'Yasuo_Base_Q3_Indicator_Ring', 'unit', \{ stopAfter: this\._yasuo\.eDashDuration \}\)/.test(src), 'E 돌진 중 EQ 범위 고리(원작 Q3_Indicator_Ring)');
+  const names = new Set(Object.keys(d.vfx).map((n) => n.split('/').pop()));
+  const all = ['Yasuo_Base_W_windwall_big_impact', 'Yasuo_base_R_indicator_beam', 'Yasuo_base_R_cantcast_beam', 'Yasuo_Base_Q3_Indicator_Ring'];
+  assert(all.every((n) => names.has(n)), '새로 쓰는 4개 정의가 데이터에 있다');
+}
 console.log(`\n${pass}개 통과`);

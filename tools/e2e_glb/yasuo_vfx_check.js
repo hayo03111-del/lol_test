@@ -71,6 +71,15 @@ const OUT = process.argv[2] || 'yasuo_vfx_check';
   // 적 화면 장막(보는 사람이 다른 팀)
   out.Wenemy = await page.evaluate(() => { const b = window.__bot; window.__seen.clear(); window.yasuoLolFx(b, '#wall3', 'wall', { position: window.controller.root.position.clone().setX(3), dir: new window.__e2e.THREE.Vector3(0, 0, 1) }); return [...window.__seen]; });
   await page.waitForTimeout(800); await shot('8_w_enemy_view');
+  // 243차: 적 투사체를 장막이 막으면 원작 W_windwall_big_impact
+  out.Wblock = await page.evaluate(async () => { const E = window.__e2e, c = window.controller, b = window.__bot, L = E.lolRangeToWorld;
+    c.cooldowns.W = 0; c.castAbility('W', new E.THREE.Vector3(0, 0, L(400))); window.__seen.clear();
+    let t1 = performance.now(); while (!c._yasuo.windwall && performance.now() - t1 < 2000) await new Promise((r) => setTimeout(r, 16));
+    const w = c._yasuo.windwall; if (!w) return { wall: false, key: c.currentActionKey, cd: c.cooldowns.W };
+    E.projectiles.spawn({ from: (w.origin || c.root.position).clone().addScaledVector(w.dir, L(700)).setY(1), target: c, speed: 40, damage: 1, team: b.team });
+    const t0 = performance.now(); while (performance.now() - t0 < 3000 && !window.__seen.has('Yasuo_Base_W_windwall_big_impact')) await new Promise((r) => setTimeout(r, 16));
+    return { wall: true, fx: [...window.__seen] }; });
+  await shot('8b_w_block');
   // E + EQ3
   await reset(300);
   await page.evaluate(() => { const c = window.controller; 
