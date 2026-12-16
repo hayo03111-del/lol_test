@@ -2103,6 +2103,10 @@ function worldDistanceToLol(worldDistance) { return (worldDistance || 0) / WORLD
      (패치 4.20 무렵 게임 파일 - 그 뒤 바뀌었으면 반영 안 됨).
    - pathing: 지형·구조물 충돌 반경(LoL) - 같은 파일의 PathfindingCollisionRadius. 닐라 32는 원래 코드 값(실제 bin 확인).
    - selection: 클릭 판정 반경(LoL) - 같은 파일의 SelectionRadius. 닐라 120은 원래 코드 값.
+   - selHeight: 클릭 판정 높이(LoL, 239차) - 발밑부터 이 높이까지의 원기둥(반경 selection)을 누르면 그 챔피언이 잡힌다.
+     239차: 선택 반경·높이·판정 반경은 CommunityDragon 최신 게임 데이터(<챔피언>.bin CharacterRecords/Root의 selectionRadius·
+     selectionHeight·overrideGameplayCollisionRadius(없으면 65)·pathfindingCollisionRadius)로 맞췄다. 예전 4.20 값과 다른 곳:
+     가렌·야스오 선택 75→120, 다리우스 판정 80→65·선택 125→120, 모데카이저 판정 80·선택 125, 세트·요네·벡스(벡스 판정 55·이동 30).
    - skinScale: 원작 스킨 배율(같은 데이터의 Skins/Base SkinScale). 모델 크기 = GLB 원본 × 100 × skinScale(LoL 단위).
      이 저장소 GLB는 원작 모델 좌표를 1/100로 내보낸 것이다(뼈대 Root 높이 ≈ 1.0 = 원작 약 100유닛).
      4.20 이후 모델이 바뀐 챔피언(아리 등)이나 그 뒤 나온 챔피언(세트·요네·닐라·벡스), 4.20 값을 쓰면 크기가 원작
@@ -2111,33 +2115,35 @@ function worldDistanceToLol(worldDistance) { return (worldDistance || 0) / WORLD
    ============================================================ */
 const UNIT_SIZE_DEFAULT_LOL = { gameplay: 65, pathing: 35, selection: 100, skinScale: 1.0, verified: false };
 const CHAMPION_UNIT_SIZE_LOL = {
-  garen:       { pathing: 35, selection: 75, skinScale: 1.0, verified: true },
-  darius:      { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 1.0, verified: true },
-  masteryi:    { pathing: 35, selection: 125, skinScale: 1.55, verified: true },
-  leesin:      { pathing: 35, selection: 102.7778 },
-  nautilus:    { gameplay: 80, pathing: 50, selection: 125, skinScale: 1.1, verified: true },
+  garen:       { selHeight: 188.9, pathing: 35, selection: 120, skinScale: 1.0, verified: true },
+  darius:      { selHeight: 155, gameplay: 65, pathing: 25.7666, selection: 120, skinScale: 1.0, verified: true },
+  masteryi:    { selHeight: 155, pathing: 35, selection: 125, skinScale: 1.55, verified: true },
+  leesin:      { selHeight: 225, pathing: 35, selection: 102.7778 },
+  nautilus:    { selHeight: 180, gameplay: 80, pathing: 50, selection: 125, skinScale: 1.1, verified: true },
   // 39차: LeagueSandbox-Default Stats/Rammus.json(4.20) - SkinScale 1.5·SelectionRadius 120·Pathfinding 35. 이 GLB(키 0.856)
   // × 100 × 1.5 = 128로 같은 파일의 SelectionHeight 130과 맞는다. 예전엔 등록이 없어 기본 1.0(원작의 2/3 크기)이었다.
-  rammus:      { pathing: 35, selection: 120, skinScale: 1.5, verified: true },
-  shen:        { gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
-  gwen:        { gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
-  olaf:        { pathing: 35, selection: 111.1, skinScale: 1.2, verified: true }, // 185차: CommunityDragon olaf.bin(이동 35·선택 111 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
-  lissandra:   { pathing: 35, selection: 120, skinScale: 1.12, verified: true }, // 181차: CommunityDragon lissandra.bin(이동 35·선택 120 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.12)
-  wukong:      { pathing: 35, selection: 100, skinScale: 1.2, verified: true }, // 186차: CommunityDragon monkeyking.bin(이동 35·선택 100 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
-  blitzcrank:  { gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
-  ornn:        { gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
-  aatrox:      { gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
-  lux:         { pathing: 35, selection: 100, skinScale: 1.5, verified: true }, // 47차: LeagueSandbox Lux.json SkinScale 1.5(기본 1.0이라 작아 보였다)
-  yasuo:       { pathing: 32, selection: 75, skinScale: 0.93, verified: true },
-  mordekaiser: {},
-  renekton:    { gameplay: 80, pathing: 50, selection: 125 },
-  chogath:     { gameplay: 80, pathing: 50, selection: 130 },
-  ezreal:      { pathing: 35, selection: 115, skinScale: 1.1, verified: true },
-  ashe:        { pathing: 35, selection: 120, skinScale: 1.1, verified: true },
-  varus:       { pathing: 35, selection: 120, skinScale: 1.55, verified: true },
-  ahri:        { pathing: 35, selection: 100 },
-  nilah:       { pathing: 32, selection: 120 },
-  sett: {}, yone: {}, vex: {},
+  rammus:      { selHeight: 130, pathing: 35, selection: 120, skinScale: 1.5, verified: true },
+  shen:        { selHeight: 175, gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
+  gwen:        { selHeight: 120, gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
+  olaf:        { selHeight: 191.7, pathing: 35, selection: 111.1, skinScale: 1.2, verified: true }, // 185차: CommunityDragon olaf.bin(이동 35·선택 111 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
+  lissandra:   { selHeight: 250, pathing: 35, selection: 120, skinScale: 1.12, verified: true }, // 181차: CommunityDragon lissandra.bin(이동 35·선택 120 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.12)
+  wukong:      { selHeight: 122.2, pathing: 35, selection: 100, skinScale: 1.2, verified: true }, // 186차: CommunityDragon monkeyking.bin(이동 35·선택 100 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
+  blitzcrank:  { selHeight: 170, gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
+  ornn:        { selHeight: 155, gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
+  aatrox:      { selHeight: 180, gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
+  lux:         { selHeight: 85, pathing: 35, selection: 100, skinScale: 1.5, verified: true }, // 47차: LeagueSandbox Lux.json SkinScale 1.5(기본 1.0이라 작아 보였다)
+  yasuo:       { selHeight: 180, pathing: 32, selection: 120, skinScale: 0.93, verified: true },
+  mordekaiser: { selHeight: 190, gameplay: 80, pathing: 35, selection: 125 },
+  renekton:    { selHeight: 155, gameplay: 80, pathing: 50, selection: 125 },
+  chogath:     { selHeight: 150, gameplay: 80, pathing: 50, selection: 130 },
+  ezreal:      { selHeight: 170, pathing: 35, selection: 115, skinScale: 1.1, verified: true },
+  ashe:        { selHeight: 155, pathing: 35, selection: 120, skinScale: 1.1, verified: true },
+  varus:       { selHeight: 155, pathing: 35, selection: 120, skinScale: 1.55, verified: true },
+  ahri:        { selHeight: 135, pathing: 35, selection: 100 },
+  nilah:       { selHeight: 180, pathing: 32, selection: 120 },
+  sett:        { selHeight: 100, pathing: 35, selection: 100 },
+  yone:        { selHeight: 180, pathing: 32, selection: 120 },
+  vex:         { selHeight: 100, gameplay: 55, pathing: 30, selection: 100 },
 };
 function getChampionUnitSize(championId) {
   return { ...UNIT_SIZE_DEFAULT_LOL, ...(CHAMPION_UNIT_SIZE_LOL[championId] || {}) };
@@ -17500,6 +17506,7 @@ class CharacterController {
     this.collisionRadius = lolRangeToWorld(unitSize.gameplay);
     this.pathingRadius = lolRangeToWorld(unitSize.pathing);
     this.selectionRadius = lolRangeToWorld(unitSize.selection);
+    this.selectionHeight = unitSize.selHeight ? lolRangeToWorld(unitSize.selHeight) : null; // 239차: 원작 클릭 판정 높이(없으면 모델 키)
     this._dariusWArmed = false;
     // 챔피언 전용 전투 상태 - Darius 출혈 Map, Lee Sin Q 표식, Sett Q/W/R, Nilah E/R,
     // Yasuo/마스터 이/레넥톤 임시 상태 등이 다음 챔피언에 새어 나오지 않게 새로 만든다.
@@ -54124,7 +54131,10 @@ function getEnemyHit(clientX, clientY, { includeWards = false } = {}) {
   return best;
 }
 // 선택 원기둥 높이(월드) - 미니언은 실제 모델 키, 포탑·억제기·넥서스는 이름표 높이, 챔피언·허수아비는 몸 높이.
+// 239차: 챔피언은 원작 선택 높이(selectionHeight - 게임 데이터)를 먼저 쓴다. 예전엔 내 챔피언은 몸 높이, 상대(봇·온라인 상대)는 모델 키라
+// 같은 챔피언이라도 누가 조종하느냐에 따라 클릭되는 높이가 달랐다(가렌: 127 vs 238).
 function getUnitSelectionHeight(u) {
+  if (u.selectionHeight) return u.selectionHeight;
   if (u.modelHeight) return u.modelHeight;
   if (u.isStructure && u.labelHeight) return Math.max(1, u.labelHeight - 0.4);
   if (u.collisionHeight) return u.collisionHeight;

@@ -316,6 +316,6 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
   assert(/lissandra: \{ \/\/ 181차[\s\S]*?R: \{ type: 'unit'/.test(src('src/rendering/skill_aim_system.js')), '조준: R 대상 지정(없으면 자신)');
   assert(/\|liss\|/.test(src('src/net/net_session.js')), '온라인: _liss 상태 전송');
   assert(/lissandra: 'mage'/.test(src('src/core/bot_brain.js')), '봇 역할: 마법사');
-  assert(/lissandra:\s+\{ pathing: 35, selection: 120, skinScale: 1\.12/.test(src('src/core/00_global_constants.js')), '유닛 크기(게임 데이터)');
+  assert(/lissandra:\s+\{ selHeight: 250, pathing: 35, selection: 120, skinScale: 1\.12/.test(src('src/core/00_global_constants.js')), '유닛 크기(게임 데이터)');
   assert(fs.existsSync(path.join(ROOT, 'assets/champions/lissandra.glb')), '모델 파일');
 }

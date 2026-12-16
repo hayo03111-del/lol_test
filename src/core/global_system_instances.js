@@ -485,7 +485,10 @@ function getEnemyHit(clientX, clientY, { includeWards = false } = {}) {
   return best;
 }
 // 선택 원기둥 높이(월드) - 미니언은 실제 모델 키, 포탑·억제기·넥서스는 이름표 높이, 챔피언·허수아비는 몸 높이.
+// 239차: 챔피언은 원작 선택 높이(selectionHeight - 게임 데이터)를 먼저 쓴다. 예전엔 내 챔피언은 몸 높이, 상대(봇·온라인 상대)는 모델 키라
+// 같은 챔피언이라도 누가 조종하느냐에 따라 클릭되는 높이가 달랐다(가렌: 127 vs 238).
 function getUnitSelectionHeight(u) {
+  if (u.selectionHeight) return u.selectionHeight;
   if (u.modelHeight) return u.modelHeight;
   if (u.isStructure && u.labelHeight) return Math.max(1, u.labelHeight - 0.4);
   if (u.collisionHeight) return u.collisionHeight;

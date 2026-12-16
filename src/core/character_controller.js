@@ -472,6 +472,7 @@ class CharacterController {
     this.collisionRadius = lolRangeToWorld(unitSize.gameplay);
     this.pathingRadius = lolRangeToWorld(unitSize.pathing);
     this.selectionRadius = lolRangeToWorld(unitSize.selection);
+    this.selectionHeight = unitSize.selHeight ? lolRangeToWorld(unitSize.selHeight) : null; // 239차: 원작 클릭 판정 높이(없으면 모델 키)
     this._dariusWArmed = false;
     // 챔피언 전용 전투 상태 - Darius 출혈 Map, Lee Sin Q 표식, Sett Q/W/R, Nilah E/R,
     // Yasuo/마스터 이/레넥톤 임시 상태 등이 다음 챔피언에 새어 나오지 않게 새로 만든다.

@@ -354,6 +354,6 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
   assert(/olafPassiveLifeSteal\(source\)/.test(src('src/core/item_system.js')), '흡혈: 패시브 생명력 흡수');
   assert(/CHAMPION_ATTACK_HOOKS\.olaf = \{[\s\S]{0,200}_olafOnBasicAttackHit/.test(src('src/champions/olaf.js')), '평타 적중 연결');
   assert(/\|olaf\|/.test(src('src/net/net_session.js')), '온라인: _olaf 상태 전송');
-  assert(/olaf:\s+\{ pathing: 35, selection: 111\.1, skinScale: 1\.2/.test(src('src/core/00_global_constants.js')), '유닛 크기(게임 데이터)');
+  assert(/olaf:\s+\{ selHeight: 191\.7, pathing: 35, selection: 111\.1, skinScale: 1\.2/.test(src('src/core/00_global_constants.js')), '유닛 크기(게임 데이터)');
   assert(fs.existsSync(path.join(ROOT, 'assets/champions/olaf.glb')), '모델 파일');
 }
