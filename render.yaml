@@ -10,6 +10,14 @@ services:
     region: singapore
     plan: free
     healthCheckPath: /healthz
+    # 234차: 서버 파일이 바뀔 때만 다시 빌드한다(무료 빌드 시간 절약). 게임 파일은 GAME_BASE(GitHub Pages)에서 그때그때 받는다.
+    buildFilter:
+      paths:
+        - server/**
+        - Dockerfile
+        - render.yaml
     envVars:
       - key: MAX_ROOMS
         value: "1"
+      - key: GAME_BASE
+        value: https://hayo03111-del.github.io/lol_test

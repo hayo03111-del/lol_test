@@ -5228,3 +5228,22 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - 서버가 버거우면 초당 프레임·스냅샷이 17·14 정도로 내려간다.
   - 미니언 멈칫 6%, 튐 0%.
 - qa_dedicated_long.js에 시뮬레이션 Chromium 메모리(pss)와 프레임 비용(cost) 기록을 더했다.
+
+## 234차: Render 빌드 시간 아끼기 + 233차 한 프로세스 설정 되돌림
+- 게임 파일 받는 곳
+  - 전용 서버가 게임 파일(index.html·assets)을 GAME_BASE(GitHub Pages)에서 받아 그대로 넘긴다.
+  - 게임을 고쳐도 서버를 다시 빌드할 필요가 없다. 서버의 시뮬레이션과 플레이어가 늘 같은 판을 쓴다.
+  - 받지 못하면(사이트 장애·없는 파일) 서버에 들어 있는 사본을 준다. GAME_BASE를 비우면 예전처럼 사본만 쓴다.
+  - 시뮬레이션 페이지는 그대로 서버 주소(http://127.0.0.1)에서 열린다. https 사이트에서 로컬 서버로 붙는 브라우저 제한에 걸리지 않는다.
+- render.yaml
+  - buildFilter: server/**, Dockerfile, render.yaml이 바뀔 때만 다시 빌드한다. 예전엔 main 푸시마다(최근 7일 89번) 빌드했다.
+  - 환경 변수 GAME_BASE=https://hayo03111-del.github.io/lol_test.
+  - Blueprint로 만든 서비스가 아니면 대시보드에서 같은 값을 넣는다(Environment에 GAME_BASE, Settings → Build Filters).
+- 233차의 --single-process를 뺐다
+  - 판 도중 다음 판 예비 페이지를 열면 Chromium 전체가 죽었다(MAX_ROOMS가 2 이상이면 바로, 1이어도 판이 끝나고 예비를 열 때 위험).
+  - GPU 끄기(--disable-gpu, --disable-software-rasterizer)와 --no-zygote는 둔다.
+  - 시뮬레이션 Chromium 메모리(PSS): 대기 약 410MB, 실제 판(CPU 10배 감속, 3분) 340~351MB로 평평하다. 핑은 최대 180ms, 평균 154ms(인위 지연 80ms 포함)다.
+- 점검
+  - qa_dedicated_feel.js(GAME_BASE로 Pages에서 받은 판 포함): 시작 3레벨·스킬 0·포인트 3. 상대 걷기 멈칫 3%. 내 이동 보정 0번, 멈춘 뒤 서버와 오차 0.
+  - "뒤로 밀림 2번"(기준 1번 이하)은 232차 전에도 나오던 흔들림이다.
+  - qa_dedicated_feel.js는 실패하면 서버 기록도 찍는다. qa_dedicated_long.js의 메모리 측정은 하위 프로세스까지 더한다.

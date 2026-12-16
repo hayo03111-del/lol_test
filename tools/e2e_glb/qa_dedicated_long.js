@@ -9,8 +9,12 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const path = require('path');
 const fs = require('fs');
 const { execSync } = require('child_process');
-// 233차: 시뮬레이션 Chromium(--single-process로 뜬 것) 전체 메모리(PSS, MB) - 리눅스 전용
-const simPss = () => { try { const pids = execSync("pgrep -f -- '--single-process' || true").toString().split('\n').filter(Boolean); let kb = 0; for (const p of pids) { try { kb += +execSync(`grep -E '^Pss:' /proc/${p}/smaps_rollup`).toString().match(/(\d+)/)[1]; } catch (e) {} } return Math.round(kb / 1024); } catch (e) { return null; } };
+// 233차: 시뮬레이션 Chromium 전체 메모리(PSS, MB) - 리눅스 전용
+const simPss = () => { try { // 시뮬레이션 Chromium(--disable-software-rasterizer로 뜬 것)과 그 하위 프로세스 전체
+  const all = execSync('ps -eo pid,ppid,args --no-headers').toString().split('\n').filter(Boolean).map((l) => l.trim().split(/\s+/));
+  const tree = new Set(all.filter((a) => a.join(' ').includes('--disable-software-rasterizer') && !a.join(' ').includes('--type=')).map((a) => +a[0]));
+  let grew = true; while (grew) { grew = false; for (const [p, pp] of all) if (tree.has(+pp) && !tree.has(+p)) { tree.add(+p); grew = true; } }
+  let kb = 0; for (const p of tree) { try { kb += +execSync(`grep -E '^Pss:' /proc/${p}/smaps_rollup`).toString().match(/(\d+)/)[1]; } catch (e) {} } return Math.round(kb / 1024); } catch (e) { return null; } };
 const startServer = require('./server.js');
 const { createGameServer } = require(path.resolve(__dirname, '../../server/game_server.js'));
 const DURATION = Number(process.env.DURATION || 180), THROTTLE = Number(process.env.THROTTLE || 1), LAG = Number(process.env.LAG || 40);

@@ -44,9 +44,9 @@ function playwrightLauncher({ log }) {
     if (!browserP) {
       const exe = process.env.CHROMIUM_PATH || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
       browserP = pw.chromium.launch({ headless: true, executablePath: exe,
-        // 233차: 시뮬레이션 페이지는 그리지 않는다(WebGL 없이 빈 렌더러) - GPU를 끄고 한 프로세스로 돌려 메모리를 줄인다
-        //   (대기 상태 약 530MB → 340MB, Render 무료 512MB). SIM_MULTI_PROCESS=1이면 예전처럼 여러 프로세스.
-        args: [...(process.env.SIM_MULTI_PROCESS ? ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu', '--disable-software-rasterizer', '--single-process', '--no-zygote']),
+        // 233차: 시뮬레이션 페이지는 그리지 않는다(WebGL 없이 빈 렌더러) - GPU를 끈다.
+        // 234차: --single-process는 뺐다 - 판 도중 다음 판 예비 페이지를 열면 Chromium 전체가 죽었다.
+        args: ['--disable-gpu', '--disable-software-rasterizer', '--no-zygote',
           '--no-sandbox', '--disable-dev-shm-usage', '--disable-extensions', '--mute-audio',
           '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
       browserP.catch((e) => { log('Chromium을 띄우지 못했습니다: ' + e.message); browserP = null; });
@@ -83,7 +83,7 @@ function playwrightLauncher({ log }) {
   return launch;
 }
 
-function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRooms = Number(process.env.MAX_ROOMS) || 3, lagMs = 0, threeDir = process.env.THREE_DIR || '', simBase = '', leaveCloseMs = 3000 } = {}) {
+function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRooms = Number(process.env.MAX_ROOMS) || 3, lagMs = 0, threeDir = process.env.THREE_DIR || '', simBase = '', gameBase = process.env.GAME_BASE || '', leaveCloseMs = 3000 } = {}) {
   const rooms = new Map(); // code → room
   const badJoins = new Map(); // 주소 → 틀린 코드를 넣은 시각들
   const conns = new Set();
@@ -205,6 +205,23 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
     if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok rooms=${rooms.size}/${maxRooms}`); }
     if (url === '/status') { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify({ ok: true, rooms: rooms.size, maxRooms, kind: 'dedicated' })); }
+    // 234차: 게임 파일은 GitHub Pages(GAME_BASE)에서 받아 그대로 넘긴다 - 게임을 고쳐도 서버를 다시 빌드할 필요가 없다(Render 빌드 시간),
+    //   플레이어와 시뮬레이션이 늘 같은 판을 쓴다. 받지 못하면(사이트 장애·없는 파일) 이 서버에 들어 있는 사본을 준다.
+    if (gameBase && !url.startsWith('/vendor/three/') && !url.includes('..')) return serveFromGameBase(url, res, () => serveLocal(url, res));
+    serveLocal(url, res);
+  });
+  const sendFile = (res, file, data) => {
+    if (threeDir && /(^|\/)index\.html$/.test(file)) data = Buffer.from(data.toString('utf8').split(THREE_CDN + 'build/').join('/vendor/three/build/').split(THREE_CDN + 'examples/jsm/').join('/vendor/three/examples/jsm/'));
+    res.writeHead(200, { 'content-type': CONTENT_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.end(data);
+  };
+  const serveFromGameBase = (url, res, fallback) => {
+    const file = url === '/' || url.endsWith('/') ? url + 'index.html' : url;
+    fetch(gameBase.replace(/\/$/, '') + encodeURI(file), { signal: AbortSignal.timeout(20000) })
+      .then(async (r) => { if (!r.ok) throw new Error('HTTP ' + r.status); sendFile(res, file, Buffer.from(await r.arrayBuffer())); })
+      .catch((e) => { if (!res.headersSent) { if (/index\.html$/.test(file)) log(`게임 사이트에서 ${file}을(를) 받지 못해 서버 사본을 씁니다: ${e.message}`); fallback(); } });
+  };
+  const serveLocal = (url, res) => {
     let p;
     if (threeDir && url.startsWith('/vendor/three/')) p = path.join(threeDir, url.slice('/vendor/three/'.length));
     else { p = path.normalize(path.join(root, url === '/' ? 'index.html' : url)); if (!p.startsWith(root)) { res.writeHead(403); return res.end(); } }
@@ -212,12 +229,10 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
       if (!err && st.isDirectory()) p = path.join(p, 'index.html');
       fs.readFile(p, (e2, data) => {
         if (e2) { res.writeHead(404); return res.end('not found'); }
-        if (threeDir && (url === '/' || url.endsWith('index.html'))) data = Buffer.from(data.toString('utf8').split(THREE_CDN + 'build/').join('/vendor/three/build/').split(THREE_CDN + 'examples/jsm/').join('/vendor/three/examples/jsm/'));
-        res.writeHead(200, { 'content-type': CONTENT_TYPES[path.extname(p).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
-        res.end(data);
+        sendFile(res, p, data);
       });
     });
-  });
+  };
   server.on('upgrade', (req, socket) => {
     const key = req.headers['sec-websocket-key'];
     if ((req.url || '').split('?')[0] !== '/ws' || !key || String(req.headers.upgrade || '').toLowerCase() !== 'websocket') { socket.destroy(); return; }

@@ -11,10 +11,10 @@ const startServer = require('./server.js');
 const LOCAL = process.env.LOCAL === '1';
 const LAG = Number(process.env.LAG || 40);
 const SHOT = process.env.SHOT || '';
+const log = []; // 서버 기록(실패하면 같이 찍는다)
 (async () => {
   const srv = await startServer(); const port = srv.address().port;
   let game = null, wsUrl = process.env.DED_URL || 'wss://lol-test-oy9o.onrender.com/ws';
-  const log = [];
   if (LOCAL) {
     const { createGameServer } = require(path.resolve(__dirname, '../../server/game_server.js'));
     game = createGameServer({ lagMs: LAG, threeDir: process.env.THREE_DIR, log: (s) => log.push(s) });
@@ -144,6 +144,7 @@ const SHOT = process.env.SHOT || '';
   r.net = R.map((F) => net(seg(F, 'w0', 'end')));
   r.walker0 = own(seg(R[0], 'w0', 'w1'), ms); r.watch1 = watch(seg(R[1], 'w0', 'w1'), seg(R[0], 'w0', 'w1'), ms);
   r.walker1 = own(seg(R[1], 'w1', 'end'), msB); r.watch0 = watch(seg(R[0], 'w1', 'end'), seg(R[1], 'w1', 'end'), msB);
+  r.diagWatch = [0, 1].map((k) => { const F = seg(R[k], k ? 'w0' : 'w1', k ? 'w1' : 'end'); return { n: F.length, hx: F.filter((f) => f.hx != null).length, far: F.filter((f) => f.hx != null && Math.abs(f.hx) > 50000).length, hv: F.filter((f) => f.hv).length, mvOther: seg(R[1 - k], k ? 'w0' : 'w1', k ? 'w1' : 'end').filter((f) => f.mv).length }; });
   r.walkMid = R.map((F) => own(seg(F, 'walkMid', 'w0'), F === R[0] ? ms : msB));
   const endErr = await Promise.all(P.map((p) => ev(p, () => { const st = window.netState, e = st.state.get(window.__e2eEntityId(window.controller)), c = window.controller.root.position; return e && e.x != null ? Math.hypot(e.x - c.x, e.z - c.z) : null; })));
   r.endErr = endErr.map((x) => (x == null ? null : Math.round(x / L1)));
@@ -166,4 +167,4 @@ const SHOT = process.env.SHOT || '';
   for (const p of P) await ev(p, () => window.netLeave && window.netLeave(true)).catch(() => {});
   await browser.close(); srv.close(); if (game) game.close();
   process.exit(fails.length ? 1 : 0);
-})().catch((e) => { console.error(e); process.exit(2); });
+})().catch((e) => { console.error(e); console.error('서버 기록', log.slice(-15)); process.exit(2); });
