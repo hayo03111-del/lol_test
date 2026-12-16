@@ -41,8 +41,11 @@ vm.runInContext('this.P = SR_FOUNTAIN_PROP_DEFS;', ctx);
 assert(ctx.P.map((d) => d.mesh + ':' + d.scale).join(',') === 'sruap_turret_order5:1.1,sru_storekeepersouth:1,sru_storekeepernorth:1.6', '우물 소품 3개(오벨리스크 1.1, 상점 남 1.0, 북 1.6)');
 const srSrc = fs.readFileSync(path.join(root, 'src/world/summoners_rift.js'), 'utf8');
 assert(/SR_GROUND_IMAGE_LOL = \{ x0: 340, x1: 14565, z0: 210, z1: 14410 \}/.test(srSrc), '바닥 그림 맞춤 범위(LoL 340..14565 × 210..14410)');
-for (const f of ['sr_ground.webp', 'sr_ground_small.webp']) {
+for (const f of ['sr_ground.webp', 'sr_ground_small.webp', 'sr_cliff.webp']) {
   const b = fs.readFileSync(path.join(root, 'assets/maps/summoners_rift', f));
   assert(b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP', `${f} (${b.length} bytes)`);
 }
+// 6. 250차: 협곡 카메라 이동 범위 = 원작 map11.bin Camera 상수
+assert(/cameraBoundsLol: \{ minX: 300, maxX: 14400, minY: 520, maxY: 14765 \}/.test(srSrc), '카메라 범위(cam_MinX 300, cam_MaxX 14400, cam_MinY 520, cam_MaxY 14765)');
+assert(!/srRiver/.test(srSrc), '강 칸 반투명 판 없음(원작 그림의 강을 그대로)');
 console.log(`jungle_system_test: ${pass} passed`);

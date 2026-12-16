@@ -28,7 +28,7 @@ function tickGameStartAnnouncements() {
   if (typeof howlingAbyssStructuresSpawned === 'undefined' || !howlingAbyssStructuresSpawned) return;
   const t = getTurretGameTimeSec(), first = typeof MINION_FIRST_WAVE_SEC !== 'undefined' ? MINION_FIRST_WAVE_SEC : 50;
   if (t < 0.5) { _gameStartAnn.welcome = _gameStartAnn.t30 = _gameStartAnn.spawned = false; return; } // 게임 초기화
-  if (!_gameStartAnn.welcome) { _gameStartAnn.welcome = true; if (t < 8) announceText('칼바람 나락에 오신 것을 환영합니다!'); }
+  if (!_gameStartAnn.welcome) { _gameStartAnn.welcome = true; if (t < 8) announceText((typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr') ? '소환사의 협곡에 오신 것을 환영합니다!' : '칼바람 나락에 오신 것을 환영합니다!'); }
   if (!_gameStartAnn.t30 && t >= first - 30) { _gameStartAnn.t30 = true; if (t < first - 25) announceText('미니언 생성까지 30초 남았습니다!'); }
   if (!_gameStartAnn.spawned && t >= first) { _gameStartAnn.spawned = true; if (t < first + 5) announceText('미니언이 생성되었습니다!'); }
 }

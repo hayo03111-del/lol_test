@@ -115,7 +115,12 @@ function cameraFocusPoint(champPos, dt) {
       const up = new THREE.Vector3(-Math.sin(cameraRig.yaw), 0, -Math.cos(cameraRig.yaw));
       const step = cameraRig.distance * CAMERA_EDGE_SPEED_PER_DIST * (cameraRig.edgeSpeedMul || 1) * dt; // 72차: 설정 창 "카메라 이동 속도"
       cameraRig.freePos.addScaledVector(right, sx * step).addScaledVector(up, -sy * step);
-      if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) cameraRig.freePos.copy(howlingAbyssMap.clampPosition(cameraRig.freePos.clone()));
+      if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.cameraBoundsLol && typeof srWorldToLol === 'function') {
+        // 250차: 협곡은 원작 map11.bin Camera 상수(cam_MinX 300 ~ cam_MaxX 14400, cam_MinY 520 ~ cam_MaxY 14765) 안에서 벽 위로도 움직인다
+        const B = howlingAbyssMap.cameraBoundsLol, [lx, lz] = srWorldToLol(cameraRig.freePos);
+        const w = srLolToWorld([Math.max(B.minX, Math.min(B.maxX, lx)), Math.max(B.minY, Math.min(B.maxY, lz))]);
+        cameraRig.freePos.x = w.x; cameraRig.freePos.z = w.z;
+      } else if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.clampPosition) cameraRig.freePos.copy(howlingAbyssMap.clampPosition(cameraRig.freePos.clone()));
     }
   }
   return cameraRig.freePos;
@@ -126,7 +131,11 @@ function toggleCameraLock() {
 }
 
 function updateCameraTransform(targetPos, dt) {
-  cameraRig.followPos.lerp(targetPos, Math.min(1, dt * 6));
+  // 250차: 원작 고정 카메라는 챔피언을 늦지 않게 그대로 따라간다(설정 "카메라 부드럽게"는 기본 꺼짐) - 예전엔 따라가는 지연이 있어
+  // 움직이면 챔피언이 화면 가운데에서 밀려났다. 고정을 풀고 가장자리로 움직일 때·미니맵으로 볼 때만 부드럽게 옮긴다.
+  const rigid = (cameraRig.locked || cameraRig.centerHeld) && !cameraRig.minimapFocus;
+  const k = rigid ? 1 : Math.min(1, dt * 6);
+  cameraRig.followPos.lerp(targetPos, k);
   const d = cameraRig.distance;
   const offset = new THREE.Vector3(
     Math.sin(cameraRig.yaw) * Math.cos(cameraRig.pitch) * d,
@@ -134,8 +143,9 @@ function updateCameraTransform(targetPos, dt) {
     Math.cos(cameraRig.yaw) * Math.cos(cameraRig.pitch) * d
   );
   const desired = cameraRig.followPos.clone().add(offset);
-  camera.position.lerp(desired, Math.min(1, dt * 6));
-  camera.lookAt(cameraRig.followPos.x, cameraRig.followPos.y + BASE_UNIT * 0.65, cameraRig.followPos.z);
+  camera.position.lerp(desired, rigid ? 1 : Math.min(1, dt * 6));
+  // 250차: 원작 카메라는 챔피언 발밑(바닥 위치)을 화면 가운데에 둔다 - 예전엔 0.65 위를 봐서 챔피언이 가운데보다 아래에 있었다
+  camera.lookAt(cameraRig.followPos.x, cameraRig.followPos.y, cameraRig.followPos.z);
 }
 
 // 순간이동(리스폰·귀환) 뒤 카메라를 천천히 따라가지 않고 바로 옮긴다 - 원작도 리스폰·귀환하면 카메라가 챔피언 위로 바로 간다.

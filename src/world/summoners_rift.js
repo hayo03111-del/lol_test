@@ -193,6 +193,7 @@ function createSrNavGrid(nav = SR_NAV) {
 const SR_GROUND_IMAGE_LOL = { x0: 340, x1: 14565, z0: 210, z1: 14410 };
 const SR_GROUND_TEXTURE_URL = 'assets/maps/summoners_rift/sr_ground.webp';
 const SR_GROUND_SMALL_URL = 'assets/maps/summoners_rift/sr_ground_small.webp';
+const SR_CLIFF_TEXTURE_URL = 'assets/maps/summoners_rift/sr_cliff.webp'; // 250차: 원작 벽 섬 텍스처의 바위 면(tools/fetch_sr_ground.py)
 // ---------- 바닥 텍스처(격자로 칠한 뒤 원작 바닥 무늬를 겹친다) ----------
 function srPaintGround(g, pxPerCell) {
   if (typeof document === 'undefined') return null;
@@ -233,38 +234,43 @@ function createSummonersRiftMap(scene) {
   const L = lolRangeToWorld(1);
   const group = new THREE.Group(); group.name = 'summonersRift';
   // 지형: 격자 꼭짓점마다 높이(걸을 수 있는 칸에 닿으면 0, 벽 안쪽으로 갈수록 높아진다). 평면 UV로 바닥 텍스처를 입힌다.
-  const WALL_H = lolRangeToWorld(240);
+  const WALL_H = lolRangeToWorld(260); // 250차: 옆면에 원작 절벽 그림을 입히므로 원작처럼 높고 가파르게
   const { cx, cy, cell } = g;
-  const vx = cx + 1, vz = cy + 1;
+  // 250차: 높이 격자는 이동 격자의 2배로 촘촘하게(25 LoL) 하고, 걸을 수 없는 정도를 넓게 흐려 매끈한 비탈로 세운다.
+  // 예전(50 LoL 칸마다 0 → 240 한 번에)은 벽 가장자리가 계단처럼 각지고, 위에서 본 바닥 그림이 가파른 옆면에 늘어나 붙었다.
+  const SUB = 2, fc = cell / SUB, gx = cx * SUB, gz = cy * SUB;
+  const vx = gx + 1, vz = gz + 1;
   const pos = new Float32Array(vx * vz * 3), uv = new Float32Array(vx * vz * 2);
+  const cellWall = (c, r) => {
+    if (c < 0 || r < 0 || c >= cx || r >= cy) return 1;
+    const i = r * cx + c; return g.walk[i] ? 0 : Math.min(1, 0.6 + 0.2 * g.depth[i]);
+  };
+  let fWall = new Float32Array(vx * vz);
   for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) {
-    let touchWalk = false, d = 99;
-    for (const [dc, dr] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
-      const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= cx || rr >= cy) continue;
-      const i = rr * cx + cc; if (g.walk[i]) touchWalk = true; else d = Math.min(d, g.depth[i]);
-    }
-    const h = touchWalk ? 0 : WALL_H * Math.pow(Math.min(1, d / 3), 0.6);
-    const w = srLolToWorld([g.minX + c * cell, g.minZ + r * cell]);
-    const k = r * vx + c;
-    pos[k * 3] = w.x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = w.z;
-    const GI = SR_GROUND_IMAGE_LOL; // 249차: 원작 바닥 그림 좌표(그림 위 = LoL +z)
-    uv[k * 2] = (g.minX + c * cell - GI.x0) / (GI.x1 - GI.x0); uv[k * 2 + 1] = (g.minZ + r * cell - GI.z0) / (GI.z1 - GI.z0);
+    // 꼭짓점 위치의 칸 값(칸 가운데 기준 쌍선형)
+    const u = c / SUB - 0.5, v = r / SUB - 0.5, c0 = Math.floor(u), r0 = Math.floor(v), tu = u - c0, tv = v - r0;
+    fWall[r * vx + c] = (cellWall(c0, r0) * (1 - tu) + cellWall(c0 + 1, r0) * tu) * (1 - tv) + (cellWall(c0, r0 + 1) * (1 - tu) + cellWall(c0 + 1, r0 + 1) * tu) * tv;
   }
-  // 칸 경계의 계단 모양을 줄인다: 벽 꼭짓점(높이 > 0)만 이웃 평균으로 몇 번 다듬는다(걸을 수 있는 칸에 닿은 꼭짓점은 0 그대로).
-  { const hs = new Float32Array(vx * vz); for (let k = 0; k < hs.length; k++) hs[k] = pos[k * 3 + 1];
-    const tmp = new Float32Array(hs.length);
+  { const tmp = new Float32Array(fWall.length);
     for (let pass = 0; pass < 3; pass++) {
-      for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) {
-        const k = r * vx + c; if (hs[k] <= 0) { tmp[k] = 0; continue; }
-        let sum = 0, cnt = 0;
-        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= vz || cc >= vx) continue; sum += hs[rr * vx + cc]; cnt++; }
-        tmp[k] = Math.max(WALL_H * 0.25, sum / cnt);
+      for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) { // 가로
+        const k = r * vx + c; tmp[k] = (fWall[k] * 2 + fWall[k - (c > 0 ? 1 : 0)] + fWall[k + (c < vx - 1 ? 1 : 0)]) / 4;
       }
-      hs.set(tmp);
-    }
-    for (let k = 0; k < hs.length; k++) pos[k * 3 + 1] = hs[k]; }
-  const idx = new Uint32Array(cx * cy * 6); let ii = 0;
-  for (let r = 0; r < cy; r++) for (let c = 0; c < cx; c++) {
+      for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) { // 세로
+        const k = r * vx + c; fWall[k] = (tmp[k] * 2 + tmp[k - (r > 0 ? vx : 0)] + tmp[k + (r < vz - 1 ? vx : 0)]) / 4;
+      }
+    } }
+  const GI = SR_GROUND_IMAGE_LOL; // 249차: 원작 바닥 그림 좌표(그림 위 = LoL +z)
+  for (let r = 0; r < vz; r++) for (let c = 0; c < vx; c++) {
+    const k = r * vx + c, lx = g.minX + c * fc, lz = g.minZ + r * fc;
+    const t = Math.max(0, Math.min(1, (fWall[k] - 0.42) / 0.3));
+    const h = WALL_H * t * t * (3 - 2 * t);
+    const w = srLolToWorld([lx, lz]);
+    pos[k * 3] = w.x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = w.z;
+    uv[k * 2] = (lx - GI.x0) / (GI.x1 - GI.x0); uv[k * 2 + 1] = (lz - GI.z0) / (GI.z1 - GI.z0);
+  }
+  const idx = new Uint32Array(gx * gz * 6); let ii = 0;
+  for (let r = 0; r < gz; r++) for (let c = 0; c < gx; c++) {
     const a = r * vx + c, b = a + 1, d2 = a + vx, e = d2 + 1;
     idx[ii++] = a; idx[ii++] = e; idx[ii++] = b; idx[ii++] = a; idx[ii++] = d2; idx[ii++] = e;
   }
@@ -275,9 +281,13 @@ function createSummonersRiftMap(scene) {
   geo.computeVertexNormals();
   // 삼각형 감기 방향이 좌표 변환(거울)에 따라 뒤집힐 수 있다 - 법선이 아래를 보면 뒤집는다.
   { const nrm = geo.attributes.normal; let up = 0; for (let i = 0; i < nrm.count; i += 97) up += nrm.getY(i); if (up < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } geo.index.needsUpdate = true; geo.computeVertexNormals(); } }
+  // 250차: 벽 옆면 그늘 - 기울기만큼 어둡게(바닥 그림이 옆면에 늘어나 보이는 것을 가린다)
+  { const nrm = geo.attributes.normal, col = new Float32Array(nrm.count * 3);
+    for (let i = 0; i < nrm.count; i++) { const s2 = Math.max(0, Math.min(1, (1 - Math.abs(nrm.getY(i))) * 1.6)); const v = 1 - 0.3 * s2; col[i * 3] = v; col[i * 3 + 1] = v; col[i * 3 + 2] = v * 1.02; }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
   const painted = srPaintGround(g, 4); // 미니맵 예비 그림(원작 바닥 그림을 받기 전)
   // 249차: 지형은 원작 협곡 바닥 그림 한 장(4095px)을 입힌다 - 예전엔 격자로 칠한 색 + 무늬 겹치기라 원작과 이질감이 컸다.
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x3a4f2c, roughness: 0.95, metalness: 0 });
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x3a4f2c, roughness: 0.95, metalness: 0, vertexColors: true });
   if (typeof document !== 'undefined' && THREE.TextureLoader) {
     const onTex = (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -286,23 +296,46 @@ function createSummonersRiftMap(scene) {
     };
     new THREE.TextureLoader().load(SR_GROUND_TEXTURE_URL, onTex, undefined, () => console.warn('[SR] 바닥 그림을 받지 못했다 - 단색 바닥'));
   }
+  // 250차: 시야 안개를 지형 셰이더에서 칠한다 - 안개 평면(높이 0)은 솟은 벽에 가려 벽 밑동을 따라 각진 경계가 생기고 벽은 안개를 안 받았다.
+  // 250차: 가파른 면(벽 옆면)은 원작 절벽 그림(sr_cliff)을 가로는 벽을 따라, 세로는 높이로 붙인다(위에서 찍은 바닥 그림이 옆면에 늘어나지 않게).
+  const fogU = { uFogMap: { value: null }, uFogHalf: { value: 1 }, uFogOn: { value: 0 }, uCliff: { value: null }, uCliffOn: { value: 0 }, uCliffU: { value: lolRangeToWorld(520) }, uWallH: { value: WALL_H } };
+  if (typeof document !== 'undefined' && THREE.TextureLoader) new THREE.TextureLoader().load(SR_CLIFF_TEXTURE_URL, (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping; fogU.uCliff.value = tex; fogU.uCliffOn.value = 1;
+  });
+  groundMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, fogU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec3 vSrWP; varying vec3 vSrWN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSrWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vSrFogXZ = vSrWP.xz; vSrWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec3 vSrWP; varying vec3 vSrWN;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn;\nuniform sampler2D uCliff; uniform float uCliffOn; uniform float uCliffU; uniform float uWallH;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uCliffOn > 0.5) {
+  vec3 n = normalize(vSrWN);
+  float steep = smoothstep(0.18, 0.5, 1.0 - n.y);
+  if (steep > 0.0) {
+    float v = 1.0 - clamp(vSrWP.y / uWallH, 0.0, 1.0);
+    vec3 cx = texture2D(uCliff, vec2(vSrWP.z / uCliffU, v)).rgb;
+    vec3 cz = texture2D(uCliff, vec2(vSrWP.x / uCliffU, v)).rgb;
+    float bx = abs(n.x), bz = abs(n.z); vec3 cliff = (cx * bx + cz * bz) / max(1e-3, bx + bz);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cliff, steep);
+  }
+}`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (uFogOn > 0.5) { vec2 fuv = vec2((vSrFogXZ.x + uFogHalf) / (2.0 * uFogHalf), 1.0 - (vSrFogXZ.y + uFogHalf) / (2.0 * uFogHalf)); gl_FragColor.rgb *= 1.0 - texture2D(uFogMap, fuv).a; }');
+  };
+  groundMat.customProgramCacheKey = () => 'srTerrainFogCliff';
   const ground = new THREE.Mesh(geo, groundMat); ground.receiveShadow = true; ground.name = 'srTerrain';
+  ground.onBeforeRender = () => {
+    const vs = typeof visionSystem !== 'undefined' ? visionSystem : null;
+    const fm = vs && vs._fogMesh;
+    if (!fm || !vs._fogTexture) { fogU.uFogOn.value = 0; return; }
+    fm.material.visible = false; // 협곡에서는 평면 대신 지형이 안개를 칠한다
+    fogU.uFogMap.value = vs._fogTexture; fogU.uFogHalf.value = vs._worldHalf;
+    fogU.uFogOn.value = fm.visible ? 1 : 0;
+  };
   group.add(ground);
   // 격자 밖(맵 바깥) 어두운 바닥
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x1d2a17, roughness: 1 }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; group.add(outer);
-  // 강물 표면(반투명, 바닥 바로 위) - 강 칸만 덮는다
-  {
-    const wpos = [], widx = [];
-    for (let i = 0; i < g.river.length; i++) if (g.river[i]) {
-      const c = i % cx, r = (i - c) / cx, base = wpos.length / 3;
-      for (const [dc, dr] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const w = srLolToWorld([g.minX + (c + dc) * cell, g.minZ + (r + dr) * cell]); wpos.push(w.x, 0.015, w.z); }
-      widx.push(base, base + 2, base + 1, base, base + 3, base + 2);
-    }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setIndex(widx);
-    const water = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x4aa3c8, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
-    water.name = 'srRiver'; water.renderOrder = 1; group.add(water);
-  }
+  // 250차: 강물 반투명 판(강 칸 50 LoL 네모)을 뺐다 - 원작 바닥 그림에 강이 이미 그려져 있고, 칸 모양 가장자리가 계단처럼 보였다.
   // 분수(우물) 발판 - 팀 색 문양 원(원작 분수 자리)
   for (const team of ['BLUE', 'RED']) {
     const f = srLolToWorld(SR_STRUCTURES_LOL[team].fountain);
@@ -339,6 +372,7 @@ function createSummonersRiftMap(scene) {
     id: 'sr', group, scale: 1, lengthScale: 1, texturedMaterials: { groundMat }, nav: g,
     laneMinX: -ext, laneMaxX: ext, laneMinZ: -ext, laneMaxZ: ext,
     spawnBlue: srLolToWorld(SR_SPAWN_LOL.BLUE), spawnRed: srLolToWorld(SR_SPAWN_LOL.RED),
+    cameraBoundsLol: { minX: 300, maxX: 14400, minY: 520, maxY: 14765 }, // 250차: 원작 map11.bin mGroups/Camera 상수
     blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
     pathBlueToRed: SR_MINION_PATHS_LOL.C.map((q) => srLolToWorld(q)), pathRedToBlue: SR_MINION_PATHS_LOL.C.slice().reverse().map((q) => srLolToWorld(q)),
     clampPosition, isInsidePlayableArea, lineWalkable, findPath, grassComponentAt, minimap, cameraYaw: Math.PI * 1.25,
