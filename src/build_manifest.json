@@ -66,6 +66,7 @@
     "src/champions/renekton.js",
     "src/champions/renekton_lol_vfx.js",
     "src/champions/yasuo.js",
+    "src/champions/yasuo_lol_vfx.js",
     "src/champions/yone.js",
     "src/champions/yone_vfx.js",
     "src/champions/nilah.js",

@@ -51,11 +51,11 @@ const CHAMPION_DATA = {
       // 추가 공속 1%당 쿨다운 0.6%(최대 66.67%), 시전 시간 0.41667%(최대 50%) 감소.
       // 75차: 사거리 475 → 450(PC 위키 Template:Data Yasuo/Steel Tempest "Edge range 450", 폭 80 / 회오리 1150·180).
       name: '강철 폭풍', cooldown: [4, 4, 4, 4, 4], range: 450, width: 80,
-      damageByLevel: [20,45,70,95,120], totalAdRatio: 1.05,
-      stackDuration: 6, knockupDuration: 1, tornadoRange: 1150, circleRadius: 215, // 45차: EQ 원형 반경 215(PC 효과 반경 - riftpatchnotes/WR 위키). 375는 초창기 값
+      damageByLevel: [20,45,70,95,120], totalAdRatio: 1.0, // 241차: 게임 데이터 YasuoQ1Wrapper ADRatio 1.0
+      stackDuration: 6, knockupDuration: 1, tornadoRange: 1100, circleRadius: 215, // 45차: EQ 원형 반경 215(PC 효과 반경 - riftpatchnotes/WR 위키). 375는 초창기 값
       castTime: [0.35, 0.35, 0.35, 0.35, 0.35],
       cdReductionPerBonusAs: 0.6, cdReductionMax: 0.6667, castReductionPerBonusAs: 0.41667, castReductionMax: 0.5,
-      tornadoWidth: 180, tornadoSpeed: 1200, // PC 위키 야스오 문서: 회오리 사거리 1150, 폭 180, 속도 1200
+      tornadoWidth: 180, tornadoSpeed: 1200, // 게임 데이터: TornadoRange 1100(이동 거리), YasuoQ3Mis 반지름 90(폭 180), 속도 1200
       damageType: 'PHYSICAL',
     },
     W: {

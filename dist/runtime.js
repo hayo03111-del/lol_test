@@ -2167,11 +2167,11 @@ const CHAMPION_DATA = {
       // 추가 공속 1%당 쿨다운 0.6%(최대 66.67%), 시전 시간 0.41667%(최대 50%) 감소.
       // 75차: 사거리 475 → 450(PC 위키 Template:Data Yasuo/Steel Tempest "Edge range 450", 폭 80 / 회오리 1150·180).
       name: '강철 폭풍', cooldown: [4, 4, 4, 4, 4], range: 450, width: 80,
-      damageByLevel: [20,45,70,95,120], totalAdRatio: 1.05,
-      stackDuration: 6, knockupDuration: 1, tornadoRange: 1150, circleRadius: 215, // 45차: EQ 원형 반경 215(PC 효과 반경 - riftpatchnotes/WR 위키). 375는 초창기 값
+      damageByLevel: [20,45,70,95,120], totalAdRatio: 1.0, // 241차: 게임 데이터 YasuoQ1Wrapper ADRatio 1.0
+      stackDuration: 6, knockupDuration: 1, tornadoRange: 1100, circleRadius: 215, // 45차: EQ 원형 반경 215(PC 효과 반경 - riftpatchnotes/WR 위키). 375는 초창기 값
       castTime: [0.35, 0.35, 0.35, 0.35, 0.35],
       cdReductionPerBonusAs: 0.6, cdReductionMax: 0.6667, castReductionPerBonusAs: 0.41667, castReductionMax: 0.5,
-      tornadoWidth: 180, tornadoSpeed: 1200, // PC 위키 야스오 문서: 회오리 사거리 1150, 폭 180, 속도 1200
+      tornadoWidth: 180, tornadoSpeed: 1200, // 게임 데이터: TornadoRange 1100(이동 거리), YasuoQ3Mis 반지름 90(폭 180), 속도 1200
       damageType: 'PHYSICAL',
     },
     W: {
@@ -9349,6 +9349,47 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   varus_base_arrow_head: () => _varusCross(9, 0, 28),
   varus_base_arrow_blur_mesh: () => _varusCross(18, -20, 40),
   varus_base_arrow_streaks: () => _varusCross(10, -120, 10),
+});
+// 241차: 야스오(원작 정의 53개). .scb는 공개되지 않아 근사 모양 - 축은 원작 정의의 birthRotation0으로 정했다.
+//   바람 장막(회전 ≈ 90·90·90): 메시 +X = 옆, +Y = 앞, −Z = 위. 배율(wind_wall 5·3·5)이면 폭 약 400·높이 300.
+//   E 표식(회전 90·0·180, 배율 20·20·0): 메시 XY 평면이 바닥. 평타 휘두름(회전 Y 83~126°): 메시 −X 쪽(−105°) 부채꼴이 앞.
+const _yasuoWall = (hw, h, bulge, back = 0, edgeOnly = 0) => _lolMeshGrid(4, 24, (a, b) => {
+  const s = -1 + 2 * a, x = hw * s, k = 1 - s * s;
+  return { p: [x, back + bulge * k, -h * (1 - b)], uv: [a, b], a: Math.sin(Math.PI * a) ** (edgeOnly ? 0.3 : 0.6) * Math.min(1, b * 4) };
+});
+const _yasuoXYRing = (rIn, rOut, segs = 48) => _lolMeshGrid(2, segs, (a, b) => {
+  const t = a * Math.PI * 2, r = rOut + (rIn - rOut) * b;
+  return { p: [Math.sin(t) * r, Math.cos(t) * r, 0], uv: [a, b] };
+});
+const _yasuoHelixZ = (r, L, turns = 2) => _lolMeshGrid(10, 24, (a, b) => {
+  const t = a * Math.PI * 2 + b * turns * Math.PI * 2, rr = r * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, b * 1.4)));
+  return { p: [Math.sin(t) * rr, Math.cos(t) * rr, L * b], uv: [a, b], a: Math.sin(Math.PI * b) };
+});
+const _yasuoTubeZ = (r, L) => _lolMeshGrid(4, 24, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * r, Math.cos(t) * r, L * b], uv: [a, b] }; });
+const _yasuoStandPlane = (hw, h) => _lolMeshGrid(1, 1, (a, b) => ({ p: [-hw + 2 * hw * a, 0, h * (1 - b)], uv: [a, b] }));
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  yasuo_w_windwall_mesh: () => _yasuoWall(40, 60, 12), // 앞으로 볼록한 바람 벽
+  yasuo_w_windwall_behind_mesh: () => _yasuoWall(40, 60, 8, -6), // 벽 뒤 겹
+  yasuo_w_windwall_side_mesh: () => _yasuoWall(48, 55, 4, -10, 1), // 양 끝으로 감기는 바람(가운데는 옅게)
+  yasuo_w_windwall_top_mesh: () => _lolMeshGrid(2, 24, (a, b) => ({ p: [-60 + 120 * a, -10 + 20 * b, -58], uv: [a, b], a: Math.sin(Math.PI * a) })), // 벽 위 가장자리 바람
+  yasuo_base_e_big_tonado: () => lolMeshFrustum(25, 55, 100, 32), // 회오리(Q3 배율 1.75·2.5 → 반지름 44~96, 높이 250)
+  yasuo_base_e_big_tonado_shape: () => lolMeshFrustum(22, 50, 100, 32),
+  yasuo_base_q_knock_up_tar: () => lolMeshFrustum(90, 130, 220, 32), // Q3 맞은 대상 회오리(배율 0.5·1 → 반지름 45~65, 높이 220)
+  yasuo_base_e_q_blade_trail: () => lolMeshBand(100, 145, 0, 300, 48, 40), // EQ 원형 베기(배율 1.5 → 반지름 150~217 = EQ 반경 215)
+  yasuo_base_e_q_slash_black: () => lolMeshBand(70, 105, 0, 330, 48, 30),
+  yasuo_e_slash_inner_circle: () => lolMeshBand(30, 75, 0, 360, 48, 20),
+  yasuo_base_e_dash_timer: () => lolMeshBand(50, 100, 0, 360, 48, 10), // R 착지 뒤 바람(배율 2 → 100~200)
+  yasuo_base_r_ground_blast: () => lolMeshFrustum(60, 70, 30, 40), // R 착지 충격 고리 벽(배율 0.1 → 3)
+  yasuo_base_e_timer_mesh: () => _yasuoXYRing(3, 4, 48), // E 표식 고리(배율 20 → 반지름 60~80)
+  yasuo_basic_attack_mesh_01: () => lolMeshBand(18, 30, -175, -35, 32, 0), // 평타 휘두름(배율 4.5~6 → 반지름 80~180)
+  yasuo_base_passive_hit: () => lolMeshSphere(50, 24, 12, 55), // 결의 보호막 구(배율 1.75 → 반지름 87)
+  yasuo_base_passive_wind: () => lolMeshSphere(55, 24, 12, 60),
+  yasuo_base_q_second_swirl: () => _yasuoHelixZ(250, 3000, 2), // Q 찌르기 소용돌이(배율 0.2·0.15 → 반지름 50, 길이 450 = Q 사거리)
+  yasuo_base_r_sword_wind2: () => _yasuoTubeZ(40, 120), // R 칼 바람(무기 뼈)
+  yasuo_q_wind_passive: () => lolMeshFrustum(40, 50, 120, 32), // Q3 준비 몸 둘레 바람
+  yasuo_base_q3_indicator_ring: () => lolMeshBand(5.2, 5.66, 0, 360, 64, 0), // 배율 38 → 반지름 198~215(EQ 반경)
+  yasuo_base_e_dash_afterimage: () => _yasuoStandPlane(50, 150), // E 잔상 판(회전 X −60 → 비스듬히 선다)
+  yasuo_base_q_ground_rock: () => lolMeshSphere(25, 8, 5, 0), // Q3 회오리가 튀기는 돌
 });
 
 /* ===== src/vfx/lol_vfx_engine.js ===== */
@@ -23809,6 +23850,8 @@ function renektonLolVfxUpdate(c) {
 if (typeof window !== 'undefined') { window.renektonLolVfxActive = renektonLolVfxActive; window.renektonLolVfxLoad = renektonLolVfxLoad; window.renektonLolFx = renektonLolFx; } // 점검 도구용
 
 /* ===== src/champions/yasuo.js ===== */
+// 241차: 원작 형식 이펙트(yasuo_lol_vfx.js) - 데이터를 읽었으면 true(예전 단순 이펙트는 건너뛴다)
+const _yasuoLol = (c, name, at, opts) => typeof yasuoLolPlay === 'function' && yasuoLolPlay(c, name, at, opts);
 // Extracted from CharacterController: _yasuoLevelValue
 CharacterController.prototype._yasuoLevelValue = function(arr, lvl) {  return arr[Math.max(1, Math.min(arr.length, lvl)) - 1];
 };
@@ -23893,6 +23936,7 @@ CharacterController.prototype._yasuoApplyQHit = function(target, { tornado=false
     // 아이템 적중 시 효과·공격 시 효과를 적용한다(주문검 발동은 제외). 예전엔 전혀 적용되지 않았다.
     if ((first || circle) && typeof itemOnBasicAttackHit === 'function' && target.hp > 0) itemOnBasicAttackHit(this, target, crit, { fromAbility: true });
     if (tornado) applyStatus(target, { id:'yasuoQKnockup', type:'KNOCKUP', duration:q.knockupDuration, value:1 });
+    _yasuoLol(this, tornado ? 'Yasuo_Base_Q_wind_hit_tar' : 'Yasuo_Base_Q_hit_tar', 'unit', { unit: target });
     return raw;
 
 };
@@ -23931,7 +23975,9 @@ CharacterController.prototype._yasuoStartQ3Tornado = function(dir) {
     // 0으로 돌려서, 비행 중(약 1초)에 Q를 다시 쓰면 회오리가 또 나갔다.
     this._yasuo.qStacks = 0;
     if (typeof window !== 'undefined' && window.yasuoSetQStacks) window.yasuoSetQStacks(0);
-    vfx.spawn('q', origin.clone().addScaledVector(forward, 1.2), forward, { tornado: true, size: 1.25 });
+    // 241차: 원작 회오리(Q_wind_mis)가 판정과 같은 속도(1200)·거리(1100)로 날아간다
+    if (!_yasuoLol(this, 'Yasuo_Base_Q_wind_mis', 'path', { position: origin, dir: forward, length: this._yasuo.qTornadoTravel.maxDist, speed: this._yasuo.qTornadoTravel.speed }))
+      vfx.spawn('q', origin.clone().addScaledVector(forward, 1.2), forward, { tornado: true, size: 1.25 });
 };
 
 // Extracted from CharacterController: _yasuoTickQ3Tornado
@@ -24003,6 +24049,7 @@ CharacterController.prototype._yasuoCastQ = function(mouseWorldPoint, free=false
       this._yasuoQHitConsumed = false;
       this.playFirstAvailable(['Spell1_Dash'], { loop: THREE.LoopOnce, fade: 0.03, clampWhenFinished: true });
       this._yasuo.eqPending = { tornado: stackBefore >= 2, stackBefore, dir: dir.clone() };
+      _yasuoLol(this, 'Yasuo_Base_EQ_SwordGlow', 'unit', { height: 100, stopAfter: 0.4 });
       if (!free) this.cooldowns.Q = abilityHasteCooldown(this, this._yasuoQCooldown());
       return;
     }
@@ -24020,6 +24067,7 @@ CharacterController.prototype._yasuoCastQ = function(mouseWorldPoint, free=false
         this._yasuoStartQ3Tornado(dir);
         return;
       }
+      _yasuoLol(this, stackBefore === 1 ? 'Yasuo_Base_Q_windstrike_02' : 'Yasuo_Base_Q_WindStrike', 'fixed', { position: this.root.position.clone(), dir }); // 241차: 원작 찌르기(1타·2타)
       const unique = this._yasuoFindQTargets(dir, q.range);
       this._yasuoQCritRoll = Math.random() < (this.stats.critChance || 0);
       for (const t of unique) this._yasuoApplyQHit(t, { tornado:false, circle:false });
@@ -24072,6 +24120,10 @@ CharacterController.prototype._yasuoCreateWindwall = function(dir,width) {
     // 현재 위치라 야스오를 따라다녔다(projectile_system.js가 origin을 읽음).
     const w = this._champData().W;
     this._yasuo.windwall={dir:dir.clone(),origin:this.root.position.clone(),width:lolRangeToWorld(width),expiresAt:performance.now()+(w.duration||4)*1000,createdAt:performance.now()};
+    // 241차: 원작 바람 장막(레벨별 W_windwall1~5, 적 화면은 w_windwall_enemy_01~05 - yasuo_lol_vfx.js가 보는 사람 기준으로 고른다)
+    const wl = Math.max(1, Math.min(5, Number(this.skillLevels.W) || 1));
+    _yasuoLol(this, 'Yasuo_Base_W_windwall_activate', 'unit');
+    _yasuoLol(this, '#wall' + wl, 'wall', { position: this.root.position.clone(), dir: dir.clone(), duration: w.duration || 4 });
 
 };
 
@@ -24097,6 +24149,7 @@ CharacterController.prototype._yasuoApplyEDashDamage = function() {
         rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL,
         isCritical: false, critMultiplier: 1, source: this
       });
+      _yasuoLol(this, 'Yasuo_Base_E_dash_hit', 'unit', { unit: target });
     }
 
     if (key != null) {
@@ -24220,6 +24273,9 @@ CharacterController.prototype._yasuoCastE = function(mouseWorldPoint, free=false
     this.playFirstAvailable(['Spell3'], {
       loop: THREE.LoopOnce, fade: 0.03, clampWhenFinished: true
     });
+    // 241차: 원작 돌진(잔상·바람)과 대상 표식 고리(같은 대상 재사용 대기 10~6초 동안, 레벨별 E_timer1~5)
+    _yasuoLol(this, 'Yasuo_Base_E_Dash', 'unit', { stopAfter: this._yasuo.eDashDuration });
+    _yasuoLol(this, 'Yasuo_base_E_timer' + Math.max(1, Math.min(5, Number(lvl) || 1)), 'unit', { unit: target, stopAfter: this._yasuoLevelValue(e.targetCooldown, lvl) });
 
     // Independent completion timer: only finishes the dash state after the actual
     // dash duration. Q can overlay its animation without canceling this timer.
@@ -24308,6 +24364,9 @@ CharacterController.prototype._yasuoCastR = function(free=false) {
       if (target._yasuoAirborne) target._yasuoAirborne.hold = true;
     });
 
+    // 241차: 원작 R - 순간 이동 잔상, 칼 빛(몸 덧칠), 대상마다 타격·착지
+    _yasuoLol(this, 'Yasuo_Base_R_dash', 'unit', { stopAfter: 0.3 });
+    _yasuoLol(this, 'Yasuo_Base_R_SwordGlow', 'model', { stopAfter: dur });
     this.currentActionKey='yasuoR';
     this.currentPhase='ACTIVE';
     this.setState(STATE.R_CAST);
@@ -24355,7 +24414,10 @@ CharacterController.prototype._yasuoCastR = function(free=false) {
         this._yasuo.rArmorBuffUntil=performance.now()+r.buffDuration*1000;
         this._yasuo.rTarget=anchor;
 
-        vfx.spawn('r', center.clone());
+        if (_yasuoLol(this, 'Yasuo_base_R_slash_cas', 'fixed', { position: this.root.position.clone(), dir })) {
+          targets.forEach((t) => { if (t && t.hp > 0) _yasuoLol(this, 'Yasuo_Base_R_impact_tar', 'unit', { unit: t }); });
+          this._champTimeout(() => targets.forEach((t) => { const tp = t && getWorldPosition(t); if (tp) _yasuoLol(this, 'Yasuo_Base_R_land_tar', 'fixed', { position: tp.clone().setY(this.root.position.y), dir }); }), Math.max(0.1, dur * 0.9) * 1000);
+        } else vfx.spawn('r', center.clone());
       }
     });
 
@@ -24404,15 +24466,15 @@ CharacterController.prototype._yasuoTick = function(dt) {
     // 극심한 렉으로 이어짐). 이제 명시적으로 championId==='yasuo'일 때만
     // 본문을 실행한다.
     if (this.championId !== 'yasuo' || !this._yasuo) return;
+    if (typeof yasuoLolVfxUpdate === 'function') yasuoLolVfxUpdate(this); // 241차: 원작 형식 이펙트(애니메이션 이벤트·Q3 준비·기류)
     // E 질풍검 돌진: Spell3 재생과 동시에 실제 월드 좌표를 연속 보간한다.
     if (this._yasuo.eDashStart && this._yasuo.eDashEnd && this._yasuo.eDashDuration > 0) {
       this._yasuo.eDashElapsed = Math.min(
         this._yasuo.eDashDuration,
         this._yasuo.eDashElapsed + Math.max(0, dt)
       );
-      const t = THREE.MathUtils.smoothstep(
-        this._yasuo.eDashElapsed / this._yasuo.eDashDuration, 0, 1
-      );
+      // 241차: 원작 돌진은 등속(속도 750 + 이동 속도 60%)이다. 예전 smoothstep은 처음·끝이 느리고 가운데가 빨랐다.
+      const t = this._yasuo.eDashElapsed / this._yasuo.eDashDuration;
       this.root.position.lerpVectors(this._yasuo.eDashStart, this._yasuo.eDashEnd, t);
       // 대상 위치를 지나는 순간(돌진 방향 투영 거리 기준) 피해를 준다.
       const tg = this._yasuo.eDashTarget;
@@ -24448,6 +24510,7 @@ CharacterController.prototype._yasuoOnTakeDamage = function(source) {
     if (!source || !(source.isChampion || source.isMonster || source.championId)) return; // 31차: 출처를 모르는 피해(예전 미니언 공격 등)로는 발동하지 않는다
     const amt = this._yasuoShieldAmount() * getShieldReceivedMultiplier(this);
     addShield(this, 'yasuoPassive', amt, this._champData().passive.shieldDurationSec || 1);
+    _yasuoLol(this, 'Yasuo_Base_Passive_Burst', 'unit');
     this._yasuo.flow = 0;
     updateBars(this);
 };
@@ -24457,7 +24520,8 @@ CharacterController.prototype._yasuoResolveEQ = function(eq) {
     const q = this._champData().Q;
     const unique = this._yasuoFindQTargets(eq.dir, q.range, q.circleRadius);
     // 27차: EQ 원형 베기 범위를 잠깐 보여 준다(예전엔 표시가 없어 EQ가 됐는지 알기 어려웠다).
-    if (typeof vfx.groundShockwave === 'function') vfx.groundShockwave(this.root.position, lolRangeToWorld(q.circleRadius), eq.tornado ? 0xc8f2ff : 0x8fe3ff, 0.35);
+    const lolEq = _yasuoLol(this, eq.tornado ? 'Yasuo_Base_EQ3_cas' : 'Yasuo_Base_EQ_cas', 'fixed', { position: this.root.position.clone(), dir: eq.dir }); // 241차: 원작 원형 베기(EQ3는 회오리)
+    if (!lolEq && typeof vfx.groundShockwave === 'function') vfx.groundShockwave(this.root.position, lolRangeToWorld(q.circleRadius), eq.tornado ? 0xc8f2ff : 0x8fe3ff, 0.35);
     this._yasuoQHitConsumed = false;
     this._yasuoQCritRoll = Math.random() < (this.stats.critChance || 0);
     for (const t of unique) this._yasuoApplyQHit(t, { tornado: eq.tornado, circle: true });
@@ -24467,7 +24531,7 @@ CharacterController.prototype._yasuoResolveEQ = function(eq) {
       this._yasuo.qStackExpiresAt = performance.now() + q.stackDuration * 1000;
     } else if (eq.tornado) this._yasuo.qStacks = 0;
     if (typeof window !== 'undefined' && window.yasuoSetQStacks) window.yasuoSetQStacks(this._yasuo.qStacks);
-    if (eq.tornado) vfx.spawn('q', this.root.position.clone(), eq.dir, { tornado: true, size: 1.25 });
+    if (eq.tornado && !lolEq) vfx.spawn('q', this.root.position.clone(), eq.dir, { tornado: true, size: 1.25 });
 };
 
 // Extracted from CharacterController: _yasuoPlayPostQMoveEntry
@@ -24501,6 +24565,11 @@ CHAMPION_ATTACK_HOOKS.yasuo = {
   // R 이후 15초: "치명타" 공격만 추가 방어력 일부 무시(예전엔 치명타가 아니어도 적용).
   adjustAttackResult(c, result, willCrit) {
     if (willCrit && c._yasuo.rArmorBuffUntil > performance.now()) result.bonusArmorIgnorePercent = c._champData().R.armorIgnoreBonusPercent;
+  },
+  // 241차: 원작 평타 적중(1~4타 차례로, 치명타는 BA_Crit_hit)
+  onHit(c, target, ctx) {
+    const n = c._yasuoLolBaN = ((c._yasuoLolBaN || 0) % 4) + 1;
+    _yasuoLol(c, ctx && ctx.isCritical ? 'Yasuo_Base_BA_Crit_hit_0' + n : 'Yasuo_base_BA_hit_tar_0' + n, 'unit', { unit: target });
   },
 };
 
@@ -24544,6 +24613,148 @@ CHAMPION_ACTION_DATA_HOOKS.yasuo = {
   // 정지 모션은 사용자가 지정한 Idle1_Raw(요청 9: Idle1_IN_Raw는 절대 일반 Idle로 쓰지 않는다).
   adjust(data, resolver) { if (resolver.clipByName('Idle1_Raw')) data.idle = { clips: ['Idle1_Raw'] }; },
 };
+
+/* ===== src/champions/yasuo_lol_vfx.js ===== */
+/* yasuo_lol_vfx.js — 241차: 야스오 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(올라프·바루스와 같은 구조)
+ * 데이터: assets/lolvfx/data/yasuo_skin0.json (tools/yasuo_vfx_port.py)
+ *   - 기본 스킨 원작 정의 44개(평타·Q 찌르기·Q 적중·Q3 준비·W 바람 장막·E 돌진·E 표식·EQ·R·결의)는 그대로,
+ *     skin0.bin에 없는 9개(Q3 회오리 Q_wind_mis, EQ_SwordGlow, R_dash, W_windwall_activate, Q3 고리 등)는 핏빛 달 야스오(skin3)의
+ *     원작 정의를 이름·텍스처만 기본 스킨으로 바꾸고 색조만 기본 청록으로 돌려 옮겼다.
+ * 온라인: yasuoLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다. 움직이는 것은 값으로만 정한다(path·wall).
+ *   바람 장막은 보는 사람 기준(같은 팀이면 W_windwall, 적이면 w_windwall_enemy)으로 재생하는 쪽에서 고른다.
+ * 데이터를 못 읽으면 예전 단순 이펙트(vfx.spawn)가 그대로 나온다.
+ */
+const YASUO_LOL_VFX_URL = 'assets/lolvfx/data/yasuo_skin0.json';
+const yasuoLolVfx = { state: 'idle', promise: null, events: {} };
+function yasuoLolVfxActive() { return yasuoLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function yasuoLolVfxLoad() {
+  if (yasuoLolVfx.promise) return yasuoLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  yasuoLolVfx.state = 'loading';
+  yasuoLolVfx.promise = fetch(YASUO_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase().replace(/\.anm$/, '')] = list;
+    yasuoLolVfx.events = ev;
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    yasuoLolVfx.state = 'ready';
+    console.log('[Yasuo VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { yasuoLolVfx.state = 'failed'; console.warn('[Yasuo VFX] 이펙트 정의를 못 읽어 단순 이펙트를 쓴다:', err && err.message); return false; });
+  return yasuoLolVfx.promise;
+}
+function yasuoLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._yasuoLolBones || (c._yasuoLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _yasuoLolZ = new THREE.Vector3(0, 0, 1);
+function _yasuoLolDirQuat(dir, fallback) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  return d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_yasuoLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+}
+// 보는 사람(이 화면의 조작 챔피언)과 야스오가 다른 팀인가 - 바람 장막 아군/적 모양을 고른다
+function _yasuoLolViewerIsEnemy(c) {
+  const me = typeof controller !== 'undefined' && controller ? controller.team : (typeof PLAYER_TEAM !== 'undefined' ? PLAYER_TEAM : null);
+  return !!(me && c && c.team && me !== c.team);
+}
+// 이펙트 하나. at:
+//   'unit'·'model'(opts.unit 또는 야스오를 따라감, opts.height(LoL 단위)만큼 위) | 'bone'(opts.bone 뼈 - 못 찾거나 바닥 뼈면 발밑)
+//   | 'fixed'(opts.position·opts.dir) | 'path'(opts.position에서 opts.dir로 opts.length까지 opts.speed(월드/초)로 이동, 끝에 닿으면 멈춘다)
+//   | 'wall'(바람 장막: opts.position에서 opts.dir로 yasuoWindwallOffsetWorld만큼 나아가고 opts.duration초 뒤 멈춘다)
+// name이 'W_windwall'로 시작하는 '#N'(1~5)이면 보는 사람 기준 아군/적 장막 정의를 고른다.
+function yasuoLolFx(c, name, at = 'unit', opts = {}) {
+  if (!yasuoLolVfxActive() || !c || !c.root) return null;
+  try {
+    if (/^#wall(\d)$/.test(name)) { const n = name.slice(5); name = _yasuoLolViewerIsEnemy(c) ? `Yasuo_base_w_windwall_enemy_0${n}` : `Yasuo_Base_W_windwall${n}`; }
+    let attach = null, position, quaternion, visible = null, attachModel = null, sys = null;
+    const u = opts.unit || c;
+    const end = () => { if (sys && !sys._yasuoEnd) { sys._yasuoEnd = true; sys.stop(false); } };
+    if (at === 'unit' || at === 'model') {
+      const q = opts.dir ? _yasuoLolDirQuat(opts.dir) : null, lift = opts.height ? lolRangeToWorld(opts.height) : 0, p = new THREE.Vector3();
+      attach = () => {
+        const w = getWorldPosition(u) || (u.root || u.mesh).position;
+        return { position: lift ? p.copy(w).setY(w.y + lift) : w, quaternion: q || (u.root || u.mesh || c.root).quaternion };
+      };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+      if (at === 'model') attachModel = u.model || null;
+    } else if (at === 'bone') {
+      const b = /^(true_world|root)$|ground_loc|layout_loc/i.test(opts.bone || '') ? null : yasuoLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => c.root.visible !== false;
+    } else if (at === 'path') {
+      const start = (opts.position || c.root.position).clone(), q = _yasuoLolDirQuat(opts.dir, c.root.quaternion), d = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      const len = opts.length || lolRangeToWorld(1000), t0 = performance.now(), p = new THREE.Vector3(), v = opts.speed || lolRangeToWorld(1200);
+      attach = () => { const s = v * (performance.now() - t0) / 1000; if (s >= len) end(); return { position: p.copy(start).addScaledVector(d, Math.min(len, s)), quaternion: q }; };
+    } else if (at === 'wall') { // 값만으로 움직인다(참가자 화면에는 야스오의 장막 상태가 없다): opts.position 시작점, opts.dir, opts.duration초
+      const wall = { createdAt: performance.now() }, origin = (opts.position || c.root.position).clone(), d = _yasuoLolDirQuat(opts.dir, c.root.quaternion);
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(d), p = new THREE.Vector3(), until = wall.createdAt + (opts.duration || 4) * 1000;
+      attach = () => {
+        if (performance.now() >= until) end();
+        return { position: p.copy(origin).addScaledVector(fwd, typeof yasuoWindwallOffsetWorld === 'function' ? yasuoWindwallOffsetWorld(wall) : 0), quaternion: d };
+      };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _yasuoLolDirQuat(opts.dir, c.root.quaternion);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    if (!boundObject && at === 'bone') boundObject = { size: 130, height: 130 };
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000);
+    if (s && opts.key) { const m = c._yasuoLolKeyed || (c._yasuoLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Yasuo VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const yasuoLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!yasuoLolVfxActive()) { yasuoLolVfxLoad().then((ok) => { if (ok) yasuoLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return yasuoLolFx(c, name, at, opts) ? true : null;
+  },
+  stop(c, key, hard = false) { const m = c && c._yasuoLolKeyed; if (!m || !m[key]) return; m[key].stop(!!hard); delete m[key]; },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 이펙트는 건너뛴다)
+function yasuoLolPlay(c, name, at, opts) {
+  yasuoLolVfxLoad();
+  if (!yasuoLolVfxActive()) return false;
+  return !!yasuoLolFxNet.play(c, name, at, opts || {});
+}
+function yasuoLolStop(c, key, hard) { if (yasuoLolVfxActive() && c && c._yasuoLolKeyed && c._yasuoLolKeyed[key]) yasuoLolFxNet.stop(c, key, !!hard); }
+// 애니메이션 이벤트(원작 애니메이션 bin): 평타 1~4 휘두름(BA_trail, 바닥 뼈 - 휘두르는 칼 높이 100에 그린다), 달릴 때 칼집 불꽃(Sheath).
+function yasuoLolVfxTick(c) {
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  const restarted = clip === c._yasuoLolClip && act === c._yasuoLolAct && t + 1e-4 < (c._yasuoLolT || 0);
+  const changed = clip !== c._yasuoLolClip || act !== c._yasuoLolAct;
+  c._yasuoLolClip = clip; c._yasuoLolAct = act; c._yasuoLolT = t;
+  if (!changed && !restarted) return;
+  const list = yasuoLolVfx.events[clip.toLowerCase().replace(/\.anm$/, '')];
+  if (!list) return;
+  const token = (c._yasuoLolClipToken = (c._yasuoLolClipToken || 0) + 1);
+  for (const [name, frame, bone] of list) {
+    if (/emote_|taunt|death|dance|recall/i.test(name)) continue;
+    const trail = /BA_trail/i.test(name);
+    c._champTimeout(() => { if (c._yasuoLolClipToken === token) yasuoLolFxNet.play(c, name, trail ? 'unit' : 'bone', trail ? { height: 100 } : { bone }); }, Math.max(0, (frame || 0) - 1) / 30 * 1000);
+  }
+}
+// 매 프레임(yasuo.js _yasuoTick - 방장·혼자 하기에서만 돈다, 참가자 화면은 복제된 play를 받는다): 데이터 미리 읽기, 애니메이션 이벤트, Q3 준비 바람(중첩 2 동안), 결의 기류가 막 찼을 때
+function yasuoLolVfxUpdate(c) {
+  if (!c || c.championId !== 'yasuo' || !c._yasuo) return;
+  yasuoLolVfxLoad();
+  if (!yasuoLolVfxActive()) return;
+  yasuoLolVfxTick(c);
+  const ready = c._yasuo.qStacks >= 2 && c.hp > 0;
+  if (ready && !c._yasuoLolQReady) yasuoLolPlay(c, 'Yasuo_Base_Q_wind_ready_buff', 'unit', { key: 'qReady' });
+  else if (!ready && c._yasuoLolQReady) yasuoLolStop(c, 'qReady');
+  c._yasuoLolQReady = ready;
+  const full = c._yasuo.flow >= 100 && c.hp > 0;
+  if (full && c._yasuoLolFlowFull === false) yasuoLolPlay(c, 'Yasuo_Base_passive_activate', 'unit');
+  c._yasuoLolFlowFull = full;
+}
+if (typeof window !== 'undefined') { window.yasuoLolVfxActive = yasuoLolVfxActive; window.yasuoLolVfxLoad = yasuoLolVfxLoad; window.yasuoLolFx = yasuoLolFx; } // 점검 도구용
 
 /* ===== src/champions/yone.js ===== */
 /* ============================================================
@@ -56126,8 +56337,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['varusLolFxNet', 'play'], ['varusLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, varusLolFxNet: typeof varusLolFxNet !== 'undefined' ? varusLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['varusLolFxNet', 'play'], ['varusLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['yasuoLolFxNet', 'play'], ['yasuoLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, varusLolFxNet: typeof varusLolFxNet !== 'undefined' ? varusLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, yasuoLolFxNet: typeof yasuoLolFxNet !== 'undefined' ? yasuoLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();

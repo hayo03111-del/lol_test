@@ -81,7 +81,7 @@ for (const id of Object.keys(CD)) {
   const y1 = computeSkillAim(champ('yasuo', { _yasuo: { qStacks: 0 } }), 'Q', at(300));
   const y3 = computeSkillAim(champ('yasuo', { _yasuo: { qStacks: 2 } }), 'Q', at(300));
   assert(near(y1.segments[0].len, W(450)) && near(y1.segments[0].width, W(80)), '야스오 Q 1·2타 450 x 80(75차: PC 위키 Edge range 450)');
-  assert(near(y3.segments[0].len, W(1150)) && near(y3.segments[0].width, W(180)), '야스오 Q 3타 회오리 1150 x 180');
+  assert(near(y3.segments[0].len, W(1100)) && near(y3.segments[0].width, W(180)), '야스오 Q 3타 회오리 1100 x 180(게임 데이터 TornadoRange)');
   const yo = computeSkillAim(champ('yone', { _yone: { qStacks: 2 } }), 'Q', at(300));
   assert(yo.segments.length === 2 && near(yo.segments[0].len, W(450)) && near(yo.segments[0].width, W(200)) && near(yo.segments[1].len, W(600)) && near(yo.segments[1].width, W(160)), '요네 Q 강화: 450 x 200 + 600 x 160(120차: 돌풍 전체 1050 - 위키)');
 }

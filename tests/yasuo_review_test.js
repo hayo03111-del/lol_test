@@ -173,10 +173,10 @@ function recompute(c) {
   c.stats.critChance = 0;
   c._yasuoQCritRoll = false;
   const hp0 = e.hp; c._yasuoApplyQHit(e);
-  assert(near(hp0 - e.hp, 20 + 100 * 1.05), '야스오 Q: 비치명타 = 20 + 공격력 105%');
+  assert(near(hp0 - e.hp, 20 + 100 * 1.0), '야스오 Q: 비치명타 = 20 + 공격력 100%(게임 데이터)');
   c._yasuoQCritRoll = true;
   const hp1 = e.hp; c._yasuoApplyQHit(e);
-  assert(near(hp1 - e.hp, 20 + 100 * 1.05 * 1.75), '야스오 Q: 치명타 = 20 + 공격력 105% × 치명타 배율 1.75(예전엔 배율이 두 번 곱해짐)');
+  assert(near(hp1 - e.hp, 20 + 100 * 1.0 * 1.75), '야스오 Q: 치명타 = 20 + 공격력 100% × 치명타 배율 1.75(예전엔 배율이 두 번 곱해짐)');
   c._yasuoQCritRoll = null;
 }
 

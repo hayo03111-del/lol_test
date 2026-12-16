@@ -837,3 +837,44 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   varus_base_arrow_blur_mesh: () => _varusCross(18, -20, 40),
   varus_base_arrow_streaks: () => _varusCross(10, -120, 10),
 });
+// 241차: 야스오(원작 정의 53개). .scb는 공개되지 않아 근사 모양 - 축은 원작 정의의 birthRotation0으로 정했다.
+//   바람 장막(회전 ≈ 90·90·90): 메시 +X = 옆, +Y = 앞, −Z = 위. 배율(wind_wall 5·3·5)이면 폭 약 400·높이 300.
+//   E 표식(회전 90·0·180, 배율 20·20·0): 메시 XY 평면이 바닥. 평타 휘두름(회전 Y 83~126°): 메시 −X 쪽(−105°) 부채꼴이 앞.
+const _yasuoWall = (hw, h, bulge, back = 0, edgeOnly = 0) => _lolMeshGrid(4, 24, (a, b) => {
+  const s = -1 + 2 * a, x = hw * s, k = 1 - s * s;
+  return { p: [x, back + bulge * k, -h * (1 - b)], uv: [a, b], a: Math.sin(Math.PI * a) ** (edgeOnly ? 0.3 : 0.6) * Math.min(1, b * 4) };
+});
+const _yasuoXYRing = (rIn, rOut, segs = 48) => _lolMeshGrid(2, segs, (a, b) => {
+  const t = a * Math.PI * 2, r = rOut + (rIn - rOut) * b;
+  return { p: [Math.sin(t) * r, Math.cos(t) * r, 0], uv: [a, b] };
+});
+const _yasuoHelixZ = (r, L, turns = 2) => _lolMeshGrid(10, 24, (a, b) => {
+  const t = a * Math.PI * 2 + b * turns * Math.PI * 2, rr = r * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, b * 1.4)));
+  return { p: [Math.sin(t) * rr, Math.cos(t) * rr, L * b], uv: [a, b], a: Math.sin(Math.PI * b) };
+});
+const _yasuoTubeZ = (r, L) => _lolMeshGrid(4, 24, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * r, Math.cos(t) * r, L * b], uv: [a, b] }; });
+const _yasuoStandPlane = (hw, h) => _lolMeshGrid(1, 1, (a, b) => ({ p: [-hw + 2 * hw * a, 0, h * (1 - b)], uv: [a, b] }));
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  yasuo_w_windwall_mesh: () => _yasuoWall(40, 60, 12), // 앞으로 볼록한 바람 벽
+  yasuo_w_windwall_behind_mesh: () => _yasuoWall(40, 60, 8, -6), // 벽 뒤 겹
+  yasuo_w_windwall_side_mesh: () => _yasuoWall(48, 55, 4, -10, 1), // 양 끝으로 감기는 바람(가운데는 옅게)
+  yasuo_w_windwall_top_mesh: () => _lolMeshGrid(2, 24, (a, b) => ({ p: [-60 + 120 * a, -10 + 20 * b, -58], uv: [a, b], a: Math.sin(Math.PI * a) })), // 벽 위 가장자리 바람
+  yasuo_base_e_big_tonado: () => lolMeshFrustum(25, 55, 100, 32), // 회오리(Q3 배율 1.75·2.5 → 반지름 44~96, 높이 250)
+  yasuo_base_e_big_tonado_shape: () => lolMeshFrustum(22, 50, 100, 32),
+  yasuo_base_q_knock_up_tar: () => lolMeshFrustum(90, 130, 220, 32), // Q3 맞은 대상 회오리(배율 0.5·1 → 반지름 45~65, 높이 220)
+  yasuo_base_e_q_blade_trail: () => lolMeshBand(100, 145, 0, 300, 48, 40), // EQ 원형 베기(배율 1.5 → 반지름 150~217 = EQ 반경 215)
+  yasuo_base_e_q_slash_black: () => lolMeshBand(70, 105, 0, 330, 48, 30),
+  yasuo_e_slash_inner_circle: () => lolMeshBand(30, 75, 0, 360, 48, 20),
+  yasuo_base_e_dash_timer: () => lolMeshBand(50, 100, 0, 360, 48, 10), // R 착지 뒤 바람(배율 2 → 100~200)
+  yasuo_base_r_ground_blast: () => lolMeshFrustum(60, 70, 30, 40), // R 착지 충격 고리 벽(배율 0.1 → 3)
+  yasuo_base_e_timer_mesh: () => _yasuoXYRing(3, 4, 48), // E 표식 고리(배율 20 → 반지름 60~80)
+  yasuo_basic_attack_mesh_01: () => lolMeshBand(18, 30, -175, -35, 32, 0), // 평타 휘두름(배율 4.5~6 → 반지름 80~180)
+  yasuo_base_passive_hit: () => lolMeshSphere(50, 24, 12, 55), // 결의 보호막 구(배율 1.75 → 반지름 87)
+  yasuo_base_passive_wind: () => lolMeshSphere(55, 24, 12, 60),
+  yasuo_base_q_second_swirl: () => _yasuoHelixZ(250, 3000, 2), // Q 찌르기 소용돌이(배율 0.2·0.15 → 반지름 50, 길이 450 = Q 사거리)
+  yasuo_base_r_sword_wind2: () => _yasuoTubeZ(40, 120), // R 칼 바람(무기 뼈)
+  yasuo_q_wind_passive: () => lolMeshFrustum(40, 50, 120, 32), // Q3 준비 몸 둘레 바람
+  yasuo_base_q3_indicator_ring: () => lolMeshBand(5.2, 5.66, 0, 360, 64, 0), // 배율 38 → 반지름 198~215(EQ 반경)
+  yasuo_base_e_dash_afterimage: () => _yasuoStandPlane(50, 150), // E 잔상 판(회전 X −60 → 비스듬히 선다)
+  yasuo_base_q_ground_rock: () => lolMeshSphere(25, 8, 5, 0), // Q3 회오리가 튀기는 돌
+});
