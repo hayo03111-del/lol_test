@@ -40,13 +40,19 @@ const JUNGLE_UNIT_DATA = {
   sru_baron:           { name: '내셔 남작',     epic: 'baron', start: 11, hp: 16300, hpPer: 170, ad: 175, adPer: 20, as: 0.625, range: 900, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 300, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 180, col: 105, selH: 350, bar: 260, cast: 0.283, large: true, immobile: true },
   sru_riftherald:      { name: '협곡의 전령',   epic: 'herald', start: 9, hp: 7000, hpPer: 700, ad: 121.5, adPer: 14.17, as: 0.4, range: 250, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 325, gold: 100, exp: 240, cs: 4, sel: 120, col: 110, selH: 250, bar: 0, cast: 0.5, large: true },
   sru_horde:           { name: '공허 유충',     epic: 'grub', start: 7, hp: 1300, hpPer: 200, ad: 12, adPer: 2, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 350, gold: 30, exp: 65, cs: 2, sel: 80, col: 70, selH: 120, bar: 0, cast: 0.6, large: true },
+  // 254차 정글 식물: CharacterRecords(baseHP 1, selectionRadius 60, selectionHeight, healthBarHeight, unitTags "Ward | Plant |
+  // Special_UntargetableBySpells") + 위키(유닛 반경 80). 보상 없음 - 처치로 세지 않는다.
+  sru_plant_satchel: { name: '폭발 꽃',     plant: 'blast',  hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 20, bar: 42, peaceful: true, immobile: true },
+  sru_plant_health:  { name: '꿀열매',       plant: 'honey',  hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 150, bar: 62, peaceful: true, immobile: true },
+  sru_plant_vision:  { name: '정찰 식물',   plant: 'scryer', hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 77, bar: 77, peaceful: true, immobile: true },
   sru_crab:          { name: '협곡 바위게',   hp: 1550, ad: 35, as: 0.638, range: 300, armor: 42, mr: 42, ms: 255, gold: 55, exp: 100, cs: 4, sel: 110, col: 50, selH: 100, bar: 61, castOffset: -0.12, large: true, peaceful: true },
 };
 // skin0.bin skinScale(사용 메시 기준) - 작은 돌거북은 돌거북 메시를 0.475로 쓴다
 const JUNGLE_SKIN_SCALE = { sru_blue: 1.37, sru_red: 2.075, sru_gromp: 1.0, sru_murkwolf: 1.2, sru_murkwolfmini: 0.95, sru_razorbeak: 1.4, sru_razorbeakmini: 0.8,
   sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75,
   sru_dragon_fire: 1.25, sru_dragon_earth: 1.25, sru_dragon_water: 1.25, sru_dragon_air: 1.25, sru_dragon_hextech: 1.25, sru_dragon_chemtech: 1.25, sru_dragon_elder: 1.75,
-  sru_baron: 0.9, sru_riftherald: 0.8, sru_horde: 1.0 };
+  sru_baron: 0.9, sru_riftherald: 0.8, sru_horde: 1.0,
+  sru_plant_satchel: 0.7, sru_plant_health: 0.7, sru_plant_vision: 0.5 }; // 254차: 식물 skin0 skinScale
 const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_gromp: 'sru_gromp_base_tx_cm', sru_murkwolf: 'sru_murkwolf', sru_murkwolfmini: 'sru_murkwolfmini',
   sru_razorbeak: 'sru_razorbeak_tx_cm', sru_razorbeakmini: 'sru_razorbeak_mini_tx_cm', sru_krug: 'sru_krug_base_tx_cm', sru_krugmini: 'sru_krugmini_base_tx_cm', sru_crab: 'sru_crab_tx_cm',
   // 249차 우물 소품(원작 .skn + 스킨0 텍스처)
@@ -54,7 +60,9 @@ const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_
   // 253차 에픽 몬스터(원작 .skn + 스킨0 텍스처)
   sru_dragon_fire: 'sru_dragon_fire_tx_cm', sru_dragon_earth: 'sru_dragon_earth_tx_cm_2', sru_dragon_water: 'sru_dragon_water_tx_cm', sru_dragon_air: 'sru_dragon_air_tx_cm',
   sru_dragon_hextech: 'sru_dragon_hextech_tx_cm', sru_dragon_chemtech: 'sru_dragon_chemtech_tx_cm', sru_dragon_elder: 'sru_dragon_elder_tx_cm',
-  sru_baron: 'baron_base_tx_cm', sru_riftherald: 'sru_riftherald_base_main_tx_cm', sru_horde: 'sru_horde_base_tx_cm' };
+  sru_baron: 'baron_base_tx_cm', sru_riftherald: 'sru_riftherald_base_main_tx_cm', sru_horde: 'sru_horde_base_tx_cm',
+  // 254차 정글 식물(원작 .skn + 스킨0 텍스처)
+  sru_plant_satchel: 'sru_plant_satchelbase_tx_cm', sru_plant_health: 'sru_plant_health_tx_cm', sru_plant_vision: 'sru_plant_vision_tx_cm' };
 // 위키 Template:Jungle_monster_stat - 몬스터 레벨별 배율(인덱스 = 레벨 1~18)
 const JUNGLE_HP_MULT = [0, 1, 1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35];
 const JUNGLE_AD_MULT = [0, 1, 1, 1.1, 1.15, 1.2, 1.25, 1.35, 1.45, 1.55, 1.65, 1.8, 1.95, 2.1, 2.25, 2.4, 2.6, 2.8, 3.0];
@@ -91,6 +99,8 @@ const JUNGLE_TEAM = 'NEUTRAL';
 const JUNGLE_COMBAT_TIMEOUT_SEC = 8; // 대상을 8초 동안 때리지 못하면 초기화(위키 Monster "patience" - 근사값)
 
 let jungleMonsters = [];
+let junglePlants = []; // 254차: 정글 식물(jungle_plants.js) - 스킬·포탑·미니언 대상 목록(getAllEnemyUnits)에는 넣지 않는다
+const JUNGLE_PLANT_BUD_SCALE = 0.4; // [근사] 봉오리 크기(원작 봉오리 모델 공개 자료 없음 - 같은 메시를 작게)
 let jungleCamps = [];
 let _jungleDying = [];
 let _jungleSimTime = 0;
@@ -133,6 +143,7 @@ function loadJungleAsset(meshName) {
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0, alphaTest: 0.3, side: THREE.DoubleSide });
     _jungleAssets[meshName] = { geometry: g, material: mat, height: m.max[1] };
     for (const u of jungleMonsters) if (jungleMeshName(u.kind) === meshName && !u.usingRealModel) attachJungleModel(u);
+    if (typeof junglePlants !== 'undefined') for (const u of junglePlants) if (jungleMeshName(u.kind) === meshName && !u.usingRealModel) attachJungleModel(u); // 254차
     for (const pr of srFountainProps) if (pr.mesh === meshName && !pr.attached) attachSrPropModel(pr);
   }).catch((err) => { console.warn('[JUNGLE] 메시 로딩 실패', meshName, err && err.message); _jungleAssets[meshName] = 'failed'; });
 }
@@ -140,7 +151,7 @@ function attachJungleModel(u) {
   const a = _jungleAssets[jungleMeshName(u.kind)];
   if (!a || typeof a !== 'object') return false;
   if (u._fallback) { u.body.remove(u._fallback); u._fallback = null; }
-  const s = lolRangeToWorld(1) * (JUNGLE_SKIN_SCALE[u.kind] || 1);
+  const s = lolRangeToWorld(1) * (JUNGLE_SKIN_SCALE[u.kind] || 1) * (u._budScale || 1); // 254차: 식물 봉오리는 작게
   const mesh = new THREE.Mesh(a.geometry, a.material);
   mesh.scale.setScalar(s);
   mesh.castShadow = false;
@@ -230,6 +241,7 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
     state: 'idle', aggroTarget: null, attackCooldown: 0, _pendingHit: null, _lastHitBy: null, _lastDamagedAt: -1e9, _lastAttackLandedAt: -1e9,
     isDead: false, destroyed: false, realmId: 'main', _anim: { t: Math.random() * 10, lunge: 0, moving: 0 },
   };
+  if (d.plant) { u.isJunglePlant = true; u.plantType = d.plant; u.isMonster = false; if (camp && camp.bud) { u._bud = true; u._budScale = JUNGLE_PLANT_BUD_SCALE; u.isUntargetable = true; } }
   const f = srLolToWorld(lolFace);
   u.homeYaw = Math.atan2(f.x - pos.x, f.z - pos.z);
   body.rotation.y = u.homeYaw;
@@ -242,14 +254,15 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
     fb.position.y = h / 2; bodyModel.add(fb); u._fallback = fb;
   }
   if (typeof createBlobShadow === 'function') group.add(createBlobShadow(lolRangeToWorld(d.col) / 0.9 * 0.5));
-  if (typeof createMinionHealthBar === 'function' && typeof document !== 'undefined') {
+  if (!d.plant && typeof createMinionHealthBar === 'function' && typeof document !== 'undefined') {
     const headY = lolRangeToWorld((d.bar || 0) * (JUNGLE_SKIN_SCALE[kind] || 1)) + 0.25;
     u.healthBar = createMinionHealthBar(group, 'melee', Math.max(headY, modelHeight + 0.1));
     if (u.healthBar && u.healthBar.el) { u.healthBar.el.style.width = (d.epic === 'baron' || d.epic === 'dragon' || d.epic === 'elder' ? 140 : d.large ? 86 : 56) + 'px'; u.healthBar.el.classList.add('monster'); }
     if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
   }
   if (typeof scene !== 'undefined' && scene) scene.add(group);
-  jungleMonsters.push(u);
+  if (d.plant && typeof junglePlants !== 'undefined') junglePlants.push(u); // 254차: 식물은 몬스터 목록(스킬·포탑·미니언 대상)에 넣지 않는다
+  else jungleMonsters.push(u);
   return u;
 }
 
@@ -479,6 +492,7 @@ function updateJungle(dt) {
   }
   for (const u of [...jungleMonsters]) updateJungleMonster(u, dt);
   if (typeof riftTick === 'function') riftTick(dt); // 253차
+  if (typeof junglePlantsTick === 'function') junglePlantsTick(dt, gt); // 254차
   if (_jungleDying.length) {
     const keep = [];
     for (const u of _jungleDying) {
@@ -496,6 +510,7 @@ function resetJungle() {
   }
   jungleMonsters = []; _jungleDying = []; jungleCamps = []; _jungleSimTime = 0;
   if (typeof riftClear === 'function') riftClear(); // 253차
+  if (typeof junglePlantsClear === 'function') junglePlantsClear(); // 254차
 }
 // 미니맵 아이콘용: 살아 있는 캠프의 대표 위치
 function jungleCampMarkers() {
@@ -507,7 +522,7 @@ function netGuestJungleMonster(e, getRec, setRec) {
   const kind = String(e.ty || '').slice(2);
   if (!JUNGLE_UNIT_DATA[kind]) return null;
   const lol = srWorldToLol({ x: e.x || 0, z: e.z || 0 });
-  const u = createJungleMonster(kind, lol, [lol[0], lol[1] + 1], { def: { leash: 99999, units: [] }, alive: [] }, 1);
+  const u = createJungleMonster(kind, lol, [lol[0], lol[1] + 1], { def: { leash: 99999, units: [] }, alive: [], bud: !!e.bd }, 1);
   u._netGuest = true;
   return u;
 }
@@ -516,11 +531,13 @@ function netGuestJungleRemove(u) {
   u.isDead = true; u.destroyed = true;
   if (u.healthBar && u.healthBar.sprite) u.healthBar.sprite.visible = false;
   jungleMonsters = jungleMonsters.filter((m) => m !== u);
+  if (typeof junglePlants !== 'undefined' && u.isJunglePlant) junglePlants = junglePlants.filter((m) => m !== u); // 254차
   if (typeof controller !== 'undefined' && controller && controller.currentTarget === u) { controller.currentTarget = null; if (typeof targetRing !== 'undefined') targetRing.clear(); }
   u._dieAt = _jungleSimTime; _jungleDying.push(u);
 }
 function netGuestJungleTick(dt) {
   _jungleSimTime += dt;
+  if (typeof junglePlants !== 'undefined') for (const u of junglePlants) _jungleAnimate(u, dt); // 254차
   for (const u of jungleMonsters) { _jungleAnimate(u, dt); if (typeof updateMinionHealthBarVisibility === 'function') updateMinionHealthBarVisibility(u); }
   if (_jungleDying.length) _jungleDying = _jungleDying.filter((u) => { if (_jungleAnimateDying(u, dt)) { if (typeof disposeMinionHealthBar === 'function') disposeMinionHealthBar(u); if (u.mesh.parent) u.mesh.parent.remove(u.mesh); return false; } return true; });
 }

@@ -757,6 +757,7 @@ function canDamageStructuresWith(result) {
 }
 function applyDamage(target, result) {
   if (!target) return 0;
+  if (target.isJunglePlant) return 0; // 254차: 식물은 스킬·피해를 받지 않는다(Special_UntargetableBySpells) - 기본 공격만 junglePlantHit()
   if (target.isWard) return 0; // 32차: 와드는 스킬 피해를 받지 않는다 - 기본 공격만 wardSystem.hitWard()로 체력 1씩(원작)
   // 요청 문서 20절(챔피언↔미니언/구조물 상호작용) - 미니언/포탑/억제기/
   // 넥서스는 각자 전용 피해 처리 함수를 갖고 있다(방패/이중갑옷/요새화,

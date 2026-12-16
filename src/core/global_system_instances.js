@@ -452,6 +452,7 @@ function getEnemyHit(clientX, clientY, { includeWards = false } = {}) {
   const candidates = getTargetableEnemyUnits();
   // 32차: 평타 대상 고르기(좌클릭·커서)에서만 보이는 적 와드도 후보로 넣는다 - 스킬 조준은 와드를 고르지 않는다.
   if (includeWards && typeof wardSystem !== 'undefined' && wardSystem) candidates.push(...wardSystem.targetableFor((controller && controller.team) || PLAYER_TEAM));
+  if (includeWards && typeof junglePlantsTargetableFor === 'function') candidates.push(...junglePlantsTargetableFor((controller && controller.team) || PLAYER_TEAM)); // 254차: 식물도 평타로만 고른다
   if (!candidates.length) return null;
   // 64차: 원작식 선택 판정 - 유닛마다 발밑~머리 높이의 "선택 원기둥"(반경 selectionRadius)을 화면에 투영하고, 커서가 그
   // 안에 들어온 유닛 중 가장 가운데에 가까운 것을 고른다. 예전엔 ① 정밀 판정(레이캐스트)이 u.body만 비재귀로 봐서, 61차부터

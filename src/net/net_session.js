@@ -772,6 +772,11 @@ function _netSnapBase(st) {
     const p = u.mesh.position;
     all.push({ i: entityId(u), k: 'm', tm: 'N', ty: 'j:' + u.kind, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: _netRound(_netYawOf(u.body), 100), hp: _netRound(u.hp, 10), mh: _netRound(u.maxHp, 10), lg: u._anim && u._anim.lunge > 0 ? 1 : 0 });
   }
+  if (typeof junglePlants !== 'undefined') for (const u of junglePlants) { // 254차: 정글 식물(봉오리 bd:1) - 참가자 화면은 겉모습만
+    if (!u || u.isDead || !u.mesh) continue;
+    const p = u.mesh.position;
+    all.push({ i: entityId(u), k: 'm', tm: 'N', ty: 'j:' + u.kind, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: _netRound(_netYawOf(u.body), 100), hp: 1, mh: 1, bd: u._bud ? 1 : 0 });
+  }
   for (const [k, s] of _netStructures()) {
     const e = { i: entityId(s), k, hp: _netRound(s.hp, 10), mh: _netRound(s.maxHp, 10), d: s.destroyed ? 1 : 0 };
     if (k === 't') { const t = s._netAggroTarget; e.tg = t && !t._removed && (t.isChampion || typeof t.championId === 'string') ? entityId(t) : null; e.ht = s.heatStacks || 0; } // 100차: 포탑 조준선·가열

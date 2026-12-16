@@ -33,7 +33,7 @@ for (const k of Object.keys(ctx.T)) {
   const buf = fs.readFileSync(path.join(root, 'assets/jungle', k + '.bin'));
   const m = ctx.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
   let maxIdx = 0; for (const i of m.idx) if (i > maxIdx) maxIdx = i;
-  assert(m.nv > 500 && m.ni % 3 === 0 && maxIdx < m.nv && m.max[1] > 40, `${k}: 꼭짓점 ${m.nv}, 삼각형 ${m.ni / 3}, 높이 ${Math.round(m.max[1])}`);
+  assert(m.nv > 300 && m.ni % 3 === 0 && maxIdx < m.nv && m.max[1] > 40, `${k}: 꼭짓점 ${m.nv}, 삼각형 ${m.ni / 3}, 높이 ${Math.round(m.max[1])}`);
   assert(fs.existsSync(path.join(root, 'assets/jungle', ctx.T[k] + '.webp')), `${k} 텍스처 ${ctx.T[k]}.webp`);
 }
 // 5. 249차: 우물 소품(원작 skinScale)과 원작 바닥 그림 파일

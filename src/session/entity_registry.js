@@ -34,6 +34,7 @@ function entityKind(unit) {
   if (typeof CharacterController !== 'undefined' && unit instanceof CharacterController) return 'champion';
   if (unit.isWard) return 'ward';
   if (unit.isMinion) return 'minion';
+  if (unit.isJunglePlant) return 'plant'; // 254차
   if (unit.isJungleMonster) return 'monster'; // 248차
   if (unit.isTurret) return 'turret';
   if (unit.isInhibitor) return 'inhibitor';
@@ -53,6 +54,7 @@ function listEntities() {
   if (typeof placedAllies !== 'undefined' && placedAllies) placedAllies.forEach(add);
   if (typeof minions !== 'undefined' && minions) minions.forEach(add);
   if (typeof jungleMonsters !== 'undefined' && jungleMonsters) jungleMonsters.forEach(add); // 248차
+  if (typeof junglePlants !== 'undefined' && junglePlants) junglePlants.forEach(add); // 254차
   if (typeof turrets !== 'undefined' && turrets) turrets.forEach(add);
   if (typeof inhibitorBuildings !== 'undefined' && inhibitorBuildings) inhibitorBuildings.forEach(add);
   if (typeof nexusBuildings !== 'undefined' && nexusBuildings) nexusBuildings.forEach(add);
@@ -75,6 +77,7 @@ function findEntityById(id) {
   if (typeof placedAllies !== 'undefined' && (u = _findIn(placedAllies, id))) return u;
   if (typeof minions !== 'undefined' && (u = _findIn(minions, id))) return u;
   if (typeof jungleMonsters !== 'undefined' && (u = _findIn(jungleMonsters, id))) return u; // 248차
+  if (typeof junglePlants !== 'undefined' && (u = _findIn(junglePlants, id))) return u; // 254차
   if (typeof turrets !== 'undefined' && (u = _findIn(turrets, id))) return u;
   if (typeof inhibitorBuildings !== 'undefined' && (u = _findIn(inhibitorBuildings, id))) return u;
   if (typeof nexusBuildings !== 'undefined' && (u = _findIn(nexusBuildings, id))) return u;

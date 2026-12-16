@@ -1656,7 +1656,9 @@ function tickPullEffects(dt) {
     u.mesh.position.lerpVectors(p.from, p.to, t);
     u.mesh.position.y = y;
     // 지형(맵 경계)·죽음의 세계 경계를 통과하지 못한다 - 막히면 그 자리에서 멈춘다.
-    if (typeof constrainUnitPosition === 'function') {
+    // 254차: 벽을 넘는 강제 이동(폭발 꽃 - 원작 "지형을 넘어 날아간다")은 날아가는 동안 막지 않고, 끝난 자리만 걸을 수 있는 칸으로 맞춘다.
+    if (p.overTerrain) { if (t >= 1 && typeof constrainUnitPosition === 'function') constrainUnitPosition(u, u.mesh.position, p.realmBound || null); }
+    else if (typeof constrainUnitPosition === 'function') {
       const bx = u.mesh.position.x, bz = u.mesh.position.z;
       constrainUnitPosition(u, u.mesh.position, p.realmBound || null);
       if (Math.abs(bx - u.mesh.position.x) > 1e-6 || Math.abs(bz - u.mesh.position.z) > 1e-6) { p.to.copy(u.mesh.position); p.from.copy(u.mesh.position); }

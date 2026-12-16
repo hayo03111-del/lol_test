@@ -400,7 +400,7 @@ CharacterController.prototype.castAbility = function(slot, mouseWorldPoint) {
     this._wardOrder = null; // 스킬 명령은 "걸어가서 와드 놓기"를 취소한다
     // 32차: 평타 대상으로 고른 와드는 스킬 대상이 아니다(원작 - 대상 지정 스킬은 와드를 지정하지 못한다). 시전하는 동안만
     // 대상을 비우고, 스킬이 새 대상을 정하지 않았으면 와드 공격 명령을 되돌린다.
-    if (this.currentTarget && this.currentTarget.isWard) {
+    if (this.currentTarget && (this.currentTarget.isWard || this.currentTarget.isJunglePlant)) { // 254차: 식물도
       const ward = this.currentTarget;
       this.currentTarget = null;
       try { return this.castAbility(slot, mouseWorldPoint); }

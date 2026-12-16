@@ -1056,6 +1056,7 @@ function canDamageStructuresWith(result) {
 }
 function applyDamage(target, result) {
   if (!target) return 0;
+  if (target.isJunglePlant) return 0; // 254차: 식물은 스킬·피해를 받지 않는다(Special_UntargetableBySpells) - 기본 공격만 junglePlantHit()
   if (target.isWard) return 0; // 32차: 와드는 스킬 피해를 받지 않는다 - 기본 공격만 wardSystem.hitWard()로 체력 1씩(원작)
   // 요청 문서 20절(챔피언↔미니언/구조물 상호작용) - 미니언/포탑/억제기/
   // 넥서스는 각자 전용 피해 처리 함수를 갖고 있다(방패/이중갑옷/요새화,
@@ -19232,10 +19233,11 @@ CharacterController.prototype._beginAttackSwing = function() {
         if (typeof brushSystem !== 'undefined') brushSystem.onActionFromBrush(this); // 부쉬 안에서 평타를 치면 잠깐 드러남
         const originPos = this.root.position.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.75, 0)).addScaledVector(dirToTarget, 0.35);
         // 32차: 와드는 기본 공격 1회에 체력 1(공격력·치명타·적중 시 효과 없음 - 원작). 원거리는 투사체가 닿을 때.
-        if (target.isWard) {
+        if (target.isWard || target.isJunglePlant) { // 254차: 정글 식물도 같은 규칙(체력 1, 적중 시 효과 없음 - 위키 "주문검 소모 안 함")
+          const hitFn = target.isWard ? (t) => wardSystem.hitWard(t, this) : (t) => junglePlantHit(t, this);
           vfx.spawn('basicAttack', originPos, dirToTarget);
-          if (isRangedAttacker(this)) projectiles.spawn({ from: originPos, target, speed: basicAttackMissileSpeedWorld(this), color: 0xdff0ff, realmId: this.realmId, onHit: (t) => wardSystem.hitWard(t, this) });
-          else wardSystem.hitWard(target, this);
+          if (isRangedAttacker(this)) projectiles.spawn({ from: originPos, target, speed: basicAttackMissileSpeedWorld(this), color: 0xdff0ff, realmId: this.realmId, onHit: hitFn });
+          else hitFn(target);
           return;
         }
         // 요네 패시브(사냥꾼의 길 - Steel and Spirit): 평타가 강철 검/아자카나의
@@ -19780,7 +19782,7 @@ CharacterController.prototype.castAbility = function(slot, mouseWorldPoint) {
     this._wardOrder = null; // 스킬 명령은 "걸어가서 와드 놓기"를 취소한다
     // 32차: 평타 대상으로 고른 와드는 스킬 대상이 아니다(원작 - 대상 지정 스킬은 와드를 지정하지 못한다). 시전하는 동안만
     // 대상을 비우고, 스킬이 새 대상을 정하지 않았으면 와드 공격 명령을 되돌린다.
-    if (this.currentTarget && this.currentTarget.isWard) {
+    if (this.currentTarget && (this.currentTarget.isWard || this.currentTarget.isJunglePlant)) { // 254차: 식물도
       const ward = this.currentTarget;
       this.currentTarget = null;
       try { return this.castAbility(slot, mouseWorldPoint); }
@@ -45862,13 +45864,19 @@ const JUNGLE_UNIT_DATA = {
   sru_baron:           { name: '내셔 남작',     epic: 'baron', start: 11, hp: 16300, hpPer: 170, ad: 175, adPer: 20, as: 0.625, range: 900, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 300, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 180, col: 105, selH: 350, bar: 260, cast: 0.283, large: true, immobile: true },
   sru_riftherald:      { name: '협곡의 전령',   epic: 'herald', start: 9, hp: 7000, hpPer: 700, ad: 121.5, adPer: 14.17, as: 0.4, range: 250, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 325, gold: 100, exp: 240, cs: 4, sel: 120, col: 110, selH: 250, bar: 0, cast: 0.5, large: true },
   sru_horde:           { name: '공허 유충',     epic: 'grub', start: 7, hp: 1300, hpPer: 200, ad: 12, adPer: 2, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 350, gold: 30, exp: 65, cs: 2, sel: 80, col: 70, selH: 120, bar: 0, cast: 0.6, large: true },
+  // 254차 정글 식물: CharacterRecords(baseHP 1, selectionRadius 60, selectionHeight, healthBarHeight, unitTags "Ward | Plant |
+  // Special_UntargetableBySpells") + 위키(유닛 반경 80). 보상 없음 - 처치로 세지 않는다.
+  sru_plant_satchel: { name: '폭발 꽃',     plant: 'blast',  hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 20, bar: 42, peaceful: true, immobile: true },
+  sru_plant_health:  { name: '꿀열매',       plant: 'honey',  hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 150, bar: 62, peaceful: true, immobile: true },
+  sru_plant_vision:  { name: '정찰 식물',   plant: 'scryer', hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 77, bar: 77, peaceful: true, immobile: true },
   sru_crab:          { name: '협곡 바위게',   hp: 1550, ad: 35, as: 0.638, range: 300, armor: 42, mr: 42, ms: 255, gold: 55, exp: 100, cs: 4, sel: 110, col: 50, selH: 100, bar: 61, castOffset: -0.12, large: true, peaceful: true },
 };
 // skin0.bin skinScale(사용 메시 기준) - 작은 돌거북은 돌거북 메시를 0.475로 쓴다
 const JUNGLE_SKIN_SCALE = { sru_blue: 1.37, sru_red: 2.075, sru_gromp: 1.0, sru_murkwolf: 1.2, sru_murkwolfmini: 0.95, sru_razorbeak: 1.4, sru_razorbeakmini: 0.8,
   sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75,
   sru_dragon_fire: 1.25, sru_dragon_earth: 1.25, sru_dragon_water: 1.25, sru_dragon_air: 1.25, sru_dragon_hextech: 1.25, sru_dragon_chemtech: 1.25, sru_dragon_elder: 1.75,
-  sru_baron: 0.9, sru_riftherald: 0.8, sru_horde: 1.0 };
+  sru_baron: 0.9, sru_riftherald: 0.8, sru_horde: 1.0,
+  sru_plant_satchel: 0.7, sru_plant_health: 0.7, sru_plant_vision: 0.5 }; // 254차: 식물 skin0 skinScale
 const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_gromp: 'sru_gromp_base_tx_cm', sru_murkwolf: 'sru_murkwolf', sru_murkwolfmini: 'sru_murkwolfmini',
   sru_razorbeak: 'sru_razorbeak_tx_cm', sru_razorbeakmini: 'sru_razorbeak_mini_tx_cm', sru_krug: 'sru_krug_base_tx_cm', sru_krugmini: 'sru_krugmini_base_tx_cm', sru_crab: 'sru_crab_tx_cm',
   // 249차 우물 소품(원작 .skn + 스킨0 텍스처)
@@ -45876,7 +45884,9 @@ const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_
   // 253차 에픽 몬스터(원작 .skn + 스킨0 텍스처)
   sru_dragon_fire: 'sru_dragon_fire_tx_cm', sru_dragon_earth: 'sru_dragon_earth_tx_cm_2', sru_dragon_water: 'sru_dragon_water_tx_cm', sru_dragon_air: 'sru_dragon_air_tx_cm',
   sru_dragon_hextech: 'sru_dragon_hextech_tx_cm', sru_dragon_chemtech: 'sru_dragon_chemtech_tx_cm', sru_dragon_elder: 'sru_dragon_elder_tx_cm',
-  sru_baron: 'baron_base_tx_cm', sru_riftherald: 'sru_riftherald_base_main_tx_cm', sru_horde: 'sru_horde_base_tx_cm' };
+  sru_baron: 'baron_base_tx_cm', sru_riftherald: 'sru_riftherald_base_main_tx_cm', sru_horde: 'sru_horde_base_tx_cm',
+  // 254차 정글 식물(원작 .skn + 스킨0 텍스처)
+  sru_plant_satchel: 'sru_plant_satchelbase_tx_cm', sru_plant_health: 'sru_plant_health_tx_cm', sru_plant_vision: 'sru_plant_vision_tx_cm' };
 // 위키 Template:Jungle_monster_stat - 몬스터 레벨별 배율(인덱스 = 레벨 1~18)
 const JUNGLE_HP_MULT = [0, 1, 1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35];
 const JUNGLE_AD_MULT = [0, 1, 1, 1.1, 1.15, 1.2, 1.25, 1.35, 1.45, 1.55, 1.65, 1.8, 1.95, 2.1, 2.25, 2.4, 2.6, 2.8, 3.0];
@@ -45913,6 +45923,8 @@ const JUNGLE_TEAM = 'NEUTRAL';
 const JUNGLE_COMBAT_TIMEOUT_SEC = 8; // 대상을 8초 동안 때리지 못하면 초기화(위키 Monster "patience" - 근사값)
 
 let jungleMonsters = [];
+let junglePlants = []; // 254차: 정글 식물(jungle_plants.js) - 스킬·포탑·미니언 대상 목록(getAllEnemyUnits)에는 넣지 않는다
+const JUNGLE_PLANT_BUD_SCALE = 0.4; // [근사] 봉오리 크기(원작 봉오리 모델 공개 자료 없음 - 같은 메시를 작게)
 let jungleCamps = [];
 let _jungleDying = [];
 let _jungleSimTime = 0;
@@ -45955,6 +45967,7 @@ function loadJungleAsset(meshName) {
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0, alphaTest: 0.3, side: THREE.DoubleSide });
     _jungleAssets[meshName] = { geometry: g, material: mat, height: m.max[1] };
     for (const u of jungleMonsters) if (jungleMeshName(u.kind) === meshName && !u.usingRealModel) attachJungleModel(u);
+    if (typeof junglePlants !== 'undefined') for (const u of junglePlants) if (jungleMeshName(u.kind) === meshName && !u.usingRealModel) attachJungleModel(u); // 254차
     for (const pr of srFountainProps) if (pr.mesh === meshName && !pr.attached) attachSrPropModel(pr);
   }).catch((err) => { console.warn('[JUNGLE] 메시 로딩 실패', meshName, err && err.message); _jungleAssets[meshName] = 'failed'; });
 }
@@ -45962,7 +45975,7 @@ function attachJungleModel(u) {
   const a = _jungleAssets[jungleMeshName(u.kind)];
   if (!a || typeof a !== 'object') return false;
   if (u._fallback) { u.body.remove(u._fallback); u._fallback = null; }
-  const s = lolRangeToWorld(1) * (JUNGLE_SKIN_SCALE[u.kind] || 1);
+  const s = lolRangeToWorld(1) * (JUNGLE_SKIN_SCALE[u.kind] || 1) * (u._budScale || 1); // 254차: 식물 봉오리는 작게
   const mesh = new THREE.Mesh(a.geometry, a.material);
   mesh.scale.setScalar(s);
   mesh.castShadow = false;
@@ -46052,6 +46065,7 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
     state: 'idle', aggroTarget: null, attackCooldown: 0, _pendingHit: null, _lastHitBy: null, _lastDamagedAt: -1e9, _lastAttackLandedAt: -1e9,
     isDead: false, destroyed: false, realmId: 'main', _anim: { t: Math.random() * 10, lunge: 0, moving: 0 },
   };
+  if (d.plant) { u.isJunglePlant = true; u.plantType = d.plant; u.isMonster = false; if (camp && camp.bud) { u._bud = true; u._budScale = JUNGLE_PLANT_BUD_SCALE; u.isUntargetable = true; } }
   const f = srLolToWorld(lolFace);
   u.homeYaw = Math.atan2(f.x - pos.x, f.z - pos.z);
   body.rotation.y = u.homeYaw;
@@ -46064,14 +46078,15 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
     fb.position.y = h / 2; bodyModel.add(fb); u._fallback = fb;
   }
   if (typeof createBlobShadow === 'function') group.add(createBlobShadow(lolRangeToWorld(d.col) / 0.9 * 0.5));
-  if (typeof createMinionHealthBar === 'function' && typeof document !== 'undefined') {
+  if (!d.plant && typeof createMinionHealthBar === 'function' && typeof document !== 'undefined') {
     const headY = lolRangeToWorld((d.bar || 0) * (JUNGLE_SKIN_SCALE[kind] || 1)) + 0.25;
     u.healthBar = createMinionHealthBar(group, 'melee', Math.max(headY, modelHeight + 0.1));
     if (u.healthBar && u.healthBar.el) { u.healthBar.el.style.width = (d.epic === 'baron' || d.epic === 'dragon' || d.epic === 'elder' ? 140 : d.large ? 86 : 56) + 'px'; u.healthBar.el.classList.add('monster'); }
     if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
   }
   if (typeof scene !== 'undefined' && scene) scene.add(group);
-  jungleMonsters.push(u);
+  if (d.plant && typeof junglePlants !== 'undefined') junglePlants.push(u); // 254차: 식물은 몬스터 목록(스킬·포탑·미니언 대상)에 넣지 않는다
+  else jungleMonsters.push(u);
   return u;
 }
 
@@ -46301,6 +46316,7 @@ function updateJungle(dt) {
   }
   for (const u of [...jungleMonsters]) updateJungleMonster(u, dt);
   if (typeof riftTick === 'function') riftTick(dt); // 253차
+  if (typeof junglePlantsTick === 'function') junglePlantsTick(dt, gt); // 254차
   if (_jungleDying.length) {
     const keep = [];
     for (const u of _jungleDying) {
@@ -46318,6 +46334,7 @@ function resetJungle() {
   }
   jungleMonsters = []; _jungleDying = []; jungleCamps = []; _jungleSimTime = 0;
   if (typeof riftClear === 'function') riftClear(); // 253차
+  if (typeof junglePlantsClear === 'function') junglePlantsClear(); // 254차
 }
 // 미니맵 아이콘용: 살아 있는 캠프의 대표 위치
 function jungleCampMarkers() {
@@ -46329,7 +46346,7 @@ function netGuestJungleMonster(e, getRec, setRec) {
   const kind = String(e.ty || '').slice(2);
   if (!JUNGLE_UNIT_DATA[kind]) return null;
   const lol = srWorldToLol({ x: e.x || 0, z: e.z || 0 });
-  const u = createJungleMonster(kind, lol, [lol[0], lol[1] + 1], { def: { leash: 99999, units: [] }, alive: [] }, 1);
+  const u = createJungleMonster(kind, lol, [lol[0], lol[1] + 1], { def: { leash: 99999, units: [] }, alive: [], bud: !!e.bd }, 1);
   u._netGuest = true;
   return u;
 }
@@ -46338,11 +46355,13 @@ function netGuestJungleRemove(u) {
   u.isDead = true; u.destroyed = true;
   if (u.healthBar && u.healthBar.sprite) u.healthBar.sprite.visible = false;
   jungleMonsters = jungleMonsters.filter((m) => m !== u);
+  if (typeof junglePlants !== 'undefined' && u.isJunglePlant) junglePlants = junglePlants.filter((m) => m !== u); // 254차
   if (typeof controller !== 'undefined' && controller && controller.currentTarget === u) { controller.currentTarget = null; if (typeof targetRing !== 'undefined') targetRing.clear(); }
   u._dieAt = _jungleSimTime; _jungleDying.push(u);
 }
 function netGuestJungleTick(dt) {
   _jungleSimTime += dt;
+  if (typeof junglePlants !== 'undefined') for (const u of junglePlants) _jungleAnimate(u, dt); // 254차
   for (const u of jungleMonsters) { _jungleAnimate(u, dt); if (typeof updateMinionHealthBarVisibility === 'function') updateMinionHealthBarVisibility(u); }
   if (_jungleDying.length) _jungleDying = _jungleDying.filter((u) => { if (_jungleAnimateDying(u, dt)) { if (typeof disposeMinionHealthBar === 'function') disposeMinionHealthBar(u); if (u.mesh.parent) u.mesh.parent.remove(u.mesh); return false; } return true; });
 }
@@ -46846,6 +46865,357 @@ function riftClear() {
   if (riftState) for (const s of riftState.shrines) if (s.mesh && s.mesh.parent) s.mesh.parent.remove(s.mesh);
   riftReset();
   if (typeof document !== 'undefined') { const el = document.getElementById('riftObjectives'); if (el) el.remove(); _riftUiSig = ''; }
+}
+
+/* ===== src/world/jungle_plants.js ===== */
+/* ============================================================
+   254차: 정글 식물(Living Jungle) - 폭발 꽃·꿀열매·정찰 식물
+   ------------------------------------------------------------
+   원작 파츠:
+   - 자리: 원작 지도 Map11 MapGeometry "Chunks/Plants"의 MapLocator(PlantLoc0~63) 좌표 그대로.
+   - 모습: SRU_Plant_Satchel/Health/Vision 원작 .skn 메시 + 스킨0 텍스처 + skinScale(0.7/0.7/0.5).
+   - 능력치: CharacterRecords(체력 1, 선택 반경 60) + unitTags "Special_UntargetableBySpells"(스킬 대상 아님 - 기본 공격만).
+   - 폭발 꽃 착지 표시: 원작 LaunchAreaData.IndicatorTextureName(sru_plant_satchel_indicator).
+   - 수치·타이머: 위키 Jungle plants(봉오리 60초, 첫 생성·재생성 시간, 반경 325·밀쳐냄 900, 열매 5개·30초,
+     6% 최대 마나 + max(3.5% 최대 체력, 8 + 6×레벨), 35% 둔화 0.25초, 챔피언 3초·그 밖 12초 드러냄, 유닛 반경 80).
+   근사(원작 자료가 공개되지 않은 부분 - README 254차):
+   - 원작 스크립트(ElementalPlantManager_*)는 내용이 공개되지 않았다. 로케이터 → 식물 종류는 위키 식물 지도와 맞춰 나눴다.
+   - 폭발 꽃: 날아가는 시간 1초, 착지 = 꽃에서 900 떨어진 자리(위키 "최대 900 - 추정"), 안쪽/바깥쪽 구분은 지도 가운데에 가까운 쪽.
+   - 정찰 식물 꽃가루 부채꼴 크기(길이 1300, 반각 30°).
+   - 꿀열매 바닥 열매: 원작은 따로 메시가 없어(식물 전체가 한 메시) 원작 꿀열매 텍스처를 입힌 작은 구로 그린다. 꽃 둘레 175에 고르게.
+   - 꿀열매 자리 늘어나는 속도(6:00에 둥지 가까운 2곳, 4분마다 1곳씩 라인 쪽으로).
+   - 폭발·꽃가루 파티클(원작 공용 파티클 bin 미공개)은 없다.
+   ============================================================ */
+
+const JUNGLE_PLANT_RULES = {
+  budSec: 60,
+  blast: { radius: 325, distance: 900, flightSec: 1.0, firstInner: [75, 85], firstOuter: [540, 570], respawnInner: [300, 420], respawnOuter: [330, 390] },
+  honey: { fruits: 5, fruitLifeSec: 30, manaPct: 0.06, hpPct: 0.035, hpFlat: 8, hpPerLevel: 6, slow: 0.35, slowSec: 0.25,
+    first: [360, 390], respawn: [330, 420], maxPerHalf: 2, ring: 175, fruitRadius: 25, unlockStartCount: 2, unlockEverySec: 240 },
+  scryer: { first: [180, 210], respawn: [300, 390], champSec: 3, otherSec: 12, length: 1300, halfAngleDeg: 30 },
+};
+
+// Map11 PlantLoc 좌표(LoL 단위). inner: 첫 1:15에 나오는 안쪽 꽃(지도 가운데에 가까운 쪽).
+const SR_PLANT_SPOTS = {
+  blast: [
+    { id: 'blastL1', lol: [4386, 7245], inner: true }, { id: 'blastL2', lol: [3215, 9392], inner: false },
+    { id: 'blastT1', lol: [5991, 11123], inner: true }, { id: 'blastT2', lol: [8659, 11535], inner: false },
+    { id: 'blastR1', lol: [10373, 7628], inner: true }, { id: 'blastR2', lol: [11862, 5289], inner: false },
+    { id: 'blastB1', lol: [8848, 3669], inner: true }, { id: 'blastB2', lol: [6141, 3402], inner: false },
+  ],
+  // 사분면마다 하나. 첫 번째 자리가 첫 생성 자리(사이드 라인에 가까운 쪽), 그 뒤는 두 자리 중 아무 곳.
+  scryer: [
+    { id: 'scryerL', spots: [[3651, 8581], [4900, 7847]] },
+    { id: 'scryerT', spots: [[6924, 9779]] },
+    { id: 'scryerR', spots: [[11192, 6189], [9922, 6786]] },
+    { id: 'scryerB', spots: [[8865, 4701]] },
+  ],
+  // 강 벽을 따라 4개씩 묶인 자리. 둥지(바론·드래곤)에 가까운 묶음부터 라인 쪽으로 늘어난다.
+  honey: {
+    top: [
+      [[5707, 9454], [5405, 9527], [5139, 9651], [4929, 9369]],
+      [[4081, 10378], [3834, 10090], [3882, 10582], [3566, 10428]],
+      [[4425, 9042], [4618, 9329], [4156, 9207], [4363, 9453]],
+      [[3376, 9984], [3823, 10044], [3249, 10292], [3610, 10394]],
+      [[3883, 11829], [2891, 10974], [3585, 11982], [2680, 11174]],
+      [[5574, 8245], [6020, 8582], [5453, 8314], [5738, 8784]],
+    ],
+    bottom: [
+      [[9259, 5387], [9007, 5440], [9476, 5303], [9572, 5374]],
+      [[10955, 4158], [11194, 4250]],
+      [[10533, 5678], [10170, 5572], [10831, 5486], [10418, 5449]],
+      [[11402, 4918], [11255, 4765], [11561, 4702], [11375, 4467]],
+      [[11122, 3299], [12005, 3915], [11296, 3160], [12070, 3725]],
+      [[9336, 6600], [8952, 6231], [9488, 6554], [9209, 6138]],
+    ],
+  },
+};
+const JUNGLE_PLANT_KIND = { blast: 'sru_plant_satchel', honey: 'sru_plant_health', scryer: 'sru_plant_vision' };
+
+let _plantSlots = [];     // { type, id, spot(s), nextAt, plant, bud, budUntil, inner, half }
+let _plantFruits = [];    // { pos(Vector3), expiresAt, mesh }
+let _plantIndicator = null;
+let _plantRand = Math.random;
+
+function _plantRange([a, b]) { return a + (b - a) * _plantRand(); }
+function _plantGameTime() { return typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0; }
+function _plantAlive(c) { return !!c && !c.isDead && !c._removed && (typeof isChampionAlive !== 'function' || isChampionAlive(c)); }
+
+function junglePlantsInit() {
+  _plantSlots = [];
+  const B = JUNGLE_PLANT_RULES.blast, S = JUNGLE_PLANT_RULES.scryer, H = JUNGLE_PLANT_RULES.honey;
+  for (const b of SR_PLANT_SPOTS.blast) _plantSlots.push({ type: 'blast', id: b.id, spots: [b.lol], inner: b.inner, first: true, nextAt: _plantRange(b.inner ? B.firstInner : B.firstOuter), plant: null });
+  for (const q of SR_PLANT_SPOTS.scryer) _plantSlots.push({ type: 'scryer', id: q.id, spots: q.spots, first: true, nextAt: _plantRange(S.first), plant: null });
+  for (const half of ['top', 'bottom']) _plantSlots.push({ type: 'honey', id: 'honey_' + half, half, nextAt: _plantRange(H.first), plants: [] });
+}
+
+// 꿀열매: 지금 열린 묶음(둥지 가까운 순) 중 비어 있는 묶음 하나에서 아무 자리.
+function honeyUnlockedClusters(gt) {
+  const H = JUNGLE_PLANT_RULES.honey;
+  return Math.max(H.unlockStartCount, Math.min(SR_PLANT_SPOTS.honey.top.length, H.unlockStartCount + Math.floor(Math.max(0, gt - H.first[0]) / H.unlockEverySec)));
+}
+function _honeyPickSpot(slot, gt) {
+  const clusters = SR_PLANT_SPOTS.honey[slot.half].slice(0, honeyUnlockedClusters(gt));
+  const used = new Set(slot.plants.map((p) => p._cluster));
+  const free = clusters.map((c, i) => i).filter((i) => !used.has(i));
+  if (!free.length) return null;
+  const ci = free[Math.floor(_plantRand() * free.length)];
+  const c = clusters[ci];
+  return { ci, lol: c[Math.floor(_plantRand() * c.length)] };
+}
+
+function _plantSpawnBud(slot, type, lol, extra = {}) {
+  if (typeof createJungleMonster !== 'function') return null;
+  const kind = JUNGLE_PLANT_KIND[type];
+  const ang = _plantRand() * Math.PI * 2;
+  const face = [lol[0] + Math.cos(ang) * 100, lol[1] + Math.sin(ang) * 100];
+  const bud = createJungleMonster(kind, lol, face, { def: { leash: 0, units: [], plant: true }, alive: [], bud: true }, 1);
+  bud._plantSlot = slot; bud._plantLol = lol; bud._growAt = _plantGameTime() + JUNGLE_PLANT_RULES.budSec; bud._plantFace = face;
+  Object.assign(bud, extra);
+  return bud;
+}
+function _plantRemove(u) {
+  if (!u) return;
+  u.isDead = true; u.destroyed = true; u.hp = 0;
+  junglePlants = junglePlants.filter((m) => m !== u);
+  if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh);
+  if (typeof controller !== 'undefined' && controller && controller.currentTarget === u) { controller.currentTarget = null; if (typeof targetRing !== 'undefined' && targetRing) targetRing.clear(); }
+  if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.currentTarget === u) { b.currentTarget = null; b.attackOrderActive = false; }
+}
+// 봉오리 60초 뒤 다 자란 식물(대상 지정 가능)로 바꾼다 - 새 개체라 온라인 참가자 화면도 봉오리를 지우고 식물을 그린다.
+function _plantGrow(bud) {
+  const slot = bud._plantSlot, lol = bud._plantLol;
+  _plantRemove(bud);
+  const p = createJungleMonster(bud.kind, lol, bud._plantFace, { def: { leash: 0, units: [], plant: true }, alive: [] }, 1);
+  p._plantSlot = slot; p._plantLol = lol; p._cluster = bud._cluster;
+  return p;
+}
+function _plantReplace(slot, from, to) {
+  if (slot.plants) slot.plants = slot.plants.map((x) => (x === from ? to : x));
+  else if (slot.plant === from) slot.plant = to;
+}
+
+function junglePlantsTick(dt, gt) {
+  if (typeof jungleActive === 'function' && !jungleActive()) return;
+  if (gt == null) gt = _plantGameTime();
+  if (!_plantSlots.length) junglePlantsInit();
+  if (!(typeof gameEnded !== 'undefined' && gameEnded)) for (const s of _plantSlots) {
+    if (s.type === 'honey') {
+      // 위키: 꿀열매 재생성 타이머는 먹었는지와 상관없이 돈다 - 먹히지 않았으면 두 번째가 생길 수 있다(강 절반마다 최대 2개).
+      if (gt >= s.nextAt) {
+        s.nextAt = gt + _plantRange(JUNGLE_PLANT_RULES.honey.respawn);
+        s.plants = s.plants.filter((p) => !p.isDead);
+        if (s.plants.length < JUNGLE_PLANT_RULES.honey.maxPerHalf) {
+          const pick = _honeyPickSpot(s, gt);
+          if (pick) { const b = _plantSpawnBud(s, 'honey', pick.lol, { _cluster: pick.ci }); if (b) s.plants.push(b); }
+        }
+      }
+    } else if (!s.plant && gt >= s.nextAt) {
+      const lol = s.first ? s.spots[0] : s.spots[Math.floor(_plantRand() * s.spots.length)];
+      s.first = false;
+      s.plant = _plantSpawnBud(s, s.type, lol);
+      s.nextAt = Infinity;
+    }
+  }
+  for (const u of [...junglePlants]) if (u._bud && !u._netGuest && u._growAt != null && gt >= u._growAt) _plantReplace(u._plantSlot, u, _plantGrow(u));
+  _plantTickFruits(gt);
+  _plantTickIndicator();
+}
+
+// 평타 대상 후보(클릭) - 다 자란 식물 중 그 팀이 볼 수 있는 것(시야 밖 식물은 고를 수 없다).
+function junglePlantsTargetableFor(team) {
+  const vs = typeof visionSystem !== 'undefined' ? visionSystem : null;
+  return junglePlants.filter((u) => !u._bud && !u.isDead && !u.isUntargetable && (!vs || !vs.enabled || typeof vs.isPointVisibleTo !== 'function' || vs.isPointVisibleTo(team, u.mesh.position)));
+}
+
+// 기본 공격 한 번에 체력 1 - 식물이 터진다. 처치로 세지 않는다(보상·처치 이벤트 없음).
+function junglePlantHit(u, attacker) {
+  if (!u || u.isDead || u._bud || !u.isJunglePlant) return false;
+  if (u._netGuest) return false; // 참가자 화면: 방장이 판정한다
+  const slot = u._plantSlot;
+  _plantRemove(u);
+  const gt = _plantGameTime();
+  if (slot && slot.type !== 'honey') {
+    slot.plant = null;
+    const R = slot.type === 'blast' ? (slot.inner ? JUNGLE_PLANT_RULES.blast.respawnInner : JUNGLE_PLANT_RULES.blast.respawnOuter) : JUNGLE_PLANT_RULES.scryer.respawn;
+    slot.nextAt = gt + _plantRange(R);
+  } else if (slot) slot.plants = slot.plants.filter((p) => p !== u);
+  if (u.plantType === 'blast') junglePlantBlast(u, attacker);
+  else if (u.plantType === 'honey') junglePlantDropFruits(u, gt);
+  else if (u.plantType === 'scryer') junglePlantPollen(u, attacker);
+  if (typeof emitGameEvent === 'function') emitGameEvent('plant', { type: u.plantType, by: attacker && typeof entityId === 'function' ? entityId(attacker) : null });
+  return true;
+}
+
+// ---------------- 폭발 꽃 ----------------
+function _plantBlastUnits() {
+  const out = [];
+  if (typeof listChampionUnits === 'function') for (const c of listChampionUnits()) if (_plantAlive(c) && !c.isTrainingDummy) out.push(c);
+  if (typeof minions !== 'undefined' && minions) for (const m of minions) if (m && !m.isDead && m.hp > 0) out.push(m);
+  if (typeof jungleMonsters !== 'undefined') for (const m of jungleMonsters) if (m && !m.isDead && !m.isEpicMonster && !(JUNGLE_UNIT_DATA[m.kind] || {}).immobile) out.push(m);
+  return out;
+}
+// 착지 자리: 꽃에서 대상 쪽으로 distance만큼(대상이 꽃 한가운데면 때린 쪽에서 본 방향). 끝 자리는 걸을 수 있는 칸으로 맞춘다.
+function junglePlantBlastLanding(plantPos, unitPos, fallbackFrom) {
+  const B = JUNGLE_PLANT_RULES.blast;
+  let dx = unitPos.x - plantPos.x, dz = unitPos.z - plantPos.z;
+  if (dx * dx + dz * dz < 1e-8 && fallbackFrom) { dx = fallbackFrom.x - plantPos.x; dz = fallbackFrom.z - plantPos.z; }
+  if (!(Math.hypot(dx, dz) > 1e-6)) { dx = 0; dz = 1; }
+  const l = Math.hypot(dx, dz);
+  const d = lolRangeToWorld(B.distance);
+  const to = new THREE.Vector3(plantPos.x + dx / l * d, 0, plantPos.z + dz / l * d);
+  if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && typeof howlingAbyssMap.clampPosition === 'function') howlingAbyssMap.clampPosition(to);
+  return to;
+}
+function junglePlantBlast(u, attacker) {
+  const B = JUNGLE_PLANT_RULES.blast;
+  const c = u.mesh.position, r = lolRangeToWorld(B.radius);
+  const ap = attacker ? getWorldPosition(attacker) : null;
+  const hit = [];
+  for (const t of _plantBlastUnits()) {
+    const p = getWorldPosition(t);
+    if (!p || Math.hypot(p.x - c.x, p.z - c.z) > r + (getCollisionRadius(t) || 0)) continue;
+    if (t._pullState) continue; // 이미 날아가는 중
+    const to = junglePlantBlastLanding(c, p, ap);
+    to.y = p.y;
+    t._pullState = { from: p.clone(), to, duration: B.flightSec, elapsed: 0, overTerrain: true, airborneHeight: lolRangeToWorld(220) };
+    hit.push(t);
+  }
+  return hit;
+}
+
+// ---------------- 꿀열매 ----------------
+function junglePlantHoneyHeal(c) {
+  const H = JUNGLE_PLANT_RULES.honey;
+  const lv = c.champLevel || c.level || 1;
+  return Math.max(H.hpPct * (c.maxHp || 0), H.hpFlat + H.hpPerLevel * lv);
+}
+function junglePlantDropFruits(u, gt) {
+  const H = JUNGLE_PLANT_RULES.honey;
+  const c = u.mesh.position, r = lolRangeToWorld(H.ring);
+  const a0 = _plantRand() * Math.PI * 2;
+  const out = [];
+  for (let i = 0; i < H.fruits; i++) {
+    const a = a0 + (i / H.fruits) * Math.PI * 2;
+    const pos = new THREE.Vector3(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r);
+    if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && typeof howlingAbyssMap.clampPosition === 'function') howlingAbyssMap.clampPosition(pos);
+    const f = { pos, expiresAt: gt + H.fruitLifeSec, mesh: _plantFruitMesh(pos) };
+    _plantFruits.push(f); out.push(f);
+  }
+  return out;
+}
+let _plantFruitGeo = null, _plantFruitMat = null;
+function _plantFruitMesh(pos) {
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined' || !scene || typeof document === 'undefined') return null;
+  if (!_plantFruitGeo) {
+    _plantFruitGeo = new THREE.SphereGeometry(lolRangeToWorld(JUNGLE_PLANT_RULES.honey.fruitRadius), 12, 8);
+    const tex = new THREE.TextureLoader().load('assets/jungle/sru_plant_health_tx_cm.webp');
+    tex.flipY = false;
+    if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    _plantFruitMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0 });
+  }
+  const m = new THREE.Mesh(_plantFruitGeo, _plantFruitMat);
+  m.position.set(pos.x, lolRangeToWorld(JUNGLE_PLANT_RULES.honey.fruitRadius), pos.z);
+  scene.add(m);
+  return m;
+}
+function _plantFruitRemove(f) { if (f.mesh && f.mesh.parent) f.mesh.parent.remove(f.mesh); f.mesh = null; }
+// 챔피언이 열매 위를 지나가면 먹는다(전투 상태로 만들지 않는다 - 위키).
+function junglePlantEatFruit(c, f) {
+  const H = JUNGLE_PLANT_RULES.honey;
+  const heal = junglePlantHoneyHeal(c) * (typeof getHealReceivedMultiplier === 'function' ? getHealReceivedMultiplier(c) : 1);
+  c.hp = Math.min(c.maxHp, c.hp + heal);
+  if ((c.maxMp || 0) > 0) c.mp = Math.min(c.maxMp, (c.mp || 0) + H.manaPct * c.maxMp);
+  if (typeof applyStatus === 'function') applyStatus(c, { id: 'honeyfruitSlow', type: 'SLOW', duration: H.slowSec, value: H.slow });
+  if (typeof updateBars === 'function') updateBars(c);
+  _plantFruitRemove(f);
+  return heal;
+}
+function _plantTickFruits(gt) {
+  if (!_plantFruits.length) return;
+  const champs = typeof listChampionUnits === 'function' ? listChampionUnits().filter((c) => _plantAlive(c) && !c.isTrainingDummy) : [];
+  const fr = lolRangeToWorld(JUNGLE_PLANT_RULES.honey.fruitRadius);
+  _plantFruits = _plantFruits.filter((f) => {
+    if (gt >= f.expiresAt) { _plantFruitRemove(f); return false; }
+    for (const c of champs) {
+      const p = getWorldPosition(c);
+      if (c._pullState || !p) continue;
+      if (Math.hypot(p.x - f.pos.x, p.z - f.pos.z) <= (getCollisionRadius(c) || 0) + fr) { junglePlantEatFruit(c, f); return false; }
+    }
+    return true;
+  });
+}
+
+// ---------------- 정찰 식물 ----------------
+// 때린 챔피언이 바라보는 쪽(식물을 향한 방향)으로 꽃가루 부채꼴 - 맞은 적 챔피언 3초, 그 밖의 적 12초 드러냄.
+function junglePlantPollen(u, attacker) {
+  const S = JUNGLE_PLANT_RULES.scryer;
+  if (!attacker) return [];
+  const team = attacker.team || (typeof PLAYER_TEAM !== 'undefined' ? PLAYER_TEAM : 'BLUE');
+  const o = u.mesh.position, ap = getWorldPosition(attacker);
+  let dx = o.x - ap.x, dz = o.z - ap.z;
+  if (Math.hypot(dx, dz) < 1e-6) { const y = attacker.root ? attacker.root.rotation.y : 0; dx = Math.sin(y); dz = Math.cos(y); }
+  const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+  const len = lolRangeToWorld(S.length), cosHalf = Math.cos(S.halfAngleDeg * Math.PI / 180);
+  const inCone = (p, rad) => {
+    const rx = p.x - o.x, rz = p.z - o.z, d = Math.hypot(rx, rz);
+    if (d > len + rad) return false;
+    if (d <= rad) return true;
+    return (rx * dx + rz * dz) / d >= cosHalf;
+  };
+  const cands = [];
+  if (typeof listChampionUnits === 'function') for (const c of listChampionUnits()) if (_plantAlive(c) && c.team !== team) cands.push(c);
+  if (typeof minions !== 'undefined' && minions) for (const m of minions) if (m && !m.isDead && m.team !== team) cands.push(m);
+  if (typeof jungleMonsters !== 'undefined') for (const m of jungleMonsters) if (m && !m.isDead) cands.push(m);
+  if (typeof wardSystem !== 'undefined' && wardSystem && wardSystem.wards) for (const w of wardSystem.wards) if (!w.destroyed && w.team !== team) cands.push(w);
+  const hit = [];
+  for (const t of cands) {
+    const p = getWorldPosition(t);
+    if (!p || !inCone(p, getCollisionRadius(t) || 0)) continue;
+    const champ = t.isChampion || typeof t.championId === 'string';
+    const sec = champ ? S.champSec : S.otherSec;
+    if (typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.revealUnit === 'function') visionSystem.revealUnit(t, sec, team);
+    hit.push({ unit: t, sec });
+  }
+  return hit;
+}
+
+// ---------------- 폭발 꽃 착지 표시(나에게만 - 위키) ----------------
+function _plantTickIndicator() {
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined' || !scene || typeof document === 'undefined') return;
+  const me = typeof controller !== 'undefined' ? controller : null;
+  let show = null;
+  if (me && _plantAlive(me)) {
+    const p = getWorldPosition(me), r = lolRangeToWorld(JUNGLE_PLANT_RULES.blast.radius) + (getCollisionRadius(me) || 0);
+    for (const u of junglePlants) {
+      if (u._bud || u.plantType !== 'blast' || u.isDead) continue;
+      if (Math.hypot(p.x - u.mesh.position.x, p.z - u.mesh.position.z) <= r) { show = junglePlantBlastLanding(u.mesh.position, p, p); break; }
+    }
+  }
+  if (!show) { if (_plantIndicator) _plantIndicator.visible = false; return; }
+  if (!_plantIndicator) {
+    const tex = new THREE.TextureLoader().load('assets/jungle/sru_plant_satchel_indicator.png');
+    if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    const s = lolRangeToWorld(280); // [근사] 착지 표시 크기(원작 LaunchAreaData InnerAreaTargetDistance 140 × 2)
+    _plantIndicator = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    _plantIndicator.rotation.x = -Math.PI / 2;
+    _plantIndicator.renderOrder = 3;
+    scene.add(_plantIndicator);
+  }
+  _plantIndicator.position.set(show.x, 0.03, show.z);
+  _plantIndicator.visible = true;
+}
+
+function junglePlantsClear() {
+  for (const u of [...junglePlants]) _plantRemove(u);
+  junglePlants = [];
+  for (const f of _plantFruits) _plantFruitRemove(f);
+  _plantFruits = [];
+  _plantSlots = [];
+  if (_plantIndicator) _plantIndicator.visible = false;
+}
+function junglePlantsState() {
+  return { slots: _plantSlots, fruits: _plantFruits, plants: junglePlants };
 }
 
 /* ===== src/world/sr_map_vfx.js ===== */
@@ -51426,6 +51796,7 @@ function entityKind(unit) {
   if (typeof CharacterController !== 'undefined' && unit instanceof CharacterController) return 'champion';
   if (unit.isWard) return 'ward';
   if (unit.isMinion) return 'minion';
+  if (unit.isJunglePlant) return 'plant'; // 254차
   if (unit.isJungleMonster) return 'monster'; // 248차
   if (unit.isTurret) return 'turret';
   if (unit.isInhibitor) return 'inhibitor';
@@ -51445,6 +51816,7 @@ function listEntities() {
   if (typeof placedAllies !== 'undefined' && placedAllies) placedAllies.forEach(add);
   if (typeof minions !== 'undefined' && minions) minions.forEach(add);
   if (typeof jungleMonsters !== 'undefined' && jungleMonsters) jungleMonsters.forEach(add); // 248차
+  if (typeof junglePlants !== 'undefined' && junglePlants) junglePlants.forEach(add); // 254차
   if (typeof turrets !== 'undefined' && turrets) turrets.forEach(add);
   if (typeof inhibitorBuildings !== 'undefined' && inhibitorBuildings) inhibitorBuildings.forEach(add);
   if (typeof nexusBuildings !== 'undefined' && nexusBuildings) nexusBuildings.forEach(add);
@@ -51467,6 +51839,7 @@ function findEntityById(id) {
   if (typeof placedAllies !== 'undefined' && (u = _findIn(placedAllies, id))) return u;
   if (typeof minions !== 'undefined' && (u = _findIn(minions, id))) return u;
   if (typeof jungleMonsters !== 'undefined' && (u = _findIn(jungleMonsters, id))) return u; // 248차
+  if (typeof junglePlants !== 'undefined' && (u = _findIn(junglePlants, id))) return u; // 254차
   if (typeof turrets !== 'undefined' && (u = _findIn(turrets, id))) return u;
   if (typeof inhibitorBuildings !== 'undefined' && (u = _findIn(inhibitorBuildings, id))) return u;
   if (typeof nexusBuildings !== 'undefined' && (u = _findIn(nexusBuildings, id))) return u;
@@ -54503,6 +54876,7 @@ function getEnemyHit(clientX, clientY, { includeWards = false } = {}) {
   const candidates = getTargetableEnemyUnits();
   // 32차: 평타 대상 고르기(좌클릭·커서)에서만 보이는 적 와드도 후보로 넣는다 - 스킬 조준은 와드를 고르지 않는다.
   if (includeWards && typeof wardSystem !== 'undefined' && wardSystem) candidates.push(...wardSystem.targetableFor((controller && controller.team) || PLAYER_TEAM));
+  if (includeWards && typeof junglePlantsTargetableFor === 'function') candidates.push(...junglePlantsTargetableFor((controller && controller.team) || PLAYER_TEAM)); // 254차: 식물도 평타로만 고른다
   if (!candidates.length) return null;
   // 64차: 원작식 선택 판정 - 유닛마다 발밑~머리 높이의 "선택 원기둥"(반경 selectionRadius)을 화면에 투영하고, 커서가 그
   // 안에 들어온 유닛 중 가장 가운데에 가까운 것을 고른다. 예전엔 ① 정밀 판정(레이캐스트)이 u.body만 비재귀로 봐서, 61차부터
@@ -57021,7 +57395,9 @@ function tickPullEffects(dt) {
     u.mesh.position.lerpVectors(p.from, p.to, t);
     u.mesh.position.y = y;
     // 지형(맵 경계)·죽음의 세계 경계를 통과하지 못한다 - 막히면 그 자리에서 멈춘다.
-    if (typeof constrainUnitPosition === 'function') {
+    // 254차: 벽을 넘는 강제 이동(폭발 꽃 - 원작 "지형을 넘어 날아간다")은 날아가는 동안 막지 않고, 끝난 자리만 걸을 수 있는 칸으로 맞춘다.
+    if (p.overTerrain) { if (t >= 1 && typeof constrainUnitPosition === 'function') constrainUnitPosition(u, u.mesh.position, p.realmBound || null); }
+    else if (typeof constrainUnitPosition === 'function') {
       const bx = u.mesh.position.x, bz = u.mesh.position.z;
       constrainUnitPosition(u, u.mesh.position, p.realmBound || null);
       if (Math.abs(bx - u.mesh.position.x) > 1e-6 || Math.abs(bz - u.mesh.position.z) > 1e-6) { p.to.copy(u.mesh.position); p.from.copy(u.mesh.position); }
@@ -58665,6 +59041,11 @@ function _netSnapBase(st) {
     if (!u || u.isDead || !u.mesh) continue;
     const p = u.mesh.position;
     all.push({ i: entityId(u), k: 'm', tm: 'N', ty: 'j:' + u.kind, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: _netRound(_netYawOf(u.body), 100), hp: _netRound(u.hp, 10), mh: _netRound(u.maxHp, 10), lg: u._anim && u._anim.lunge > 0 ? 1 : 0 });
+  }
+  if (typeof junglePlants !== 'undefined') for (const u of junglePlants) { // 254차: 정글 식물(봉오리 bd:1) - 참가자 화면은 겉모습만
+    if (!u || u.isDead || !u.mesh) continue;
+    const p = u.mesh.position;
+    all.push({ i: entityId(u), k: 'm', tm: 'N', ty: 'j:' + u.kind, x: _netRound(p.x), y: _netRound(p.y), z: _netRound(p.z), r: _netRound(_netYawOf(u.body), 100), hp: 1, mh: 1, bd: u._bud ? 1 : 0 });
   }
   for (const [k, s] of _netStructures()) {
     const e = { i: entityId(s), k, hp: _netRound(s.hp, 10), mh: _netRound(s.maxHp, 10), d: s.destroyed ? 1 : 0 };
