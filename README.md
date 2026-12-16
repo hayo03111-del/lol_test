@@ -5247,4 +5247,5 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - qa_dedicated_feel.js(GAME_BASE로 Pages에서 받은 판 포함): 시작 3레벨·스킬 0·포인트 3. 상대 걷기 멈칫 3%. 내 이동 보정 0번, 멈춘 뒤 서버와 오차 0.
   - "뒤로 밀림 2번"(기준 1번 이하)은 232차 전에도 나오던 흔들림이다.
   - qa_dedicated_feel.js는 실패하면 서버 기록도 찍는다.
-- 보충: /status가 게임 파일 받는 곳을 알려 준다(game: "pages" = GAME_BASE 사용, "local" = 서버 사본). Render에 설정이 들어갔는지 이걸로 확인한다. qa_dedicated_long.js의 메모리 측정은 하위 프로세스까지 더한다.
+  - qa_dedicated_long.js의 메모리 측정은 하위 프로세스까지 더한다.
+- 보충: /status가 게임 파일 받는 곳을 알려 준다(game: "pages" = GAME_BASE 사용, "local" = 서버 사본). Render에 설정이 들어갔는지 이걸로 확인한다.
