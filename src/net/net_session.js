@@ -23,7 +23,7 @@
  *    승리/패배 화면·재대결, 끊긴 참가자 재접속(60초 안, 같은 토큰), 방장 탭이 백그라운드여도 시뮬레이션 계속(워커 타이머).
  *
  * 메시지(중계 서버의 {t:'msg', d} 안쪽 d)
- *   게스트 → 방장  {k:'hello', v, champ, name, spells, rune, token}  {k:'ready'}  {k:'cmd', cmd, s}  {k:'gping', at}  {k:'gstat', rtt, delay, q(대기열 지연), rb(받은 바이트/초)}  {k:'rematch'}
+ *   게스트 → 방장  {k:'hello', v, champ, name, spells, rune, token}  {k:'ready'}  {k:'cmd', cmd, s, vt(237차: 그때 화면의 방장 시각)}  {k:'gping', at}  {k:'gstat', rtt, delay, q(대기열 지연), rb(받은 바이트/초)}  {k:'rematch'}
  *   방장 → 게스트  {k:'welcome', resume, hostChamp, hostName, hostId, youId, structs, gt}  {k:'countdown', sec}
  *                  {k:'snap', t, gt, full, ents, gone, pr, me, fx, ev, ge}  {k:'gpong', at}  {k:'end', winner, stats}  {k:'rematch'}  {k:'bye', msg}
  * 아직 없는 것(README 98차 "한계"): 챔피언 코드가 직접 만드는 일부 연출(아리·요네·럭스 등의 자체 메시)은 방장 화면에만 나온다.
@@ -497,6 +497,7 @@ function _netHostOnMessage(st, d) {
       if (st.cmdTimes.length >= 60) return;
       st.cmdTimes.push(now);
       if (Number.isInteger(d.s) && d.s > st.ack) st.ack = d.s;
+      _netNoteViewLag(st, d, now);
       withCombatActor(bot, () => { try { gameSession._apply(bot, cmd); } catch (e) { console.error('[NET] 원격 명령 처리 오류', cmd, e); } });
     }
   }
@@ -975,7 +976,8 @@ class RemoteSession {
       const spec = skillAimSpec(controller.championId, cmd.slot);
       if (spec && spec.type === 'charge') controller._netChargeSlot = (controller._varus && controller._varus.qCharge) || controller._netChargeSlot === cmd.slot ? null : cmd.slot;
     }
-    this.client.sendMsg({ k: 'cmd', cmd, s });
+    const vt = this.st && Number.isFinite(this.st.viewT) ? Math.round(this.st.viewT) : undefined;
+    this.client.sendMsg(vt != null ? { k: 'cmd', cmd, s, vt } : { k: 'cmd', cmd, s });
     if (this.st) _netPredictOnCommand(this.st, cmd, s);
     this.lastResult = { ok: true, outcome: true };
     return this.lastResult;
@@ -1697,6 +1699,7 @@ function netGuestTick(dt) {
   const st = netState;
   if (!st || st.role !== 'guest' || !st.ready) { if (controller && controller.mixer) safeMixerUpdate(controller.mixer, dt, 'netGuest'); return; }
   const renderT = _netRenderTime(st, dt);
+  st.viewT = renderT; // 237차: 지금 화면에 그린 방장 시각 - 명령에 실어 보내 방장이 이 시각으로 되돌려 판정한다
   _netGuestDrain(st, renderT);
   for (const rec of st.units.values()) {
     if (rec.kind === 'w') continue;
@@ -2111,8 +2114,18 @@ function netLagCompMs(v) {
   v = v || (st && _netViews(st)[0]) || st;
   if (!st || st.role !== 'host' || !v || (typeof window !== 'undefined' && window.__netLagComp === false)) return 0;
   if (typeof window !== 'undefined' && Number.isFinite(window.__netLagCompForceMs)) return window.__netLagCompForceMs; // 점검용
-  const ms = (v.guestRtt || 0) + (v.guestDelay || 0);
+  // 237차: 참가자가 명령에 실어 보낸 "그때 화면의 방장 시각"(vt)으로 잰 값을 먼저 쓴다 - 지금 − vt = 실제 편도 두 번 + 보간 지연 + 대기열.
+  // 예전 추정(왕복 평균 + 보간 목표 지연)은 평균값이라 흔들림·대기열·보간 지연이 목표로 옮겨 가는 중일 때 수십 ms씩 어긋났다.
+  const ms = (Number.isFinite(v.viewLag) && __gcRealNow() - v.viewLagAt < 5000 && !(typeof window !== 'undefined' && window.__netViewLag === false))
+    ? v.viewLag : (v.guestRtt || 0) + (v.guestDelay || 0);
   return Math.max(0, Math.min(NET_LAGCOMP_MAX_MS, ms));
+}
+// 237차: 명령이 닿은 시각 − 참가자가 그 명령을 낼 때 보던 방장 시각. 같은 방장 시계라 시계 차가 없다.
+function _netNoteViewLag(v, d, now) {
+  if (!d || !Number.isFinite(d.vt)) return;
+  const lag = now - d.vt;
+  if (lag < 0 || lag > 3000) return; // 이상한 값(시계가 다시 잡히는 중 등)은 버린다
+  v.viewLag = lag; v.viewLagAt = now;
 }
 function _netHistAt(h, t) {
   if (!h || !h.length) return null;
@@ -2136,6 +2149,7 @@ function _netRewound(st, fn, v = st) {
     moved.push([p, p.x, p.y, p.z, past.x, past.y, past.z]);
     p.set(past.x, past.y, past.z);
   }
+  if (typeof window !== 'undefined' && Array.isArray(window.__netRewindLog) && typeof controller !== 'undefined' && controller) { const p = controller.root.position; window.__netRewindLog.push({ at: __gcRealNow(), ms, ack: v.ack, x: p.x, z: p.z }); if (window.__netRewindLog.length > 400) window.__netRewindLog.shift(); } // 점검용
   st._rewinding = true;
   try { return fn(); } finally {
     st._rewinding = false;

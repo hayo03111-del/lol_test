@@ -8,9 +8,10 @@ const path = require('path');
 const startServer = require('./server.js');
 const { createRelayServer } = require(path.resolve(__dirname, '../../server/relay.js'));
 const LAG = Number(process.env.LAG || 150);
+const JITTER = Number(process.env.JITTER || 0), LOSS = Number(process.env.LOSS || 0); // 237차
 (async () => {
   const srv = await startServer(); const port = srv.address().port;
-  const relay = createRelayServer({ lagMs: LAG }); await new Promise((r) => relay.listen(0, '127.0.0.1', r));
+  const relay = createRelayServer({ lagMs: LAG, jitterMs: JITTER, lossPct: LOSS }); await new Promise((r) => relay.listen(0, '127.0.0.1', r));
   const wsUrl = `ws://127.0.0.1:${relay.address().port}/ws`;
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', headless: true, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
@@ -57,6 +58,34 @@ const LAG = Number(process.env.LAG || 150);
     window.__walkIv = setInterval(() => { const p = c.root.position; if (!c.targetPos || Math.abs(p.z) >= L(495)) leg(); }, 100);
   });
   await realWait(guest, 2500);
+
+  // 237차: 판정 정확도 - 참가자가 명령을 내는 순간 화면의 방장 챔피언 자리와, 방장이 그 명령을 처리할 때 되돌린 자리의 차이(유닛).
+  // new = 명령에 실은 화면 시각(vt)으로 되돌림, old = 예전 추정(왕복 평균 + 보간 목표 지연)
+  const viewAcc = async (mode) => {
+    await host.evaluate((m) => { window.__netRewindLog = []; window.__netViewLag = m === 'old' ? false : undefined; }, mode);
+    const seen = [];
+    for (let i = 0; i < 14; i++) {
+      seen.push(await guest.evaluate(() => {
+        const E = window.__e2e, p = E.enemyBots[0].root.position, me = window.controller.root.position;
+        window.gameSession.submit({ type: 'move', point: { x: me.x, y: 0, z: me.z } });
+        return { s: window.gameSession.commandSeq, x: p.x, z: p.z, L: E.lolRangeToWorld(1) };
+      }));
+      await realWait(guest, 230);
+    }
+    await realWait(guest, 2 * LAG + 400);
+    const log = await host.evaluate(() => window.__netRewindLog);
+    const errs = [], mss = [];
+    for (const g of seen) {
+      const h = log.find((e) => e.ack === g.s); if (!h) continue;
+      if (Math.abs(g.z) > 480 * g.L) continue; // 왕복 끝(방향 바뀜) 근처는 뺀다
+      errs.push(Math.hypot(h.x - g.x, h.z - g.z) / g.L); mss.push(h.ms);
+    }
+    errs.sort((a, b) => a - b);
+    return { n: errs.length, mean: errs.length ? Math.round(errs.reduce((a, b) => a + b, 0) / errs.length) : null, p90: errs.length ? Math.round(errs[Math.floor(errs.length * 0.9)]) : null, max: errs.length ? Math.round(errs[errs.length - 1]) : null, ms: mss.length ? Math.round(mss.reduce((a, b) => a + b, 0) / mss.length) : null };
+  };
+  r.viewAccNew = await viewAcc('new'); r.viewAccOld = await viewAcc('old');
+  await host.evaluate(() => { window.__netViewLag = undefined; window.__netRewindLog = null; });
+  check('lag compensation: the host rewinds to what the guest saw when it issued the command (mean error < 25 units)', r.viewAccNew.n >= 8 && r.viewAccNew.mean < 25);
 
   // 참가자: 화면에 보이는 상대의 위치·속도로 내다보고 쏜다(시전 시간 + 비행 시간). 방향이 바뀌는 끝 부분 근처에서는 쏘지 않는다.
   const shoot = async (n) => {

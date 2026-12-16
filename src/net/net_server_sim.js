@@ -130,6 +130,7 @@ function _netSimOnMessage(st, pid, d) {
       if (p.cmdTimes.length >= 60) return;
       p.cmdTimes.push(now);
       if (Number.isInteger(d.s) && d.s > p.ack) p.ack = d.s;
+      _netNoteViewLag(p, d, now);
       withCombatActor(bot, () => { try { gameSession._apply(bot, cmd); } catch (e) { console.error('[SIM] 명령 처리 오류', cmd, e); } });
     }
   }
