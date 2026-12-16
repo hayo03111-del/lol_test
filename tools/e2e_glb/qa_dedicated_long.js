@@ -8,6 +8,9 @@
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const path = require('path');
 const fs = require('fs');
+const { execSync } = require('child_process');
+// 233차: 시뮬레이션 Chromium(--single-process로 뜬 것) 전체 메모리(PSS, MB) - 리눅스 전용
+const simPss = () => { try { const pids = execSync("pgrep -f -- '--single-process' || true").toString().split('\n').filter(Boolean); let kb = 0; for (const p of pids) { try { kb += +execSync(`grep -E '^Pss:' /proc/${p}/smaps_rollup`).toString().match(/(\d+)/)[1]; } catch (e) {} } return Math.round(kb / 1024); } catch (e) { return null; } };
 const startServer = require('./server.js');
 const { createGameServer } = require(path.resolve(__dirname, '../../server/game_server.js'));
 const DURATION = Number(process.env.DURATION || 180), THROTTLE = Number(process.env.THROTTLE || 1), LAG = Number(process.env.LAG || 40);
@@ -104,7 +107,7 @@ const DURATION = Number(process.env.DURATION || 180), THROTTLE = Number(process.
     const s = await sim.evaluate(() => {
       const st = window.netState, lag = window.__lag.splice(0); lag.sort((x, y) => x - y);
       const vs = [...st.players.values()].filter((p) => p.remote);
-      const r = { frames: st.headlessFrames || 0, lagP50: Math.round(lag[Math.floor(lag.length / 2)] || 0), lagMax: Math.round(lag[lag.length - 1] || 0), mins: (window.__e2e.minions || []).filter((m) => m && !m.isDead).length,
+      const r = { frames: st.headlessFrames || 0, cost: st.headlessCost, lagP50: Math.round(lag[Math.floor(lag.length / 2)] || 0), lagMax: Math.round(lag[lag.length - 1] || 0), mins: (window.__e2e.minions || []).filter((m) => m && !m.isDead).length,
         snapAvg: vs.map((v) => (v.snapCount ? Math.round(v.snapBytes / v.snapCount) : 0)), hz: vs.map((v) => v.sendHz || 0), budget: vs.map((v) => v.budget || 0), cong: vs.map((v) => v.congestions || 0), skip: vs.map((v) => v.snapSkipped || 0),
         sent: st.sent ? st.sent.size : null, proj: st.projIds && st.projIds.size != null ? st.projIds.size : null, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
         scene: (() => { let n = 0; window.__e2e.scene.traverse(() => n++); return n; })(), dom: document.getElementsByTagName('*').length };
@@ -113,8 +116,9 @@ const DURATION = Number(process.env.DURATION || 180), THROTTLE = Number(process.
     });
     if (process.env.HEAPDIFF && !heapA && (Date.now() - t0) / 1000 > 60) heapA = await heapCounts();
     const prevFrames = samples.length ? samples[samples.length - 1].simFramesTotal : 0;
+    s.pss = simPss();
     samples.push({ t: el, p0: pl[0], p1: pl[1], simFps: Math.round((s.frames - prevFrames) / 5), simFramesTotal: s.frames, sim: s });
-    console.error(`[${el}s] ping ${pl[0].rtt}/${pl[1].rtt} q ${pl[0].q}/${pl[1].q} simFps ${Math.round((s.frames - prevFrames) / 5)} lag ${s.lagP50}/${s.lagMax} mins ${s.mins} snap ${s.snapAvg} hz ${s.hz} heap ${s.heap} (p0 ${pl[0].heap}) scene ${s.scene} dom ${s.dom}`);
+    console.error(`[${el}s] ping ${pl[0].rtt}/${pl[1].rtt} q ${pl[0].q}/${pl[1].q} simFps ${Math.round((s.frames - prevFrames) / 5)} lag ${s.lagP50}/${s.lagMax} mins ${s.mins} snap ${s.snapAvg} hz ${s.hz} cost ${s.cost} pss ${s.pss} heap ${s.heap} (p0 ${pl[0].heap}) scene ${s.scene} dom ${s.dom}`);
     if (process.env.PROFILE && !profile && (Date.now() - t0) / 1000 > DURATION - 25) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); profile = 'on'; }
   }
   if (process.env.SCENE_DUMP) {

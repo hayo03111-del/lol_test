@@ -44,7 +44,10 @@ function playwrightLauncher({ log }) {
     if (!browserP) {
       const exe = process.env.CHROMIUM_PATH || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
       browserP = pw.chromium.launch({ headless: true, executablePath: exe,
-        args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--disable-dev-shm-usage',
+        // 233차: 시뮬레이션 페이지는 그리지 않는다(WebGL 없이 빈 렌더러) - GPU를 끄고 한 프로세스로 돌려 메모리를 줄인다
+        //   (대기 상태 약 530MB → 340MB, Render 무료 512MB). SIM_MULTI_PROCESS=1이면 예전처럼 여러 프로세스.
+        args: [...(process.env.SIM_MULTI_PROCESS ? ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu', '--disable-software-rasterizer', '--single-process', '--no-zygote']),
+          '--no-sandbox', '--disable-dev-shm-usage', '--disable-extensions', '--mute-audio',
           '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
       browserP.catch((e) => { log('Chromium을 띄우지 못했습니다: ' + e.message); browserP = null; });
     }

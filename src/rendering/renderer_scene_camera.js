@@ -3,7 +3,21 @@
    ============================================================ */
 const container = document.getElementById('canvas-container');
 
-const renderer = new THREE.WebGLRenderer({ antialias:true });
+// 233차: 전용 서버 시뮬레이션 페이지는 화면을 그리지 않는다 - WebGL 문맥(소프트웨어 GPU 프로세스 ~90MB)을 만들지 않고 같은 모양의 빈 렌더러를 쓴다.
+//   그림(텍스처)도 풀지 않는다(1×1 빈 캔버스로 대신 - 게임 규칙은 그림을 읽지 않는다). Render 무료 서버 메모리(512MB) 때문.
+function _netSimStubRenderer() {
+  const noop = () => {};
+  return { isSimStub: true, domElement: document.createElement('canvas'), info: { render: { frame: 0, calls: 0, triangles: 0 }, memory: { geometries: 0, textures: 0 }, programs: [], reset: noop },
+    capabilities: { getMaxAnisotropy: () => 1, isWebGL2: true, maxTextureSize: 4096 }, shadowMap: { enabled: false, type: 0 }, outputColorSpace: '', toneMapping: 0,
+    setPixelRatio: noop, getPixelRatio: () => 1, setSize: noop, render: noop, initTexture: noop, compile: noop, dispose: noop, setClearColor: noop, getContext: () => null };
+}
+if (NET_SIM_SKIP_VISUALS) {
+  const blank = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; };
+  const fake = function(url, onLoad) { const c = blank(); setTimeout(() => { if (onLoad) onLoad(c); }, 0); return c; };
+  if (THREE.ImageLoader) THREE.ImageLoader.prototype.load = fake;
+  if (THREE.ImageBitmapLoader) THREE.ImageBitmapLoader.prototype.load = fake;
+}
+const renderer = NET_SIM_SKIP_VISUALS ? _netSimStubRenderer() : new THREE.WebGLRenderer({ antialias:true });
 // 151차(최적화): 고해상도 화면(배율 2)에서 픽셀 수가 4배가 되어 가장 큰 GPU 부담이었다 - 기본 상한을 1.5로(옵션 '해상도 배율'로 더 낮출 수 있다)
 const RENDER_PIXEL_RATIO_CAP = 1.5;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER_PIXEL_RATIO_CAP));

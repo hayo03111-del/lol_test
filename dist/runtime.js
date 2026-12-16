@@ -7073,7 +7073,21 @@ function buildActionData(resolver, abilityResolver) {
    ============================================================ */
 const container = document.getElementById('canvas-container');
 
-const renderer = new THREE.WebGLRenderer({ antialias:true });
+// 233차: 전용 서버 시뮬레이션 페이지는 화면을 그리지 않는다 - WebGL 문맥(소프트웨어 GPU 프로세스 ~90MB)을 만들지 않고 같은 모양의 빈 렌더러를 쓴다.
+//   그림(텍스처)도 풀지 않는다(1×1 빈 캔버스로 대신 - 게임 규칙은 그림을 읽지 않는다). Render 무료 서버 메모리(512MB) 때문.
+function _netSimStubRenderer() {
+  const noop = () => {};
+  return { isSimStub: true, domElement: document.createElement('canvas'), info: { render: { frame: 0, calls: 0, triangles: 0 }, memory: { geometries: 0, textures: 0 }, programs: [], reset: noop },
+    capabilities: { getMaxAnisotropy: () => 1, isWebGL2: true, maxTextureSize: 4096 }, shadowMap: { enabled: false, type: 0 }, outputColorSpace: '', toneMapping: 0,
+    setPixelRatio: noop, getPixelRatio: () => 1, setSize: noop, render: noop, initTexture: noop, compile: noop, dispose: noop, setClearColor: noop, getContext: () => null };
+}
+if (NET_SIM_SKIP_VISUALS) {
+  const blank = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; };
+  const fake = function(url, onLoad) { const c = blank(); setTimeout(() => { if (onLoad) onLoad(c); }, 0); return c; };
+  if (THREE.ImageLoader) THREE.ImageLoader.prototype.load = fake;
+  if (THREE.ImageBitmapLoader) THREE.ImageBitmapLoader.prototype.load = fake;
+}
+const renderer = NET_SIM_SKIP_VISUALS ? _netSimStubRenderer() : new THREE.WebGLRenderer({ antialias:true });
 // 151차(최적화): 고해상도 화면(배율 2)에서 픽셀 수가 4배가 되어 가장 큰 GPU 부담이었다 - 기본 상한을 1.5로(옵션 '해상도 배율'로 더 낮출 수 있다)
 const RENDER_PIXEL_RATIO_CAP = 1.5;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, RENDER_PIXEL_RATIO_CAP));
@@ -56644,16 +56658,34 @@ function _netWorkerTickerStart() {
   try {
     const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33);'], { type: 'text/javascript' }));
     _netWorker = new Worker(url);
-    _netWorker.onmessage = () => { if (typeof document !== 'undefined' && (document.hidden || window.__netForceHeadless)) netHeadlessFrame(); };
+    _netWorker.onmessage = () => {
+      if (!(typeof document !== 'undefined' && (document.hidden || window.__netForceHeadless))) return;
+      // 233차: 워커는 바빠도 33ms마다 신호를 보낸다 - 한 프레임이 33ms보다 오래 걸리면 신호가 쌓이고, 쌓인 신호마다 프레임 전체를 돌려
+      //   밀린 만큼 계속 늦어졌다(느린 무료 서버에서 "핑이 기하급수적으로"). 직전 프레임에서 충분히 지나지 않은 신호는 버린다.
+      const now = __gcRealNow();
+      if (now - _netHf.last < _netHfGap()) return;
+      _netHf.last = now;
+      netHeadlessFrame();
+      const cost = __gcRealNow() - now;
+      _netHf.cost = _netHf.cost ? _netHf.cost * 0.9 + cost * 0.1 : cost;
+    };
   } catch (e) { _netWorker = null; }
 }
+// 233차: 머리 없는 프레임 간격·비용(실제 시간 ms). 프레임이 무거우면(평균 > 18ms) 간격을 넓히고(초당 ~20번), 더 무거우면(> 30ms)
+//   한 프레임에 한 단계만 돈다 - 밀린 시간을 따라잡으려 단계를 늘리면 더 느려지는 악순환이라, 차라리 게임 시간이 잠깐 느리게 간다.
+//   그래서 지연(핑)이 쌓이지 않고 한 프레임 비용 안에 머문다.
+const _netHf = { last: 0, cost: 0 };
+function _netHfGap() { return _netHf.cost > 18 ? Math.min(90, Math.max(45, _netHf.cost * 1.4)) : 28; }
+function _netHfOverloaded() { return _netHf.cost > 30; }
 function netHeadlessFrame() {
   const st = netState;
   if (!st || st.role !== 'host' || !_netViews(st).length) return;
-  if (typeof gameClockFrame === 'function') gameClockFrame(SIM_STEP_SEC * SIM_MAX_STEPS * 1000);
+  const maxSteps = _netHfOverloaded() ? 1 : SIM_MAX_STEPS;
+  if (typeof gameClockFrame === 'function') gameClockFrame(SIM_STEP_SEC * maxSteps * 1000);
   let dt = clock.getDelta();
   if (!isFinite(dt) || dt < 0) dt = 1 / 30;
-  dt = Math.min(dt, SIM_STEP_SEC * SIM_MAX_STEPS);
+  dt = Math.min(dt, SIM_STEP_SEC * maxSteps);
+  st.headlessCost = Math.round(_netHf.cost);
   if (paused) return;
   const steps = Math.max(1, Math.ceil(dt / SIM_STEP_SEC - 1e-6));
   for (let i = 0; i < steps; i++) simulateStep(dt / steps);
