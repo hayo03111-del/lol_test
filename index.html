@@ -44348,7 +44348,7 @@ function createTurret(type, position, team = 'RED') {
   let group, body, mixer = null, actions = null, usingRealModel = false;
   if (asset) {
     // 요청("포탑을 1.2배만 키우고") - BASE_UNIT의 3.0배 → 3.6배로 확대.
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(키 약 539 LoL)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100, 포탑 skin02 배율 1.0)
     group = inst.root; body = inst.body; mixer = inst.mixer; actions = inst.actions;
     usingRealModel = true;
     // 버그 수정: 이름표/HP 바(labelDiv)를 이 아래에서 예전 임시 도형용
@@ -44745,7 +44745,7 @@ function createNexusBuilding(position, team = 'RED', radiusWorld = null) {
     // placeholder 크기(반지름 1.1*BASE_UNIT)와 비슷한 체감으로 맞춤).
     // 요청("넥서스와 억제기도 크기를 키워줘") - 2.2배 → 6배로 확대.
     // 요청("넥서스를 1.5배 키워줘") - 6배 → 9배로 추가 확대.
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(지름 약 637 LoL)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100, 넥서스 배율 1.0)
     nexusModelHeight = inst.height;
     group = inst.root; body = inst.body; mixer = inst.mixer; actions = inst.actions;
     usingRealModel = true;
@@ -44849,7 +44849,7 @@ function createInhibitorBuilding(position, team = 'RED', radiusWorld = null) {
     // 그대로 쓰지 않고 BASE_UNIT 기준으로 정규화한다(기존 억제기
     // placeholder 크기(반지름 0.85*BASE_UNIT)와 비슷한 체감으로 맞춤).
     // 요청("넥서스와 억제기도 크기를 키워줘") - 1.8배 → 5배로 확대.
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(지름 약 380 LoL)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100, 억제기 배율 1.0)
     inhibModelHeight = inst.height;
     group = inst.root; body = inst.body; mixer = inst.mixer; actions = inst.actions;
     usingRealModel = true;
@@ -45882,7 +45882,7 @@ function createMinion(type, position, gameTimeSec, team = 'BLUE') {
   const asset = minionBuildingAssets[assetKey];
   let group, body, mixer = null, actions = null, usingRealModel = false, modelHeight = null;
   if (asset) {
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(원본 × LoL 100, SkinScale 1)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100 × 원작 skinScale)
     modelHeight = inst.height;
     // 59차: inst.root(키를 맞춘 배율이 걸린 모델)를 회전 전용 자식으로 두고, 바깥 group에는 위치·공통 배율·체력바만
     // 준다. 예전엔 group = inst.root라 아래 group.scale(1.82)이 키 맞춤 배율을 덮어썼고, 방향 전환(lookAt)도 스킨 메시
@@ -56610,7 +56610,21 @@ document.getElementById('minionAssetDropZone').addEventListener('drop', (e) => {
 // 데이터 189~206). 원작 데이터(LeagueSandbox-Default Stats: SRU_*Minion*, SRUAP_Turret_*, SRUAP_*Nexus/Inhibitor)에 SkinScale
 // 항목이 없어 기본값 1.0 - 그래서 미니언·포탑·억제기·넥서스 모두 원본 × lolRangeToWorld(100) 하나로 맞추면 챔피언과 원작 비율이 된다.
 // 예전엔 종류마다 임의의 목표 높이(포탑 3.6, 넥서스 9, 억제기 5, 미니언 표)로 늘리고 줄였다.
-const STRUCTURE_MINION_GLB_SCALE = () => lolRangeToWorld(100);
+// 245차: 원작 메시(CommunityDragon .skn)와 부속별 높이를 비교하니 이 GLB들도 챔피언과 같은 내보내기(원작 × 0.85 / 100,
+//   GLB_EXPORT_SCALE)였다(예: 파랑 근접 1.9~103.9, 포탑 -486.9~634.1이 원작과 같다). 그리고 61차의 "SkinScale 항목이 없어 1.0"은
+//   틀렸다 - 최신 원작 skin0.bin에는 미니언마다 skinScale이 있다. 모델 크기 = GLB ÷ 0.85 × 100 × skinScale.
+//   포탑 GLB는 원작 Turret 캐릭터의 skin02 메시(Turret_Skin02.skn, 천 부속 Cloth1·2) - 그 스킨의 배율 1.0.
+//   억제기·넥서스 GLB는 원작 기본(질서) 메시(Inhibitor.skn·Nexus.skn) - 배율 1.0.
+const STRUCTURE_MINION_SKIN_SCALE = {
+  blueMelee: 0.70, redMelee: 0.74,       // SRU_OrderMinionMelee / SRU_ChaosMinionMelee
+  blueCaster: 0.76, redCaster: 0.87,     // SRU_OrderMinionRanged / SRU_ChaosMinionRanged
+  blueSiege: 0.925, redSiege: 0.925,     // SRU_OrderMinionSiege / SRU_ChaosMinionSiege
+  blueSuper: 1.05, redSuper: 1.05,       // SRU_OrderMinionSuper / SRU_ChaosMinionSuper
+  blueTurret: 1.0, redTurret: 1.0,       // Turret skin02(Turret_SR_Chaos_*)
+  blueInhibitor: 1.0, redInhibitor: 1.0, // Inhibitor skin0
+  blueNexus: 1.0, redNexus: 1.0,         // Nexus skin0
+};
+const STRUCTURE_MINION_GLB_SCALE = (assetKey) => lolRangeToWorld(100) / GLB_EXPORT_SCALE * (STRUCTURE_MINION_SKIN_SCALE[assetKey] ?? 1.0);
 function instantiateMinionBuildingAsset(assetKey, targetHeight = null, keepNativeGroundY = false, fixedScale = null) {
   const asset = minionBuildingAssets[assetKey];
   if (!asset) return null;

@@ -1415,7 +1415,21 @@ document.getElementById('minionAssetDropZone').addEventListener('drop', (e) => {
 // 데이터 189~206). 원작 데이터(LeagueSandbox-Default Stats: SRU_*Minion*, SRUAP_Turret_*, SRUAP_*Nexus/Inhibitor)에 SkinScale
 // 항목이 없어 기본값 1.0 - 그래서 미니언·포탑·억제기·넥서스 모두 원본 × lolRangeToWorld(100) 하나로 맞추면 챔피언과 원작 비율이 된다.
 // 예전엔 종류마다 임의의 목표 높이(포탑 3.6, 넥서스 9, 억제기 5, 미니언 표)로 늘리고 줄였다.
-const STRUCTURE_MINION_GLB_SCALE = () => lolRangeToWorld(100);
+// 245차: 원작 메시(CommunityDragon .skn)와 부속별 높이를 비교하니 이 GLB들도 챔피언과 같은 내보내기(원작 × 0.85 / 100,
+//   GLB_EXPORT_SCALE)였다(예: 파랑 근접 1.9~103.9, 포탑 -486.9~634.1이 원작과 같다). 그리고 61차의 "SkinScale 항목이 없어 1.0"은
+//   틀렸다 - 최신 원작 skin0.bin에는 미니언마다 skinScale이 있다. 모델 크기 = GLB ÷ 0.85 × 100 × skinScale.
+//   포탑 GLB는 원작 Turret 캐릭터의 skin02 메시(Turret_Skin02.skn, 천 부속 Cloth1·2) - 그 스킨의 배율 1.0.
+//   억제기·넥서스 GLB는 원작 기본(질서) 메시(Inhibitor.skn·Nexus.skn) - 배율 1.0.
+const STRUCTURE_MINION_SKIN_SCALE = {
+  blueMelee: 0.70, redMelee: 0.74,       // SRU_OrderMinionMelee / SRU_ChaosMinionMelee
+  blueCaster: 0.76, redCaster: 0.87,     // SRU_OrderMinionRanged / SRU_ChaosMinionRanged
+  blueSiege: 0.925, redSiege: 0.925,     // SRU_OrderMinionSiege / SRU_ChaosMinionSiege
+  blueSuper: 1.05, redSuper: 1.05,       // SRU_OrderMinionSuper / SRU_ChaosMinionSuper
+  blueTurret: 1.0, redTurret: 1.0,       // Turret skin02(Turret_SR_Chaos_*)
+  blueInhibitor: 1.0, redInhibitor: 1.0, // Inhibitor skin0
+  blueNexus: 1.0, redNexus: 1.0,         // Nexus skin0
+};
+const STRUCTURE_MINION_GLB_SCALE = (assetKey) => lolRangeToWorld(100) / GLB_EXPORT_SCALE * (STRUCTURE_MINION_SKIN_SCALE[assetKey] ?? 1.0);
 function instantiateMinionBuildingAsset(assetKey, targetHeight = null, keepNativeGroundY = false, fixedScale = null) {
   const asset = minionBuildingAssets[assetKey];
   if (!asset) return null;

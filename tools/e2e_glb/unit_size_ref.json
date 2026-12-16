@@ -1,0 +1,100 @@
+{
+ "blueMelee": {
+  "glb": "assets/minions/melee_blue.glb",
+  "skn": "order_minion_melee",
+  "glbBindHeight": 0.86707,
+  "sknHeight": 98.68,
+  "skinScale": 0.7
+ },
+ "redMelee": {
+  "glb": "assets/minions/melee_red.glb",
+  "skn": "chaos_minion_melee",
+  "glbBindHeight": 1.05852,
+  "sknHeight": 124.3,
+  "skinScale": 0.74
+ },
+ "blueCaster": {
+  "glb": "assets/minions/caster_blue.glb",
+  "skn": "order_minion_caster",
+  "glbBindHeight": 0.7594,
+  "sknHeight": 89.25,
+  "skinScale": 0.76
+ },
+ "redCaster": {
+  "glb": "assets/minions/caster_red.glb",
+  "skn": "chaos_minion_caster",
+  "glbBindHeight": 0.71605,
+  "sknHeight": 83.59,
+  "skinScale": 0.87
+ },
+ "blueSiege": {
+  "glb": "assets/minions/siege_blue.glb",
+  "skn": "order_minion_siege",
+  "glbBindHeight": 1.08999,
+  "sknHeight": 128.08,
+  "skinScale": 0.925
+ },
+ "redSiege": {
+  "glb": "assets/minions/siege_red.glb",
+  "skn": "chaos_minion_siege",
+  "glbBindHeight": 1.11254,
+  "sknHeight": 130.89,
+  "skinScale": 0.925
+ },
+ "blueSuper": {
+  "glb": "assets/minions/super_blue.glb",
+  "skn": "blue_minion_superminion",
+  "glbBindHeight": 1.29761,
+  "sknHeight": 152.66,
+  "skinScale": 1.05
+ },
+ "redSuper": {
+  "glb": "assets/minions/super_red.glb",
+  "skn": "red_minion_superminion",
+  "glbBindHeight": 1.3153,
+  "sknHeight": 154.66,
+  "skinScale": 1.05
+ },
+ "blueTurret": {
+  "glb": "assets/structures/turret_blue.glb",
+  "skn": "turret_skin02",
+  "glbBindHeight": 8.91643,
+  "sknHeight": 1031.77,
+  "skinScale": 1.0
+ },
+ "redTurret": {
+  "glb": "assets/structures/turret_red.glb",
+  "skn": "turret_skin02",
+  "glbBindHeight": 8.91643,
+  "sknHeight": 1031.77,
+  "skinScale": 1.0
+ },
+ "blueInhibitor": {
+  "glb": "assets/structures/inhibitor_blue.glb",
+  "skn": "inhibitor",
+  "glbBindHeight": 6.50233,
+  "sknHeight": 764.97,
+  "skinScale": 1.0
+ },
+ "redInhibitor": {
+  "glb": "assets/structures/inhibitor_red.glb",
+  "skn": "inhibitor",
+  "glbBindHeight": 6.50233,
+  "sknHeight": 764.97,
+  "skinScale": 1.0
+ },
+ "blueNexus": {
+  "glb": "assets/structures/nexus_blue.glb",
+  "skn": "nexus",
+  "glbBindHeight": 9.76313,
+  "sknHeight": 1148.57,
+  "skinScale": 1.0
+ },
+ "redNexus": {
+  "glb": "assets/structures/nexus_red.glb",
+  "skn": "nexus",
+  "glbBindHeight": 9.76313,
+  "sknHeight": 1148.57,
+  "skinScale": 1.0
+ }
+}

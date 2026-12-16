@@ -579,7 +579,7 @@ function createTurret(type, position, team = 'RED') {
   let group, body, mixer = null, actions = null, usingRealModel = false;
   if (asset) {
     // 요청("포탑을 1.2배만 키우고") - BASE_UNIT의 3.0배 → 3.6배로 확대.
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(키 약 539 LoL)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100, 포탑 skin02 배율 1.0)
     group = inst.root; body = inst.body; mixer = inst.mixer; actions = inst.actions;
     usingRealModel = true;
     // 버그 수정: 이름표/HP 바(labelDiv)를 이 아래에서 예전 임시 도형용
@@ -976,7 +976,7 @@ function createNexusBuilding(position, team = 'RED', radiusWorld = null) {
     // placeholder 크기(반지름 1.1*BASE_UNIT)와 비슷한 체감으로 맞춤).
     // 요청("넥서스와 억제기도 크기를 키워줘") - 2.2배 → 6배로 확대.
     // 요청("넥서스를 1.5배 키워줘") - 6배 → 9배로 추가 확대.
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(지름 약 637 LoL)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100, 넥서스 배율 1.0)
     nexusModelHeight = inst.height;
     group = inst.root; body = inst.body; mixer = inst.mixer; actions = inst.actions;
     usingRealModel = true;
@@ -1080,7 +1080,7 @@ function createInhibitorBuilding(position, team = 'RED', radiusWorld = null) {
     // 그대로 쓰지 않고 BASE_UNIT 기준으로 정규화한다(기존 억제기
     // placeholder 크기(반지름 0.85*BASE_UNIT)와 비슷한 체감으로 맞춤).
     // 요청("넥서스와 억제기도 크기를 키워줘") - 1.8배 → 5배로 확대.
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(지름 약 380 LoL)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100, 억제기 배율 1.0)
     inhibModelHeight = inst.height;
     group = inst.root; body = inst.body; mixer = inst.mixer; actions = inst.actions;
     usingRealModel = true;

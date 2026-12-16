@@ -285,7 +285,7 @@ function createMinion(type, position, gameTimeSec, team = 'BLUE') {
   const asset = minionBuildingAssets[assetKey];
   let group, body, mixer = null, actions = null, usingRealModel = false, modelHeight = null;
   if (asset) {
-    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE()); // 61차: 원작 크기(원본 × LoL 100, SkinScale 1)
+    const inst = instantiateMinionBuildingAsset(assetKey, null, true, STRUCTURE_MINION_GLB_SCALE(assetKey)); // 245차: 원작 크기(GLB ÷ 0.85 × LoL 100 × 원작 skinScale)
     modelHeight = inst.height;
     // 59차: inst.root(키를 맞춘 배율이 걸린 모델)를 회전 전용 자식으로 두고, 바깥 group에는 위치·공통 배율·체력바만
     // 준다. 예전엔 group = inst.root라 아래 group.scale(1.82)이 키 맞춤 배율을 덮어썼고, 방향 전환(lookAt)도 스킨 메시
