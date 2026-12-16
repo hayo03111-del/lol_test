@@ -1128,10 +1128,10 @@ const CHAMPION_DATA = {
     },
     Q: {
       name: '얼음 파편', cooldown: [7, 6, 5, 4, 3], mana: [55, 60, 65, 70, 75],
-      range: 725, width: 75, missileSpeed: 2200, castTimeSec: 0.25, // 사거리 725(게임 데이터 표시값·Data Dragon), 폭·속도는 LissandraQMissile
+      range: 725, width: 150, missileSpeed: 2200, castTimeSec: 0.25, // 사거리 725(게임 데이터 표시값·Data Dragon), 폭·속도는 LissandraQMissile. 240차: 게임 데이터 mMissileWidth 75는 반지름 → 폭 150(예전 75로 반만 맞았다)
       damageByLevel: [80, 115, 150, 185, 220], apRatio: 0.75, damageType: 'MAGICAL',
       slowPercentByLevel: [20, 24, 28, 32, 36], slowSec: 1.5,
-      shardWidth: 90, shardSpeed: 2200, // 처음 맞은 적에게서 부서진 파편(LissandraQShards 폭 90·속도 2200)이 뒤쪽 적에게 같은 피해·둔화
+      shardWidth: 180, shardSpeed: 2200, // 처음 맞은 적에게서 부서진 파편(LissandraQShards 반지름 90 → 폭 180, 240차·속도 2200)이 뒤쪽 적에게 같은 피해·둔화
       shardTotalRange: 1050, // [추정] 파편이 닿는 거리(리산드라에서) - 게임 데이터의 LissandraQShards 사거리 1650은 쓰임을 확인하지 못했다
     },
     W: {
@@ -1141,7 +1141,7 @@ const CHAMPION_DATA = {
     },
     E: {
       name: '얼음갈퀴 길', cooldown: [24, 21, 18, 15, 12], mana: [80, 85, 90, 95, 100],
-      range: 1025, width: 125, missileSpeed: 850, castTimeSec: 0.25, // 사거리 1025(위키 검색 요약·LissandraEMissile), 폭 125(LissandraEMissile), 속도 850(LissandraE)
+      range: 1025, width: 250, missileSpeed: 850, castTimeSec: 0.25, // 사거리 1025(위키 검색 요약·LissandraEMissile), 폭 250(LissandraEMissile 반지름 125 - 240차), 속도 850(LissandraE)
       damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.6, damageType: 'MAGICAL',
       // 갈퀴가 날아가는 동안 다시 쓰면 갈퀴 자리로 순간이동한다(비용·시전 시간 없음)
     },
@@ -1821,7 +1821,7 @@ const CHAMPION_DATA = {
       // PC 위키 Template:Data Ashe/Volley: 60/95/130/165/200(+추가 AD 100%), 화살 7~11발, 부채꼴 27.75/37/37/
       // 46.25/46.25°, 사거리 1200. 마나 75~55(Data Dragon).
       cooldown: [18, 14.5, 11, 7.5, 4] /* Data Dragon 16.20.1 */, mana: [75, 70, 65, 60, 55],
-      range: 1200, missileSpeed: 2000, spawnOffset: 75, /* 81차: 화살 속도 2000, 애쉬 앞 75에서 출발(PC 위키) */ coneAngleDegByLevel: [27.75, 37, 37, 46.25, 46.25], arrowsByLevel: [7, 8, 9, 10, 11],
+      range: 1200, missileSpeed: 1500, spawnOffset: 75, /* 81차: 애쉬 앞 75에서 출발(PC 위키). 240차: 화살 속도 2000 → 1500(최신 게임 데이터 VolleyAttack FixedSpeedMovement mSpeed 1500) */ coneAngleDegByLevel: [27.75, 37, 37, 46.25, 46.25], arrowsByLevel: [7, 8, 9, 10, 11],
       damageByLevel: [60, 95, 130, 165, 200], bonusAdRatio: 1.0,
       castTimeSec: 0.25,
       damageType: 'PHYSICAL',

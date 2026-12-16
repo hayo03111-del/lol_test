@@ -179,7 +179,7 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
 {
   const d = CHAMPION_DATA.lissandra;
   assert(d.stats.hp === 620 && d.stats.hpGrowth === 110 && d.stats.ad === 55 && d.stats.adGrowth === 2.7 && d.stats.armor === 22 && d.stats.range === 550 && d.stats.moveSpeed === 325 && d.stats.mana === 475 && d.stats.attackSpeed === 0.656, '리산드라 기본 능력치(게임 데이터)');
-  assert(d.Q.damageByLevel.join() === '80,115,150,185,220' && d.Q.apRatio === 0.75 && d.Q.cooldown.join() === '7,6,5,4,3' && d.Q.slowPercentByLevel.join() === '20,24,28,32,36' && d.Q.range === 725 && d.Q.width === 75 && d.Q.missileSpeed === 2200, 'Q 수치');
+  assert(d.Q.damageByLevel.join() === '80,115,150,185,220' && d.Q.apRatio === 0.75 && d.Q.cooldown.join() === '7,6,5,4,3' && d.Q.slowPercentByLevel.join() === '20,24,28,32,36' && d.Q.range === 725 && d.Q.width === 150 && d.Q.missileSpeed === 2200, 'Q 수치');
   assert(d.W.damageByLevel.join() === '70,105,140,175,210' && d.W.apRatio === 0.7 && d.W.rootSecByLevel.join() === '1.25,1.35,1.45,1.55,1.65' && d.W.radius === 450 && d.W.cooldown.join() === '10,9.5,9,8.5,8', 'W 수치');
   assert(d.E.damageByLevel.join() === '70,105,140,175,210' && d.E.apRatio === 0.6 && d.E.cooldown.join() === '24,21,18,15,12' && d.E.range === 1025 && d.E.missileSpeed === 850, 'E 수치');
   assert(d.R.damageByLevel.join() === '150,250,350' && d.R.apRatio === 0.75 && d.R.cooldown.join() === '120,100,80' && d.R.enemyStunSec === 1.5 && d.R.selfStasisSec === 2.5 && d.R.healByLevel.join() === '100,150,200' && d.R.slowPercentByLevel.join() === '45,60,75', 'R 수치');
@@ -223,7 +223,7 @@ const hasType = (u, type) => (u.statusEffects || []).some((x) => x.type === type
 // E: 갈퀴가 지나가며 피해, 재사용하면 갈퀴 자리로 순간이동
 {
   const c = makeChamp('lissandra', LISS_CLIPS);
-  const a = makeEnemy(0, L(300)), b = makeEnemy(0, L(600)); setEnemies(a, b);
+  const a = makeEnemy(0, L(300)), b = makeEnemy(0, L(700)); setEnemies(a, b); // 240차: 갈퀴 반지름 125 + 판정 65 - 425 이동 시 615까지 닿는다
   c._lissCastE(new Vector3(0, 0, 10));
   assert(c.cooldowns.E > 0, 'E: 첫 시전에 재사용 대기 시작');
   advance(250); step(c, 0.5); // 0.5초 → 425 이동

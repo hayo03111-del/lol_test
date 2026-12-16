@@ -104,6 +104,19 @@ function findEnemiesInRadius(center, lolRadius, { forward = null, maxAngleDeg = 
   }
   return hits;
 }
+// 240차: 원작 투사체 충돌 - 투사체는 반지름 w(게임 데이터 mMissileWidth, 위키 "폭"의 절반)인 원이 직선으로 날아간다.
+// 이번 프레임에 그 원이 prev → cur(출발점에서 잰 거리)를 지나는 동안 대상 원(판정 반경 r)과 겹치면 맞는다 = 대상 중심과 그 선분의
+// 거리 ≤ w + r. 돌려주는 값은 처음 닿은 진행 거리(겹치지 않으면 -1). 예전엔 "진행 방향 [prev − r, cur + r] × 옆 (w + r)" 사각형으로 봐서
+// ① 사거리 끝에서 정면으로 w만큼 덜 닿았고(이즈리얼 Q: 원작 1200 + 60 + 65 = 1325까지, 예전 1265) ② 앞모서리에서는 원작보다 먼저 닿았으며
+// ③ 한 프레임에 둘이 걸리면 옆으로 비껴 있는 대상의 닿는 순서를 틀리게 셌다.
+function missileSweepContact(rx, rz, dirX, dirZ, prev, cur, radius) {
+  const along = rx * dirX + rz * dirZ, lateral = Math.abs(rx * dirZ - rz * dirX);
+  if (lateral > radius) return -1;
+  const half = Math.sqrt(Math.max(0, radius * radius - lateral * lateral));
+  const enter = along - half, exit = along + half;
+  if (exit < prev || enter > cur) return -1;
+  return Math.max(0, prev, enter);
+}
 // 직선형 스킬샷(Skill Shot) 판정 - 다리우스 E 등. origin에서 range까지
 // 뻗은 선분에 대해, 대상 원이 폭(halfWidth) 이내로 스치면서 가장 먼저
 // (가까운) 걸리는 대상 하나를 찾는다. Collision Radius는 getCollisionRadius()로

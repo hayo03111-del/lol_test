@@ -139,11 +139,9 @@ CharacterController.prototype._lissSweep = function(origin, dir, prev, cur, half
     if (!_lissHittable(this, u) || (skip && skip.has(u))) continue;
     const up = getWorldPosition(u); if (!up) continue;
     const r = getCollisionRadius(u);
-    const rx = up.x - origin.x, rz = up.z - origin.z;
-    const along = rx * dir.x + rz * dir.z;
-    if (along < -r || along < prev - r || along > cur + r) continue;
-    if (Math.abs(rx * dir.z - rz * dir.x) > halfWidth + r) continue;
-    out.push({ u, contact: Math.max(0, along - r) });
+    const contact = missileSweepContact(up.x - origin.x, up.z - origin.z, dir.x, dir.z, prev, cur, halfWidth + r); // 240차
+    if (contact < 0) continue;
+    out.push({ u, contact });
   }
   out.sort((a, b) => a.contact - b.contact);
   return out;

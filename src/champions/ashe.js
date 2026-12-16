@@ -246,7 +246,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
     const wp = projectiles.spawn({
       from, speed: lolRangeToWorld(speedLol), damage: 0, color: 0xbfe8ff, realmId: this.realmId,
       line: {
-        dir: adir, maxDist: lolRangeToWorld(Math.max(0, (w.range || 1200) - startLol)), halfWidth: lolRangeToWorld(20), // 화살 폭(미공개 - 20 근사)
+        dir: adir, maxDist: lolRangeToWorld(Math.max(0, (w.range || 1200) - startLol)), halfWidth: lolRangeToWorld(20), // 화살 반지름 20(240차: 게임 데이터 VolleyAttack mMissileWidth 20으로 확인)
         filter: (u) => !taken.has(u) && !u.isStructure && !u.isWard,
         onMiss: () => { if (--flying === 0 && !anyHit) debugSkillMiss('Ashe W (일제 사격)', '맞은 대상 없음'); },
       },

@@ -215,12 +215,8 @@ CharacterController.prototype._blitzTickHook = function(dt) {
       if (typeof canRealmInteract === 'function' && !canRealmInteract(this, u)) continue;
       const up = getWorldPosition(u); if (!up) continue;
       const r = getCollisionRadius(u);
-      const rx = up.x - h.origin.x, rz = up.z - h.origin.z;
-      const along = rx * h.dir.x + rz * h.dir.z;
-      if (along < -r || along < prev - r || along > h.traveled + r) continue;
-      const lateral = Math.abs(rx * h.dir.z - rz * h.dir.x);
-      if (lateral > h.halfWidth + r) continue;
-      const contact = Math.max(0, along - r);
+      const contact = missileSweepContact(up.x - h.origin.x, up.z - h.origin.z, h.dir.x, h.dir.z, prev, h.traveled, h.halfWidth + r); // 240차
+      if (contact < 0) continue;
       if (!best || contact < best.contact) best = { u, contact };
     }
     h.pos.set(h.origin.x + h.dir.x * h.traveled, h.origin.y + h.height, h.origin.z + h.dir.z * h.traveled);

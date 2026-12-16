@@ -124,12 +124,8 @@ class ProjectileSystem {
       if (!canRealmInteract({ realmId: proj.realmId }, u)) continue;
       const up = getWorldPosition(u); if (!up) continue;
       const r = getCollisionRadius(u);
-      const rx = up.x - L.origin.x, rz = up.z - L.origin.z;
-      const along = rx * L.dir.x + rz * L.dir.z;
-      if (along < -r || along < prev - r || along > cur + r) continue;
-      const lateral = Math.abs(rx * L.dir.z - rz * L.dir.x);
-      if (lateral > L.halfWidth + r) continue;
-      const contact = Math.max(0, along - r);
+      const contact = missileSweepContact(up.x - L.origin.x, up.z - L.origin.z, L.dir.x, L.dir.z, prev, cur, L.halfWidth + r); // 240차: 원작 원형 투사체
+      if (contact < 0) continue;
       if (all) found.push({ u, contact });
       else if (!best || contact < best.contact) best = { u, contact };
     }

@@ -3459,6 +3459,19 @@ function findEnemiesInRadius(center, lolRadius, { forward = null, maxAngleDeg = 
   }
   return hits;
 }
+// 240차: 원작 투사체 충돌 - 투사체는 반지름 w(게임 데이터 mMissileWidth, 위키 "폭"의 절반)인 원이 직선으로 날아간다.
+// 이번 프레임에 그 원이 prev → cur(출발점에서 잰 거리)를 지나는 동안 대상 원(판정 반경 r)과 겹치면 맞는다 = 대상 중심과 그 선분의
+// 거리 ≤ w + r. 돌려주는 값은 처음 닿은 진행 거리(겹치지 않으면 -1). 예전엔 "진행 방향 [prev − r, cur + r] × 옆 (w + r)" 사각형으로 봐서
+// ① 사거리 끝에서 정면으로 w만큼 덜 닿았고(이즈리얼 Q: 원작 1200 + 60 + 65 = 1325까지, 예전 1265) ② 앞모서리에서는 원작보다 먼저 닿았으며
+// ③ 한 프레임에 둘이 걸리면 옆으로 비껴 있는 대상의 닿는 순서를 틀리게 셌다.
+function missileSweepContact(rx, rz, dirX, dirZ, prev, cur, radius) {
+  const along = rx * dirX + rz * dirZ, lateral = Math.abs(rx * dirZ - rz * dirX);
+  if (lateral > radius) return -1;
+  const half = Math.sqrt(Math.max(0, radius * radius - lateral * lateral));
+  const enter = along - half, exit = along + half;
+  if (exit < prev || enter > cur) return -1;
+  return Math.max(0, prev, enter);
+}
 // 직선형 스킬샷(Skill Shot) 판정 - 다리우스 E 등. origin에서 range까지
 // 뻗은 선분에 대해, 대상 원이 폭(halfWidth) 이내로 스치면서 가장 먼저
 // (가까운) 걸리는 대상 하나를 찾는다. Collision Radius는 getCollisionRadius()로
@@ -4928,10 +4941,10 @@ const CHAMPION_DATA = {
     },
     Q: {
       name: '얼음 파편', cooldown: [7, 6, 5, 4, 3], mana: [55, 60, 65, 70, 75],
-      range: 725, width: 75, missileSpeed: 2200, castTimeSec: 0.25, // 사거리 725(게임 데이터 표시값·Data Dragon), 폭·속도는 LissandraQMissile
+      range: 725, width: 150, missileSpeed: 2200, castTimeSec: 0.25, // 사거리 725(게임 데이터 표시값·Data Dragon), 폭·속도는 LissandraQMissile. 240차: 게임 데이터 mMissileWidth 75는 반지름 → 폭 150(예전 75로 반만 맞았다)
       damageByLevel: [80, 115, 150, 185, 220], apRatio: 0.75, damageType: 'MAGICAL',
       slowPercentByLevel: [20, 24, 28, 32, 36], slowSec: 1.5,
-      shardWidth: 90, shardSpeed: 2200, // 처음 맞은 적에게서 부서진 파편(LissandraQShards 폭 90·속도 2200)이 뒤쪽 적에게 같은 피해·둔화
+      shardWidth: 180, shardSpeed: 2200, // 처음 맞은 적에게서 부서진 파편(LissandraQShards 반지름 90 → 폭 180, 240차·속도 2200)이 뒤쪽 적에게 같은 피해·둔화
       shardTotalRange: 1050, // [추정] 파편이 닿는 거리(리산드라에서) - 게임 데이터의 LissandraQShards 사거리 1650은 쓰임을 확인하지 못했다
     },
     W: {
@@ -4941,7 +4954,7 @@ const CHAMPION_DATA = {
     },
     E: {
       name: '얼음갈퀴 길', cooldown: [24, 21, 18, 15, 12], mana: [80, 85, 90, 95, 100],
-      range: 1025, width: 125, missileSpeed: 850, castTimeSec: 0.25, // 사거리 1025(위키 검색 요약·LissandraEMissile), 폭 125(LissandraEMissile), 속도 850(LissandraE)
+      range: 1025, width: 250, missileSpeed: 850, castTimeSec: 0.25, // 사거리 1025(위키 검색 요약·LissandraEMissile), 폭 250(LissandraEMissile 반지름 125 - 240차), 속도 850(LissandraE)
       damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.6, damageType: 'MAGICAL',
       // 갈퀴가 날아가는 동안 다시 쓰면 갈퀴 자리로 순간이동한다(비용·시전 시간 없음)
     },
@@ -5621,7 +5634,7 @@ const CHAMPION_DATA = {
       // PC 위키 Template:Data Ashe/Volley: 60/95/130/165/200(+추가 AD 100%), 화살 7~11발, 부채꼴 27.75/37/37/
       // 46.25/46.25°, 사거리 1200. 마나 75~55(Data Dragon).
       cooldown: [18, 14.5, 11, 7.5, 4] /* Data Dragon 16.20.1 */, mana: [75, 70, 65, 60, 55],
-      range: 1200, missileSpeed: 2000, spawnOffset: 75, /* 81차: 화살 속도 2000, 애쉬 앞 75에서 출발(PC 위키) */ coneAngleDegByLevel: [27.75, 37, 37, 46.25, 46.25], arrowsByLevel: [7, 8, 9, 10, 11],
+      range: 1200, missileSpeed: 1500, spawnOffset: 75, /* 81차: 애쉬 앞 75에서 출발(PC 위키). 240차: 화살 속도 2000 → 1500(최신 게임 데이터 VolleyAttack FixedSpeedMovement mSpeed 1500) */ coneAngleDegByLevel: [27.75, 37, 37, 46.25, 46.25], arrowsByLevel: [7, 8, 9, 10, 11],
       damageByLevel: [60, 95, 130, 165, 200], bonusAdRatio: 1.0,
       castTimeSec: 0.25,
       damageType: 'PHYSICAL',
@@ -14350,12 +14363,8 @@ class ProjectileSystem {
       if (!canRealmInteract({ realmId: proj.realmId }, u)) continue;
       const up = getWorldPosition(u); if (!up) continue;
       const r = getCollisionRadius(u);
-      const rx = up.x - L.origin.x, rz = up.z - L.origin.z;
-      const along = rx * L.dir.x + rz * L.dir.z;
-      if (along < -r || along < prev - r || along > cur + r) continue;
-      const lateral = Math.abs(rx * L.dir.z - rz * L.dir.x);
-      if (lateral > L.halfWidth + r) continue;
-      const contact = Math.max(0, along - r);
+      const contact = missileSweepContact(up.x - L.origin.x, up.z - L.origin.z, L.dir.x, L.dir.z, prev, cur, L.halfWidth + r); // 240차: 원작 원형 투사체
+      if (contact < 0) continue;
       if (all) found.push({ u, contact });
       else if (!best || contact < best.contact) best = { u, contact };
     }
@@ -34891,7 +34900,7 @@ CharacterController.prototype._asheResolveWImpact = function(p) {
     const wp = projectiles.spawn({
       from, speed: lolRangeToWorld(speedLol), damage: 0, color: 0xbfe8ff, realmId: this.realmId,
       line: {
-        dir: adir, maxDist: lolRangeToWorld(Math.max(0, (w.range || 1200) - startLol)), halfWidth: lolRangeToWorld(20), // 화살 폭(미공개 - 20 근사)
+        dir: adir, maxDist: lolRangeToWorld(Math.max(0, (w.range || 1200) - startLol)), halfWidth: lolRangeToWorld(20), // 화살 반지름 20(240차: 게임 데이터 VolleyAttack mMissileWidth 20으로 확인)
         filter: (u) => !taken.has(u) && !u.isStructure && !u.isWard,
         onMiss: () => { if (--flying === 0 && !anyHit) debugSkillMiss('Ashe W (일제 사격)', '맞은 대상 없음'); },
       },
@@ -35558,12 +35567,9 @@ CharacterController.prototype._nautilusTickQTravel = function(dt) {
     if (!u || u.hp <= 0) continue;
     const up = getWorldPosition(u); if (!up) continue;
     const r = getCollisionRadius(u);
-    const rel = new THREE.Vector3(up.x - t.origin.x, 0, up.z - t.origin.z);
-    const along = rel.dot(t.dir);
-    if (along < -r || along < prevTraveled - r || along > t.traveled + r) continue; // 95차: 닻 출발점에 몸이 걸친 대상(중심이 조금 뒤)도 맞는다 - 공용 직선 판정(findFirstInLine)과 같은 기준
-    const lateral = Math.sqrt(Math.max(0, rel.lengthSq() - along * along));
-    if (lateral > t.halfWidth + r) continue;
-    const contact = Math.max(0, along - r); // 닻이 이 대상에 처음 닿는 진행 거리
+    // 95차: 닻 출발점에 몸이 걸친 대상(중심이 조금 뒤)도 맞는다. 240차: 원작 원형 투사체 판정(missileSweepContact)
+    const contact = missileSweepContact(up.x - t.origin.x, up.z - t.origin.z, t.dir.x, t.dir.z, prevTraveled, t.traveled, t.halfWidth + r); // 닻이 이 대상에 처음 닿는 진행 거리
+    if (contact < 0) continue;
     if (!best || contact < best.contact) best = { u, contact };
   }
   // 지형은 대상보다 앞에서 닿았을 때만(대상이 지형보다 앞이면 대상이 먼저 맞는다)
@@ -40125,12 +40131,8 @@ CharacterController.prototype._blitzTickHook = function(dt) {
       if (typeof canRealmInteract === 'function' && !canRealmInteract(this, u)) continue;
       const up = getWorldPosition(u); if (!up) continue;
       const r = getCollisionRadius(u);
-      const rx = up.x - h.origin.x, rz = up.z - h.origin.z;
-      const along = rx * h.dir.x + rz * h.dir.z;
-      if (along < -r || along < prev - r || along > h.traveled + r) continue;
-      const lateral = Math.abs(rx * h.dir.z - rz * h.dir.x);
-      if (lateral > h.halfWidth + r) continue;
-      const contact = Math.max(0, along - r);
+      const contact = missileSweepContact(up.x - h.origin.x, up.z - h.origin.z, h.dir.x, h.dir.z, prev, h.traveled, h.halfWidth + r); // 240차
+      if (contact < 0) continue;
       if (!best || contact < best.contact) best = { u, contact };
     }
     h.pos.set(h.origin.x + h.dir.x * h.traveled, h.origin.y + h.height, h.origin.z + h.dir.z * h.traveled);
@@ -40611,11 +40613,9 @@ CharacterController.prototype._lissSweep = function(origin, dir, prev, cur, half
     if (!_lissHittable(this, u) || (skip && skip.has(u))) continue;
     const up = getWorldPosition(u); if (!up) continue;
     const r = getCollisionRadius(u);
-    const rx = up.x - origin.x, rz = up.z - origin.z;
-    const along = rx * dir.x + rz * dir.z;
-    if (along < -r || along < prev - r || along > cur + r) continue;
-    if (Math.abs(rx * dir.z - rz * dir.x) > halfWidth + r) continue;
-    out.push({ u, contact: Math.max(0, along - r) });
+    const contact = missileSweepContact(up.x - origin.x, up.z - origin.z, dir.x, dir.z, prev, cur, halfWidth + r); // 240차
+    if (contact < 0) continue;
+    out.push({ u, contact });
   }
   out.sort((a, b) => a.contact - b.contact);
   return out;
@@ -41283,11 +41283,10 @@ CharacterController.prototype._olafTickMissile = function(dt) {
     if (!_olafHittable(this, u) || m.hit.has(u)) continue;
     const up = getWorldPosition(u); if (!up) continue;
     const r = getCollisionRadius(u);
-    const rx = up.x - m.origin.x, rz = up.z - m.origin.z;
-    const along = rx * m.dir.x + rz * m.dir.z;
-    if (along < prev - r || along > m.traveled + r || along < -r) continue;
-    if (Math.abs(rx * m.dir.z - rz * m.dir.x) > m.halfWidth + r) continue;
+    const contact = missileSweepContact(up.x - m.origin.x, up.z - m.origin.z, m.dir.x, m.dir.z, prev, m.traveled, m.halfWidth + r); // 240차
+    if (contact < 0) continue;
     m.hit.add(u);
+    const along = (up.x - m.origin.x) * m.dir.x + (up.z - m.origin.z) * m.dir.z; // 둔화 시간은 예전처럼 대상 중심까지의 거리로 센다
     this._olafQHit(m, u, Math.max(0, Math.min(m.maxDist, along)));
   }
   // 세로로 빙글빙글 돈다(원작 정의 birthRotationalVelocity0 X -1200도/초)

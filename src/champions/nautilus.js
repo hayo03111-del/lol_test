@@ -179,12 +179,9 @@ CharacterController.prototype._nautilusTickQTravel = function(dt) {
     if (!u || u.hp <= 0) continue;
     const up = getWorldPosition(u); if (!up) continue;
     const r = getCollisionRadius(u);
-    const rel = new THREE.Vector3(up.x - t.origin.x, 0, up.z - t.origin.z);
-    const along = rel.dot(t.dir);
-    if (along < -r || along < prevTraveled - r || along > t.traveled + r) continue; // 95차: 닻 출발점에 몸이 걸친 대상(중심이 조금 뒤)도 맞는다 - 공용 직선 판정(findFirstInLine)과 같은 기준
-    const lateral = Math.sqrt(Math.max(0, rel.lengthSq() - along * along));
-    if (lateral > t.halfWidth + r) continue;
-    const contact = Math.max(0, along - r); // 닻이 이 대상에 처음 닿는 진행 거리
+    // 95차: 닻 출발점에 몸이 걸친 대상(중심이 조금 뒤)도 맞는다. 240차: 원작 원형 투사체 판정(missileSweepContact)
+    const contact = missileSweepContact(up.x - t.origin.x, up.z - t.origin.z, t.dir.x, t.dir.z, prevTraveled, t.traveled, t.halfWidth + r); // 닻이 이 대상에 처음 닿는 진행 거리
+    if (contact < 0) continue;
     if (!best || contact < best.contact) best = { u, contact };
   }
   // 지형은 대상보다 앞에서 닿았을 때만(대상이 지형보다 앞이면 대상이 먼저 맞는다)

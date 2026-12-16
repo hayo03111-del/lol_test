@@ -245,11 +245,10 @@ CharacterController.prototype._olafTickMissile = function(dt) {
     if (!_olafHittable(this, u) || m.hit.has(u)) continue;
     const up = getWorldPosition(u); if (!up) continue;
     const r = getCollisionRadius(u);
-    const rx = up.x - m.origin.x, rz = up.z - m.origin.z;
-    const along = rx * m.dir.x + rz * m.dir.z;
-    if (along < prev - r || along > m.traveled + r || along < -r) continue;
-    if (Math.abs(rx * m.dir.z - rz * m.dir.x) > m.halfWidth + r) continue;
+    const contact = missileSweepContact(up.x - m.origin.x, up.z - m.origin.z, m.dir.x, m.dir.z, prev, m.traveled, m.halfWidth + r); // 240차
+    if (contact < 0) continue;
     m.hit.add(u);
+    const along = (up.x - m.origin.x) * m.dir.x + (up.z - m.origin.z) * m.dir.z; // 둔화 시간은 예전처럼 대상 중심까지의 거리로 센다
     this._olafQHit(m, u, Math.max(0, Math.min(m.maxDist, along)));
   }
   // 세로로 빙글빙글 돈다(원작 정의 birthRotationalVelocity0 X -1200도/초)
