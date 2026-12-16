@@ -7,9 +7,10 @@ const startServer = require('./server.js');
 const { createRelayServer } = require(path.resolve(__dirname, '../../server/relay.js'));
 const LAG = Number(process.env.LAG || 60), WATCH = Number(process.argv[2] || 60);
 const JITTER = Number(process.env.JITTER || 20); // 105차: 흔들리는 와이파이(relay.js jitterMs)
+const LOSS = Number(process.env.LOSS || 0); // 236차: 패킷 손실 %
 (async () => {
   const srv = await startServer(); const port = srv.address().port;
-  const relay = createRelayServer({ lagMs: LAG, jitterMs: JITTER }); await new Promise((r) => relay.listen(0, '127.0.0.1', r));
+  const relay = createRelayServer({ lagMs: LAG, jitterMs: JITTER, lossPct: LOSS }); await new Promise((r) => relay.listen(0, '127.0.0.1', r));
   const wsUrl = `ws://127.0.0.1:${relay.address().port}/ws`;
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', headless: true, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
