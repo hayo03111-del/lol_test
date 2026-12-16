@@ -204,7 +204,7 @@ function createGameServer({ root = ROOT, log = () => {}, launchSim = null, maxRo
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
     if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`ok rooms=${rooms.size}/${maxRooms}`); }
-    if (url === '/status') { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify({ ok: true, rooms: rooms.size, maxRooms, kind: 'dedicated' })); }
+    if (url === '/status') { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify({ ok: true, rooms: rooms.size, maxRooms, kind: 'dedicated', game: gameBase ? 'pages' : 'local' })); }
     // 234차: 게임 파일은 GitHub Pages(GAME_BASE)에서 받아 그대로 넘긴다 - 게임을 고쳐도 서버를 다시 빌드할 필요가 없다(Render 빌드 시간),
     //   플레이어와 시뮬레이션이 늘 같은 판을 쓴다. 받지 못하면(사이트 장애·없는 파일) 이 서버에 들어 있는 사본을 준다.
     if (gameBase && !url.startsWith('/vendor/three/') && !url.includes('..')) return serveFromGameBase(url, res, () => serveLocal(url, res));
