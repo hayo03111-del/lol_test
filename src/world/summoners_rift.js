@@ -10,8 +10,8 @@
      LevelScript.cs(원작 게임 파일에서 옮긴 값). 출현 지점·상점: LeagueSandbox-Default Maps/Map11.
    - 웨이브 시각·간격·구성: CommunityDragon map11.bin BarracksConfig(SR_WAVE).
    근사(원작 자료가 공개되지 않은 부분): 지형 메시(.mapgeo)가 없어 이동 격자에서 벽 높이를 세우고(벽 = 걸을 수 없는 칸,
-   가장자리에서 높아지는 언덕), 바닥 색은 격자(라인·강·기지·정글)로 칠한 뒤 원작 협곡 바닥 텍스처
-   (kitpieces/srx terrain_toplane_ground_a)를 무늬로 겹친다. 높낮이(강이 낮은 것)는 게임 판정에 넣지 않았다(전부 높이 0).
+   가장자리에서 높아지는 언덕). 바닥은 원작 협곡 바닥 그림 전체(kitpieces/summoners_rift grnd_terrain_a..y 25장,
+   tools/fetch_sr_ground.py, 249차)를 이동 격자에 맞춰 덮는다. 높낮이(강이 낮은 것)는 게임 판정에 넣지 않았다(전부 높이 0).
 
    좌표: 원작은 파랑 기지 왼쪽 아래(0,0) → 빨강 오른쪽 위(14,800). 이 월드는 칼바람과 같이 파랑 -z → 빨강 +z이고 미드가
    z축이다. 카메라를 225°(칼바람 45°의 반대)에서 보게 해 화면에서는 원작처럼 파랑 왼쪽 아래, 탑 라인이 왼쪽 위다.
@@ -188,6 +188,11 @@ function createSrNavGrid(nav = SR_NAV) {
   return g;
 }
 
+// 249차: 원작 협곡 바닥 그림(kitpieces/summoners_rift grnd_terrain_a~y, 5×5 타일)을 이어 붙인 텍스처가 덮는 LoL 범위.
+// tools/fetch_sr_ground.py - 원작 이동 격자의 걸을 수 있는 칸과 그림 밝기의 상관이 가장 큰 배율·위치(상관 0.48).
+const SR_GROUND_IMAGE_LOL = { x0: 340, x1: 14565, z0: 210, z1: 14410 };
+const SR_GROUND_TEXTURE_URL = 'assets/maps/summoners_rift/sr_ground.webp';
+const SR_GROUND_SMALL_URL = 'assets/maps/summoners_rift/sr_ground_small.webp';
 // ---------- 바닥 텍스처(격자로 칠한 뒤 원작 바닥 무늬를 겹친다) ----------
 function srPaintGround(g, pxPerCell) {
   if (typeof document === 'undefined') return null;
@@ -242,7 +247,8 @@ function createSummonersRiftMap(scene) {
     const w = srLolToWorld([g.minX + c * cell, g.minZ + r * cell]);
     const k = r * vx + c;
     pos[k * 3] = w.x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = w.z;
-    uv[k * 2] = c / cx; uv[k * 2 + 1] = r / cy;
+    const GI = SR_GROUND_IMAGE_LOL; // 249차: 원작 바닥 그림 좌표(그림 위 = LoL +z)
+    uv[k * 2] = (g.minX + c * cell - GI.x0) / (GI.x1 - GI.x0); uv[k * 2 + 1] = (g.minZ + r * cell - GI.z0) / (GI.z1 - GI.z0);
   }
   // 칸 경계의 계단 모양을 줄인다: 벽 꼭짓점(높이 > 0)만 이웃 평균으로 몇 번 다듬는다(걸을 수 있는 칸에 닿은 꼭짓점은 0 그대로).
   { const hs = new Float32Array(vx * vz); for (let k = 0; k < hs.length; k++) hs[k] = pos[k * 3 + 1];
@@ -269,30 +275,21 @@ function createSummonersRiftMap(scene) {
   geo.computeVertexNormals();
   // 삼각형 감기 방향이 좌표 변환(거울)에 따라 뒤집힐 수 있다 - 법선이 아래를 보면 뒤집는다.
   { const nrm = geo.attributes.normal; let up = 0; for (let i = 0; i < nrm.count; i += 97) up += nrm.getY(i); if (up < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } geo.index.needsUpdate = true; geo.computeVertexNormals(); } }
-  const painted = srPaintGround(g, 4);
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
-  if (painted) {
-    const tex = new THREE.CanvasTexture(painted.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = true;
-    if (typeof renderer !== 'undefined' && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    groundMat.map = tex;
-    // 원작 협곡 바닥 텍스처(kitpieces/srx)를 무늬로 겹친다(저장소 사본 → 없으면 CommunityDragon).
-    const detail = new Image(); detail.crossOrigin = 'anonymous';
-    let triedRemote = false;
-    detail.onload = () => {
-      try {
-        const ctx = painted.ctx, W = painted.canvas.width, H = painted.canvas.height, tile = 512;
-        ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.55;
-        for (let y = 0; y < H; y += tile) for (let x = 0; x < W; x += tile) ctx.drawImage(detail, x, y, tile, tile);
-        ctx.restore(); tex.needsUpdate = true; groundMat.userData.textureSource = detail.src;
-      } catch (e) { /* 텍스처 실패해도 칠한 바닥은 남는다 */ }
+  const painted = srPaintGround(g, 4); // 미니맵 예비 그림(원작 바닥 그림을 받기 전)
+  // 249차: 지형은 원작 협곡 바닥 그림 한 장(4095px)을 입힌다 - 예전엔 격자로 칠한 색 + 무늬 겹치기라 원작과 이질감이 컸다.
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x3a4f2c, roughness: 0.95, metalness: 0 });
+  if (typeof document !== 'undefined' && THREE.TextureLoader) {
+    const onTex = (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      if (typeof renderer !== 'undefined' && renderer && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      groundMat.map = tex; groundMat.color.setHex(0xffffff); groundMat.needsUpdate = true; groundMat.userData.textureSource = tex.image && tex.image.src;
     };
-    detail.onerror = () => { if (!triedRemote) { triedRemote = true; detail.src = 'https://raw.communitydragon.org/latest/game/assets/maps/kitpieces/srx/base/textures/terrain_toplane_ground_a.png'; } };
-    detail.src = 'assets/maps/summoners_rift/terrain_toplane_ground_a.webp';
-  } else groundMat.color.setHex(0x4a6a3a);
+    new THREE.TextureLoader().load(SR_GROUND_TEXTURE_URL, onTex, undefined, () => console.warn('[SR] 바닥 그림을 받지 못했다 - 단색 바닥'));
+  }
   const ground = new THREE.Mesh(geo, groundMat); ground.receiveShadow = true; ground.name = 'srTerrain';
   group.add(ground);
   // 격자 밖(맵 바깥) 어두운 바닥
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x14200f, roughness: 1 }));
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x1d2a17, roughness: 1 }));
   outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; group.add(outer);
   // 강물 표면(반투명, 바닥 바로 위) - 강 칸만 덮는다
   {
@@ -303,13 +300,13 @@ function createSummonersRiftMap(scene) {
       widx.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setIndex(widx);
-    const water = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x4aa3c8, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+    const water = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x4aa3c8, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
     water.name = 'srRiver'; water.renderOrder = 1; group.add(water);
   }
   // 분수(우물) 발판 - 팀 색 문양 원(원작 분수 자리)
   for (const team of ['BLUE', 'RED']) {
     const f = srLolToWorld(SR_STRUCTURES_LOL[team].fountain);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(lolRangeToWorld(420), lolRangeToWorld(520), 48), new THREE.MeshBasicMaterial({ color: team === 'BLUE' ? 0x5fb6ff : 0xff6a5a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(lolRangeToWorld(420), lolRangeToWorld(520), 48), new THREE.MeshBasicMaterial({ color: team === 'BLUE' ? 0x5fb6ff : 0xff6a5a, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(f.x, 0.03, f.z); group.add(ring);
   }
   scene.add(group);
@@ -331,6 +328,12 @@ function createSummonersRiftMap(scene) {
   function grassComponentAt(p) { const [x, z] = toLol(p); const i = g.cellOfLol(x, z); return i >= 0 ? g.grassComp[i] : -1; }
   // 미니맵: 격자를 원작 축 그대로 그린 작은 그림 + 그 네 귀퉁이의 월드 위치
   const minimap = painted ? { canvas: painted.small, cornerTL: srLolToWorld([g.minX, g.minZ + cy * cell]), cornerBR: srLolToWorld([g.minX + cx * cell, g.minZ]) } : null;
+  // 249차: 미니맵 바탕도 원작 바닥 그림(받으면 바꾼다)
+  if (minimap && typeof Image !== 'undefined') {
+    const img = new Image();
+    img.onload = () => { const GI = SR_GROUND_IMAGE_LOL; minimap.canvas = img; minimap.cornerTL = srLolToWorld([GI.x0, GI.z1]); minimap.cornerBR = srLolToWorld([GI.x1, GI.z0]); };
+    img.src = SR_GROUND_SMALL_URL;
+  }
   const ext = lolRangeToWorld(cx * cell) * 0.75;
   return {
     id: 'sr', group, scale: 1, lengthScale: 1, texturedMaterials: { groundMat }, nav: g,
@@ -378,5 +381,6 @@ function spawnSummonersRiftStructures() {
     turrets.push(createTurret(TURRET_TYPE.NEXUS_WELL, srLolToWorld(s.fountain), team));
     nexusBuildings.push(createNexusBuilding(srLolToWorld(s.nexus), team, lolRangeToWorld(R.nexus)));
   }
+  if (typeof spawnSrFountainProps === 'function') spawnSrFountainProps(); // 249차
   return true;
 }

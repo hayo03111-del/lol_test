@@ -27,6 +27,11 @@ MONSTERS = {
     'sru_krug': 'sru_krug/skins/base/sru_krug',
     'sru_krugmini': 'sru_krugmini/skins/base/sru_krug',
     'sru_crab': 'sru_crab/skins/base/sru_crab',
+    # 249차: 우물 파츠 - 우물 오벨리스크(파랑 order5, 빨강 chaos5), 상점 주인(파랑 south, 빨강 north)
+    'sruap_turret_order5': 'sruap_turret_order5/skins/base/sruap_turret_order5',
+    'sruap_turret_chaos5': 'sruap_turret_chaos5/skins/base/sruap_turret_chaos5',
+    'sru_storekeepersouth': 'sru_storekeepersouth/skins/base/sru_storekeepersouth',
+    'sru_storekeepernorth': 'sru_storekeepernorth/skins/base/sru_storekeepernorth',
 }
 
 
@@ -97,7 +102,10 @@ def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else 'assets/jungle'
     os.makedirs(outdir, exist_ok=True)
     manifest = {}
+    only = set(sys.argv[2:])
     for m, path in MONSTERS.items():
+        if only and m not in only:
+            continue
         sm = skin_props(m)
         hide = set(x.lower() for x in (sm.get('initialSubmeshToHide') or '').replace(' ', ',').split(',') if x)
         listing = get(f'{CD}game/assets/characters/{path}/').decode('utf8', 'replace')

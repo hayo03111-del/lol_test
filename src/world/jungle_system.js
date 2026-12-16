@@ -34,7 +34,9 @@ const JUNGLE_UNIT_DATA = {
 const JUNGLE_SKIN_SCALE = { sru_blue: 1.37, sru_red: 2.075, sru_gromp: 1.0, sru_murkwolf: 1.2, sru_murkwolfmini: 0.95, sru_razorbeak: 1.4, sru_razorbeakmini: 0.8,
   sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75 };
 const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_gromp: 'sru_gromp_base_tx_cm', sru_murkwolf: 'sru_murkwolf', sru_murkwolfmini: 'sru_murkwolfmini',
-  sru_razorbeak: 'sru_razorbeak_tx_cm', sru_razorbeakmini: 'sru_razorbeak_mini_tx_cm', sru_krug: 'sru_krug_base_tx_cm', sru_krugmini: 'sru_krugmini_base_tx_cm', sru_crab: 'sru_crab_tx_cm' };
+  sru_razorbeak: 'sru_razorbeak_tx_cm', sru_razorbeakmini: 'sru_razorbeak_mini_tx_cm', sru_krug: 'sru_krug_base_tx_cm', sru_krugmini: 'sru_krugmini_base_tx_cm', sru_crab: 'sru_crab_tx_cm',
+  // 249차 우물 소품(원작 .skn + 스킨0 텍스처)
+  sruap_turret_order5: 'sruap_turret_pali5', sru_storekeepersouth: 'sru_storekeepersouth_tx_cm', sru_storekeepernorth: 'sru_storekeepernorth_tx_cm' };
 // 위키 Template:Jungle_monster_stat - 몬스터 레벨별 배율(인덱스 = 레벨 1~18)
 const JUNGLE_HP_MULT = [0, 1, 1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35];
 const JUNGLE_AD_MULT = [0, 1, 1, 1.1, 1.15, 1.2, 1.25, 1.35, 1.45, 1.55, 1.65, 1.8, 1.95, 2.1, 2.25, 2.4, 2.6, 2.8, 3.0];
@@ -105,6 +107,7 @@ function loadJungleAsset(meshName) {
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0, alphaTest: 0.3, side: THREE.DoubleSide });
     _jungleAssets[meshName] = { geometry: g, material: mat, height: m.max[1] };
     for (const u of jungleMonsters) if (jungleMeshName(u.kind) === meshName && !u.usingRealModel) attachJungleModel(u);
+    for (const pr of srFountainProps) if (pr.mesh === meshName && !pr.attached) attachSrPropModel(pr);
   }).catch((err) => { console.warn('[JUNGLE] 메시 로딩 실패', meshName, err && err.message); _jungleAssets[meshName] = 'failed'; });
 }
 function attachJungleModel(u) {
@@ -119,6 +122,46 @@ function attachJungleModel(u) {
   u.modelMesh = mesh;
   u.usingRealModel = true;
   return true;
+}
+
+// 249차: 우물 소품. 원작 캐릭터 정의(skinScale)와 .skn 메시 그대로, 자리는 상점(SR_SHOP_LOL)·우물(SR_STRUCTURES_LOL.fountain).
+// 빨강 오벨리스크(sruap_turret_chaos5)는 공개 메시가 숨김 메시뿐이라 없다(README 249차).
+const SR_FOUNTAIN_PROP_DEFS = [
+  { mesh: 'sruap_turret_order5', scale: 1.1, at: () => SR_STRUCTURES_LOL.BLUE.fountain },
+  { mesh: 'sru_storekeepersouth', scale: 1.0, at: () => SR_SHOP_LOL.BLUE },
+  { mesh: 'sru_storekeepernorth', scale: 1.6, at: () => SR_SHOP_LOL.RED },
+];
+const srFountainProps = [];
+function attachSrPropModel(pr) {
+  const a = _jungleAssets[pr.mesh];
+  if (!a || typeof a !== 'object') return false;
+  const mesh = new THREE.Mesh(a.geometry, a.material);
+  mesh.scale.setScalar(lolRangeToWorld(1) * pr.scale);
+  pr.group.add(mesh);
+  pr.attached = true;
+  return true;
+}
+function clearSrFountainProps() {
+  for (const pr of srFountainProps) if (pr.group && pr.group.parent) pr.group.parent.remove(pr.group);
+  srFountainProps.length = 0;
+}
+function spawnSrFountainProps() {
+  clearSrFountainProps();
+  const parent = (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.group) || (typeof scene !== 'undefined' ? scene : null);
+  if (typeof THREE === 'undefined' || !parent) return 0;
+  const c = srLolToWorld(SR_CENTER_LOL);
+  for (const d of SR_FOUNTAIN_PROP_DEFS) {
+    const p = srLolToWorld(d.at());
+    const group = new THREE.Group();
+    group.position.set(p.x, 0, p.z);
+    group.rotation.y = Math.atan2(c.x - p.x, c.z - p.z); // [근사] 맵 가운데를 본다
+    group.userData.srFountainProp = d.mesh;
+    parent.add(group);
+    const pr = { mesh: d.mesh, scale: d.scale, group, attached: false };
+    srFountainProps.push(pr);
+    if (!attachSrPropModel(pr)) loadJungleAsset(d.mesh);
+  }
+  return srFountainProps.length;
 }
 
 function jungleMonsterLevel() {

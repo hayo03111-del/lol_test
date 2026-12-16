@@ -36,4 +36,13 @@ for (const k of Object.keys(ctx.T)) {
   assert(m.nv > 500 && m.ni % 3 === 0 && maxIdx < m.nv && m.max[1] > 40, `${k}: 꼭짓점 ${m.nv}, 삼각형 ${m.ni / 3}, 높이 ${Math.round(m.max[1])}`);
   assert(fs.existsSync(path.join(root, 'assets/jungle', ctx.T[k] + '.webp')), `${k} 텍스처 ${ctx.T[k]}.webp`);
 }
+// 5. 249차: 우물 소품(원작 skinScale)과 원작 바닥 그림 파일
+vm.runInContext('this.P = SR_FOUNTAIN_PROP_DEFS;', ctx);
+assert(ctx.P.map((d) => d.mesh + ':' + d.scale).join(',') === 'sruap_turret_order5:1.1,sru_storekeepersouth:1,sru_storekeepernorth:1.6', '우물 소품 3개(오벨리스크 1.1, 상점 남 1.0, 북 1.6)');
+const srSrc = fs.readFileSync(path.join(root, 'src/world/summoners_rift.js'), 'utf8');
+assert(/SR_GROUND_IMAGE_LOL = \{ x0: 340, x1: 14565, z0: 210, z1: 14410 \}/.test(srSrc), '바닥 그림 맞춤 범위(LoL 340..14565 × 210..14410)');
+for (const f of ['sr_ground.webp', 'sr_ground_small.webp']) {
+  const b = fs.readFileSync(path.join(root, 'assets/maps/summoners_rift', f));
+  assert(b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP', `${f} (${b.length} bytes)`);
+}
 console.log(`jungle_system_test: ${pass} passed`);
