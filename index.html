@@ -9043,6 +9043,11 @@ function createBlobShadow(radius) {
      (단일 진영 설계) 문서가 명시적으로 허용한 대로 순수 시각적
      placeholder만 놓는다.
    ============================================================ */
+// 74차: 맵을 다리 방향으로만 늘리는 배율(폭·구조물 크기·사거리는 그대로). 원작 좌표의 다리 방향 성분, 이동 격자 모양의
+// 넓어지는 자리, 이동 끝(laneMinZ/MaxZ), 부쉬 위치가 전부 이 배율을 따른다.
+// 246차(사용자 요청 "맵도 크기를 맞춰줘"): 1.3 → 1.0. 74차에 다리 방향만 30% 늘려 포탑 사이·넥서스까지 거리가 원작보다 30% 길었다.
+//   이제 구조물·우물·이동 끝·부쉬가 원작 좌표(LoL 단위) 그대로다.
+const HA_LENGTH_SCALE = 1.0;
 const HA_MAP_CONFIG = {
   // 요청("맵 너비를 좀만 늘려줘") - 18 -> 21로 소폭 확장. 절벽 안쪽/바깥쪽
   // 벽도 같은 여유(+1.5)만큼 밀어냈다(길만 넓어지고 절벽까지의 여백
@@ -9066,14 +9071,11 @@ const HA_MAP_CONFIG = {
   // - 블루 -8,167 / 레드 +8,062)인데 이 맵은 ±125(약 9,105)까지 갔다. 8,115 LoL = 111.4(줄이기 전 단위, 1 = 72.84 LoL).
   // 맵 배율(HA_MAP_SCALE)은 아래처럼 고정 길이(HA_MAP_SPAN_UNITS)로 정하므로 이 값을 바꿔도 맵 크기는 그대로다.
   // 74차: 다리 방향 길이를 HA_LENGTH_SCALE배로 늘린다(사용자 요청 "맵 좀 더 길게").
-  laneMinZ: -111.4 * 1.3, laneMaxZ: 111.4 * 1.3,
-  blueBaseZ: -106.5 * 1.3, redBaseZ: 106.5 * 1.3,
-  blueNexusZ: -94.5 * 1.3, redNexusZ: 94.5 * 1.3,
-  blueTurretZ: -66 * 1.3, redTurretZ: 66 * 1.3,
+  laneMinZ: -111.4 * HA_LENGTH_SCALE, laneMaxZ: 111.4 * HA_LENGTH_SCALE,
+  blueBaseZ: -106.5 * HA_LENGTH_SCALE, redBaseZ: 106.5 * HA_LENGTH_SCALE,
+  blueNexusZ: -94.5 * HA_LENGTH_SCALE, redNexusZ: 94.5 * HA_LENGTH_SCALE,
+  blueTurretZ: -66 * HA_LENGTH_SCALE, redTurretZ: 66 * HA_LENGTH_SCALE,
 };
-// 74차: 맵을 다리 방향으로만 늘리는 배율(폭·구조물 크기·사거리는 그대로). 원작 좌표의 다리 방향 성분, 이동 격자 모양의
-// 넓어지는 자리, 이동 끝(laneMinZ/MaxZ), 부쉬 위치가 전부 이 배율을 따른다 - 포탑 사이·넥서스까지 거리가 30% 길어진다.
-const HA_LENGTH_SCALE = 1.3;
 
 // 원작 크기 맞춤(19차 요청 "실제 맵과 챔피언의 크기를 비교하여 여기 크기도 맞춰줘"): 챔피언 사거리·이동속도는
 // WORLD_DISTANCE_SCALE로 LoL 단위와 정확히 맞춰져 있는데, 맵은 손으로 늘린 값이라 원작보다 1.6배쯤 길었다
