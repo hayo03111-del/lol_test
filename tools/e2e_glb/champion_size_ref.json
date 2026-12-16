@@ -1,0 +1,245 @@
+{
+ "aatrox": {
+  "glbBindHeight": 2.36222,
+  "sknHeight": 270.77,
+  "skinScale": 1.09,
+  "selHeight": 180.0,
+  "selection": 135.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "ahri": {
+  "glbBindHeight": 1.70323,
+  "sknHeight": 200.39,
+  "skinScale": 1.0,
+  "selHeight": 135.0,
+  "selection": 100.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "ashe": {
+  "glbBindHeight": 1.49482,
+  "sknHeight": 175.7,
+  "skinScale": 1.1,
+  "selHeight": 155.0,
+  "selection": 120.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "blitzcrank": {
+  "glbBindHeight": 1.10189,
+  "sknHeight": 129.47,
+  "skinScale": 1.35,
+  "selHeight": 170.0,
+  "selection": 140.0,
+  "pathing": 50.0,
+  "gameplay": 80.0
+ },
+ "chogath": {
+  "glbBindHeight": 1.82542,
+  "sknHeight": 214.88,
+  "skinScale": 0.8,
+  "selHeight": 150.0,
+  "selection": 130.0,
+  "pathing": 50.0,
+  "gameplay": 80.0
+ },
+ "darius": {
+  "glbBindHeight": 2.69414,
+  "sknHeight": 316.96,
+  "skinScale": 1.05,
+  "selHeight": 155.0,
+  "selection": 120.0,
+  "pathing": 25.7666,
+  "gameplay": 65
+ },
+ "ezreal": {
+  "glbBindHeight": 1.55673,
+  "sknHeight": 183.15,
+  "skinScale": 1.1,
+  "selHeight": 170.0,
+  "selection": 115.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "garen": {
+  "glbBindHeight": 1.75979,
+  "sknHeight": 206.91,
+  "skinScale": 1.0,
+  "selHeight": 188.8889,
+  "selection": 120.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "gwen": {
+  "glbBindHeight": 1.92112,
+  "sknHeight": 227.59,
+  "skinScale": 1.0,
+  "selHeight": 120.0,
+  "selection": 100.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "leesin": {
+  "glbBindHeight": 2.01641,
+  "sknHeight": 237.2,
+  "skinScale": 1.0,
+  "selHeight": 225.0,
+  "selection": 102.7778,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "lissandra": {
+  "glbBindHeight": 2.43391,
+  "sknHeight": 286.32,
+  "skinScale": 1.12,
+  "selHeight": 250.0,
+  "selection": 120.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "lux": {
+  "glbBindHeight": 1.12836,
+  "sknHeight": 132.65,
+  "skinScale": 1.5,
+  "selHeight": 85.0,
+  "selection": 100.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "masteryi": {
+  "glbBindHeight": 1.12704,
+  "sknHeight": 132.38,
+  "skinScale": 1.5,
+  "selHeight": 155.0,
+  "selection": 125.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "wukong": {
+  "glbBindHeight": 1.01385,
+  "sknHeight": 119.1,
+  "skinScale": 1.2,
+  "selHeight": 122.2222,
+  "selection": 100.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "mordekaiser": {
+  "glbBindHeight": 2.39119,
+  "sknHeight": 280.85,
+  "skinScale": 1.0,
+  "selHeight": 190.0,
+  "selection": 125.0,
+  "pathing": 35.0,
+  "gameplay": 80.0
+ },
+ "nautilus": {
+  "glbBindHeight": 3.24894,
+  "sknHeight": 382.04,
+  "skinScale": 1.1,
+  "selHeight": 180.0,
+  "selection": 125.0,
+  "pathing": 50.0,
+  "gameplay": 80.0
+ },
+ "nilah": {
+  "glbBindHeight": 1.80598,
+  "sknHeight": 212.39,
+  "skinScale": 1.0,
+  "selHeight": 180.0,
+  "selection": 120.0,
+  "pathing": 32.0,
+  "gameplay": 65
+ },
+ "olaf": {
+  "glbBindHeight": 1.30342,
+  "sknHeight": 153.0,
+  "skinScale": 1.2,
+  "selHeight": 191.6667,
+  "selection": 111.1111,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "ornn": {
+  "glbBindHeight": 1.74243,
+  "sknHeight": 205.07,
+  "skinScale": 0.95,
+  "selHeight": 155.0,
+  "selection": 125.0,
+  "pathing": 25.7666,
+  "gameplay": 80.0
+ },
+ "rammus": {
+  "glbBindHeight": 0.64784,
+  "sknHeight": 76.15,
+  "skinScale": 1.6,
+  "selHeight": 130.0,
+  "selection": 120.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "renekton": {
+  "glbBindHeight": 2.1251,
+  "sknHeight": 182.73,
+  "skinScale": 1.61,
+  "selHeight": 155.0,
+  "selection": 125.0,
+  "pathing": 50.0,
+  "gameplay": 80.0
+ },
+ "sett": {
+  "glbBindHeight": 1.79506,
+  "sknHeight": 211.14,
+  "skinScale": 1.25,
+  "selHeight": 100.0,
+  "selection": 100.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "shen": {
+  "glbBindHeight": 1.75653,
+  "sknHeight": 206.61,
+  "skinScale": 1.1,
+  "selHeight": 175.0,
+  "selection": 100.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "varus": {
+  "glbBindHeight": 1.26367,
+  "sknHeight": 147.84,
+  "skinScale": 1.55,
+  "selHeight": 155.0,
+  "selection": 120.0,
+  "pathing": 35.0,
+  "gameplay": 65
+ },
+ "vex": {
+  "glbBindHeight": 1.21652,
+  "sknHeight": 143.24,
+  "skinScale": 1.0,
+  "selHeight": 100.0,
+  "selection": 100.0,
+  "pathing": 30.0,
+  "gameplay": 55.0
+ },
+ "yasuo": {
+  "glbBindHeight": 2.06788,
+  "sknHeight": 243.28,
+  "skinScale": 0.93,
+  "selHeight": 180.0,
+  "selection": 120.0,
+  "pathing": 32.0,
+  "gameplay": 65
+ },
+ "yone": {
+  "glbBindHeight": 2.15454,
+  "sknHeight": 253.47,
+  "skinScale": 0.93,
+  "selHeight": 180.0,
+  "selection": 120.0,
+  "pathing": 32.0,
+  "gameplay": 65
+ }
+}

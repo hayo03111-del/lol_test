@@ -146,8 +146,10 @@ function applySkillTimingDatabase(data, championId) {
 // 챔피언 크기 표(CHAMPION_UNIT_SIZE_LOL·getChampionUnitSize)는 00_global_constants.js에 있다(25차).
 // 모델 크기 배율(GLB 원본 크기에 곱함) = 원작 크기(GLB × 100 × skinScale, LoL 단위)를 월드로 바꾼 값.
 // 예전엔 챔피언별로 눈대중 배율(가렌 1.37, 마스터 이 1.66, 다리우스 1.10, 세트 1.14, 나머지 1.0)이었다.
+// 244차: GLB는 원작 × 0.85 / 100으로 내보내져 있다(glbScale) - 나눠서 원작 크기로 되돌린다.
 function resolveModelScaleMultiplier(championId) {
-  return getChampionUnitSize(championId).skinScale * lolRangeToWorld(100);
+  const u = getChampionUnitSize(championId);
+  return u.skinScale * lolRangeToWorld(100) / (u.glbScale || GLB_EXPORT_SCALE);
 }
 
 // 파일명/노드명 등에서 이 표를 찾으면 championAbilityDatabase의 키로 정규화한다.

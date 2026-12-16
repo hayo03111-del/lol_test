@@ -410,43 +410,45 @@ function worldDistanceToLol(worldDistance) { return (worldDistance || 0) / WORLD
      239차: 선택 반경·높이·판정 반경은 CommunityDragon 최신 게임 데이터(<챔피언>.bin CharacterRecords/Root의 selectionRadius·
      selectionHeight·overrideGameplayCollisionRadius(없으면 65)·pathfindingCollisionRadius)로 맞췄다. 예전 4.20 값과 다른 곳:
      가렌·야스오 선택 75→120, 다리우스 판정 80→65·선택 125→120, 모데카이저 판정 80·선택 125, 세트·요네·벡스(벡스 판정 55·이동 30).
-   - skinScale: 원작 스킨 배율(같은 데이터의 Skins/Base SkinScale). 모델 크기 = GLB 원본 × 100 × skinScale(LoL 단위).
-     이 저장소 GLB는 원작 모델 좌표를 1/100로 내보낸 것이다(뼈대 Root 높이 ≈ 1.0 = 원작 약 100유닛).
-     4.20 이후 모델이 바뀐 챔피언(아리 등)이나 그 뒤 나온 챔피언(세트·요네·닐라·벡스), 4.20 값을 쓰면 크기가 원작
-     선택 높이와 크게 어긋나는 챔피언(리 신 1.82, 초가스 0.6)은 원작 값을 확인하지 못해 원작 기본값 1.0을 쓴다(미확인).
-     레넥톤 GLB는 내보낼 때 스킨 배율 1.3675가 이미 들어가 있어(Renekton_ModelScaleRoot 노드) 1.0으로 둔다.
+   - skinScale: 원작 스킨 배율(CommunityDragon <챔피언>/skins/skin0.bin의 skinMeshProperties.skinScale, 244차에 27명 모두 최신 값).
+     모델 크기 = GLB 원본 ÷ glbScale × 100 × skinScale(LoL 단위). glbScale = GLB 내보내기 배율(GLB_EXPORT_SCALE 0.85).
+     레넥톤 GLB는 내보낼 때 1.3675가 더 들어가 있어(Renekton_ModelScaleRoot 노드) glbScale 0.85 × 1.3675 = 1.1624.
+   - 244차 대조(원작 .skn 메시 정점 높이 vs GLB): 판정 반경·이동 반경·선택 반경·선택 높이는 27명 모두 원작과 같았다.
+     스킨 배율이 달랐던 챔피언: 아트록스 1.0→1.09, 초가스 1.0→0.8, 다리우스 1.0→1.05, 마스터 이 1.55→1.5, 람머스 1.5→1.6,
+     레넥톤(실제 1.37)→1.61, 세트 1.0→1.25, 쉔 1.0→1.1, 요네 1.0→0.93.
    ============================================================ */
-const UNIT_SIZE_DEFAULT_LOL = { gameplay: 65, pathing: 35, selection: 100, skinScale: 1.0, verified: false };
+// 244차: 저장소 GLB 내보내기 배율. CommunityDragon 원작 .skn 메시(숨김 부속 제외)와 three로 푼 GLB 바인드 자세 정점 높이를
+//   27명 모두 비교했더니 GLB = 원작 × 0.85 / 100으로 일정했다(0.844~0.855). 예전엔 1/100로 가정해 모든 챔피언이 원작의 85%였다.
+const GLB_EXPORT_SCALE = 0.85;
+const UNIT_SIZE_DEFAULT_LOL = { gameplay: 65, pathing: 35, selection: 100, skinScale: 1.0, glbScale: GLB_EXPORT_SCALE, verified: false };
 const CHAMPION_UNIT_SIZE_LOL = {
   garen:       { selHeight: 188.9, pathing: 35, selection: 120, skinScale: 1.0, verified: true },
-  darius:      { selHeight: 155, gameplay: 65, pathing: 25.7666, selection: 120, skinScale: 1.0, verified: true },
-  masteryi:    { selHeight: 155, pathing: 35, selection: 125, skinScale: 1.55, verified: true },
-  leesin:      { selHeight: 225, pathing: 35, selection: 102.7778 },
+  darius:      { selHeight: 155, gameplay: 65, pathing: 25.7666, selection: 120, skinScale: 1.05, verified: true },
+  masteryi:    { selHeight: 155, pathing: 35, selection: 125, skinScale: 1.5, verified: true },
+  leesin:      { selHeight: 225, pathing: 35, selection: 102.7778, skinScale: 1.0, verified: true },
   nautilus:    { selHeight: 180, gameplay: 80, pathing: 50, selection: 125, skinScale: 1.1, verified: true },
-  // 39차: LeagueSandbox-Default Stats/Rammus.json(4.20) - SkinScale 1.5·SelectionRadius 120·Pathfinding 35. 이 GLB(키 0.856)
-  // × 100 × 1.5 = 128로 같은 파일의 SelectionHeight 130과 맞는다. 예전엔 등록이 없어 기본 1.0(원작의 2/3 크기)이었다.
-  rammus:      { selHeight: 130, pathing: 35, selection: 120, skinScale: 1.5, verified: true },
-  shen:        { selHeight: 175, gameplay: 65, pathing: 35, selection: 100, verified: true }, // 105차: 위키 Shen(판정 65·이동 35·선택 100·선택 높이 175 - GLB 키 1.83 × 100과 맞아 스킨 배율 1.0)
-  gwen:        { selHeight: 120, gameplay: 65, pathing: 35, selection: 100 }, // 107차: 위키 Gwen(이동 35·선택 100·선택 높이 120). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
-  olaf:        { selHeight: 191.7, pathing: 35, selection: 111.1, skinScale: 1.2, verified: true }, // 185차: CommunityDragon olaf.bin(이동 35·선택 111 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
-  lissandra:   { selHeight: 250, pathing: 35, selection: 120, skinScale: 1.12, verified: true }, // 181차: CommunityDragon lissandra.bin(이동 35·선택 120 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.12)
-  wukong:      { selHeight: 122.2, pathing: 35, selection: 100, skinScale: 1.2, verified: true }, // 186차: CommunityDragon monkeyking.bin(이동 35·선택 100 - 판정 반경 값이 없어 기본 65)·skin0.bin(skinScale 1.2)
-  blitzcrank:  { selHeight: 170, gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true }, // 175차: CommunityDragon blitzcrank.bin(판정 80·이동 50·선택 140)·skin0.bin(skinScale 1.35)
-  ornn:        { selHeight: 155, gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true }, // 126차: CommunityDragon ornn.bin(판정 80·이동 25.77·선택 125)·skin0.bin(skinScale 0.95)
-  aatrox:      { selHeight: 180, gameplay: 65, pathing: 35, selection: 135 }, // 107차: 위키 Aatrox(이동 35·선택 135·선택 높이 180). 판정은 원작 기본 65, 스킨 배율은 미확인(기본 1.0)
-  lux:         { selHeight: 85, pathing: 35, selection: 100, skinScale: 1.5, verified: true }, // 47차: LeagueSandbox Lux.json SkinScale 1.5(기본 1.0이라 작아 보였다)
+  rammus:      { selHeight: 130, pathing: 35, selection: 120, skinScale: 1.6, verified: true },
+  shen:        { selHeight: 175, gameplay: 65, pathing: 35, selection: 100, skinScale: 1.1, verified: true },
+  gwen:        { selHeight: 120, gameplay: 65, pathing: 35, selection: 100, skinScale: 1.0, verified: true },
+  olaf:        { selHeight: 191.7, pathing: 35, selection: 111.1, skinScale: 1.2, verified: true },
+  lissandra:   { selHeight: 250, pathing: 35, selection: 120, skinScale: 1.12, verified: true },
+  wukong:      { selHeight: 122.2, pathing: 35, selection: 100, skinScale: 1.2, verified: true },
+  blitzcrank:  { selHeight: 170, gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true },
+  ornn:        { selHeight: 155, gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true },
+  aatrox:      { selHeight: 180, gameplay: 65, pathing: 35, selection: 135, skinScale: 1.09, verified: true },
+  lux:         { selHeight: 85, pathing: 35, selection: 100, skinScale: 1.5, verified: true },
   yasuo:       { selHeight: 180, pathing: 32, selection: 120, skinScale: 0.93, verified: true },
-  mordekaiser: { selHeight: 190, gameplay: 80, pathing: 35, selection: 125 },
-  renekton:    { selHeight: 155, gameplay: 80, pathing: 50, selection: 125 },
-  chogath:     { selHeight: 150, gameplay: 80, pathing: 50, selection: 130 },
+  mordekaiser: { selHeight: 190, gameplay: 80, pathing: 35, selection: 125, skinScale: 1.0, verified: true },
+  renekton:    { selHeight: 155, gameplay: 80, pathing: 50, selection: 125, skinScale: 1.61, glbScale: 1.1624, verified: true },
+  chogath:     { selHeight: 150, gameplay: 80, pathing: 50, selection: 130, skinScale: 0.8, verified: true },
   ezreal:      { selHeight: 170, pathing: 35, selection: 115, skinScale: 1.1, verified: true },
   ashe:        { selHeight: 155, pathing: 35, selection: 120, skinScale: 1.1, verified: true },
   varus:       { selHeight: 155, pathing: 35, selection: 120, skinScale: 1.55, verified: true },
-  ahri:        { selHeight: 135, pathing: 35, selection: 100 },
-  nilah:       { selHeight: 180, pathing: 32, selection: 120 },
-  sett:        { selHeight: 100, pathing: 35, selection: 100 },
-  yone:        { selHeight: 180, pathing: 32, selection: 120 },
-  vex:         { selHeight: 100, gameplay: 55, pathing: 30, selection: 100 },
+  ahri:        { selHeight: 135, pathing: 35, selection: 100, skinScale: 1.0, verified: true },
+  nilah:       { selHeight: 180, pathing: 32, selection: 120, skinScale: 1.0, verified: true },
+  sett:        { selHeight: 100, pathing: 35, selection: 100, skinScale: 1.25, verified: true },
+  yone:        { selHeight: 180, pathing: 32, selection: 120, skinScale: 0.93, verified: true },
+  vex:         { selHeight: 100, gameplay: 55, pathing: 30, selection: 100, skinScale: 1.0, verified: true },
 };
 function getChampionUnitSize(championId) {
   return { ...UNIT_SIZE_DEFAULT_LOL, ...(CHAMPION_UNIT_SIZE_LOL[championId] || {}) };
@@ -6695,8 +6697,10 @@ function applySkillTimingDatabase(data, championId) {
 // 챔피언 크기 표(CHAMPION_UNIT_SIZE_LOL·getChampionUnitSize)는 00_global_constants.js에 있다(25차).
 // 모델 크기 배율(GLB 원본 크기에 곱함) = 원작 크기(GLB × 100 × skinScale, LoL 단위)를 월드로 바꾼 값.
 // 예전엔 챔피언별로 눈대중 배율(가렌 1.37, 마스터 이 1.66, 다리우스 1.10, 세트 1.14, 나머지 1.0)이었다.
+// 244차: GLB는 원작 × 0.85 / 100으로 내보내져 있다(glbScale) - 나눠서 원작 크기로 되돌린다.
 function resolveModelScaleMultiplier(championId) {
-  return getChampionUnitSize(championId).skinScale * lolRangeToWorld(100);
+  const u = getChampionUnitSize(championId);
+  return u.skinScale * lolRangeToWorld(100) / (u.glbScale || GLB_EXPORT_SCALE);
 }
 
 // 파일명/노드명 등에서 이 표를 찾으면 championAbilityDatabase의 키로 정규화한다.
