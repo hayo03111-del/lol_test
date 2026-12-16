@@ -37,6 +37,8 @@ MONSTERS = {
     'sru_dragon_air': None, 'sru_dragon_fire': None, 'sru_dragon_earth': None, 'sru_dragon_water': None,
     'sru_dragon_hextech': None, 'sru_dragon_chemtech': None, 'sru_dragon_elder': None,
     'sru_plant_health': None, 'sru_plant_satchel': None, 'sru_plant_vision': None,
+    # 255차: 공허 진드기(유충 "무리"가 부른다)
+    'sru_horde_mini': None,
 }
 
 

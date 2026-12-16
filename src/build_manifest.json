@@ -122,6 +122,7 @@
     "src/world/jungle_system.js",
     "src/world/rift_systems.js",
     "src/world/jungle_plants.js",
+    "src/world/epic_abilities.js",
     "src/world/sr_map_vfx.js",
     "src/core/reward_system.js",
     "src/core/item_system.js",

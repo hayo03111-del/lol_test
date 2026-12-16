@@ -45,6 +45,9 @@ const JUNGLE_UNIT_DATA = {
   sru_plant_satchel: { name: '폭발 꽃',     plant: 'blast',  hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 20, bar: 42, peaceful: true, immobile: true },
   sru_plant_health:  { name: '꿀열매',       plant: 'honey',  hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 150, bar: 62, peaceful: true, immobile: true },
   sru_plant_vision:  { name: '정찰 식물',   plant: 'scryer', hp: 1, ad: 0, as: 1, range: 0, armor: 0, mr: 0, ms: 0, gold: 0, exp: 0, cs: 0, sel: 60, col: 80, selH: 77, bar: 77, peaceful: true, immobile: true },
+  // 255차 공허 진드기(유충의 "무리"): sru_horde_mini CharacterRecords(체력 180+30/레벨, 공격력 1.8+0.3/레벨, 공속 2.0, 사거리 125,
+  // 이동 속도 420, 선택 반경 70, 길찾기 반경 30, 골드 1, 경험치 0)
+  sru_horde_mini:    { name: '공허 진드기', start: 1, hp: 180, hpPer: 30, ad: 1.8, adPer: 0.3, as: 2.0, range: 125, armor: 0, mr: 0, ms: 420, gold: 1, exp: 0, cs: 0, sel: 70, col: 30, selH: 50, bar: 45, cast: 0.3 },
   sru_crab:          { name: '협곡 바위게',   hp: 1550, ad: 35, as: 0.638, range: 300, armor: 42, mr: 42, ms: 255, gold: 55, exp: 100, cs: 4, sel: 110, col: 50, selH: 100, bar: 61, castOffset: -0.12, large: true, peaceful: true },
 };
 // skin0.bin skinScale(사용 메시 기준) - 작은 돌거북은 돌거북 메시를 0.475로 쓴다
@@ -52,7 +55,7 @@ const JUNGLE_SKIN_SCALE = { sru_blue: 1.37, sru_red: 2.075, sru_gromp: 1.0, sru_
   sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75,
   sru_dragon_fire: 1.25, sru_dragon_earth: 1.25, sru_dragon_water: 1.25, sru_dragon_air: 1.25, sru_dragon_hextech: 1.25, sru_dragon_chemtech: 1.25, sru_dragon_elder: 1.75,
   sru_baron: 0.9, sru_riftherald: 0.8, sru_horde: 1.0,
-  sru_plant_satchel: 0.7, sru_plant_health: 0.7, sru_plant_vision: 0.5 }; // 254차: 식물 skin0 skinScale
+  sru_plant_satchel: 0.7, sru_plant_health: 0.7, sru_plant_vision: 0.5, sru_horde_mini: 0.4 }; // 254차: 식물 skin0 skinScale
 const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_gromp: 'sru_gromp_base_tx_cm', sru_murkwolf: 'sru_murkwolf', sru_murkwolfmini: 'sru_murkwolfmini',
   sru_razorbeak: 'sru_razorbeak_tx_cm', sru_razorbeakmini: 'sru_razorbeak_mini_tx_cm', sru_krug: 'sru_krug_base_tx_cm', sru_krugmini: 'sru_krugmini_base_tx_cm', sru_crab: 'sru_crab_tx_cm',
   // 249차 우물 소품(원작 .skn + 스킨0 텍스처)
@@ -62,7 +65,8 @@ const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_
   sru_dragon_hextech: 'sru_dragon_hextech_tx_cm', sru_dragon_chemtech: 'sru_dragon_chemtech_tx_cm', sru_dragon_elder: 'sru_dragon_elder_tx_cm',
   sru_baron: 'baron_base_tx_cm', sru_riftherald: 'sru_riftherald_base_main_tx_cm', sru_horde: 'sru_horde_base_tx_cm',
   // 254차 정글 식물(원작 .skn + 스킨0 텍스처)
-  sru_plant_satchel: 'sru_plant_satchelbase_tx_cm', sru_plant_health: 'sru_plant_health_tx_cm', sru_plant_vision: 'sru_plant_vision_tx_cm' };
+  sru_plant_satchel: 'sru_plant_satchelbase_tx_cm', sru_plant_health: 'sru_plant_health_tx_cm', sru_plant_vision: 'sru_plant_vision_tx_cm',
+  sru_horde_mini: 'sru_horde_mini_base_tx_cm' }; // 255차
 // 위키 Template:Jungle_monster_stat - 몬스터 레벨별 배율(인덱스 = 레벨 1~18)
 const JUNGLE_HP_MULT = [0, 1, 1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35];
 const JUNGLE_AD_MULT = [0, 1, 1, 1.1, 1.15, 1.2, 1.25, 1.35, 1.45, 1.55, 1.65, 1.8, 1.95, 2.1, 2.25, 2.4, 2.6, 2.8, 3.0];
@@ -320,7 +324,8 @@ function applyDamageToJungleMonster(u, result) {
   const src0 = result.source;
   const champ = (src0 && (src0.isChampion || typeof src0.championId === 'string') && !src0.isTrainingDummy) ? src0
     : (typeof combatPerspective === 'function' ? combatPerspective() : (typeof controller !== 'undefined' ? controller : null));
-  const finalDmg = calculateDamage({ ...result, target: u });
+  let finalDmg = calculateDamage({ ...result, target: u });
+  if (u.isEpicMonster && typeof epicDamageTaken === 'function') finalDmg = epicDamageTaken(u, champ, finalDmg, result); // 255차: 시선·전령의 눈
   u.hp = Math.max(0, u.hp - finalDmg);
   u._lastDamagedAt = _jungleSimTime;
   if (champ) {
@@ -353,7 +358,8 @@ function killJungleMonster(u) {
       if (killer.championId === 'garen' && typeof killer._garenOnTakedown === 'function') killer._garenOnTakedown();
     });
   }
-  if (typeof riftOnMonsterKilled === 'function' && !(typeof gameEnded !== 'undefined' && gameEnded)) riftOnMonsterKilled(u, killer); // 253차: 문장·드래곤·바론·유충·성소
+  if (typeof riftOnMonsterKilled === 'function' && !(typeof gameEnded !== 'undefined' && gameEnded)) riftOnMonsterKilled(u, killer);
+  if (u.isEpicMonster && typeof epicOnDeath === 'function') epicOnDeath(u); // 255차: 유충 방어 수단 // 253차: 문장·드래곤·바론·유충·성소
   // 돌거북: 죽으면 작은 돌거북으로 나뉜다(위키 - 고대 돌거북 4, 돌거북 2). 나뉜 몬스터는 같은 캠프·같은 대상.
   const d = JUNGLE_UNIT_DATA[u.kind];
   if (d.split && u.camp) {
@@ -388,15 +394,25 @@ function _jungleMoveToward(u, tx, tz, dt, speedWorld, stopDist = 0) {
   u._anim.moving = 1;
   return false;
 }
-function _jungleSpeed(u) { return typeof getUnitMoveSpeedWorld === 'function' ? getUnitMoveSpeedWorld(u) : lolRangeToWorld(u.moveSpeedLol); } // 둔화 반영
+function _jungleSpeed(u) { // 둔화 반영. 255차: 바람 드래곤 이동 속도
+  const base = typeof getUnitMoveSpeedWorld === 'function' ? getUnitMoveSpeedWorld(u) : lolRangeToWorld(u.moveSpeedLol);
+  return base * (u.isEpicMonster && typeof epicMoveSpeedMult === 'function' ? epicMoveSpeedMult(u) : 1);
+}
 
 function updateJungleMonster(u, dt) {
   if (u.isDead) return;
   if (typeof tickStatusEffects === 'function') tickStatusEffects(u, dt);
   if (u.hp <= 0) { killJungleMonster(u); return; }
   u._anim.moving = 0;
-  const stunned = typeof isStunned === 'function' && isStunned(u);
-  const rooted = typeof isRooted === 'function' && isRooted(u);
+  // 255차: 에픽 능력(시전 중이면 평타·이동 없음), 전령·유충·바론은 군중 제어 면역
+  if ((u.isEpicMonster || u._miteDecay) && typeof epicTick === 'function' && epicTick(u, dt)) {
+    if (!u.isDead) { _jungleAnimate(u, dt); if (typeof updateMinionHealthBarVisibility === 'function') updateMinionHealthBarVisibility(u); }
+    return;
+  }
+  if (u.isDead) return;
+  const ccImmune = u.isEpicMonster && typeof epicCcImmune === 'function' && epicCcImmune(u);
+  const stunned = !ccImmune && typeof isStunned === 'function' && isStunned(u);
+  const rooted = !ccImmune && typeof isRooted === 'function' && isRooted(u);
   if (u._pendingHit && _jungleSimTime >= u._pendingHit.at) { const h = u._pendingHit; u._pendingHit = null; if (!stunned) h.fn(); }
   u.attackCooldown = Math.max(0, u.attackCooldown - dt);
   const d = JUNGLE_UNIT_DATA[u.kind];
@@ -420,7 +436,7 @@ function updateJungleMonster(u, dt) {
     else {
       u.body.rotation.y = Math.atan2(tp.x - p.x, tp.z - p.z);
       if (!stunned && u.attackCooldown <= 0 && !u._pendingHit) {
-        const total = 1 / u.attackSpeed;
+        const total = 1 / (u.attackSpeed * (u.isEpicMonster && typeof epicAttackSpeedMult === 'function' ? epicAttackSpeedMult(u) : 1)); // 255차: 화학공학 드래곤
         u.attackCooldown = total;
         // 원작 시전 시점: mAttackCastTime, 없으면 공격 주기 × (0.3 + mAttackDelayCastOffsetPercent)
         const cast = d.cast != null ? Math.min(d.cast, total * 0.9) : total * (0.3 + (d.castOffset || 0));
@@ -429,7 +445,8 @@ function updateJungleMonster(u, dt) {
           if (!isJungleTargetValid(u, t)) return;
           let raw = u.attackDamage;
           if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
-          applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
+          if (d.epic && typeof epicOnAttack === 'function') epicOnAttack(u, t); // 255차: 드래곤·바론·전령·유충 공격 효과
+          else applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
           u._lastAttackLandedAt = _jungleSimTime;
         } };
       }
