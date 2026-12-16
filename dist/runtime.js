@@ -56925,7 +56925,7 @@ function _netQueueSample(st, off, now) {
 // 103차: 지터 버퍼 - 예전에는 "마지막 스냅샷 시각 + 그 뒤 흐른 시간 - 지연"으로 그릴 시각을 정해, 스냅샷이 늦게/몰려 오면 그릴 시각이
 // 앞뒤로 튀고(튐) 표본을 앞질러(멈칫) 상대가 덜컥거렸다(측정: 걷는 프레임의 49%가 멈칫). 이제는:
 //  - 최근 4초 동안 (받은 시각 − 만든 시각)의 최솟값 = 가장 빨리 온 길(base). 각 스냅샷이 그보다 늦은 정도(lateness)와 만든 간격(interval)을 모은다.
-//  - 지연 = 늦음의 90번째 값 + 만든 간격의 90번째 값 + 10ms(40~400ms) - 거의 언제나 그릴 시각 뒤에 표본이 하나 더 있다.
+//  - 지연 = (늦음 + 앞 표본과의 간격)의 92번째 값 + 8ms(40~400ms, 237차) - 거의 언제나 그릴 시각 뒤에 표본이 하나 더 있다.
 //  - 그릴 시각 = 지금 − (base + 지연). 이 차이(renderOff)는 프레임마다 아주 조금씩만(시간 1~6% 늘이고 줄이기) 목표로 옮긴다 - 시간이 매끄럽게 흐른다.
 function _netJitterBuffer(st, hostT, recvAt) {
   const w = st.jb || (st.jb = []);
@@ -56933,10 +56933,12 @@ function _netJitterBuffer(st, hostT, recvAt) {
   while (w.length > 2 && recvAt - w[0].at > 4000) w.shift();
   let base = Infinity; for (const x of w) if (x.lat < base) base = x.lat;
   const pct = (arr, q) => { if (!arr.length) return 0; const a = arr.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * q))]; };
-  const late = w.map((x) => x.lat - base), iv = [];
-  for (let i = 1; i < w.length; i++) iv.push(w[i].t - w[i - 1].t);
-  const interval = iv.length ? pct(iv, 0.9) : 1000 / NET_SNAPSHOT_HZ;
-  st.delay = Math.max(40, Math.min(400, pct(late, 0.9) + interval + 10));
+  // 237차: 두 90번째 값을 따로 더하면(늦음 p90 + 간격 p90) 둘이 같이 큰 일은 드문데도 늘 최악끼리 더해 지연이 컸다.
+  // 스냅샷마다 "이 표본이 제때 있으려면 필요한 지연" = 늦음 + 바로 앞 표본과의 간격을 재서 그 92번째 값을 쓴다.
+  const need = [];
+  for (let i = 1; i < w.length; i++) need.push(w[i].lat - base + (w[i].t - w[i - 1].t));
+  const req = need.length ? pct(need, 0.92) : 1000 / NET_SNAPSHOT_HZ * 2;
+  st.delay = Math.max(40, Math.min(400, req + 8));
   st.jbBase = base;
   st.renderOffTarget = base + st.delay;
   if (st.renderOff == null || Math.abs(st.renderOff - st.renderOffTarget) > 350) st.renderOff = st.renderOffTarget;
