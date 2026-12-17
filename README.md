@@ -5987,3 +5987,28 @@ PC 위키 Minion 기준이다(검색 요약 대조).
 - 테스트와 점검:
   - 새 `tests/sr_season_2026_test.js`(50), `tests/sr_faelights_homeguard_test.js`(33). `jungle_plants_test.js`는 새 재생성 값으로 고쳤다. 전체 104개 파일 통과.
   - 새 `tools/e2e_glb/sr_season_check.js`: 시작 골드 500, 우물을 나서면 +75%대 이동 속도와 표식 29개, 슈퍼 와드 시야 1125·영역 안 시야, 포탑 방패 5장, 1:40 뒤 과성장, 아타칸 없음. `sr_map_check` 통과. `/status` 404는 예전부터 있던 것이다.
+
+## 259차: 원작 시야(벽 가림)·원작 머리 위 체력바·미니언 밀기 버프
+
+- 시야(원작 자료: Map11 `aipath.aimesh_ngrid` 칸 깃발, map11.bin `NavGridTerrainConfig` VisionPathingFlags):
+  - `tools/fetch_sr_nav.js`가 시야 막힘 칸(`sight`)을 뽑는다. 벽(2)이면서 투명 벽(64)이 아닌 칸이다. 벽 가장자리 칸은 걸을 수 없어도 시야를 막지 않는다.
+  - `createSrNavGrid`에 `lineOfSightLol`(칸 DDA 시야선)과 `sightPolygonLol`(시야 다각형)을 넣었다.
+  - `vision_system.js`: 협곡에서 와드·챔피언·구조물 시야가 벽 너머를 보지 못한다(판정과 안개 그림 모두). 페이라이트 영역 같은 다각형 시야는 예외다.
+- 머리 위 체력바(원작 자료: `lolfloatinginfobars/uibase.bin` 요소 배치·`gameplay.lolfloatinginfobars.bin` 바 설정·`spotlighthealthbaratlas.png`):
+  - 새 `tools/fetch_hpbars.py`가 `assets/ux/hpbar/`에 아틀라스·배치 JSON·CSS를 만든다.
+  - 챔피언: 테두리 136×29, 레벨 상자, 체력 칸 105×11(자신 초록·아군 파랑·적 빨강), 자원 칸 105×3, 보호막, 피해 잔상.
+  - 눈금: 1000마다 큰 눈금, 작은 눈금 수는 원작 `MicroTickPerStandardTickData`.
+  - 미니언 바 62/92/147, 포탑 바 152×23, 넥서스 바(에픽 구조물), 몬스터 Obj(152×43)·Epic(192×48) 바와 현재 체력 숫자.
+  - 칸은 줄어들 때 늘어나지 않고 잘린다(원작 PerPixelUvsX).
+- 위키 값:
+  - 미니언 밀기 버프(협곡, 3:30부터): 평균 레벨이 높은 팀 미니언이 상대 미니언에게 주는 피해 ×(1 + (5% + 5% × 라인 포탑 우위) × 레벨 우위), 받는 피해 ÷(1 + 포탑 우위 × 레벨 우위). 레벨 우위 최대 3, 넥서스 포탑 제외.
+  - 공성 미니언: 포탑에 84% 피해(다른 구조물·챔피언은 60%), 공격력은 강화 15부터 +4씩(최대 126).
+- 근사한 부분:
+  - 눈금 색은 검정으로 그렸다(원작 눈금 텍스처 색 정보 없음).
+  - 미니언·구조물·몬스터 바는 회색 텍스처에 팀 색을 곱하는데, 그 색은 공개되지 않아 아틀라스의 챔피언 파랑·빨강 바에서 뽑았다(아군 rgb(57,166,239), 적 rgb(170,54,43)).
+  - 잔상 색은 원작 값을 BGRA로 읽었다.
+  - 몬스터 종류 매핑: 에픽 → Epic 바, 큰 몬스터 → Obj 바, 작은 몬스터 → 작은 미니언 바.
+  - 안개 다각형은 96줄기, 벽에 닿은 줄기는 반 칸 더 그린다.
+- 테스트와 점검:
+  - 새 `tests/sr_vision_hpbar_test.js`(57): 시야 칸·시야선·시야 다각형·시야 시스템 연결, 체력바 배치 값·작은 눈금, 밀기 버프, 공성 84%. `sr_season_2026_test.js`에 공성 공격력 2개 추가. 전체 105개 파일, 5,229 assert 통과.
+  - 새 `tools/e2e_glb/sr_vision_hpbar_check.js`: 벽 너머 점 안 보임·트인 점 보임, 챔피언 바 136×29·체력 칸 105×11, 미니언 바 62×6(50% → 30px), 포탑 바 152×23, 몬스터 체력 숫자. `sr_season_check`·`sr_map_check` 통과.

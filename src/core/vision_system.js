@@ -48,6 +48,17 @@ function visionPolyContains(poly, x, z) {
   return inside;
 }
 
+// 259차(원작 시야): 협곡에서는 벽이 시야를 가린다 - 원작 이동 격자의 시야 막는 칸(벽이면서 투명한 벽이 아닌 칸)을 지나는 선은 보이지 않는다.
+function visionSightGrid() {
+  if (typeof GAME_MAP_ID === 'undefined' || GAME_MAP_ID !== 'sr' || typeof brushSystem === 'undefined' || !brushSystem) return null;
+  const m = brushSystem._cellBrushMap; return m && m.nav && m.nav.lineOfSightLol ? m.nav : null;
+}
+function visionSourceSeesPoint(s, pos, grid) {
+  if (!grid || s.poly || s.ignoresWalls) return true; // 페이라이트 영역(원작 모양 그대로)
+  const a = srWorldToLol(s.position), b = srWorldToLol(pos);
+  return grid.lineOfSightLol(a[0], a[1], b[0], b[1]);
+}
+
 class VisionSystem {
   constructor(scene) {
     this.scene = scene;
@@ -123,11 +134,11 @@ class VisionSystem {
   // team의 시야 공급원 반경 안에 pos가 있는가. insetLol만큼 안쪽이어야 참(예: 모데카이저 E - 시야 안 300).
   isPointVisibleTo(team, pos, insetLol = 0) {
     if (!this.enabled || !pos) return true;
-    const brush = this._brushAt(pos);
+    const brush = this._brushAt(pos), grid = visionSightGrid();
     for (const s of this._teamSources[team] || []) {
       const r = lolRangeToWorld(Math.max(0, s.lolRadius - insetLol));
       const dx = pos.x - s.position.x, dz = pos.z - s.position.z;
-      if (dx * dx + dz * dz <= r * r && this._sourceSees(s, pos, brush) && (!s.poly || visionPolyContains(s.poly, pos.x, pos.z))) return true;
+      if (dx * dx + dz * dz <= r * r && this._sourceSees(s, pos, brush) && (!s.poly || visionPolyContains(s.poly, pos.x, pos.z)) && visionSourceSeesPoint(s, pos, grid)) return true;
     }
     return false;
   }
@@ -211,7 +222,7 @@ class VisionSystem {
 
   _computeVisible(team, units, sources) {
     const now = performance.now();
-    const out = new Set();
+    const out = new Set(), grid = visionSightGrid();
     for (const u of units) {
       if (u.isStructure) { out.add(u); continue; }
       let visible = false;
@@ -220,7 +231,7 @@ class VisionSystem {
       // 186차: 투명(오공 W 등 - unitIsInvisible) - 포탑(trueSightLol) 범위 안이거나 드러내기(reveals)로만 보인다
       const invisible = typeof unitIsInvisible === 'function' && unitIsInvisible(u);
       if (invisible) { for (const s of sources) { if (s.trueSightLol && isInCircle(u, s.position, lolRangeToWorld(s.trueSightLol))) { visible = true; break; } } }
-      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub) && (!s.poly || (up && visionPolyContains(s.poly, up.x, up.z)))) { visible = true; break; } }
+      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub) && (!s.poly || (up && visionPolyContains(s.poly, up.x, up.z))) && (!up || visionSourceSeesPoint(s, up, grid))) { visible = true; break; } }
       if (!visible) visible = this.reveals.some((r) => r.unit === u && r.team === team && r.expiresAt > now);
       if (visible) out.add(u);
     }
@@ -309,6 +320,17 @@ class VisionSystem {
     if (this._fogCtx) this._renderFogTexture(this._teamSources[viewer]);
   }
 
+  // 259차: 공급원 모양 캐시(같은 칸·반경이면 다시 쓰지 않는다 - 포탑·와드·서 있는 유닛). 격자가 바뀌면(원소 협곡) 비운다.
+  _sightShape(grid, s) {
+    if (this._shapeGrid !== grid || (this._shapeCache && this._shapeCache.size > 3000)) { this._shapeGrid = grid; this._shapeCache = new Map(); }
+    const p = srWorldToLol(s.position), ci = grid.cellOfLol(p[0], p[1]);
+    if (ci < 0) return null;
+    const key = ci + '|' + Math.round(s.lolRadius);
+    let shape = this._shapeCache.get(key);
+    if (!shape) { const c = grid.cellCenterLol(ci); shape = grid.sightPolygonLol(c[0], c[1], s.lolRadius); this._shapeCache.set(key, shape); }
+    return shape;
+  }
+
   _renderFogTexture(sources) {
     // 151차(최적화): 안개 그림(256×256 캔버스 그리기 + GPU 업로드)을 매 프레임 하던 것을 초당 10번으로(시야는 0.1초 단위로 충분히 부드럽다)
     const nowT = performance.now(); if (this._fogLastT && nowT - this._fogLastT < 100) return; this._fogLastT = nowT;
@@ -319,7 +341,7 @@ class VisionSystem {
     ctx.fillStyle = `rgba(0,0,0,${cfg.darkness})`;
     ctx.fillRect(0, 0, size, size);
     ctx.globalCompositeOperation = 'destination-out';
-    const half = this._worldHalf;
+    const half = this._worldHalf, grid = visionSightGrid();
     for (const s of sources) {
       if (s.poly) { // 258차: 모양 있는 시야(페이라이트 추가 영역) - 원작 영역 다각형 그대로 걷어 낸다
         ctx.fillStyle = 'rgba(0,0,0,1)'; ctx.beginPath();
@@ -334,7 +356,11 @@ class VisionSystem {
       grad.addColorStop(0, 'rgba(0,0,0,1)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      const shape = grid && !s.ignoresWalls ? this._sightShape(grid, s) : null; // 259차: 벽에 가린 모양
+      if (shape) shape.forEach((q, i) => { const w = srLolToWorld(q), x = ((w.x + half) / (half * 2)) * size, y = ((w.z + half) / (half * 2)) * size; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      else ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
     this._fogTexture.needsUpdate = true;

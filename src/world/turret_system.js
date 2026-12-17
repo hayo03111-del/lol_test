@@ -522,7 +522,8 @@ function syncStructBarState(s) {
 }
 function setStructBar(labelDiv, ratio) {
   if (!labelDiv) return;
-  const pct = `${(Math.max(0, Math.min(1, ratio)) * 100).toFixed(1)}%`;
+  // 259차: 원작 바 칸 폭(--barw, assets/ux/hpbar/fhb.css) 기준 - 테두리 그림 안쪽 칸만큼만 찬다
+  const pct = `calc(var(--barw, 100%) * ${(Math.max(0, Math.min(1, ratio))).toFixed(4)})`;
   const fill = labelDiv.querySelector('.fill'), trail = labelDiv.querySelector('.trail');
   if (fill) fill.style.width = pct;
   if (trail) trail.style.width = pct;

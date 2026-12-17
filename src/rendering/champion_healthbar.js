@@ -8,7 +8,12 @@
      잔상이 잠깐 남는다. 아래에 자원 바(마나 파랑 / 분노 빨강 / 기류·투지 흰색, 자원이 없으면 숨김).
    - 화면 크기 고정(CSS2D) - 확대·축소해도 같은 픽셀.
    ============================================================ */
-const CHAMP_BAR_HP_WIDTH_PX = 104;
+// 259차: 원작 LoLFloatingInfoBars 값(assets/ux/hpbar/fhb_layout.json - tools/fetch_hpbars.py): 체력 칸 105px, 보호막 그림 아틀라스 x 147(픽셀 단위 UV라
+//   보호막 칸이 오른쪽으로 밀리면 그림도 그만큼 밀린다), 눈금 = 1000마다 큰 눈금 + 그 사이 작은 눈금(최대 체력에 따라 9 → 0개, HealthBarTickStyleHero).
+const CHAMP_BAR_HP_WIDTH_PX = 105;
+const CHAMP_BAR_SHIELD_U0 = 147;
+const CHAMP_BAR_MICRO_TICKS = [[3000, 7], [3500, 6], [4000, 5], [5000, 4], [6000, 3], [7000, 2], [8000, 2], [9000, 1], [10000, 0]];
+function champBarMicroTicks(total) { let n = 9; for (const [min, k] of CHAMP_BAR_MICRO_TICKS) if (total >= min) n = k; return n; }
 function makeChampBarDiv(kind, name = '') {
   const div = document.createElement('div');
   div.className = `champBar ${kind}`;
@@ -43,11 +48,12 @@ function updateChampBar(div, { hp, maxHp, shield = 0, level = null, resPct = nul
     c.shield.style.left = `${hpPct}%`; c.shield.style.width = `${shPct}%`; c.shield.style.display = shPct > 0.05 ? '' : 'none';
     c.shPct = shPct;
   } else if (shPct > 0.05) c.shield.style.left = `${hpPct}%`;
+  if (shPct > 0.05) c.shield.style.backgroundPositionX = `${-(CHAMP_BAR_SHIELD_U0 + hpPct * CHAMP_BAR_HP_WIDTH_PX / 100).toFixed(1)}px`;
   const roundedTotal = Math.round(total);
   if (roundedTotal !== c.total) {
-    const minor = CHAMP_BAR_HP_WIDTH_PX * 100 / total, major = CHAMP_BAR_HP_WIDTH_PX * 1000 / total;
+    const major = CHAMP_BAR_HP_WIDTH_PX * 1000 / total, micro = champBarMicroTicks(total), minor = major / (micro + 1);
     c.ticks.style.setProperty('--tm', `${minor}px`); c.ticks.style.setProperty('--tM', `${major}px`);
-    c.ticks.classList.toggle('no-minor', minor < 3); c.ticks.classList.toggle('no-major', major < 4);
+    c.ticks.classList.toggle('no-minor', micro === 0); c.ticks.classList.toggle('no-major', major < 4);
     c.total = roundedTotal;
   }
   if (level != null && level !== c.level) { c.lvl.textContent = String(level); c.level = level; }

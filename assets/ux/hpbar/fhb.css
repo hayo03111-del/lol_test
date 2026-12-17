@@ -1,0 +1,72 @@
+/* 259차: 원작 LoLFloatingInfoBars(uibase.bin) 값으로 만든 머리 위 체력바 - tools/fetch_hpbars.py가 만든다. 손으로 고치지 않는다. */
+.champBar .cb-row{position:relative;display:block;width:136px;height:29px;padding:0;border:0;border-radius:0;box-shadow:none;background:none;}
+.champBar .cb-row::before{content:'';position:absolute;left:0;top:0;width:136px;height:29px;background:url(fhb_atlas.png) -3.0px -2.0px no-repeat;z-index:0;}
+.champBar .cb-lvl{position:absolute;left:3px;top:3px;width:21px;height:23px;background:url(fhb_atlas.png) -330.47px -4.38px / 565.89px 560.76px no-repeat;border:0;display:block;padding-top:4px;box-sizing:border-box;text-align:center;font:700 11px/13px sans-serif;color:#fff;z-index:1;}
+.champBar.self .cb-lvl{background:url(fhb_atlas.png) -330.47px -4.38px / 565.89px 560.76px no-repeat;}
+.champBar.enemy .cb-lvl{background:url(fhb_atlas.png) -387.95px -4.38px / 565.89px 560.76px no-repeat;}
+.champBar .cb-main{position:absolute;left:0;top:0;display:block;}
+.champBar .cb-hp{position:absolute;left:27px;top:6px;width:105px;height:11px;background:none;overflow:hidden;z-index:1;}
+.champBar .cb-fill{background:url(fhb_atlas.png) -147.0px -4.0px no-repeat;} .champBar .cb-fill::after{display:none;}
+.champBar.self .cb-fill{background:url(fhb_atlas.png) -147.0px -4.0px no-repeat;}
+.champBar.ally .cb-fill{background:url(fhb_atlas.png) -147.0px -64.0px no-repeat;}
+.champBar.enemy .cb-fill{background:url(fhb_atlas.png) -147.0px -16.0px no-repeat;}
+.champBar .cb-shield{background:url(fhb_atlas.png) -147.0px -28.0px no-repeat;}
+.champBar .cb-trail{background:url(fhb_atlas.png) -147.0px -76.0px no-repeat;background-color:rgb(255,0,0);background-blend-mode:multiply;}
+.champBar.enemy .cb-trail{background-color:rgb(255,223,12);}
+.champBar .cb-ticks{background-repeat:repeat-x;background-image:repeating-linear-gradient(90deg,transparent 0 calc(var(--tM,1000px) - 2px),#000 calc(var(--tM,1000px) - 2px) var(--tM,1000px)),repeating-linear-gradient(90deg,transparent 0 calc(var(--tm,1000px) - 1px),rgba(0,0,0,.85) calc(var(--tm,1000px) - 1px) var(--tm,1000px));background-size:100% 100%,100% 6px;}
+.champBar .cb-ticks.no-minor{background-image:repeating-linear-gradient(90deg,transparent 0 calc(var(--tM,1000px) - 2px),#000 calc(var(--tM,1000px) - 2px) var(--tM,1000px));background-size:100% 100%;}
+.champBar .cb-ticks.no-minor.no-major{background-image:none;}
+.champBar .cb-name{position:absolute;left:3px;top:-13px;width:132px;height:12px;line-height:12px;margin:0;text-align:center;overflow:hidden;}
+.champBar{position:relative;width:136px;height:29px;display:block;}
+.champBar .cb-res{position:absolute;left:27px;top:20px;width:105px;height:3px;background:none;overflow:hidden;z-index:1;}
+.champBar .cb-resfill.mana{background:url(fhb_atlas.png) -3.0px -116.0px no-repeat;}
+.champBar .cb-resfill.rage{background:url(fhb_atlas.png) -3.0px -119.0px no-repeat;}
+.champBar .cb-resfill.energy{background:url(fhb_atlas.png) -3.0px -122.0px no-repeat;}
+.champBar .cb-resfill.flow{background:url(fhb_atlas.png) -3.0px -131.0px no-repeat;}
+.champBar .cb-resfill.fury{background:url(fhb_atlas.png) -3.0px -119.0px no-repeat;}
+.champBar .cb-resfill.heat{background:url(fhb_atlas.png) -3.0px -128.0px no-repeat;}
+.lolBar.minionBar{width:62px !important;height:6px;border:0;box-shadow:none;background:none;overflow:visible;}
+.lolBar.minionBar::before{content:'';position:absolute;left:0;top:0;width:62px;height:6px;background:url(fhb_atlas.png) -2.0px -503.0px no-repeat;}
+.lolBar.minionBar .fill,.lolBar.minionBar .trail{left:1px;top:1px;bottom:auto;height:4px;max-width:60px;}
+.lolBar.minionBar .fill{background:url(fhb_atlas.png) -2.0px -466.0px no-repeat;background-blend-mode:multiply;} .lolBar.minionBar .fill::after{display:none;}
+.lolBar.minionBar .trail{display:none;}
+.lolBar.minionBar .fill,.lolBar.minionBar .trail{--barw:60px;}
+.lolBar.minionBar.siege{width:92px !important;height:6px;border:0;box-shadow:none;background:none;overflow:visible;}
+.lolBar.minionBar.siege::before{content:'';position:absolute;left:0;top:0;width:92px;height:6px;background:url(fhb_atlas.png) -2.0px -487.0px no-repeat;}
+.lolBar.minionBar.siege .fill,.lolBar.minionBar.siege .trail{left:1px;top:1px;bottom:auto;height:4px;max-width:90px;}
+.lolBar.minionBar.siege .fill{background:url(fhb_atlas.png) -2.0px -473.0px no-repeat;background-blend-mode:multiply;} .lolBar.minionBar.siege .fill::after{display:none;}
+.lolBar.minionBar.siege .trail{display:none;}
+.lolBar.minionBar.siege .fill,.lolBar.minionBar.siege .trail{--barw:90px;}
+.lolBar.minionBar.super{width:147px !important;height:6px;border:0;box-shadow:none;background:none;overflow:visible;}
+.lolBar.minionBar.super::before{content:'';position:absolute;left:0;top:0;width:147px;height:6px;background:url(fhb_atlas.png) -2.0px -495.0px no-repeat;}
+.lolBar.minionBar.super .fill,.lolBar.minionBar.super .trail{left:1px;top:1px;bottom:auto;height:4px;max-width:145px;}
+.lolBar.minionBar.super .fill{background:url(fhb_atlas.png) -2.0px -480.0px no-repeat;background-blend-mode:multiply;} .lolBar.minionBar.super .fill::after{display:none;}
+.lolBar.minionBar.super .trail{display:none;}
+.lolBar.minionBar.super .fill,.lolBar.minionBar.super .trail{--barw:145px;}
+.lolBar.minionBar.ally .fill{background-color:rgb(57,166,239);} .lolBar.minionBar.enemy .fill{background-color:rgb(170,54,43);}
+.lolBar.minionBar.monster.fhb-obj{width:152px !important;height:43px;}
+.lolBar.minionBar.monster.fhb-obj::before{width:152px;height:43px;background:url(fhb_atlas.png) -3.0px -371.0px no-repeat;}
+.lolBar.minionBar.monster.fhb-obj .fill,.lolBar.minionBar.monster.fhb-obj .trail{--barw:143px;left:4px;top:21px;height:12px;max-width:143px;}
+.lolBar.minionBar.monster.fhb-obj .fill{background:url(fhb_atlas.png) -2.0px -451.0px no-repeat;background-color:rgb(170,54,43);background-blend-mode:multiply;}
+.lolBar.minionBar.monster.fhb-obj .trail{display:block;background:url(fhb_atlas.png) -2.0px -451.0px no-repeat;background-color:#f3e3b2;background-blend-mode:multiply;}
+.lolBar.minionBar.monster.fhb-obj .fhb-val{display:block;position:absolute;left:52px;top:4px;width:48px;height:10px;font:700 9px/10px sans-serif;color:#f0e6d2;text-align:center;text-shadow:0 1px 1px #000;}
+.lolBar.minionBar.monster.fhb-epic{width:192px !important;height:48px;}
+.lolBar.minionBar.monster.fhb-epic::before{width:192px;height:48px;background:url(fhb_atlas.png) -3.0px -293.0px no-repeat;}
+.lolBar.minionBar.monster.fhb-epic .fill,.lolBar.minionBar.monster.fhb-epic .trail{--barw:168px;left:12px;top:21px;height:13px;max-width:168px;}
+.lolBar.minionBar.monster.fhb-epic .fill{background:url(fhb_atlas.png) -2.0px -451.0px no-repeat;background-color:rgb(170,54,43);background-blend-mode:multiply;}
+.lolBar.minionBar.monster.fhb-epic .trail{display:block;background:url(fhb_atlas.png) -2.0px -451.0px no-repeat;background-color:#f3e3b2;background-blend-mode:multiply;}
+.lolBar.minionBar.monster.fhb-epic .fhb-val{display:block;position:absolute;left:71px;top:6px;width:50px;height:9px;font:700 8px/9px sans-serif;color:#f0e6d2;text-align:center;text-shadow:0 1px 1px #000;}
+.lolBar .fhb-val{display:none;}
+.structLabel .lolBar.structBar{width:152px;height:23px;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible;}
+.structLabel .lolBar.structBar::before{content:'';position:absolute;left:0;top:0;width:152px;height:23px;background:url(fhb_atlas.png) -3.0px -345.0px no-repeat;}
+.structLabel .lolBar.structBar .fill,.structLabel .lolBar.structBar .trail,.structLabel .lolBar.structBar .sbar-ticks{left:4px;top:4px;bottom:auto;height:10px;max-width:143px;overflow:hidden;}
+.structLabel .lolBar.structBar .sbar-ticks{width:143px;} .structLabel .lolBar.structBar .fill,.structLabel .lolBar.structBar .trail{--barw:143px;}
+.structLabel .lolBar.structBar .fill{background:url(fhb_atlas.png) -2.0px -435.0px no-repeat;background-blend-mode:multiply;} .structLabel .lolBar.structBar .fill::after{display:none;}
+.structLabel .lolBar.structBar .trail{background:url(fhb_atlas.png) -2.0px -435.0px no-repeat;background-color:#f3e3b2;background-blend-mode:multiply;}
+.structLabel.nexus .lolBar.structBar{width:270px;height:34px;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible;}
+.structLabel.nexus .lolBar.structBar::before{content:'';position:absolute;left:0;top:0;width:270px;height:34px;background:url(fhb_atlas.png) -6.0px -256.0px no-repeat;}
+.structLabel.nexus .lolBar.structBar .fill,.structLabel.nexus .lolBar.structBar .trail,.structLabel.nexus .lolBar.structBar .sbar-ticks{left:16px;top:7px;bottom:auto;height:13px;max-width:238px;overflow:hidden;}
+.structLabel.nexus .lolBar.structBar .sbar-ticks{width:238px;} .structLabel.nexus .lolBar.structBar .fill,.structLabel.nexus .lolBar.structBar .trail{--barw:238px;}
+.structLabel.nexus .lolBar.structBar .fill{background:url(fhb_atlas.png) -2.0px -418.0px no-repeat;background-blend-mode:multiply;} .structLabel.nexus .lolBar.structBar .fill::after{display:none;}
+.structLabel.nexus .lolBar.structBar .trail{background:url(fhb_atlas.png) -2.0px -418.0px no-repeat;background-color:#f3e3b2;background-blend-mode:multiply;}
+.structBar.ally .fill{background-color:rgb(57,166,239) !important;} .structBar.enemy .fill{background-color:rgb(170,54,43) !important;}

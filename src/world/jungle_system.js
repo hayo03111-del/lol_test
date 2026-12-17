@@ -262,7 +262,12 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
   if (!d.plant && typeof createMinionHealthBar === 'function' && typeof document !== 'undefined') {
     const headY = lolRangeToWorld((d.bar || 0) * (JUNGLE_SKIN_SCALE[kind] || 1)) + 0.25;
     u.healthBar = createMinionHealthBar(group, 'melee', Math.max(headY, modelHeight + 0.1));
-    if (u.healthBar && u.healthBar.el) { u.healthBar.el.style.width = (d.epic === 'baron' || d.epic === 'dragon' || d.epic === 'elder' ? 140 : d.large ? 86 : 56) + 'px'; u.healthBar.el.classList.add('monster'); }
+    if (u.healthBar && u.healthBar.el) {
+      // 259차: 원작 머리 위 바 종류 - 에픽(용·바론·장로·전령·유충) FHBEpic, 큰 캠프 몬스터 FHBObj(현재 체력 숫자), 작은 몬스터는 미니언 소 바
+      const style = d.epic ? 'fhb-epic' : d.large ? 'fhb-obj' : '';
+      u.healthBar.el.classList.add('monster'); if (style) u.healthBar.el.classList.add(style);
+      if (style) { const v = document.createElement('div'); v.className = 'fhb-val'; u.healthBar.el.appendChild(v); u.healthBar.val = v; }
+    }
     if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u);
   }
   if (typeof scene !== 'undefined' && scene) scene.add(group);

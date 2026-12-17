@@ -58,9 +58,10 @@ function parseOverlay(b) {
     for (const [k, v] of Object.entries(out)) fs.writeFileSync(file(k), v);
   }
   const g = parseNgrid(fs.readFileSync(file(NGRID)));
-  const n = g.cx * g.cy, walk = [], grass = [], river = [];
-  for (let i = 0; i < n; i++) { const w = g.flags[i] & 2 ? 0 : 1; walk.push(w); grass.push(g.flags[i] & 1 ? 1 : 0); river.push(w && g.heights[i] < -20 ? 1 : 0); }
-  const nav = { minX: +g.min[0].toFixed(4), minZ: +g.min[2].toFixed(4), cell: g.cell, cx: g.cx, cy: g.cy, walk: rle(walk), grass: rle(grass), river: rle(river) };
+  const n = g.cx * g.cy, walk = [], grass = [], river = [], sight = [];
+  // 259차: 시야를 막는 칸 = 벽(2)이면서 투명한 벽(64 - map11.bin NavGridTerrainConfig 태그 flags 66 등, 벽 가장자리 칸)이 아닌 칸
+  for (let i = 0; i < n; i++) { const w = g.flags[i] & 2 ? 0 : 1; walk.push(w); grass.push(g.flags[i] & 1 ? 1 : 0); river.push(w && g.heights[i] < -20 ? 1 : 0); sight.push((g.flags[i] & 2) && !(g.flags[i] & 64) ? 1 : 0); }
+  const nav = { minX: +g.min[0].toFixed(4), minZ: +g.min[2].toFixed(4), cell: g.cell, cx: g.cx, cy: g.cy, walk: rle(walk), grass: rle(grass), river: rle(river), sight: rle(sight) };
   const overlays = {};
   for (const [el, p] of Object.entries(OVERLAYS)) {
     overlays[el] = parseOverlay(fs.readFileSync(file(p)));

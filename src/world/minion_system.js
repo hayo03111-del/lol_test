@@ -142,7 +142,7 @@ const MINION_MOVE_SPEED_BREAKPOINTS = [[0, 325], [600, 350], [900, 375], [1200, 
 const SR_MINION_STATS = {
   melee:  { hp: 430, hpPer: 35, hpCap: 1550, ad: 11, adPer: 3, adFlatUntil: 5, adCap: 80, gold: 20, goldPer: 0, xp: 62 },
   caster: { hp: 275, hpPer: 9, hpCap: 600, ad: 19.5, adPerEarly: 1.5, adPer: 4, adFlatUntil: 5, adCap: 125, gold: 14, goldPer: 0, xp: 31 },
-  siege:  { hp: 750, hpPer: 85, hpCap: 5850, ad: 36, adPer: 1.5, adCap: 126, gold: 49, goldPer: 1, xp: 75 },
+  siege:  { hp: 750, hpPer: 85, hpCap: 5850, ad: 36, adPer: 1.5, adPerLate: 4, adCap: 126, gold: 49, goldPer: 1, xp: 75 },
   super:  { hp: 1500, hpPer: 100, hpCap: 7500, ad: 180, adPer: 5, adCap: 480, gold: 49, goldPer: 1, xp: 75 },
 };
 // 위키: 기본 이동 속도 350, 11·16·21·26분에 +25(최대 450).
@@ -158,7 +158,8 @@ function srMinionStats(type, gameTimeSec) {
     armor = n <= 5 ? 0 : Math.min(20, 0.085 * (n - 6) / 2 * (n - 5));
   } else if (type === MINION_TYPE.CASTER) {
     ad = Math.min(d.ad + d.adPerEarly * Math.min(n, d.adFlatUntil) + d.adPer * Math.max(0, n - d.adFlatUntil), d.adCap);
-  } else ad = Math.min(d.ad + d.adPer * n, d.adCap);
+  } else if (type === MINION_TYPE.SIEGE) ad = Math.min(d.ad + d.adPer * Math.min(n, 14) + d.adPerLate * Math.max(0, n - 14), d.adCap); // 259차: 위키 "+4 instead at wave 15+"
+  else ad = Math.min(d.ad + d.adPer * n, d.adCap);
   return { hp: maxHp, maxHp, ad, armor, magicResist: MINION_STATS[type].mr, attackSpeed: MINION_STATS[type].attackSpeed, range: MINION_STATS[type].range, moveSpeedLol: getMinionMoveSpeedLol(gameTimeSec) };
 }
 // 위키 Sidelane Speed: 첫 웨이브 뒤 ~14:00 전 위·아래 라인 미니언은 나올 때 추가 이동 속도를 받는다. 두 번째 웨이브 111에서 웨이브마다 4.5씩 줄고,
@@ -172,6 +173,42 @@ function srSidelaneBonusLol(u) {
   const age = now - u._srSideT;
   if (age >= 25) return 0;
   return Math.max(0, 111 - 4.5 * (wave - 2) - 15 * Math.min(3, Math.floor(age / 7)));
+}
+// 259차(위키 Minion "Minion Pushing", 협곡): 평균 챔피언 레벨이 높은 팀의 미니언은 상대 미니언에게 주는 피해가
+// (5% + 5% × 그 라인 포탑 우위) × 레벨 우위만큼 늘고, 상대 미니언에게 받는 피해는 1 + 포탑 우위 × 레벨 우위로 나뉜다.
+// 레벨 우위 = 두 팀 (정수) 레벨 평균의 차(최대 3), 포탑 우위 = 그 라인에서 상대 팀이 잃은 라인 포탑 수 - 우리 팀이 잃은 수(0 미만 없음,
+// 넥서스 포탑 제외). 3:30부터 적용되고, 이미 나간 미니언도 그때그때 값이 바뀐다.
+const SR_MINION_PUSH_START_SEC = 210;
+function srTeamAvgLevel(team) {
+  let sum = 0, n = 0;
+  const seen = new Set();
+  const list = [...(typeof listChampionUnits === 'function' ? listChampionUnits() : []), ...(typeof placedAllies !== 'undefined' ? placedAllies : [])];
+  for (const c of list) {
+    if (!c || seen.has(c) || c.isTrainingDummy || !(c.champLevel > 0) || (c.team || PLAYER_TEAM) !== team) continue;
+    seen.add(c); sum += Math.floor(c.champLevel); n++;
+  }
+  return n ? sum / n : 0;
+}
+function srLaneTurretsLost(team, lane) {
+  if (typeof turrets === 'undefined') return 0;
+  const lanes = [TURRET_TYPE.OUTER1, TURRET_TYPE.OUTER2, TURRET_TYPE.INHIBITOR];
+  return turrets.filter((t) => t.team === team && t.lane === lane && t.destroyed && lanes.includes(t.type)).length;
+}
+function srMinionPushingFactors(attacker, target, gameTimeSec) {
+  const none = { damageMult: 1, damageDiv: 1 };
+  if (typeof GAME_MAP_ID === 'undefined' || GAME_MAP_ID !== 'sr' || !attacker || !target || !attacker.isMinion || !target.isMinion) return none;
+  if (attacker.team === target.team || !(gameTimeSec >= SR_MINION_PUSH_START_SEC)) return none;
+  const lane = target.lane || attacker.lane;
+  const adv = (team, foe) => {
+    const lv = Math.min(3, srTeamAvgLevel(team) - srTeamAvgLevel(foe));
+    if (!(lv > 0)) return null;
+    return { lv, tur: Math.max(0, srLaneTurretsLost(foe, lane) - srLaneTurretsLost(team, lane)) };
+  };
+  const a = adv(attacker.team, target.team);
+  if (a) return { damageMult: 1 + (0.05 + 0.05 * a.tur) * a.lv, damageDiv: 1 };
+  const d = adv(target.team, attacker.team);
+  if (d) return { damageMult: 1, damageDiv: 1 + d.tur * d.lv };
+  return none;
 }
 function getMinionMoveSpeedLol(gameTimeSec) {
   if (GAME_MAP_ID === 'sr') { let v = 350; for (const [t, val] of SR_MINION_MOVE_SPEED_BREAKPOINTS) if (gameTimeSec >= t) v = val; return v; }

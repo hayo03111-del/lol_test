@@ -91,6 +91,10 @@ assert(M("getMinionStats('melee', 30).maxHp") === 465 && M("getMinionStats('cast
 assert(M("getMinionStats('melee', 840).maxHp") === 430 + 35 * 10 && M("getMinionStats('melee', 840).ad") === 11 + 3 * 5, '14:00 근거리 체력 780·공격력 26');
 assert(M("getMinionStats('caster', 840).ad") === 19.5 + 7.5 + 20, '원거리 공격력 1~5 강화 +1.5, 뒤로 +4');
 assert(M("getMinionStats('siege', 30).maxHp") === 835 && M("getMinionStats('super', 30).ad") === 185 && M("getMinionStats('super', 30).armor") === 100, '공성·슈퍼 원작 기본값');
+// 259차: 위키 Siege minion - 강화 14까지 +1.5, 15부터 +4(최대 126)
+{ const sec = (n) => 30 + (n - 1) * 90; const ad = (n) => M(`getMinionStats('siege', ${sec(n)}).ad`);
+  assert(Math.abs(ad(14) - (36 + 1.5 * 14)) < 1e-9 && Math.abs(ad(15) - (36 + 21 + 4)) < 1e-9 && Math.abs(ad(16) - (36 + 21 + 8)) < 1e-9, '공성 미니언 공격력: 강화 15부터 +4');
+  assert(ad(60) === 126, '공성 미니언 공격력 최대 126'); }
 assert(M("getMinionGoldValue({ type: 'siege', spawnedAt: 30 }, 30)") === 50 && M("getMinionGoldValue({ type: 'siege', spawnedAt: 840 }, 840)") === 59 && M("getMinionGoldValue({ type: 'siege', spawnedAt: 1500 }, 1500)") === 66, '공성 골드 50 → 59(14:00) → 66(25:00) - 위키 웨이브 골드 표');
 assert(M("getMinionGoldValue({ type: 'melee', spawnedAt: 900 }, 900)") === 20 && M("getMinionGoldValue({ type: 'caster', spawnedAt: 900 }, 900)") === 14, '근거리 20·원거리 14');
 assert(M('getMinionMoveSpeedLol(0)') === 350 && M('getMinionMoveSpeedLol(660)') === 375 && M('getMinionMoveSpeedLol(1600)') === 450, '이동 속도 350 → 450(11·16·21·26분)');

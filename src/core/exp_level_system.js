@@ -289,13 +289,14 @@ function drawMinionHealthBar(minion) {
   const ratio = THREE.MathUtils.clamp(minion.hp / minion.maxHp, 0, 1); // 요청 21-C
   const ally = isAllyOfPlayer(minion);
   if (hb._ally !== ally) { hb._ally = ally; hb.el.classList.toggle('ally', ally); hb.el.classList.toggle('enemy', !ally); }
-  const pct = `${(ratio * 100).toFixed(1)}%`;
+  const pct = `calc(var(--barw, 100%) * ${ratio.toFixed(4)})`; // 259차: 원작 바 칸 폭(--barw) 기준
   hb.fill.style.width = pct;
   // 잔상: 줄어들 때만 늦게 따라간다(회복은 즉시).
   if (ratio >= hb.lastRatio) hb.trail.style.transition = 'none';
   else hb.trail.style.transition = '';
   hb.trail.style.width = pct;
   hb.lastRatio = ratio;
+  if (hb.val) { const t = String(Math.max(0, Math.ceil(minion.hp))); if (hb.val.textContent !== t) hb.val.textContent = t; } // 259차: 원작 몬스터 바 현재 체력 숫자(IncludeMaxHealth false)
 }
 function updateMinionHealthBarVisibility(minion) {
   const hb = minion.healthBar;
@@ -870,6 +871,7 @@ function updateMinionMovement(minion, dt) {
 // 있었지만, 챔피언을 상대로는 이 감소가 아예 빠져 있었다) - 그래서
 // 미니언에게 맞으면 원래 AD 그대로(100%)가 들어가고 있었다.
 const MINION_CHAMPION_DAMAGE_PERCENT = 0.60;
+const MINION_SIEGE_TURRET_DAMAGE_PERCENT = 0.84; // 259차: 위키 Siege minion "deal 84% damage against turrets"
 function updateMinionAttack(minion, dt) {
   if (minion.isDead) return;
   if (minion._graceAt && minionSimTime >= minion._graceAt) { // 118차: 죽음 유예가 끝남 → 처음 치명타를 준 미니언에게 죽는다
@@ -917,7 +919,9 @@ function updateMinionAttack(minion, dt) {
       // 쓰이게 된다). 미니언→포탑 피해는 그냥 미니언 자신의 AD를 일반
       // 물리 피해로 적용한다 - 포탑 쪽 방어(방패/이중갑옷/요새화)는
       // applyDamageToTurret()이 이미 전부 처리해준다.
-      applyDamageToTurret(target, structDmg, { isMinion: true, source: minion });
+      // 259차(위키 Siege minion): 공성 미니언은 포탑에만 60% 대신 84% 피해를 준다.
+      const turretDmg = minion.type === MINION_TYPE.SIEGE ? { ...dmg, rawDamage: dmg.rawDamage * MINION_SIEGE_TURRET_DAMAGE_PERCENT } : structDmg;
+      applyDamageToTurret(target, turretDmg, { isMinion: true, source: minion });
     } else if (target.isInhibitor) {
       // 요청 12절: 억제기 포탑이 전부 파괴되면 억제기를 공격한다.
       minion.hasAttackedStructure = true;
@@ -1092,7 +1096,11 @@ function applyDamageToMinion(minion, result, fromPlayer = false) {
   if (fromPlayer && result && result.isBasicAttack && (minion.type === 'siege' || minion.type === 'super')
       && champ && typeof isRangedAttacker === 'function' && !isRangedAttacker(champ)
       && typeof isAramRulesActive === 'function' && isAramRulesActive()) result = { ...result, rawDamage: (result.rawDamage || 0) * 1.2 };
-  const finalDmg = calculateDamage({ ...result, target: minion });
+  let finalDmg = calculateDamage({ ...result, target: minion });
+  if (!fromPlayer && result && result.source && result.source.isMinion && typeof srMinionPushingFactors === 'function') { // 259차: 미니언 밀기 버프(위키)
+    const pf = srMinionPushingFactors(result.source, minion, typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0);
+    finalDmg = finalDmg * pf.damageMult / pf.damageDiv;
+  }
   minion._lastDamageTakenAmount = finalDmg;
   const hpBefore = minion.hp;
   minion.hp = Math.max(0, minion.hp - finalDmg);

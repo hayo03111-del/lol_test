@@ -79,11 +79,13 @@ function srDecodeRle(b64, n) {
 function createSrNavGrid(nav = SR_NAV, overlay = null) {
   const cx = nav.cx, cy = nav.cy, n = cx * cy, cell = nav.cell;
   const walk = srDecodeRle(nav.walk, n), grass = srDecodeRle(nav.grass, n), river = srDecodeRle(nav.river, n);
+  // 259차: 시야를 막는 칸(원작 플래그: 벽 2이면서 투명한 벽 64가 아닌 칸 - tools/fetch_sr_nav.js)
+  const sight = nav.sight ? srDecodeRle(nav.sight, n) : Uint8Array.from(walk, (w) => (w ? 0 : 1));
   if (overlay) for (const b of overlay) {
     for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) {
       const x = b.x0 + i, z = b.z0 + j; if (x < 0 || z < 0 || x >= cx || z >= cy) continue;
       const f = b.f[j * b.w + i], k = z * cx + x;
-      walk[k] = (f & 2) ? 0 : 1; grass[k] = (f & 1) ? 1 : 0;
+      walk[k] = (f & 2) ? 0 : 1; grass[k] = (f & 1) ? 1 : 0; sight[k] = (f & 2) && !(f & 64) ? 1 : 0;
     }
   }
   for (let i = 0; i < n; i++) if (!walk[i]) grass[i] = 0; // 벽 속 풀숲 표시는 판정에 쓰지 않는다
@@ -117,7 +119,40 @@ function createSrNavGrid(nav = SR_NAV, overlay = null) {
     comps.push(cells);
   }
   const g = {
-    cx, cy, cell, minX: nav.minX, minZ: nav.minZ, walk, grass, river, nearest, depth, grassComp, grassCells: comps,
+    cx, cy, cell, minX: nav.minX, minZ: nav.minZ, walk, grass, river, sight, nearest, depth, grassComp, grassCells: comps,
+    // 259차(원작 시야): 벽이 시야를 가린다. a에서 b까지 시야를 막는 칸을 지나지 않는가(출발 칸은 보지 않는다 - 벽 가장자리에 선 유닛).
+    lineOfSightLol(ax, az, bx, bz) {
+      const fx = (ax - nav.minX) / cell, fz = (az - nav.minZ) / cell, tx = (bx - nav.minX) / cell, tz = (bz - nav.minZ) / cell;
+      let x = Math.floor(fx), z = Math.floor(fz); const ex = Math.floor(tx), ez = Math.floor(tz);
+      const dx = tx - fx, dz = tz - fz, sx = Math.sign(dx), sz = Math.sign(dz);
+      const tdx = sx ? Math.abs(1 / dx) : Infinity, tdz = sz ? Math.abs(1 / dz) : Infinity;
+      let tmx = sx > 0 ? (x + 1 - fx) * tdx : sx < 0 ? (fx - x) * tdx : Infinity;
+      let tmz = sz > 0 ? (z + 1 - fz) * tdz : sz < 0 ? (fz - z) * tdz : Infinity;
+      for (let guard = 0; guard < 4000; guard++) {
+        if (x === ex && z === ez) return true;
+        if (tmx < tmz) { x += sx; tmx += tdx; } else { z += sz; tmz += tdz; }
+        if (x < 0 || z < 0 || x >= cx || z >= cy) return false;
+        if (sight[z * cx + x] && !(x === ex && z === ez)) return false;
+      }
+      return true;
+    },
+    // 한 시야 공급원이 보는 모양(광선 rays개, 벽에서 멈춤) - LoL 좌표 [x, z] 배열. 안개 그림용.
+    sightPolygonLol(x, z, r, rays = 96) {
+      const out = [], step = cell * 0.5;
+      const c0 = g.cellOfLol(x, z);
+      for (let k = 0; k < rays; k++) {
+        const a = (k / rays) * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
+        let d = step;
+        for (; d < r; d += step) {
+          const i = g.cellOfLol(x + ux * d, z + uz * d);
+          if (i < 0) break;
+          if (sight[i] && i !== c0) break;
+        }
+        d = Math.min(r, d + step * 0.6); // 원작처럼 벽 가장자리는 조금 드러난다
+        out.push([x + ux * d, z + uz * d]);
+      }
+      return out;
+    },
     cellOfLol(x, z) { const c = Math.floor((x - nav.minX) / cell), r = Math.floor((z - nav.minZ) / cell); return (c < 0 || r < 0 || c >= cx || r >= cy) ? -1 : r * cx + c; },
     cellCenterLol(i) { const c = i % cx, r = (i - c) / cx; return [nav.minX + (c + 0.5) * cell, nav.minZ + (r + 0.5) * cell]; },
     isWalkableLol(x, z) { const i = g.cellOfLol(x, z); return i >= 0 && walk[i] === 1; },
