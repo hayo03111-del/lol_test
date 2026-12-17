@@ -3587,9 +3587,10 @@ function getUnitMoveSpeedWorld(u) {
   if (!u) return 0;
   if (u.stats && typeof getFinalMoveSpeed === 'function' && u.stats.baseMoveSpeed != null) return getFinalMoveSpeed(u.stats);
   const baseLol = u.moveSpeedLol || (u.moveSpeedWorld ? worldDistanceToLol(u.moveSpeedWorld) : 345);
+  const sideLol = u.isMinion && typeof srSidelaneBonusLol === 'function' ? srSidelaneBonusLol(u) : 0; // 258차: 협곡 측면 라인 가속
   const buff = typeof getMoveSpeedBuffPercent === 'function' ? getMoveSpeedBuffPercent(u) : 0;
   const slow = typeof getSlowPercent === 'function' ? getSlowPercent(u) : 0;
-  return lolRangeToWorld(applyMoveSpeedSoftCap(baseLol * (1 + buff) * (1 - Math.min(1, slow))));
+  return lolRangeToWorld(applyMoveSpeedSoftCap((baseLol + sideLol) * (1 + buff) * (1 - Math.min(1, slow))));
 }
 // 매 프레임 상태이상을 갱신(DOT 틱 적용 + 만료 제거)
 function tickStatusEffects(target, dt) {
@@ -9647,7 +9648,7 @@ if (uCliffOn > 0.5) {
     blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
     pathBlueToRed: SR_MINION_PATHS_LOL.C.map((q) => srLolToWorld(q)), pathRedToBlue: SR_MINION_PATHS_LOL.C.slice().reverse().map((q) => srLolToWorld(q)),
     clampPosition, isInsidePlayableArea, lineWalkable, findPath, grassComponentAt, minimap, cameraYaw: Math.PI * 1.25,
-    updateSnow(dt, focus) { srRiftShiftTick(dt); if (typeof srMapVfxUpdate === 'function') srMapVfxUpdate(dt, focus); }, // 252차: 맵 배치 원작 이펙트
+    updateSnow(dt, focus) { srRiftShiftTick(dt); if (typeof srMapVfxUpdate === 'function') srMapVfxUpdate(dt, focus); if (typeof sr26FaeHgUpdate === 'function') sr26FaeHgUpdate(dt, focus); }, // 258차: 페이라이트·귀환 신속 // 252차: 맵 배치 원작 이펙트
     applyRiftShift, riftShiftElement: null,
   };
   return map;
@@ -15383,6 +15384,16 @@ const VISION_CONFIG = {
 const VISION_TEAM_BLUE = (typeof PLAYER_TEAM !== 'undefined') ? PLAYER_TEAM : 'BLUE';
 const VISION_TEAM_RED = (typeof ENEMY_TEAM !== 'undefined') ? ENEMY_TEAM : 'RED';
 
+// 258차: 다각형 시야(엔진 좌표 {x,z} 점 배열) 안인가 - 짝홀 규칙
+function visionPolyContains(poly, x, z) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, zi = poly[i].z, xj = poly[j].x, zj = poly[j].z;
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 class VisionSystem {
   constructor(scene) {
     this.scene = scene;
@@ -15462,7 +15473,7 @@ class VisionSystem {
     for (const s of this._teamSources[team] || []) {
       const r = lolRangeToWorld(Math.max(0, s.lolRadius - insetLol));
       const dx = pos.x - s.position.x, dz = pos.z - s.position.z;
-      if (dx * dx + dz * dz <= r * r && this._sourceSees(s, pos, brush)) return true;
+      if (dx * dx + dz * dz <= r * r && this._sourceSees(s, pos, brush) && (!s.poly || visionPolyContains(s.poly, pos.x, pos.z))) return true;
     }
     return false;
   }
@@ -15555,7 +15566,7 @@ class VisionSystem {
       // 186차: 투명(오공 W 등 - unitIsInvisible) - 포탑(trueSightLol) 범위 안이거나 드러내기(reveals)로만 보인다
       const invisible = typeof unitIsInvisible === 'function' && unitIsInvisible(u);
       if (invisible) { for (const s of sources) { if (s.trueSightLol && isInCircle(u, s.position, lolRangeToWorld(s.trueSightLol))) { visible = true; break; } } }
-      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub)) { visible = true; break; } }
+      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub) && (!s.poly || (up && visionPolyContains(s.poly, up.x, up.z)))) { visible = true; break; } }
       if (!visible) visible = this.reveals.some((r) => r.unit === u && r.team === team && r.expiresAt > now);
       if (visible) out.add(u);
     }
@@ -15656,6 +15667,11 @@ class VisionSystem {
     ctx.globalCompositeOperation = 'destination-out';
     const half = this._worldHalf;
     for (const s of sources) {
+      if (s.poly) { // 258차: 모양 있는 시야(페이라이트 추가 영역) - 원작 영역 다각형 그대로 걷어 낸다
+        ctx.fillStyle = 'rgba(0,0,0,1)'; ctx.beginPath();
+        s.poly.forEach((q, i) => { const x = ((q.x + half) / (half * 2)) * size, y = ((q.z + half) / (half * 2)) * size; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.closePath(); ctx.fill(); continue;
+      }
       const worldR = lolRangeToWorld(s.lolRadius);
       const cx = ((s.position.x + half) / (half * 2)) * size;
       const cy = ((s.position.z + half) / (half * 2)) * size;
@@ -16023,6 +16039,7 @@ class WardSystem {
     };
     this._buildMesh(ward);
     this.wards.push(ward);
+    if (typeof sr26OnWardPlaced === 'function') sr26OnWardPlaced(ward); // 258차: 협곡 페이라이트 위면 슈퍼 와드
     this._syncOwner(owner);
     return ward;
   }
@@ -16030,6 +16047,7 @@ class WardSystem {
   destroy(ward, reason = 'killed') {
     if (!ward || ward.destroyed) return;
     ward.destroyed = true; ward.hp = 0; ward._destroyReason = reason;
+    if (typeof sr26FaeOnWardDestroyed === 'function') sr26FaeOnWardDestroyed(ward); // 258차: 슈퍼 와드 영역·이펙트 정리
     if (ward.labelDiv && ward.labelDiv.parentNode) ward.labelDiv.parentNode.removeChild(ward.labelDiv);
     if (ward.mesh) this.scene.remove(ward.mesh);
     if (reason === 'killed' && typeof vfx !== 'undefined' && vfx && typeof vfx.groundShockwave === 'function') {
@@ -16094,7 +16112,10 @@ class WardSystem {
   // 시야 공급원(vision_system.js _collectSources). 무력화된 와드는 시야를 주지 못한다.
   visionSources(team) {
     const out = [];
-    for (const w of this.wards) if (!w.destroyed && w.team === team && !this.isDisabled(w)) out.push(w._visionSource);
+    for (const w of this.wards) if (!w.destroyed && w.team === team && !this.isDisabled(w)) {
+      out.push(w._visionSource);
+      if (w._sr26Region && typeof sr26WardExtraVision === 'function') sr26WardExtraVision(w, out); // 258차: 페이라이트 추가 시야 영역
+    }
     return out;
   }
 
@@ -20374,7 +20395,7 @@ CharacterController.prototype._attackHooks = function() {
 CharacterController.prototype._applyMeleeBasicAttackHit = function(target, attackResult, overrideId, attackHand, willCrit) {
     if (target.isTurret) {
       const ranged = isRangedAttacker(this);
-      applyDamageToTurret(target, attackResult, { isRanged: ranged, source: this });
+      applyDamageToTurret(target, attackResult, { isRanged: ranged, source: this, basicAttack: true }); // 258차: 평타 표시(수정 과성장)
       this._onStructureBasicAttackHit(target, overrideId, (u, r) => applyDamageToTurret(u, r, { isRanged: ranged, source: this }), attackHand);
       return;
     }
@@ -21185,7 +21206,7 @@ CharacterController.prototype._beginAttackSwing = function() {
               // (요청 문서 11절) 일반 챔피언/더미 피해 경로(applyDamage +
               // _onBasicAttackHit)로 보내지 않고 전용 함수로 분리한다 -
               // applyDamageToTurret()이 방패/이중갑옷/요새화를 전부 처리한다.
-              if (t.isTurret) { applyDamageToTurret(t, attackResult, { isRanged: true, source: this }); this._onStructureBasicAttackHit(t, overrideId, (u, r) => applyDamageToTurret(u, r, { isRanged: true, source: this }), attackHand); return; }
+              if (t.isTurret) { applyDamageToTurret(t, attackResult, { isRanged: true, source: this, basicAttack: true }); this._onStructureBasicAttackHit(t, overrideId, (u, r) => applyDamageToTurret(u, r, { isRanged: true, source: this }), attackHand); return; }
               if (hasStatus(t, 'NILAH_W_DODGE')) { console.log('[NILAH W] 기본 공격 회피'); return; }
               if (t.isMinion) {
                 const wouldKill = t.hp > 0 && t.hp <= calculateDamage({ ...attackResult, target: t });
@@ -35923,7 +35944,7 @@ CharacterController.prototype._asheFireFlurry = function(originalTarget, originP
         // 91차: 화살은 모두 평타 피해(대상 종류와 무관하게 같은 분류). 적중 효과는 다발당 한 번이라 둘째 화살부터는
         // isOnHitBonus로 표시해 룬·아이템이 공격 횟수를 화살마다 세지 않게 한다. 예전엔 챔피언/미니언/구조물마다 분류가 달랐다.
         const hit = { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, source: this, isBasicAttack: true, isAbility: false, isOnHitBonus: !firstArrow, armorPenPercent: this.armorPenPercent || 0 };
-        if (u.isTurret) { applyDamageToTurret(u, hit, { isRanged: true, source: this }); return; }
+        if (u.isTurret) { applyDamageToTurret(u, hit, { isRanged: true, source: this, basicAttack: firstArrow }); return; }
         if (u.isMinion) { applyDamageToMinion(u, hit, true); this._asheApplyFrostShot(u, willCrit); return; }
         if (u.isInhibitor) { applyDamageToInhibitor(u, hit); return; }
         if (u.isNexus) { applyDamageToNexus(u, hit); return; }
@@ -44718,7 +44739,8 @@ const TURRET_DATA = {
 // 247차: 소환사의 협곡 포탑(PC 위키 Turret - Summoner's Rift, 현재 판). 체력 외곽 9000·내부 5000·억제기 4750·넥서스 3500,
 // 방어력·마법 저항력 60. 공격력: 외곽 182 → 0:30부터 분당 +12(13:30에 350), 내부·억제기 187 → 3:00부터 분당 +16(17:00에 427),
 // 넥서스 165 → 3:00부터 분당 +16(17:00에 405). 공속 0.833. 파괴 골드는 팀 전체 보상(외곽·넥서스 50, 내부·억제기 25).
-// 억제기 포탑 초당 3·넥서스 포탑 초당 6 재생. 아직 없는 협곡 전용 특성: 포탑 방패(플레이팅)·보루·수정 과성장·외곽 포탑 약화·강화 방어.
+// 억제기 포탑 초당 3·넥서스 포탑 초당 6 재생. 258차: 플레이팅·보루·수정 과성장·외곽 약화·첫 포탑·근접 +20%·재생 한계·넥서스 포탑 부활은
+// sr_season_2026.js(2026 시즌 - 아타칸 없음).
 if (GAME_MAP_ID === 'sr') {
   const base = { attackSpeed: 0.833, armorMin: 60, armorMax: 60, mrMin: 60, mrMax: 60, armorMrGrowthStartSec: 0, armorMrGrowthEndSec: 0, armorMrGrowthStepSec: 60, armorMrGrowthPerStep: 0,
     xpReward: 0, hasFortification: false, hasShield: false, hasBastion: false };
@@ -45031,6 +45053,9 @@ function applyDamageToTurret(turret, result, sourceInfo = {}) {
   }
   if (isDoubleArmorActive(turret)) finalDmg *= 0.20; // 요청 18: 80% 감소
   if (isFortificationActive(turret)) finalDmg *= (1 - data.fortificationReduction); // 요청 23
+  // 258차(협곡 2026): 근접 챔피언 피해 +20%, 챔피언 평타가 수정 과성장을 깨면 최대 체력 % 고정 피해를 더한다.
+  if (typeof sr26IncomingDamageMult === 'function') finalDmg *= sr26IncomingDamageMult(turret, sourceInfo);
+  if (sourceInfo.basicAttack && typeof sr26ConsumeOvergrowth === 'function') finalDmg += sr26ConsumeOvergrowth(turret, sourceInfo.source);
   // 84차: 칼바람 억제기 포탑 - 같은 팀 외곽 포탑이 무너진 뒤 60초 동안 받는 피해 35% 감소.
   if (data.outerFallenDamageReduction) {
     const outer = turrets.find((t) => t.team === turret.team && t.type === TURRET_TYPE.OUTER1);
@@ -45042,6 +45067,7 @@ function applyDamageToTurret(turret, result, sourceInfo = {}) {
   turret.hp = Math.max(0, turret.hp - finalDmg);
   if (typeof _evDamage === 'function') _evDamage(sourceInfo.source || resolveDamageSource(result.source, turret), turret, finalDmg, result); // 93차: 게임 이벤트
   // 94차(성능): 포탑 피격마다 남기던 체력 로그는 지웠다(미니언이 몰리면 프레임마다 수십 줄) - 피해 기록은 gameSession.events()의 damage 이벤트로 본다.
+  if (typeof sr26AfterTurretDamage === 'function') sr26AfterTurretDamage(turret); // 258차: 플레이팅·보루
   updateTurretVisual(turret);
   if (turret.hp <= 0) destroyTurret(turret);
   if (GLB_DEBUG && beforeSnap) {
@@ -45096,7 +45122,9 @@ function destroyTurret(turret) {
 function updateTurretRegeneration(turret, dt) {
   const data = TURRET_DATA[turret.type];
   if (turret.destroyed || data.indestructible || !data.hpRegenPerSec) return;
-  turret.hp = Math.min(turret.maxHp, turret.hp + data.hpRegenPerSec * dt);
+  const cap = typeof sr26RegenCap === 'function' ? sr26RegenCap(turret) : 1; // 258차: 협곡 재생 한계(억제기 포탑 30/75/100%, 넥서스 포탑 40/70/100%)
+  if (turret.hp >= turret.maxHp * cap) return;
+  turret.hp = Math.min(turret.maxHp * cap, turret.hp + data.hpRegenPerSec * dt);
 }
 
 // 66차 원작식 구조물 체력바: 이름 글자 없이(원작은 포탑·억제기·넥서스 위에 이름을 띄우지 않는다) 굵은 바 하나 - 내 팀 파랑,
@@ -45275,6 +45303,7 @@ function createTurret(type, position, team = 'RED') {
     isTurret: true, isStructure: true, isChampion: false, isMonster: true, isTrainingDummy: false, destroyed: false,
     isUntargetable: false, traitsDiv: labelDiv.querySelector('.turretTraits'),
   };
+  if (typeof sr26InitTurret === 'function') sr26InitTurret(turret); // 258차: 협곡 2026 포탑(플레이팅·과성장)
   if (usingRealModel) {
     turret._shieldStageIndex = 0;
     turret._turretVisualState = 'PRE_DESTROY';
@@ -45399,6 +45428,8 @@ function updateTurretCombat(turret, dt) {
   if (turret.maxHp !== data.maxHp && Number.isFinite(data.maxHp)) turret.maxHp = data.maxHp;
   if (turret.usingRealModel && turret.mesh) turret.mesh.visible = true;
   if (data.indestructible) { if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && turret.mixer) safeMixerUpdate(turret.mixer, dt, `well:${turret.team}`); updateNexusWell(turret, dt); return; } // 우물은 완전히 별도 로직(요청 6) - 항상 매 프레임 그대로 유지
+  if (turret.destroyed && typeof sr26TickDestroyedTurret === 'function') sr26TickDestroyedTurret(turret); // 258차: 넥서스 포탑 3분 뒤 부활
+  if (turret._sr26Og && typeof sr26TickOvergrowth === 'function') sr26TickOvergrowth(turret); // 258차: 수정 과성장
   if (turret.destroyed) {
     updateTurretAggroBeam(turret, null);
     if (turret._rangeRing) turret._rangeRing.visible = false;
@@ -45449,8 +45480,9 @@ function updateTurretCombat(turret, dt) {
   // 이 depthWrite/renderOrder 조작 자체를 제거한다.
   const stats = getTurretStats(turret);
   const bastion = getBastionBonus(turret);
-  turret.armor = stats.armor + bastion.armor;       // applyDamageToTurret이 참조하는 최신 방어 스탯
-  turret.magicResist = stats.magicResist + bastion.magicResist;
+  const sr26 = typeof sr26TurretResistDelta === 'function' ? sr26TurretResistDelta(turret) : 0; // 258차: 보루(+) · 외곽 포탑 약화(-)
+  turret.armor = Math.max(0, stats.armor + bastion.armor + sr26);       // applyDamageToTurret이 참조하는 최신 방어 스탯
+  turret.magicResist = Math.max(0, stats.magicResist + bastion.magicResist + sr26);
   updateTurretRegeneration(turret, dt);
   updateTurretBastion(turret);
   updateTurretShieldStageVisual(turret);
@@ -46250,7 +46282,44 @@ const MINION_STATS = {
 };
 // 이동속도는 4종 전부 공통(요청 10) - 게임 전체 타이머 기준 구간표.
 const MINION_MOVE_SPEED_BREAKPOINTS = [[0, 325], [600, 350], [900, 375], [1200, 400], [1500, 425]];
+// 258차: 협곡(2026 시즌) 미니언 - 원작 캐릭터 정의(sru_orderminion*.bin: 체력·공격력·골드·경험치·이동 속도 350)와 PC 위키 성장식.
+// 강화(upgrade)는 0:30에 첫 번째, 그 뒤 90초마다(위키 Stats mechanics). 공식은 각 미니언 위키 문서 그대로다.
+const SR_MINION_STATS = {
+  melee:  { hp: 430, hpPer: 35, hpCap: 1550, ad: 11, adPer: 3, adFlatUntil: 5, adCap: 80, gold: 20, goldPer: 0, xp: 62 },
+  caster: { hp: 275, hpPer: 9, hpCap: 600, ad: 19.5, adPerEarly: 1.5, adPer: 4, adFlatUntil: 5, adCap: 125, gold: 14, goldPer: 0, xp: 31 },
+  siege:  { hp: 750, hpPer: 85, hpCap: 5850, ad: 36, adPer: 1.5, adCap: 126, gold: 49, goldPer: 1, xp: 75 },
+  super:  { hp: 1500, hpPer: 100, hpCap: 7500, ad: 180, adPer: 5, adCap: 480, gold: 49, goldPer: 1, xp: 75 },
+};
+// 위키: 기본 이동 속도 350, 11·16·21·26분에 +25(최대 450).
+const SR_MINION_MOVE_SPEED_BREAKPOINTS = [[0, 350], [660, 375], [960, 400], [1260, 425], [1560, 450]];
+function srMinionUpgradeCount(gameTimeSec) { return gameTimeSec < 30 ? 0 : Math.floor((gameTimeSec - 30) / 90) + 1; }
+function srMinionStats(type, gameTimeSec) {
+  const d = SR_MINION_STATS[type];
+  const n = srMinionUpgradeCount(gameTimeSec);
+  const maxHp = Math.min(d.hp + d.hpPer * n, d.hpCap);
+  let ad, armor = type === MINION_TYPE.SUPER ? 100 : 0;
+  if (type === MINION_TYPE.MELEE) {
+    ad = Math.min(d.ad + d.adPer * Math.max(0, n - d.adFlatUntil), d.adCap);
+    armor = n <= 5 ? 0 : Math.min(20, 0.085 * (n - 6) / 2 * (n - 5));
+  } else if (type === MINION_TYPE.CASTER) {
+    ad = Math.min(d.ad + d.adPerEarly * Math.min(n, d.adFlatUntil) + d.adPer * Math.max(0, n - d.adFlatUntil), d.adCap);
+  } else ad = Math.min(d.ad + d.adPer * n, d.adCap);
+  return { hp: maxHp, maxHp, ad, armor, magicResist: MINION_STATS[type].mr, attackSpeed: MINION_STATS[type].attackSpeed, range: MINION_STATS[type].range, moveSpeedLol: getMinionMoveSpeedLol(gameTimeSec) };
+}
+// 위키 Sidelane Speed: 첫 웨이브 뒤 ~14:00 전 위·아래 라인 미니언은 나올 때 추가 이동 속도를 받는다. 두 번째 웨이브 111에서 웨이브마다 4.5씩 줄고,
+// 7초·7초·7초·4초 네 단계가 끝날 때마다 15씩 줄다가 25초 뒤 사라진다.
+function srSidelaneBonusLol(u) {
+  if (typeof GAME_MAP_ID === 'undefined' || GAME_MAP_ID !== 'sr' || !u || !u.isMinion || (u.lane !== 'L' && u.lane !== 'R')) return 0;
+  const wave = u.spawnWaveIndex || 0;
+  if (wave < 2 || !(u.spawnedAt < 840)) return 0;
+  const now = typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0;
+  if (u._srSideT == null) u._srSideT = now;
+  const age = now - u._srSideT;
+  if (age >= 25) return 0;
+  return Math.max(0, 111 - 4.5 * (wave - 2) - 15 * Math.min(3, Math.floor(age / 7)));
+}
 function getMinionMoveSpeedLol(gameTimeSec) {
+  if (GAME_MAP_ID === 'sr') { let v = 350; for (const [t, val] of SR_MINION_MOVE_SPEED_BREAKPOINTS) if (gameTimeSec >= t) v = val; return v; }
   let v = 325;
   for (const [t, val] of MINION_MOVE_SPEED_BREAKPOINTS) if (gameTimeSec >= t) v = val;
   return v;
@@ -46268,6 +46337,7 @@ function minionGrowthTicks(gameTimeSec, startSec, capSec, stepSec) {
 // 훨씬 짧음)을 감안하면 차이가 미미해 불필요한 복잡도를 줄였다.
 function minionUpgradeCount(gameTimeSec) { return Math.max(0, Math.floor((gameTimeSec - MINION_UPGRADE_START_SEC) / MINION_UPGRADE_STEP_SEC)); }
 function getMinionStats(type, gameTimeSec) {
+  if (GAME_MAP_ID === 'sr' && SR_MINION_STATS[type]) return srMinionStats(type, gameTimeSec); // 258차
   const d = MINION_STATS[type];
   const n = minionUpgradeCount(gameTimeSec);
   let maxHp, ad, armor = d.armor || 0;
@@ -46287,6 +46357,7 @@ function getMinionStats(type, gameTimeSec) {
 }
 // 85차: 칼바람 미니언 골드 = 기본 + 90초마다 증가분(게임 시간 기준). 예전엔 협곡 값에, 공성·슈퍼는 "스폰 뒤 지난 웨이브/시간" 기준이었다.
 function getMinionGoldValue(minion, gameTimeSec) {
+  if (GAME_MAP_ID === 'sr' && SR_MINION_STATS[minion.type]) { const g = SR_MINION_STATS[minion.type]; return g.gold + g.goldPer * srMinionUpgradeCount(Math.max(0, minion.spawnedAt != null ? minion.spawnedAt : gameTimeSec)); } // 258차: 공성·슈퍼 49 + 강화당 1(위키 50 + 1)
   const d = MINION_STATS[minion.type];
   if (!d) return 0;
   return d.gold + (d.goldPer90 || 0) * Math.floor(Math.max(0, gameTimeSec) / 90);
@@ -46495,9 +46566,12 @@ function getExpRequired(level) { return EXP_BASE_REQUIRED + level * EXP_PER_LEVE
 // 요청 4/9: 여러 챔피언이 동시에 경험치를 받을 때 단순 N분의 1이 아니라
 // LoL 방식 공유 배율을 적용한다. 싱글플레이라 participants는 사실상 항상
 // [controller] 하나지만, 인원수 기반 구조라 아군이 늘어도 그대로 쓸 수 있다.
-function shareExperience(amount, participants) {
+// 258차: 협곡 미니언 경험치 나눔(V26.01) - 1~6명이 각자 100/65/43.3/32.5/26/21.7%.
+const SR_MINION_EXP_SHARE = { 1: 1.0, 2: 0.65, 3: 0.433, 4: 0.325, 5: 0.26, 6: 0.217 };
+function shareExperience(amount, participants, kind) {
   const n = participants ? participants.length : 0;
   if (n <= 0) return 0;
+  if (kind === 'minion' && GAME_MAP_ID === 'sr') return amount * SR_MINION_EXP_SHARE[Math.min(6, n)];
   const mult = EXP_SHARE_MULTIPLIER[n] != null ? EXP_SHARE_MULTIPLIER[n] : EXP_SHARE_MULTIPLIER[5];
   return amount * mult;
 }
@@ -46540,6 +46614,7 @@ function checkLevelUp(champion) {
 // 골드와는 완전히 독립 - rewardMinionKill과 이 함수는 서로 관여하지
 // 않는다, 요청 11-2). getMinionGoldValue와 대응하는 경험치 버전이다.
 function getMinionExpValue(minion) {
+  if (GAME_MAP_ID === 'sr' && typeof SR_MINION_STATS !== 'undefined' && SR_MINION_STATS[minion.type]) return SR_MINION_STATS[minion.type].xp; // 258차: 원작 expGivenOnDeath
   const d = MINION_STATS[minion.type];
   return (d && d.xp) || 0;
 }
@@ -46557,14 +46632,14 @@ function awardMinionExperience(minion) {
     const ally = typeof nilah._nilahNearestAlly === 'function' ? nilah._nilahNearestAlly(EXP_RANGE_LOL) : null;
     if (ally) {
       const participants = [nilah, ally];
-      const sharedEach = shareExperience(baseExp, participants);
+      const sharedEach = shareExperience(baseExp, participants, 'minion');
       const lost = Math.max(0, baseExp - sharedEach);
       for (const p of participants) gainExperience(p, applyExperienceModifiers(sharedEach, 'minion', p, null));
       gainExperience(nilah, lost * (CHAMPION_DATA.nilah.passive.xpLostCompensationPercent / 100));
       return;
     }
   }
-  const shared = shareExperience(baseExp, near);
+  const shared = shareExperience(baseExp, near, 'minion');
   for (const p of near) gainExperience(p, applyExperienceModifiers(shared, 'minion', p, null));
 }
 
@@ -47792,7 +47867,8 @@ const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_
   sru_baron: 'baron_base_tx_cm', sru_riftherald: 'sru_riftherald_base_main_tx_cm', sru_horde: 'sru_horde_base_tx_cm',
   // 254차 정글 식물(원작 .skn + 스킨0 텍스처)
   sru_plant_satchel: 'sru_plant_satchelbase_tx_cm', sru_plant_health: 'sru_plant_health_tx_cm', sru_plant_vision: 'sru_plant_vision_tx_cm',
-  sru_horde_mini: 'sru_horde_mini_base_tx_cm' }; // 255차
+  sru_horde_mini: 'sru_horde_mini_base_tx_cm', // 255차
+  turretovergrowth: 'turretovergrowth_skin48_tx_cm' }; // 258차: 포탑 수정 과성장
 // 위키 Template:Jungle_monster_stat - 몬스터 레벨별 배율(인덱스 = 레벨 1~18)
 const JUNGLE_HP_MULT = [0, 1, 1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35];
 const JUNGLE_AD_MULT = [0, 1, 1, 1.1, 1.15, 1.2, 1.25, 1.35, 1.45, 1.55, 1.65, 1.8, 1.95, 2.1, 2.25, 2.4, 2.6, 2.8, 3.0];
@@ -48835,7 +48911,8 @@ const JUNGLE_PLANT_RULES = {
   blast: { radius: 325, distance: 900, flightSec: 1.0, firstInner: [75, 85], firstOuter: [540, 570], respawnInner: [300, 420], respawnOuter: [330, 390] },
   honey: { fruits: 5, fruitLifeSec: 30, manaPct: 0.06, hpPct: 0.035, hpFlat: 8, hpPerLevel: 6, slow: 0.35, slowSec: 0.25,
     first: [360, 390], respawn: [330, 420], maxPerHalf: 2, ring: 175, fruitRadius: 25, unlockStartCount: 2, unlockEverySec: 240 },
-  scryer: { first: [180, 210], respawn: [300, 390], champSec: 3, otherSec: 12, length: 1300, halfAngleDeg: 30 },
+  // 258차(V26.01): 재생성 200~260초(예전 260~350·300~390). 15:00 또는 원소 협곡 변화 때 새 자리 10곳(재생성 90~120초).
+  scryer: { first: [180, 210], respawn: [200, 260], champSec: 3, otherSec: 12, length: 1300, halfAngleDeg: 30, lateOpenSec: 900, lateRespawn: [90, 120] },
 };
 
 // Map11 PlantLoc 좌표(LoL 단위). inner: 첫 1:15에 나오는 안쪽 꽃(지도 가운데에 가까운 쪽).
@@ -48853,6 +48930,9 @@ const SR_PLANT_SPOTS = {
     { id: 'scryerR', spots: [[11192, 6189], [9922, 6786]] },
     { id: 'scryerB', spots: [[8865, 4701]] },
   ],
+  // 258차: 원작 Map11 "Chunks/Plants" MapLocator PlantLocLateBloom0~9 - 15:00(또는 원소 협곡 변화)부터 열리는 정찰 식물 자리
+  // (위키 V26.01: 사이드 라인 강가 2·사이드 라인 내부 포탑 뒤 4·기지 순간이동 관문 바위 근처 4).
+  scryerLate: [[3153, 11795], [11783, 3266], [2531, 3725], [3715, 2488], [12294, 11328], [11164, 12381], [1573, 6329], [6585, 1501], [13225, 8573], [8259, 13290]],
   // 강 벽을 따라 4개씩 묶인 자리. 둥지(바론·드래곤)에 가까운 묶음부터 라인 쪽으로 늘어난다.
   honey: {
     top: [
@@ -48889,6 +48969,7 @@ function junglePlantsInit() {
   const B = JUNGLE_PLANT_RULES.blast, S = JUNGLE_PLANT_RULES.scryer, H = JUNGLE_PLANT_RULES.honey;
   for (const b of SR_PLANT_SPOTS.blast) _plantSlots.push({ type: 'blast', id: b.id, spots: [b.lol], inner: b.inner, first: true, nextAt: _plantRange(b.inner ? B.firstInner : B.firstOuter), plant: null });
   for (const q of SR_PLANT_SPOTS.scryer) _plantSlots.push({ type: 'scryer', id: q.id, spots: q.spots, first: true, nextAt: _plantRange(S.first), plant: null });
+  SR_PLANT_SPOTS.scryerLate.forEach((lol, i) => _plantSlots.push({ type: 'scryer', id: 'scryerLate' + i, spots: [lol], late: true, first: true, nextAt: Infinity, plant: null }));
   for (const half of ['top', 'bottom']) _plantSlots.push({ type: 'honey', id: 'honey_' + half, half, nextAt: _plantRange(H.first), plants: [] });
 }
 
@@ -48942,7 +49023,10 @@ function junglePlantsTick(dt, gt) {
   if (typeof jungleActive === 'function' && !jungleActive()) return;
   if (gt == null) gt = _plantGameTime();
   if (!_plantSlots.length) junglePlantsInit();
+  // 258차: 늦게 열리는 정찰 식물 자리 - 15:00 또는 원소 협곡 변화 순간 열린다(열리면 바로 봉오리).
+  const lateOpen = gt >= JUNGLE_PLANT_RULES.scryer.lateOpenSec || (typeof srRiftShift !== 'undefined' && !!srRiftShift.element);
   if (!(typeof gameEnded !== 'undefined' && gameEnded)) for (const s of _plantSlots) {
+    if (s.late && !s.opened) { if (!lateOpen) continue; s.opened = true; s.nextAt = gt; }
     if (s.type === 'honey') {
       // 위키: 꿀열매 재생성 타이머는 먹었는지와 상관없이 돈다 - 먹히지 않았으면 두 번째가 생길 수 있다(강 절반마다 최대 2개).
       if (gt >= s.nextAt) {
@@ -48980,7 +49064,7 @@ function junglePlantHit(u, attacker) {
   const gt = _plantGameTime();
   if (slot && slot.type !== 'honey') {
     slot.plant = null;
-    const R = slot.type === 'blast' ? (slot.inner ? JUNGLE_PLANT_RULES.blast.respawnInner : JUNGLE_PLANT_RULES.blast.respawnOuter) : JUNGLE_PLANT_RULES.scryer.respawn;
+    const R = slot.type === 'blast' ? (slot.inner ? JUNGLE_PLANT_RULES.blast.respawnInner : JUNGLE_PLANT_RULES.blast.respawnOuter) : slot.late ? JUNGLE_PLANT_RULES.scryer.lateRespawn : JUNGLE_PLANT_RULES.scryer.respawn;
     slot.nextAt = gt + _plantRange(R);
   } else if (slot) slot.plants = slot.plants.filter((p) => p !== u);
   if (u.plantType === 'blast') junglePlantBlast(u, attacker);
@@ -49894,6 +49978,498 @@ function srMapVfxUpdate(dt, focusWorld) {
 }
 function srMapVfxClear() { for (const p of srMapVfx.placements) if (p.sys) { p.sys.stop(true); p.sys = null; } }
 
+/* ===== src/world/sr_season_2026.js ===== */
+/* ============================================================
+   258차: 소환사의 협곡 2026 시즌 규칙(V26.01 이후 - 아타칸은 V26.01에 삭제되어 없다)
+   ------------------------------------------------------------
+   원작 자료:
+   - map11.bin(CommunityDragon latest) CLASSIC 모드 GameModeConstants {6cf687be}: 시작 골드 500, 기본 골드 1:05부터 5초당 10.2,
+     지역 골드 나눔(SplitLocalGold). 처치 보상 {4fd6b68d}: 대상 레벨별 기본 골드 300(1~6) → 420(18), 선취점 +100.
+   - characters/turretovergrowth: 수정 과성장 결정 메시(.skn)·텍스처(skin48) - assets/jungle/turretovergrowth.bin.
+   - 값은 PC 위키 Turret(V26.01·V26.03 패치 기록, 현재 문서):
+     플레이팅 5장(체력 90/75/55/30/0%에서 깨짐) 장당 지역 골드 120, 보루(깨질 때마다 20초, 겹치는 지속, 중첩당 방어력·마저 +30~50 -
+     850 안 적 챔피언 0~5명), 수정 과성장(1:40부터, 다음 적 챔피언 공격이 최대 체력 % 고정 피해), 첫 포탑 +300, 근접 챔피언 피해 +20%,
+     외곽 포탑 약화(11:00~15:00 분당 골드 -10·저항 -15, 최대 -40/-60), 억제기 포탑 재생 한계 30/75/100%, 넥서스 포탑 40/70/100%,
+     넥서스 포탑은 부서지고 3분 뒤 최대 체력 40%로 다시 선다.
+   근사(README 258차): 과성장 결정이 "자라는" 애니메이션(.anm 비공개)은 크기를 키워 보이고, 과성장을 미루는 "근처 적" 거리는 포탑
+   사거리(750)로 잡았다. 근접 챔피언 추가 사거리는 위키에 값이 없어 넣지 않았다.
+   ============================================================ */
+const SR26 = {
+  plateHp: [0.9, 0.75, 0.55, 0.3],  // 이 체력 비율 이하로 떨어질 때 플레이팅 한 장이 깨진다(5번째는 파괴)
+  plateGold: 120, localRangeLol: 1200, assistSec: 10,
+  bulwarkSec: 20, bulwarkBase: 30, bulwarkPerEnemy: 4, bulwarkRangeLol: 850, bulwarkMaxStacks: 4,
+  overgrowthFirstSec: 100, overgrowthCooldownSec: 90, overgrowthMinSec: 60, overgrowthRampSec: 240,
+  overgrowthPct1: [0.02, 0.033], overgrowthPct18: [0.088, 0.189],
+  firstTurretGold: 300, meleeDamageMult: 1.2,
+  decayStartSec: 660, decaySteps: 4, decayGold: 10, decayResist: 15,
+  regenCaps: { inhibitor: [0.3, 0.75, 1], nexusTwin: [0.4, 0.7, 1] },
+  nexusTurretRespawnSec: 180, nexusTurretRespawnHp: 0.4,
+  startingGold: 500, passiveGoldPer5s: 10.2, passiveGoldStartSec: 65,
+  killGoldByLevel: [300, 300, 300, 300, 300, 300, 310, 320, 330, 340, 350, 360, 370, 380, 390, 400, 410, 420],
+  firstBloodGold: 100,
+};
+let _sr26FirstTurretTaken = false;
+
+function sr26Active() { return typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr'; }
+function sr26IsPlated(t) { const T = TURRET_TYPE; return !!(t && t.isTurret && (t.type === T.OUTER1 || t.type === T.OUTER2 || t.type === T.INHIBITOR)); }
+function sr26Now() { return typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0; }
+function sr26Reset() { _sr26FirstTurretTaken = false; }
+
+// 외곽 포탑 약화 단계(0~4): 11:00부터 1분이 지날 때마다 한 단계, 15:00에 최대.
+function sr26DecaySteps(t = sr26Now()) { return Math.max(0, Math.min(SR26.decaySteps, Math.floor((t - SR26.decayStartSec) / 60))); } // 12·13·14·15분에 한 단계씩(15:00에 최대)
+function sr26OuterResistLoss(t) { return sr26DecaySteps(t) * SR26.decayResist; }
+function sr26TurretGlobalGold(turret, t = sr26Now()) {
+  const d = TURRET_DATA[turret.type];
+  const base = d ? (d.goldReward || 0) : 0;
+  return turret.type === TURRET_TYPE.OUTER1 ? Math.max(0, base - sr26DecaySteps(t) * SR26.decayGold) : base;
+}
+
+// 지역 보상 받는 사람(위키 Turret rewards): 최근 10초 안에 그 구조물을 때린 상대 팀 챔피언(죽어 있어도) + 1200 안의 살아 있는 상대 팀 챔피언.
+function sr26LocalRecipients(turret) {
+  const out = [];
+  const at = getWorldPosition(turret);
+  for (const c of (typeof listChampionUnits === 'function' ? listChampionUnits() : [])) {
+    if (!c || c.team === turret.team || c.isTrainingDummy) continue;
+    const last = turret._championDamagers && turret._championDamagers.get(c);
+    const recent = last != null && (performance.now() - last) / 1000 <= SR26.assistSec;
+    const near = isChampionAlive(c) && getHorizontalDistance(c.root.position, at) <= lolRangeToWorld(SR26.localRangeLol) + getCollisionRadius(turret);
+    if (recent || near) out.push(c);
+  }
+  return out;
+}
+function sr26GrantLocal(turret, amount, label) {
+  const list = sr26LocalRecipients(turret);
+  if (!list.length || !(amount > 0)) return 0;
+  const each = amount / list.length;
+  const at = getWorldPosition(turret).clone().add(new THREE.Vector3(0, (turret.labelHeight || 3) * 0.6, 0));
+  let mine = 0;
+  for (const c of list) { grantGold(c, each, { at }); if (typeof controller !== 'undefined' && c === controller) mine = each; }
+  if (mine && label && typeof showRewardBanner === 'function') showRewardBanner(`${label} +${Math.round(mine)} 골드`);
+  return mine;
+}
+
+// ---- 플레이팅·보루 ----
+function sr26InitTurret(turret) {
+  if (!sr26Active() || !turret || !turret.isTurret) return;
+  turret._sr26Plates = sr26IsPlated(turret) ? 5 : 0;
+  turret._sr26Bulwark = [];
+  turret._sr26Og = sr26IsPlated(turret) ? { readyAt: SR26.overgrowthFirstSec, shownAt: null, visual: null } : null;
+}
+// applyDamageToTurret이 체력을 깎은 뒤 부른다 - 넘긴 문턱마다 플레이팅 한 장 + 보루 한 중첩.
+function sr26AfterTurretDamage(turret) {
+  if (!sr26Active() || !turret || !turret._sr26Plates || turret.destroyed) return;
+  const ratio = turret.hp / turret.maxHp;
+  while (turret._sr26Plates > 1) {
+    const broken = 5 - turret._sr26Plates;           // 이미 깨진 장 수
+    if (!(ratio <= SR26.plateHp[broken])) break;
+    turret._sr26Plates--;
+    sr26GrantLocal(turret, SR26.plateGold, '포탑 방패');
+    turret._sr26Bulwark.push(sr26Now() + SR26.bulwarkSec);
+    if (typeof emitGameEvent === 'function') emitGameEvent('turretPlate', { entityId: typeof _evId === 'function' ? _evId(turret) : null, team: turret.team, left: turret._sr26Plates });
+  }
+}
+function sr26BulwarkStacks(turret) {
+  if (!turret || !turret._sr26Bulwark || !turret._sr26Bulwark.length) return 0;
+  const now = sr26Now();
+  turret._sr26Bulwark = turret._sr26Bulwark.filter((e) => e > now);
+  return Math.min(SR26.bulwarkMaxStacks, turret._sr26Bulwark.length);
+}
+function sr26BulwarkBonus(turret) {
+  const n = sr26BulwarkStacks(turret);
+  if (!n) return 0;
+  const tp = getWorldPosition(turret);
+  let enemies = 0;
+  for (const c of (typeof listChampionUnits === 'function' ? listChampionUnits() : [])) {
+    if (c && c.team !== turret.team && isChampionAlive(c) && getHorizontalDistance(tp, c.root.position) <= lolRangeToWorld(SR26.bulwarkRangeLol)) enemies++;
+  }
+  return n * (SR26.bulwarkBase + SR26.bulwarkPerEnemy * Math.min(5, enemies));
+}
+// 포탑 최종 방어력·마법 저항력에 더할 값(보루 +, 외곽 약화 -).
+function sr26TurretResistDelta(turret) {
+  if (!sr26Active() || !turret || turret.destroyed) return 0;
+  let d = sr26BulwarkBonus(turret);
+  if (turret.type === TURRET_TYPE.OUTER1) d -= sr26OuterResistLoss();
+  return d;
+}
+
+// ---- 수정 과성장 ----
+function sr26TeamAvgLevel(team) {
+  const list = (typeof listChampionUnits === 'function' ? listChampionUnits() : []).filter((c) => c && c.team === team && !c.isTrainingDummy);
+  if (!list.length) return 1;
+  return list.reduce((s, c) => s + (c.champLevel || 1), 0) / list.length;
+}
+function sr26OvergrowthPct(turret, attackerTeam, t = sr26Now()) {
+  const og = turret && turret._sr26Og;
+  if (!og || og.shownAt == null) return 0;
+  const age = t - og.readyAt; // 미뤄졌어도 원래 나타났어야 할 때부터 센다(위키 "fast forward")
+  const f = Math.max(0, Math.min(1, (age - SR26.overgrowthMinSec) / SR26.overgrowthRampSec));
+  const lv = Math.max(0, Math.min(1, (sr26TeamAvgLevel(attackerTeam) - 1) / 17));
+  const lo = SR26.overgrowthPct1[0] + (SR26.overgrowthPct18[0] - SR26.overgrowthPct1[0]) * lv;
+  const hi = SR26.overgrowthPct1[1] + (SR26.overgrowthPct18[1] - SR26.overgrowthPct1[1]) * lv;
+  return lo + (hi - lo) * f;
+}
+function sr26EnemyNearTurret(turret) {
+  const tp = getWorldPosition(turret);
+  const r = lolRangeToWorld(TURRET_ATTACK_RANGE_LOL);
+  for (const c of (typeof listChampionUnits === 'function' ? listChampionUnits() : [])) if (c && c.team !== turret.team && isChampionAlive(c) && getHorizontalDistance(tp, c.root.position) <= r) return true;
+  if (typeof minions !== 'undefined') for (const m of minions) if (m && !m.isDead && m.team !== turret.team && m.mesh && getHorizontalDistance(tp, m.mesh.position) <= r) return true;
+  return false;
+}
+function sr26TickOvergrowth(turret) {
+  const og = turret._sr26Og;
+  if (!og || turret.destroyed) { if (og) sr26OvergrowthVisual(turret, false); return; }
+  const now = sr26Now();
+  if (og.shownAt == null) {
+    // 대상이 될 수 없는(보호 중인) 포탑은 타이머가 대상이 되는 순간부터 90초 뒤로 밀린다.
+    if (isStructureProtected(turret)) { og.readyAt = Math.max(og.readyAt, now + SR26.overgrowthCooldownSec); return; }
+    if (now >= og.readyAt && !sr26EnemyNearTurret(turret)) og.shownAt = now;
+  }
+  sr26OvergrowthVisual(turret, og.shownAt != null);
+}
+// 챔피언 기본 공격이 포탑에 맞을 때(applyDamageToTurret) - 과성장이 있으면 소모하고 추가 고정 피해(최대 체력 %)를 돌려준다.
+function sr26ConsumeOvergrowth(turret, source) {
+  const og = turret && turret._sr26Og;
+  if (!og || og.shownAt == null || !source || source.team === turret.team) return 0;
+  if (typeof isDoubleArmorActive === 'function' && isDoubleArmorActive(turret)) return 0; // 백도어 보호 중에는 소모되지 않는다
+  const pct = sr26OvergrowthPct(turret, source.team);
+  const now = sr26Now();
+  og.shownAt = null;
+  og.readyAt = now + SR26.overgrowthCooldownSec;
+  sr26OvergrowthVisual(turret, false);
+  if (typeof emitGameEvent === 'function') emitGameEvent('turretOvergrowth', { entityId: typeof _evId === 'function' ? _evId(turret) : null, pct });
+  return pct * turret.maxHp;
+}
+// 원작 결정 메시(TurretOvergrowth_Base.skn, skinScale 1, selfIllumination 3). 자라는 정도는 크기로 근사.
+function sr26OvergrowthVisual(turret, on) {
+  const og = turret._sr26Og;
+  if (!og || typeof THREE === 'undefined' || typeof loadJungleAsset !== 'function') return;
+  if (!on) { if (og.visual) og.visual.visible = false; return; }
+  if (!og.visual) {
+    loadJungleAsset('turretovergrowth');
+    const a = _jungleAssets.turretovergrowth;
+    if (!a || typeof a !== 'object' || !turret.mesh || !turret.mesh.parent) return;
+    if (!sr26OvergrowthVisual.mat) {
+      const m = a.material.clone();
+      m.emissive = new THREE.Color(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.6;
+      sr26OvergrowthVisual.mat = m;
+    }
+    const mesh = new THREE.Mesh(a.geometry, sr26OvergrowthVisual.mat);
+    const p = getWorldPosition(turret);
+    mesh.position.set(p.x, 0, p.z);
+    mesh.userData.sr26Overgrowth = true;
+    turret.mesh.parent.add(mesh);
+    og.visual = mesh;
+  }
+  const age = sr26Now() - og.readyAt;
+  const grow = 0.55 + 0.45 * Math.max(0, Math.min(1, age / (SR26.overgrowthMinSec + SR26.overgrowthRampSec)));
+  og.visual.scale.setScalar(lolRangeToWorld(1) * grow);
+  og.visual.visible = true;
+}
+
+// ---- 받는 피해 배율(근접 챔피언 +20%) ----
+function sr26IncomingDamageMult(turret, sourceInfo) {
+  if (!sr26Active()) return 1;
+  const src = sourceInfo && sourceInfo.source;
+  if (!src || !(src.isChampion || typeof src.championId === 'string') || src.isTrainingDummy) return 1;
+  const ranged = sourceInfo.isRanged != null ? sourceInfo.isRanged : (typeof isRangedAttacker === 'function' ? isRangedAttacker(src) : true);
+  return ranged ? 1 : SR26.meleeDamageMult;
+}
+
+// ---- 재생 한계·넥서스 포탑 부활 ----
+function sr26RegenCap(turret) {
+  if (!sr26Active()) return 1;
+  const caps = turret.type === TURRET_TYPE.INHIBITOR ? SR26.regenCaps.inhibitor : turret.type === TURRET_TYPE.NEXUS_TWIN ? SR26.regenCaps.nexusTwin : null;
+  if (!caps) return 1;
+  const r = turret.hp / turret.maxHp;
+  for (const c of caps) if (r <= c + 1e-9) return c;
+  return 1;
+}
+function sr26TickDestroyedTurret(turret) {
+  if (!sr26Active() || turret.type !== TURRET_TYPE.NEXUS_TWIN || turret._destroyedAt == null) return;
+  if (typeof gameEnded !== 'undefined' && gameEnded) return;
+  if (turretNowMs() - turret._destroyedAt < SR26.nexusTurretRespawnSec * 1000) return;
+  const nexus = typeof getTeamNexus === 'function' ? getTeamNexus(turret.team) : null;
+  if (nexus && nexus.destroyed) return;
+  turret.destroyed = false;
+  turret.hp = turret.maxHp * SR26.nexusTurretRespawnHp;
+  turret._destroyedAt = null;
+  turret._championDamagers = null;
+  turret.heatStacks = 0;
+  if (turret.mesh) {
+    if (turret._turretDestroyStartScale) turret.mesh.scale.copy(turret._turretDestroyStartScale);
+    if (turret._turretDestroyStartRotation) turret.mesh.rotation.copy(turret._turretDestroyStartRotation);
+    if (turret._rubbleDarkened) { turret.mesh.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.multiplyScalar(1 / 0.45); }); turret._rubbleDarkened = false; }
+  }
+  turret._turretVisualState = 'PRE_DESTROY';
+  if (turret.labelDiv) { const b = turret.labelDiv.querySelector('.lolBar'); if (b) b.style.display = ''; }
+  updateTurretVisual(turret);
+  if (typeof emitGameEvent === 'function') emitGameEvent('structureRespawned', { entityId: typeof _evId === 'function' ? _evId(turret) : null, kind: 'turret', team: turret.team });
+}
+
+// ---- 파괴 보상(협곡) ----
+function sr26RewardTurretDestroyed(turret) {
+  const team = listChampionUnits().filter((c) => c && c.team !== turret.team);
+  const me = typeof controller !== 'undefined' ? controller : null;
+  const at = getWorldPosition(turret).clone().add(new THREE.Vector3(0, (turret.labelHeight || 3) * 0.6, 0));
+  const g = sr26TurretGlobalGold(turret);
+  let mine = 0;
+  for (const c of team) { grantGold(c, g, { at }); if (c === me) mine += g; }
+  let local = 0;
+  if (sr26IsPlated(turret) && turret._sr26Plates > 0) local += SR26.plateGold; // 마지막(5번째) 플레이팅
+  const first = !_sr26FirstTurretTaken;
+  if (first) { _sr26FirstTurretTaken = true; local += SR26.firstTurretGold; }
+  if (turret._sr26Plates) turret._sr26Plates = 0;
+  mine += sr26GrantLocal(turret, local, null);
+  if (me && team.includes(me) && typeof showRewardBanner === 'function') showRewardBanner(`${first ? '첫 포탑 파괴' : '포탑 파괴'}! +${Math.round(mine)} 골드`);
+  if (first && typeof emitGameEvent === 'function') emitGameEvent('firstTurret', { team: turret.team === 'RED' ? 'BLUE' : 'RED' });
+  return mine;
+}
+
+/* ===== src/world/sr_faelights_homeguard.js ===== */
+/* sr_faelights_homeguard.js — 258차: 2026 시즌 협곡(아타칸 없음 - V26.01에서 제거)의 페이라이트와 귀환 신속(Homeguard).
+ * 데이터: assets/lolvfx/data/sr_season2026.json (tools/fetch_sr_season2026.py)
+ *   - 원작 base_srx.materials.bin의 SRX_Faerie_Lights(12곳: 위치·패드 반경·추가 시야 영역 모양·영역 색)와
+ *     HomeguardsMarkers(라인 경로·끝 지점 표식 18개·정글 입구 24개), 원작 이펙트 정의(FaerieLights_Spot·Base_Uppies·
+ *     Base_Timer·UpgradeEffect·2026Homeguards_endmarker_ally/enemy·SR_2026_S1_Homeguard_JungleBarrier) 그대로.
+ * 규칙(위키 V26.01 Faelights): 패드 위 와드 = 슈퍼 와드(시야 반경 +25%, 45초 동안 원작 모양의 추가 시야 영역 - 부쉬 안도 보임,
+ *   영역 표시는 우리 팀에게만, 와드가 죽으면 사라짐, 같은 팀의 기존 와드는 파괴). 처음 8곳, 원소 협곡 변환 뒤 측면 4곳 추가.
+ * 규칙(위키 Homeguard 2026): 우물을 나서면 이동 속도 80%→40%(4초, 14:00 전) / 150%→65%(14:00 뒤). 전투·정글 진입·끝 지점 통과 시 끝.
+ *   끝 지점: 처음엔 외곽 포탑 뒤 원작 표식. 14:00 뒤나 외곽 포탑이 무너지면 가장 앞선 아군 미니언 2000 앞, 자기 쪽 가장 바깥
+ *   살아 있는 포탑 표식(없으면 억제기 표식)까지, 이기는 쪽은 상대 억제기 포탑 2000 앞까지.
+ * 근사(README 258차): 정글 진입 = 라인 경로에서 수직 거리 650 초과(원작 정글 입구 표식이 라인에서 약 650~700), 표식은 귀환 신속 중에만 보인다.
+ */
+const SR26_DATA_URL = 'assets/lolvfx/data/sr_season2026.json';
+const SR26_FAE = { superRadiusMult: 1.25, regionSec: 45 };
+const SR26_HG = { early: [0.8, 0.4], late: [1.5, 0.65], decaySec: 4, lateSec: 840, minionLead: 2000, winLead: 2000, jungleOffLane: 650 };
+const sr26Fx = { state: 'idle', data: null, pads: [], paths: null, markers: null, hgShown: null };
+
+function sr26FxLoad() {
+  if (sr26Fx.state !== 'idle') return;
+  if (typeof fetch !== 'function') { sr26Fx.state = 'failed'; return; }
+  sr26Fx.state = 'loading';
+  fetch(SR26_DATA_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => sr26FxInit(d))
+    .catch((e) => { sr26Fx.state = 'failed'; console.warn('[SR] 2026 시즌 자료를 읽지 못했다', e && e.message); });
+}
+
+// 자료를 받아 패드·경로를 준비한다(테스트가 직접 부를 수 있게 분리).
+function sr26FxInit(d) {
+  sr26Fx.data = d;
+  if (typeof lolVfx !== 'undefined' && lolVfx && d.vfx) lolVfx.register(JSON.stringify(d.vfx));
+  sr26Fx.pads = (d.faelights || []).map((f) => ({ ...f, sys: null, world: typeof srLolToWorld === 'function' ? srLolToWorld([f.x, f.z]) : null,
+    regionWorld: typeof srLolToWorld === 'function' ? f.region.map((p) => srLolToWorld(p)) : null }));
+  const hg = d.homeguard || {};
+  sr26Fx.paths = {};
+  for (const lane of Object.keys(hg.paths || {})) {
+    const pts = hg.paths[lane], cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    sr26Fx.paths[lane] = { pts, cum };
+  }
+  // 라인·팀별 표식: [억제기 포탑 뒤, 내부 포탑 뒤, 외곽 포탑 뒤]의 진행 거리(경로는 파랑 기지에서 시작)
+  sr26Fx.markers = {};
+  for (const m of hg.markers || []) ((sr26Fx.markers[m.lane] || (sr26Fx.markers[m.lane] = { BLUE: [], RED: [] }))[m.team]).push(m);
+  for (const lane of Object.keys(sr26Fx.markers)) {
+    sr26Fx.markers[lane].BLUE.sort((a, b) => a.progress - b.progress);
+    sr26Fx.markers[lane].RED.sort((a, b) => b.progress - a.progress);
+  }
+  sr26Fx.state = 'ready';
+}
+
+function sr26FxHeight(x, z, y) { return ((y || 0) - (typeof srMapVfxHeightAt === 'function' ? srMapVfxHeightAt(x, z) : 0)) * lolRangeToWorld(1); }
+function sr26FxSpawn(system, lolX, lolZ, lolY, opts = {}) {
+  if (typeof lolVfx === 'undefined' || !lolVfx || typeof srLolToWorld !== 'function') return null;
+  const w = srLolToWorld([lolX, lolZ]); w.y = sr26FxHeight(lolX, lolZ, lolY);
+  return lolVfx.spawn(system, { position: w, rotLol: typeof SR_MAP_VFX_Q !== 'undefined' ? SR_MAP_VFX_Q : undefined, scale: 1, ...opts });
+}
+
+// ── 페이라이트 ──
+function sr26FaeActive(pad) { return !pad.late || !!(typeof srRiftShift !== 'undefined' && srRiftShift.element); }
+function sr26FaePadAt(worldPos) {
+  if (sr26Fx.state !== 'ready' || !worldPos || typeof srWorldToLol !== 'function') return null;
+  const p = srWorldToLol(worldPos);
+  for (const pad of sr26Fx.pads) if (sr26FaeActive(pad) && Math.hypot(p[0] - pad.x, p[1] - pad.z) <= pad.padRadius) return pad;
+  return null;
+}
+
+// ward_system.js place()가 부른다: 패드 위 와드를 슈퍼 와드로.
+function sr26OnWardPlaced(ward) {
+  if (typeof sr26Active === 'function' && !sr26Active()) return;
+  const pad = sr26FaePadAt(ward && ward.position);
+  if (!pad) return;
+  if (typeof wardSystem !== 'undefined' && wardSystem) for (const w of [...wardSystem.wards]) {
+    if (w !== ward && !w.destroyed && w.team === ward.team && w._sr26Pad === pad) wardSystem.destroy(w, 'faelight');
+  }
+  ward._sr26Pad = pad;
+  ward.visionRadius *= SR26_FAE.superRadiusMult;
+  ward._visionSource.lolRadius *= SR26_FAE.superRadiusMult;
+  // 추가 시야 영역(원작 모양) - 와드 종류와 무관, 부쉬 안도 보인다. 경계 원은 영역을 다 담는 최소 원(판정 가속용).
+  const poly = pad.regionWorld || [];
+  let cx = 0, cz = 0; for (const q of poly) { cx += q.x; cz += q.z; } cx /= poly.length || 1; cz /= poly.length || 1;
+  let rW = 0; for (const q of poly) rW = Math.max(rW, Math.hypot(q.x - cx, q.z - cz));
+  const now = performance.now();
+  ward._sr26Region = { position: new THREE.Vector3(cx, 0, cz), lolRadius: rW / lolRangeToWorld(1), poly, revealsBrush: true, team: ward.team, expiresAt: now + SR26_FAE.regionSec * 1000, isFaelightRegion: true };
+  ward._sr26Uppies = sr26FxSpawn(pad.upgraded, pad.x, pad.z, pad.y); // 슈퍼 와드 표시(와드가 살아 있는 동안)
+  ward._sr26Fx = []; // 45초 영역 동안만
+  const add = (s) => { if (s) ward._sr26Fx.push(s); };
+  add(sr26FxSpawn('Characters/SRU_FaeLightWardPad/Skins/Skin0/Particles/FaerieLights_UpgradeEffect', pad.x, pad.z, pad.y));
+  add(sr26FxSpawn('Characters/SRU_FaeLightWardPad/Skins/Skin0/Particles/SRU_FaeLightWardPad_Base_Timer', pad.x, pad.z, pad.y));
+  ward._sr26RegionMesh = sr26FaeRegionMesh(pad, ward.team);
+  if (typeof emitGameEvent === 'function') emitGameEvent('faelightWard', { team: ward.team, pad: pad.name });
+}
+
+// 영역 표시(원작 TintColor 0,1,1,0.1): 우리 팀 화면에만.
+function sr26FaeRegionMesh(pad, team) {
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined' || !scene || !pad.regionWorld || pad.regionWorld.length < 3) return null;
+  const shape = new THREE.Shape(pad.regionWorld.map((q) => new THREE.Vector2(q.x, -q.z)));
+  const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
+  const t = pad.regionTint || [0, 1, 1, 0.1];
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(t[0], t[1], t[2]), transparent: true, opacity: t[3], depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, mat); mesh.position.y = 0.08; mesh.renderOrder = 3; mesh.userData.team = team;
+  scene.add(mesh);
+  return mesh;
+}
+
+function sr26FaeWardCleanup(w) {
+  if (w._sr26Uppies) { if (!w._sr26Uppies.done) w._sr26Uppies.stop(true); w._sr26Uppies = null; }
+  if (w._sr26Fx) { for (const s of w._sr26Fx) if (s && !s.done) s.stop(true); w._sr26Fx = null; }
+  if (w._sr26RegionMesh) { if (w._sr26RegionMesh.parent) w._sr26RegionMesh.parent.remove(w._sr26RegionMesh); w._sr26RegionMesh.geometry.dispose(); w._sr26RegionMesh.material.dispose(); w._sr26RegionMesh = null; }
+  w._sr26Region = null;
+}
+
+// ward_system.js visionSources(): 살아 있고 무력화되지 않은 슈퍼 와드의 추가 영역.
+function sr26WardExtraVision(w, out) {
+  if (w._sr26Region && w._sr26Region.expiresAt > performance.now()) out.push(w._sr26Region);
+}
+
+function sr26FaeTick(focusLol) {
+  const now = performance.now();
+  for (const pad of sr26Fx.pads) {
+    const near = sr26FaeActive(pad) && (!focusLol || Math.hypot(pad.x - focusLol[0], pad.z - focusLol[1]) < (typeof SR_MAP_VFX_RANGE !== 'undefined' ? SR_MAP_VFX_RANGE : 2600));
+    if (pad.sys && pad.sys.done) pad.sys = null;
+    if (near && !pad.sys) pad.sys = sr26FxSpawn(pad.spot, pad.x, pad.z, pad.y);
+    else if (!near && pad.sys) { pad.sys.stop(true); pad.sys = null; }
+  }
+  if (typeof wardSystem === 'undefined' || !wardSystem) return;
+  const viewTeam = typeof visionSystem !== 'undefined' && visionSystem ? visionSystem.viewTeam : (typeof PLAYER_TEAM !== 'undefined' ? PLAYER_TEAM : 'BLUE');
+  for (const w of wardSystem.wards) {
+    if (!w._sr26Pad) continue;
+    const live = !w.destroyed && w._sr26Region && w._sr26Region.expiresAt > now && !(wardSystem.isDisabled && wardSystem.isDisabled(w));
+    if (w._sr26RegionMesh) w._sr26RegionMesh.visible = !!live && w.team === viewTeam;
+    if (w._sr26Region && w._sr26Region.expiresAt <= now) { // 45초가 지나면 영역만 끝(슈퍼 와드 +25%와 표시는 와드가 살아 있는 동안)
+      const up = w._sr26Uppies; w._sr26Uppies = null; sr26FaeWardCleanup(w); w._sr26Uppies = up;
+    }
+  }
+}
+function sr26FaeOnWardDestroyed(w) { if (w && w._sr26Pad) sr26FaeWardCleanup(w); }
+
+// ── 귀환 신속(Homeguard 2026) ──
+// LoL 좌표 → 가장 가까운 라인의 {lane, progress, off}(경로는 파랑 기지에서 시작, off = 경로에서 수직 거리)
+function sr26LaneProject(lol) {
+  let best = null;
+  for (const lane of Object.keys(sr26Fx.paths || {})) {
+    const { pts, cum } = sr26Fx.paths[lane];
+    for (let i = 1; i < pts.length; i++) {
+      const ax = pts[i - 1][0], az = pts[i - 1][1], bx = pts[i][0], bz = pts[i][1];
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((lol[0] - ax) * dx + (lol[1] - az) * dz) / L2));
+      const off = Math.hypot(lol[0] - (ax + dx * t), lol[1] - (az + dz * t));
+      if (!best || off < best.off) best = { lane, progress: cum[i - 1] + Math.sqrt(L2) * t, off };
+    }
+  }
+  return best;
+}
+// team 쪽에서 본 "앞으로" 거리(파랑은 진행 거리 그대로, 빨강은 경로 끝에서 거꾸로)
+function sr26LaneFwd(lane, team, progress) {
+  const p = sr26Fx.paths && sr26Fx.paths[lane]; if (!p) return progress;
+  return team === 'RED' ? p.cum[p.cum.length - 1] - progress : progress;
+}
+function sr26LaneTurretAlive(team, lane, type) {
+  return typeof turrets !== 'undefined' && turrets.some((t) => t && t.team === team && t.lane === lane && t.type === type && !t.destroyed);
+}
+// team의 lane 끝 지점(team 기준 앞으로 거리).
+function sr26HomeguardEndpoint(team, lane, tSec) {
+  const mk = sr26Fx.markers && sr26Fx.markers[lane]; if (!mk) return Infinity;
+  const enemy = team === 'RED' ? 'BLUE' : 'RED', T = TURRET_TYPE;
+  const own = mk[team].map((m) => sr26LaneFwd(lane, team, m.progress)); // [억제기, 내부, 외곽] 포탑 뒤
+  const ownOuterAlive = sr26LaneTurretAlive(team, lane, T.OUTER1), enemyOuterAlive = sr26LaneTurretAlive(enemy, lane, T.OUTER1);
+  const dynamic = tSec >= SR26_HG.lateSec || !ownOuterAlive || !enemyOuterAlive;
+  if (!dynamic) return own[2];
+  // 상한: 자기 쪽 가장 바깥 살아 있는 포탑 표식(없으면 억제기 표식), 이기는 쪽(상대 외곽만 무너짐)은 상대 억제기 포탑 2000 앞
+  let cap = own[0];
+  if (ownOuterAlive) cap = own[2]; else if (sr26LaneTurretAlive(team, lane, T.OUTER2)) cap = own[1];
+  if (ownOuterAlive && !enemyOuterAlive) {
+    const inhibT = typeof turrets !== 'undefined' && turrets.find((t) => t && t.team === enemy && t.lane === lane && t.type === T.INHIBITOR);
+    if (inhibT && typeof srWorldToLol === 'function') { const pr = sr26LaneProject(srWorldToLol(getWorldPosition(inhibT))); if (pr) cap = Math.max(cap, sr26LaneFwd(lane, team, pr.progress) - SR26_HG.winLead); }
+  }
+  let front = -Infinity;
+  if (typeof minions !== 'undefined' && typeof srWorldToLol === 'function') for (const m of minions) {
+    if (!m || m.isDead || m.team !== team || m.lane !== lane || !m.mesh) continue;
+    const pr = sr26LaneProject(srWorldToLol(m.mesh.position)); if (pr && pr.lane === lane) front = Math.max(front, sr26LaneFwd(lane, team, pr.progress));
+  }
+  const want = Number.isFinite(front) ? front - SR26_HG.minionLead : own[2];
+  return Math.max(own[0], Math.min(cap, want));
+}
+function sr26HomeguardPct(tSec, elapsed) {
+  const [a, b] = tSec >= SR26_HG.lateSec ? SR26_HG.late : SR26_HG.early;
+  return a + (b - a) * Math.max(0, Math.min(1, elapsed / SR26_HG.decaySec));
+}
+
+function sr26HomeguardTick(dt) {
+  if (typeof listChampionUnits !== 'function' || typeof isPositionInBaseZone !== 'function') return;
+  const tSec = typeof sr26Now === 'function' ? sr26Now() : 0, nowMs = performance.now();
+  for (const c of listChampionUnits()) {
+    if (!c || c.isTrainingDummy) continue;
+    const alive = typeof isChampionAlive === 'function' ? isChampionAlive(c) : c.hp > 0;
+    const pos = typeof getWorldPosition === 'function' ? getWorldPosition(c) : (c.root && c.root.position);
+    if (!alive || !pos) { c._sr26Hg = null; c._sr26InBase = false; continue; }
+    const team = c.team || 'BLUE';
+    const inBase = isPositionInBaseZone(pos, team);
+    if (inBase) { c._sr26InBase = true; c._sr26Hg = null; continue; }
+    if (c._sr26InBase) { c._sr26InBase = false; c._sr26Hg = { startMs: nowMs, elapsed: 0 }; }
+    const hg = c._sr26Hg; if (!hg) continue;
+    hg.elapsed += dt;
+    const took = c.passiveState && c.passiveState.lastDamageTakenAt > hg.startMs, dealt = (c._riftLastDealtAt || 0) > hg.startMs;
+    const pr = sr26LaneProject(srWorldToLol(pos));
+    const jungle = pr && pr.off > SR26_HG.jungleOffLane;
+    const passed = pr && sr26LaneFwd(pr.lane, team, pr.progress) > sr26HomeguardEndpoint(team, pr.lane, tSec);
+    if (took || dealt || jungle || passed) { c._sr26Hg = null; if (typeof clearStatus === 'function') clearStatus(c, 'sr26Homeguard'); continue; }
+    hg.lane = pr && pr.lane;
+    if (typeof applyStatus === 'function') applyStatus(c, { id: 'sr26Homeguard', type: 'MS_BUFF', duration: 0.6, value: sr26HomeguardPct(tSec, hg.elapsed), source: c });
+  }
+}
+
+// 플레이어가 귀환 신속 중이면 그 라인의 끝 지점 표식(아군/적)과 정글 입구 차단 이펙트를 보여 준다.
+function sr26HomeguardVisuals() {
+  const me = typeof controller !== 'undefined' ? controller : null;
+  const want = !!(me && me._sr26Hg);
+  if (want === !!sr26Fx.hgShown) return;
+  if (!want) { for (const s of sr26Fx.hgShown) if (s && !s.done) s.stop(false); sr26Fx.hgShown = null; return; }
+  const hg = sr26Fx.data && sr26Fx.data.homeguard; if (!hg) return;
+  const team = me.team || 'BLUE', out = [];
+  const base = 'Maps/Shipping/Map11/Particles/Homeguards/2026Homeguards_endmarker_';
+  for (const m of hg.markers || []) out.push(sr26FxSpawn(base + (m.team === team ? 'ally' : 'enemy'), m.x, m.z, 0));
+  for (const j of hg.jungle || []) if (j.side === team) out.push(sr26FxSpawn('Shared/Particles/SR_2026_S1_Homeguard_JungleBarrier', j.x, j.z, 0));
+  sr26Fx.hgShown = out.filter(Boolean);
+}
+
+function sr26FaeHgUpdate(dt, focusWorld) {
+  if (typeof sr26Active === 'function' && !sr26Active()) return;
+  if (sr26Fx.state === 'idle') sr26FxLoad();
+  if (sr26Fx.state !== 'ready') return;
+  sr26Fx._padTimer = (sr26Fx._padTimer || 0) - dt;
+  if (sr26Fx._padTimer <= 0) {
+    sr26Fx._padTimer = 0.4;
+    sr26FaeTick(typeof srMapVfxFocusLol === 'function' ? srMapVfxFocusLol(focusWorld) : null);
+  }
+  sr26HomeguardTick(dt);
+  sr26HomeguardVisuals();
+}
+
+function sr26FaeHgReset() {
+  for (const pad of sr26Fx.pads) if (pad.sys) { pad.sys.stop(true); pad.sys = null; }
+  if (sr26Fx.hgShown) { for (const s of sr26Fx.hgShown) if (s && !s.done) s.stop(true); sr26Fx.hgShown = null; }
+  if (typeof listChampionUnits === 'function') for (const c of listChampionUnits()) if (c) { c._sr26Hg = null; c._sr26InBase = false; }
+}
+
 /* ===== src/core/reward_system.js ===== */
 /* ============================================================
    62차 골드·경험치 보상 시스템(칼바람 나락 기준)
@@ -49938,7 +50514,7 @@ function grantGold(ctrl, amount, opts = {}) {
 function grantStartingGold(ctrl) {
   if (!ctrl || ctrl._startingGoldGiven) return;
   ctrl._startingGoldGiven = true;
-  ctrl.gold = Math.max(ctrl.gold || 0, ARAM_STARTING_GOLD);
+  ctrl.gold = Math.max(ctrl.gold || 0, GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined' ? SR26.startingGold : ARAM_STARTING_GOLD); // 258차: 협곡 500(map11 CLASSIC ai_StartingGold)
   if (typeof updateGoldDisplay === 'function') updateGoldDisplay();
 }
 
@@ -49951,6 +50527,7 @@ function rewardMinionDeath(minion) {
   for (const c of listChampionUnits()) {
     if (!c || c.team === minion.team) continue;
     if (minion._lastHitBy === c) { grantGold(c, getMinionGoldValue(minion, getTurretGameTimeSec()), { at }); continue; }
+    if (GAME_MAP_ID === 'sr') continue; // 258차: 근처 미니언 골드(6)는 칼바람 전용 - 협곡은 막타만
     if (!isChampionAlive(c) || !minion.mesh) continue;
     if (getHorizontalDistance(c.root.position, minion.mesh.position) > lolRangeToWorld(ARAM_NEARBY_GOLD_RANGE_LOL)) continue;
     grantGold(c, ARAM_NEARBY_MINION_GOLD, { at, color: '#d9c27a', small: true });
@@ -49984,6 +50561,7 @@ function rewardStructureDestroyed(structure) {
   const me = typeof controller !== 'undefined' ? controller : null;
   if (structure.isInhibitor) { let got = 0; for (const c of team) { const g = grantGold(c, INHIBITOR_GLOBAL_GOLD, { at }); if (c === me) got = g; } return got; }
   if (!structure.isTurret) return 0;
+  if (GAME_MAP_ID === 'sr' && typeof sr26RewardTurretDestroyed === 'function') return sr26RewardTurretDestroyed(structure); // 258차: 협곡 2026 포탑 보상
   const g = TURRET_GOLD_HA[structure.type];
   if (!g) return 0;
   const killers = structureKillers(structure);
@@ -50045,14 +50623,20 @@ function rewardChampionKill(victim) {
   const bounty = Math.max(0, victim._bounty || 0);
   let paid = 0;
   if (killer) {
-    const g = grantGold(killer, CHAMPION_KILL_GOLD_ARAM + bounty, { at: victim.root ? victim.root.position.clone().add(new THREE.Vector3(0, 2, 0)) : null });
+    // 258차: 협곡은 map11 CLASSIC 처치 보상(대상 레벨별 300~420, 게임 첫 처치 +100 선취점)
+    let base = CHAMPION_KILL_GOLD_ARAM;
+    if (GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined') {
+      base = SR26.killGoldByLevel[Math.max(1, Math.min(18, victim.champLevel || 1)) - 1];
+      if (!_rewardFirstBloodDone) { _rewardFirstBloodDone = true; base += SR26.firstBloodGold; }
+    }
+    const g = grantGold(killer, base + bounty, { at: victim.root ? victim.root.position.clone().add(new THREE.Vector3(0, 2, 0)) : null });
     paid += g;
     killer._bounty = Math.min(CHAMPION_BOUNTY_MAX, (killer._bounty || 0) + g / 2);
     if (typeof recordChampionTakedown === 'function') recordChampionTakedown(killer, true);
     if (typeof aatroxOnTakedown === 'function') aatroxOnTakedown(killer); // 107차: 아트록스 R 연장
   }
   if (assisters.length) {
-    const each = CHAMPION_ASSIST_GOLD_POOL / assisters.length;
+    const each = (GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined' ? SR26.killGoldByLevel[Math.max(1, Math.min(18, victim.champLevel || 1)) - 1] * 0.5 : CHAMPION_ASSIST_GOLD_POOL) / assisters.length; // 258차: 협곡 도움 = 기본 처치 골드의 50%를 나눔
     for (const a of assisters) {
       const g = grantGold(a, each);
       paid += g;
@@ -50075,14 +50659,24 @@ function rewardChampionKill(victim) {
   const me = typeof controller !== 'undefined' ? controller : null;
   // 117차: 원작 처치 알림(위 가운데 배너 + 오른쪽 위 처치 기록) - 예전 노란 글자 토스트를 바꿨다. 어시스트 골드만 작은 글자로.
   if (typeof announceChampionKill === 'function') announceChampionKill(killer, victim, assisters);
-  if (me && assisters.includes(me) && killer !== me) spawnRewardText(me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `어시스트 +${Math.round(CHAMPION_ASSIST_GOLD_POOL / assisters.length)}`, '#ffd34d', true);
+  if (me && assisters.includes(me) && killer !== me) spawnRewardText(me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `어시스트 +${Math.round((GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined' ? SR26.killGoldByLevel[Math.max(1, Math.min(18, victim.champLevel || 1)) - 1] * 0.5 : CHAMPION_ASSIST_GOLD_POOL) / assisters.length)}`, '#ffd34d', true);
   if (typeof emitGameEvent === 'function') emitGameEvent('championKill', { victimId: _evId(victim), killerId: _evId(killer), assistIds: assisters.map(_evId), gold: Math.round(paid), bounty: Math.round(bounty) });
   return { killer, assisters, paid, bounty };
 }
 
 // 매 프레임: 기본 골드 수급 + 떠오르는 숫자.
 let _passiveGoldAcc = 0;
+let _rewardFirstBloodDone = false; // 258차: 협곡 선취점 보너스
 function rewardTick(dt) {
+  if (GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined') {
+    // 258차: map11 CLASSIC - 1:05부터 5초당 10.2(ai_AmbientGoldAmount/Interval, mission_AmbientGoldStartTime). 0.5초마다 1.02씩.
+    if (rewardGameActive() && getTurretGameTimeSec() >= SR26.passiveGoldStartSec) {
+      _passiveGoldAcc += dt;
+      while (_passiveGoldAcc >= 0.5) { _passiveGoldAcc -= 0.5; for (const c of listChampionUnits()) grantGold(c, SR26.passiveGoldPer5s / 10); }
+    }
+    updateRewardTexts(dt);
+    return;
+  }
   if (rewardGameActive() && getTurretGameTimeSec() >= ARAM_PASSIVE_GOLD_START_SEC) {
     // 90차: 원작처럼 0.5초마다 한 번(10초당 60 → 0.5초당 3) 들어온다. 예전엔 매 프레임 1골드씩 쪼개 넣어 골드가 쉬지 않고 올라갔다(총량은 같음).
     // 95차: 모든 챔피언(적 봇 포함)이 같이 받는다.
@@ -64581,7 +65175,7 @@ function resetGame() {
     projectiles.projectiles.length = 0;
   }
   // 94차: 분수 테두리 링·포탑 조준선은 장면에 따로 붙어 있어 함께 지운다(예전엔 초기화마다 링 2개씩 쌓였다).
-  for (const s of [...turrets, ...inhibitorBuildings, ...nexusBuildings]) { _resetDisposeObject3D(s.mesh); _resetDisposeObject3D(s._ring); _resetDisposeObject3D(s._aggroBeam); _resetDisposeObject3D(s._rangeRing); s._rangeRing = null; }
+  for (const s of [...turrets, ...inhibitorBuildings, ...nexusBuildings]) { _resetDisposeObject3D(s.mesh); _resetDisposeObject3D(s._ring); _resetDisposeObject3D(s._aggroBeam); _resetDisposeObject3D(s._rangeRing); s._rangeRing = null; if (s._sr26Og) _resetDisposeObject3D(s._sr26Og.visual); }
   turrets.length = 0; inhibitorBuildings.length = 0; nexusBuildings.length = 0;
   if (typeof howlingAbyssStructuresSpawned !== 'undefined') howlingAbyssStructuresSpawned = false;
   gameEnded = false;
@@ -64589,7 +65183,7 @@ function resetGame() {
   if (typeof spawnHowlingAbyssStructures === 'function') spawnHowlingAbyssStructures();
   if (typeof resetTurretGameClock === 'function') resetTurretGameClock();
   if (typeof resetAramRelics === 'function') resetAramRelics(); // 94차
-  if (typeof _passiveGoldAcc !== 'undefined') _passiveGoldAcc = 0; // 94차: 기본 골드 누적 시간도 처음으로
+  if (typeof _passiveGoldAcc !== 'undefined') _passiveGoldAcc = 0; if (typeof _rewardFirstBloodDone !== 'undefined') _rewardFirstBloodDone = false; if (typeof sr26Reset === 'function') sr26Reset(); if (typeof sr26FaeHgReset === 'function') sr26FaeHgReset(); // 258차 // 94차: 기본 골드 누적 시간도 처음으로
   // 3) 와드·파티클
   if (typeof wardSystem !== 'undefined' && wardSystem && wardSystem.clear) wardSystem.clear();
   if (typeof lolVfx !== 'undefined' && lolVfx) { for (const s of lolVfx.systems) s.dispose(); lolVfx.systems = []; }

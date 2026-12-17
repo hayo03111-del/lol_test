@@ -38,6 +38,16 @@ const VISION_CONFIG = {
 const VISION_TEAM_BLUE = (typeof PLAYER_TEAM !== 'undefined') ? PLAYER_TEAM : 'BLUE';
 const VISION_TEAM_RED = (typeof ENEMY_TEAM !== 'undefined') ? ENEMY_TEAM : 'RED';
 
+// 258차: 다각형 시야(엔진 좌표 {x,z} 점 배열) 안인가 - 짝홀 규칙
+function visionPolyContains(poly, x, z) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, zi = poly[i].z, xj = poly[j].x, zj = poly[j].z;
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 class VisionSystem {
   constructor(scene) {
     this.scene = scene;
@@ -117,7 +127,7 @@ class VisionSystem {
     for (const s of this._teamSources[team] || []) {
       const r = lolRangeToWorld(Math.max(0, s.lolRadius - insetLol));
       const dx = pos.x - s.position.x, dz = pos.z - s.position.z;
-      if (dx * dx + dz * dz <= r * r && this._sourceSees(s, pos, brush)) return true;
+      if (dx * dx + dz * dz <= r * r && this._sourceSees(s, pos, brush) && (!s.poly || visionPolyContains(s.poly, pos.x, pos.z))) return true;
     }
     return false;
   }
@@ -210,7 +220,7 @@ class VisionSystem {
       // 186차: 투명(오공 W 등 - unitIsInvisible) - 포탑(trueSightLol) 범위 안이거나 드러내기(reveals)로만 보인다
       const invisible = typeof unitIsInvisible === 'function' && unitIsInvisible(u);
       if (invisible) { for (const s of sources) { if (s.trueSightLol && isInCircle(u, s.position, lolRangeToWorld(s.trueSightLol))) { visible = true; break; } } }
-      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub)) { visible = true; break; } }
+      else for (const s of sources) { if (isInCircle(u, s.position, lolRangeToWorld(s.lolRadius)) && this._sourceSees(s, up, ub) && (!s.poly || (up && visionPolyContains(s.poly, up.x, up.z)))) { visible = true; break; } }
       if (!visible) visible = this.reveals.some((r) => r.unit === u && r.team === team && r.expiresAt > now);
       if (visible) out.add(u);
     }
@@ -311,6 +321,11 @@ class VisionSystem {
     ctx.globalCompositeOperation = 'destination-out';
     const half = this._worldHalf;
     for (const s of sources) {
+      if (s.poly) { // 258차: 모양 있는 시야(페이라이트 추가 영역) - 원작 영역 다각형 그대로 걷어 낸다
+        ctx.fillStyle = 'rgba(0,0,0,1)'; ctx.beginPath();
+        s.poly.forEach((q, i) => { const x = ((q.x + half) / (half * 2)) * size, y = ((q.z + half) / (half * 2)) * size; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.closePath(); ctx.fill(); continue;
+      }
       const worldR = lolRangeToWorld(s.lolRadius);
       const cx = ((s.position.x + half) / (half * 2)) * size;
       const cy = ((s.position.z + half) / (half * 2)) * size;

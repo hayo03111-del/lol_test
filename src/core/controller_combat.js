@@ -152,7 +152,7 @@ CharacterController.prototype._attackHooks = function() {
 CharacterController.prototype._applyMeleeBasicAttackHit = function(target, attackResult, overrideId, attackHand, willCrit) {
     if (target.isTurret) {
       const ranged = isRangedAttacker(this);
-      applyDamageToTurret(target, attackResult, { isRanged: ranged, source: this });
+      applyDamageToTurret(target, attackResult, { isRanged: ranged, source: this, basicAttack: true }); // 258차: 평타 표시(수정 과성장)
       this._onStructureBasicAttackHit(target, overrideId, (u, r) => applyDamageToTurret(u, r, { isRanged: ranged, source: this }), attackHand);
       return;
     }
@@ -963,7 +963,7 @@ CharacterController.prototype._beginAttackSwing = function() {
               // (요청 문서 11절) 일반 챔피언/더미 피해 경로(applyDamage +
               // _onBasicAttackHit)로 보내지 않고 전용 함수로 분리한다 -
               // applyDamageToTurret()이 방패/이중갑옷/요새화를 전부 처리한다.
-              if (t.isTurret) { applyDamageToTurret(t, attackResult, { isRanged: true, source: this }); this._onStructureBasicAttackHit(t, overrideId, (u, r) => applyDamageToTurret(u, r, { isRanged: true, source: this }), attackHand); return; }
+              if (t.isTurret) { applyDamageToTurret(t, attackResult, { isRanged: true, source: this, basicAttack: true }); this._onStructureBasicAttackHit(t, overrideId, (u, r) => applyDamageToTurret(u, r, { isRanged: true, source: this }), attackHand); return; }
               if (hasStatus(t, 'NILAH_W_DODGE')) { console.log('[NILAH W] 기본 공격 회피'); return; }
               if (t.isMinion) {
                 const wouldKill = t.hp > 0 && t.hp <= calculateDamage({ ...attackResult, target: t });

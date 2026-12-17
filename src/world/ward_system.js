@@ -155,6 +155,7 @@ class WardSystem {
     };
     this._buildMesh(ward);
     this.wards.push(ward);
+    if (typeof sr26OnWardPlaced === 'function') sr26OnWardPlaced(ward); // 258차: 협곡 페이라이트 위면 슈퍼 와드
     this._syncOwner(owner);
     return ward;
   }
@@ -162,6 +163,7 @@ class WardSystem {
   destroy(ward, reason = 'killed') {
     if (!ward || ward.destroyed) return;
     ward.destroyed = true; ward.hp = 0; ward._destroyReason = reason;
+    if (typeof sr26FaeOnWardDestroyed === 'function') sr26FaeOnWardDestroyed(ward); // 258차: 슈퍼 와드 영역·이펙트 정리
     if (ward.labelDiv && ward.labelDiv.parentNode) ward.labelDiv.parentNode.removeChild(ward.labelDiv);
     if (ward.mesh) this.scene.remove(ward.mesh);
     if (reason === 'killed' && typeof vfx !== 'undefined' && vfx && typeof vfx.groundShockwave === 'function') {
@@ -226,7 +228,10 @@ class WardSystem {
   // 시야 공급원(vision_system.js _collectSources). 무력화된 와드는 시야를 주지 못한다.
   visionSources(team) {
     const out = [];
-    for (const w of this.wards) if (!w.destroyed && w.team === team && !this.isDisabled(w)) out.push(w._visionSource);
+    for (const w of this.wards) if (!w.destroyed && w.team === team && !this.isDisabled(w)) {
+      out.push(w._visionSource);
+      if (w._sr26Region && typeof sr26WardExtraVision === 'function') sr26WardExtraVision(w, out); // 258차: 페이라이트 추가 시야 영역
+    }
     return out;
   }
 

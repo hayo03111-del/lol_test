@@ -22,7 +22,8 @@ const JUNGLE_PLANT_RULES = {
   blast: { radius: 325, distance: 900, flightSec: 1.0, firstInner: [75, 85], firstOuter: [540, 570], respawnInner: [300, 420], respawnOuter: [330, 390] },
   honey: { fruits: 5, fruitLifeSec: 30, manaPct: 0.06, hpPct: 0.035, hpFlat: 8, hpPerLevel: 6, slow: 0.35, slowSec: 0.25,
     first: [360, 390], respawn: [330, 420], maxPerHalf: 2, ring: 175, fruitRadius: 25, unlockStartCount: 2, unlockEverySec: 240 },
-  scryer: { first: [180, 210], respawn: [300, 390], champSec: 3, otherSec: 12, length: 1300, halfAngleDeg: 30 },
+  // 258차(V26.01): 재생성 200~260초(예전 260~350·300~390). 15:00 또는 원소 협곡 변화 때 새 자리 10곳(재생성 90~120초).
+  scryer: { first: [180, 210], respawn: [200, 260], champSec: 3, otherSec: 12, length: 1300, halfAngleDeg: 30, lateOpenSec: 900, lateRespawn: [90, 120] },
 };
 
 // Map11 PlantLoc 좌표(LoL 단위). inner: 첫 1:15에 나오는 안쪽 꽃(지도 가운데에 가까운 쪽).
@@ -40,6 +41,9 @@ const SR_PLANT_SPOTS = {
     { id: 'scryerR', spots: [[11192, 6189], [9922, 6786]] },
     { id: 'scryerB', spots: [[8865, 4701]] },
   ],
+  // 258차: 원작 Map11 "Chunks/Plants" MapLocator PlantLocLateBloom0~9 - 15:00(또는 원소 협곡 변화)부터 열리는 정찰 식물 자리
+  // (위키 V26.01: 사이드 라인 강가 2·사이드 라인 내부 포탑 뒤 4·기지 순간이동 관문 바위 근처 4).
+  scryerLate: [[3153, 11795], [11783, 3266], [2531, 3725], [3715, 2488], [12294, 11328], [11164, 12381], [1573, 6329], [6585, 1501], [13225, 8573], [8259, 13290]],
   // 강 벽을 따라 4개씩 묶인 자리. 둥지(바론·드래곤)에 가까운 묶음부터 라인 쪽으로 늘어난다.
   honey: {
     top: [
@@ -76,6 +80,7 @@ function junglePlantsInit() {
   const B = JUNGLE_PLANT_RULES.blast, S = JUNGLE_PLANT_RULES.scryer, H = JUNGLE_PLANT_RULES.honey;
   for (const b of SR_PLANT_SPOTS.blast) _plantSlots.push({ type: 'blast', id: b.id, spots: [b.lol], inner: b.inner, first: true, nextAt: _plantRange(b.inner ? B.firstInner : B.firstOuter), plant: null });
   for (const q of SR_PLANT_SPOTS.scryer) _plantSlots.push({ type: 'scryer', id: q.id, spots: q.spots, first: true, nextAt: _plantRange(S.first), plant: null });
+  SR_PLANT_SPOTS.scryerLate.forEach((lol, i) => _plantSlots.push({ type: 'scryer', id: 'scryerLate' + i, spots: [lol], late: true, first: true, nextAt: Infinity, plant: null }));
   for (const half of ['top', 'bottom']) _plantSlots.push({ type: 'honey', id: 'honey_' + half, half, nextAt: _plantRange(H.first), plants: [] });
 }
 
@@ -129,7 +134,10 @@ function junglePlantsTick(dt, gt) {
   if (typeof jungleActive === 'function' && !jungleActive()) return;
   if (gt == null) gt = _plantGameTime();
   if (!_plantSlots.length) junglePlantsInit();
+  // 258차: 늦게 열리는 정찰 식물 자리 - 15:00 또는 원소 협곡 변화 순간 열린다(열리면 바로 봉오리).
+  const lateOpen = gt >= JUNGLE_PLANT_RULES.scryer.lateOpenSec || (typeof srRiftShift !== 'undefined' && !!srRiftShift.element);
   if (!(typeof gameEnded !== 'undefined' && gameEnded)) for (const s of _plantSlots) {
+    if (s.late && !s.opened) { if (!lateOpen) continue; s.opened = true; s.nextAt = gt; }
     if (s.type === 'honey') {
       // 위키: 꿀열매 재생성 타이머는 먹었는지와 상관없이 돈다 - 먹히지 않았으면 두 번째가 생길 수 있다(강 절반마다 최대 2개).
       if (gt >= s.nextAt) {
@@ -167,7 +175,7 @@ function junglePlantHit(u, attacker) {
   const gt = _plantGameTime();
   if (slot && slot.type !== 'honey') {
     slot.plant = null;
-    const R = slot.type === 'blast' ? (slot.inner ? JUNGLE_PLANT_RULES.blast.respawnInner : JUNGLE_PLANT_RULES.blast.respawnOuter) : JUNGLE_PLANT_RULES.scryer.respawn;
+    const R = slot.type === 'blast' ? (slot.inner ? JUNGLE_PLANT_RULES.blast.respawnInner : JUNGLE_PLANT_RULES.blast.respawnOuter) : slot.late ? JUNGLE_PLANT_RULES.scryer.lateRespawn : JUNGLE_PLANT_RULES.scryer.respawn;
     slot.nextAt = gt + _plantRange(R);
   } else if (slot) slot.plants = slot.plants.filter((p) => p !== u);
   if (u.plantType === 'blast') junglePlantBlast(u, attacker);

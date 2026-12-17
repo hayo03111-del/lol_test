@@ -41,7 +41,7 @@ function grantGold(ctrl, amount, opts = {}) {
 function grantStartingGold(ctrl) {
   if (!ctrl || ctrl._startingGoldGiven) return;
   ctrl._startingGoldGiven = true;
-  ctrl.gold = Math.max(ctrl.gold || 0, ARAM_STARTING_GOLD);
+  ctrl.gold = Math.max(ctrl.gold || 0, GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined' ? SR26.startingGold : ARAM_STARTING_GOLD); // 258차: 협곡 500(map11 CLASSIC ai_StartingGold)
   if (typeof updateGoldDisplay === 'function') updateGoldDisplay();
 }
 
@@ -54,6 +54,7 @@ function rewardMinionDeath(minion) {
   for (const c of listChampionUnits()) {
     if (!c || c.team === minion.team) continue;
     if (minion._lastHitBy === c) { grantGold(c, getMinionGoldValue(minion, getTurretGameTimeSec()), { at }); continue; }
+    if (GAME_MAP_ID === 'sr') continue; // 258차: 근처 미니언 골드(6)는 칼바람 전용 - 협곡은 막타만
     if (!isChampionAlive(c) || !minion.mesh) continue;
     if (getHorizontalDistance(c.root.position, minion.mesh.position) > lolRangeToWorld(ARAM_NEARBY_GOLD_RANGE_LOL)) continue;
     grantGold(c, ARAM_NEARBY_MINION_GOLD, { at, color: '#d9c27a', small: true });
@@ -87,6 +88,7 @@ function rewardStructureDestroyed(structure) {
   const me = typeof controller !== 'undefined' ? controller : null;
   if (structure.isInhibitor) { let got = 0; for (const c of team) { const g = grantGold(c, INHIBITOR_GLOBAL_GOLD, { at }); if (c === me) got = g; } return got; }
   if (!structure.isTurret) return 0;
+  if (GAME_MAP_ID === 'sr' && typeof sr26RewardTurretDestroyed === 'function') return sr26RewardTurretDestroyed(structure); // 258차: 협곡 2026 포탑 보상
   const g = TURRET_GOLD_HA[structure.type];
   if (!g) return 0;
   const killers = structureKillers(structure);
@@ -148,14 +150,20 @@ function rewardChampionKill(victim) {
   const bounty = Math.max(0, victim._bounty || 0);
   let paid = 0;
   if (killer) {
-    const g = grantGold(killer, CHAMPION_KILL_GOLD_ARAM + bounty, { at: victim.root ? victim.root.position.clone().add(new THREE.Vector3(0, 2, 0)) : null });
+    // 258차: 협곡은 map11 CLASSIC 처치 보상(대상 레벨별 300~420, 게임 첫 처치 +100 선취점)
+    let base = CHAMPION_KILL_GOLD_ARAM;
+    if (GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined') {
+      base = SR26.killGoldByLevel[Math.max(1, Math.min(18, victim.champLevel || 1)) - 1];
+      if (!_rewardFirstBloodDone) { _rewardFirstBloodDone = true; base += SR26.firstBloodGold; }
+    }
+    const g = grantGold(killer, base + bounty, { at: victim.root ? victim.root.position.clone().add(new THREE.Vector3(0, 2, 0)) : null });
     paid += g;
     killer._bounty = Math.min(CHAMPION_BOUNTY_MAX, (killer._bounty || 0) + g / 2);
     if (typeof recordChampionTakedown === 'function') recordChampionTakedown(killer, true);
     if (typeof aatroxOnTakedown === 'function') aatroxOnTakedown(killer); // 107차: 아트록스 R 연장
   }
   if (assisters.length) {
-    const each = CHAMPION_ASSIST_GOLD_POOL / assisters.length;
+    const each = (GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined' ? SR26.killGoldByLevel[Math.max(1, Math.min(18, victim.champLevel || 1)) - 1] * 0.5 : CHAMPION_ASSIST_GOLD_POOL) / assisters.length; // 258차: 협곡 도움 = 기본 처치 골드의 50%를 나눔
     for (const a of assisters) {
       const g = grantGold(a, each);
       paid += g;
@@ -178,14 +186,24 @@ function rewardChampionKill(victim) {
   const me = typeof controller !== 'undefined' ? controller : null;
   // 117차: 원작 처치 알림(위 가운데 배너 + 오른쪽 위 처치 기록) - 예전 노란 글자 토스트를 바꿨다. 어시스트 골드만 작은 글자로.
   if (typeof announceChampionKill === 'function') announceChampionKill(killer, victim, assisters);
-  if (me && assisters.includes(me) && killer !== me) spawnRewardText(me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `어시스트 +${Math.round(CHAMPION_ASSIST_GOLD_POOL / assisters.length)}`, '#ffd34d', true);
+  if (me && assisters.includes(me) && killer !== me) spawnRewardText(me.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `어시스트 +${Math.round((GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined' ? SR26.killGoldByLevel[Math.max(1, Math.min(18, victim.champLevel || 1)) - 1] * 0.5 : CHAMPION_ASSIST_GOLD_POOL) / assisters.length)}`, '#ffd34d', true);
   if (typeof emitGameEvent === 'function') emitGameEvent('championKill', { victimId: _evId(victim), killerId: _evId(killer), assistIds: assisters.map(_evId), gold: Math.round(paid), bounty: Math.round(bounty) });
   return { killer, assisters, paid, bounty };
 }
 
 // 매 프레임: 기본 골드 수급 + 떠오르는 숫자.
 let _passiveGoldAcc = 0;
+let _rewardFirstBloodDone = false; // 258차: 협곡 선취점 보너스
 function rewardTick(dt) {
+  if (GAME_MAP_ID === 'sr' && typeof SR26 !== 'undefined') {
+    // 258차: map11 CLASSIC - 1:05부터 5초당 10.2(ai_AmbientGoldAmount/Interval, mission_AmbientGoldStartTime). 0.5초마다 1.02씩.
+    if (rewardGameActive() && getTurretGameTimeSec() >= SR26.passiveGoldStartSec) {
+      _passiveGoldAcc += dt;
+      while (_passiveGoldAcc >= 0.5) { _passiveGoldAcc -= 0.5; for (const c of listChampionUnits()) grantGold(c, SR26.passiveGoldPer5s / 10); }
+    }
+    updateRewardTexts(dt);
+    return;
+  }
   if (rewardGameActive() && getTurretGameTimeSec() >= ARAM_PASSIVE_GOLD_START_SEC) {
     // 90차: 원작처럼 0.5초마다 한 번(10초당 60 → 0.5초당 3) 들어온다. 예전엔 매 프레임 1골드씩 쪼개 넣어 골드가 쉬지 않고 올라갔다(총량은 같음).
     // 95차: 모든 챔피언(적 봇 포함)이 같이 받는다.

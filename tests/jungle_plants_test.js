@@ -42,6 +42,7 @@ const plantsOf = (t) => ctx.P().filter((p) => p.plantType === t);
 // 1. 자리·종류(Map11 PlantLoc): 폭발 꽃 8(안쪽 4·바깥쪽 4), 정찰 식물 사분면 4(자리 6), 꿀열매 강 위·아래 묶음
 assert(S.blast.length === 8 && S.blast.filter((b) => b.inner).length === 4, '폭발 꽃 자리 8곳(안쪽 4·바깥쪽 4)');
 assert(S.scryer.length === 4 && S.scryer.reduce((n, q) => n + q.spots.length, 0) === 6, '정찰 식물 사분면 4, 자리 6곳');
+assert(S.scryerLate.length === 10 && /lateOpenSec: 900, lateRespawn: \[90, 120\]/.test(fs.readFileSync(path.join(__dirname, '..', 'src/world/jungle_plants.js'), 'utf8')), '258차: 15:00·원소 협곡 변환 뒤 열리는 원작 PlantLocLateBloom 10곳(재생성 90~120초)');
 assert(S.honey.top.reduce((n, c) => n + c.length, 0) === 24 && S.honey.bottom.reduce((n, c) => n + c.length, 0) === 22, '꿀열매 자리: 위쪽 강 24, 아래쪽 강 22(PlantLoc8~55)');
 // 원작 CharacterRecords: 체력 1, unitTags에 Special_UntargetableBySpells. skinScale 0.7/0.7/0.5.
 for (const k of ['sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision']) assert(D[k].hp === 1 && D[k].col === 80 && D[k].gold === 0 && D[k].exp === 0, `${k} 체력 1·유닛 반경 80·보상 없음`);
@@ -119,7 +120,7 @@ const rv = (u) => reveals.find((r) => r.u === u);
 assert(rv(foeAhead) && rv(foeAhead).sec === 3 && rv(foeAhead).team === 'BLUE', '앞쪽 적 챔피언 3초 드러냄');
 assert(!rv(foeBehind) && !rv(allyAhead), '뒤쪽 적·아군은 드러내지 않는다');
 assert(reveals.some((r) => r.u.kind === 'sru_gromp' && r.sec === 12), '앞쪽 몬스터(챔피언 아님) 12초 드러냄');
-assert(sc._plantSlot.nextAt >= gameSec + 300 && sc._plantSlot.nextAt <= gameSec + 390, '정찰 식물 재생성 5~6.5분');
+assert(sc._plantSlot.nextAt >= gameSec + 200 && sc._plantSlot.nextAt <= gameSec + 260, '정찰 식물 재생성 200~260초(V26.01 위키)');
 
 // 6. 스킬은 식물을 맞히지 못한다(평타 전용), 정리
 assert(vm.runInContext('junglePlantHit', ctx)({ isJunglePlant: true, _bud: true }, hitter) === false, '봉오리는 터지지 않는다');

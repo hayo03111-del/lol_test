@@ -24,7 +24,7 @@ function resetGame() {
     projectiles.projectiles.length = 0;
   }
   // 94차: 분수 테두리 링·포탑 조준선은 장면에 따로 붙어 있어 함께 지운다(예전엔 초기화마다 링 2개씩 쌓였다).
-  for (const s of [...turrets, ...inhibitorBuildings, ...nexusBuildings]) { _resetDisposeObject3D(s.mesh); _resetDisposeObject3D(s._ring); _resetDisposeObject3D(s._aggroBeam); _resetDisposeObject3D(s._rangeRing); s._rangeRing = null; }
+  for (const s of [...turrets, ...inhibitorBuildings, ...nexusBuildings]) { _resetDisposeObject3D(s.mesh); _resetDisposeObject3D(s._ring); _resetDisposeObject3D(s._aggroBeam); _resetDisposeObject3D(s._rangeRing); s._rangeRing = null; if (s._sr26Og) _resetDisposeObject3D(s._sr26Og.visual); }
   turrets.length = 0; inhibitorBuildings.length = 0; nexusBuildings.length = 0;
   if (typeof howlingAbyssStructuresSpawned !== 'undefined') howlingAbyssStructuresSpawned = false;
   gameEnded = false;
@@ -32,7 +32,7 @@ function resetGame() {
   if (typeof spawnHowlingAbyssStructures === 'function') spawnHowlingAbyssStructures();
   if (typeof resetTurretGameClock === 'function') resetTurretGameClock();
   if (typeof resetAramRelics === 'function') resetAramRelics(); // 94차
-  if (typeof _passiveGoldAcc !== 'undefined') _passiveGoldAcc = 0; // 94차: 기본 골드 누적 시간도 처음으로
+  if (typeof _passiveGoldAcc !== 'undefined') _passiveGoldAcc = 0; if (typeof _rewardFirstBloodDone !== 'undefined') _rewardFirstBloodDone = false; if (typeof sr26Reset === 'function') sr26Reset(); if (typeof sr26FaeHgReset === 'function') sr26FaeHgReset(); // 258차 // 94차: 기본 골드 누적 시간도 처음으로
   // 3) 와드·파티클
   if (typeof wardSystem !== 'undefined' && wardSystem && wardSystem.clear) wardSystem.clear();
   if (typeof lolVfx !== 'undefined' && lolVfx) { for (const s of lolVfx.systems) s.dispose(); lolVfx.systems = []; }

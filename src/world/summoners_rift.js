@@ -589,7 +589,7 @@ if (uCliffOn > 0.5) {
     blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
     pathBlueToRed: SR_MINION_PATHS_LOL.C.map((q) => srLolToWorld(q)), pathRedToBlue: SR_MINION_PATHS_LOL.C.slice().reverse().map((q) => srLolToWorld(q)),
     clampPosition, isInsidePlayableArea, lineWalkable, findPath, grassComponentAt, minimap, cameraYaw: Math.PI * 1.25,
-    updateSnow(dt, focus) { srRiftShiftTick(dt); if (typeof srMapVfxUpdate === 'function') srMapVfxUpdate(dt, focus); }, // 252차: 맵 배치 원작 이펙트
+    updateSnow(dt, focus) { srRiftShiftTick(dt); if (typeof srMapVfxUpdate === 'function') srMapVfxUpdate(dt, focus); if (typeof sr26FaeHgUpdate === 'function') sr26FaeHgUpdate(dt, focus); }, // 258차: 페이라이트·귀환 신속 // 252차: 맵 배치 원작 이펙트
     applyRiftShift, riftShiftElement: null,
   };
   return map;

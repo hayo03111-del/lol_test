@@ -66,7 +66,8 @@ const JUNGLE_TEXTURE = { sru_blue: 'sru_blue_golem_v2', sru_red: 'sru_red', sru_
   sru_baron: 'baron_base_tx_cm', sru_riftherald: 'sru_riftherald_base_main_tx_cm', sru_horde: 'sru_horde_base_tx_cm',
   // 254차 정글 식물(원작 .skn + 스킨0 텍스처)
   sru_plant_satchel: 'sru_plant_satchelbase_tx_cm', sru_plant_health: 'sru_plant_health_tx_cm', sru_plant_vision: 'sru_plant_vision_tx_cm',
-  sru_horde_mini: 'sru_horde_mini_base_tx_cm' }; // 255차
+  sru_horde_mini: 'sru_horde_mini_base_tx_cm', // 255차
+  turretovergrowth: 'turretovergrowth_skin48_tx_cm' }; // 258차: 포탑 수정 과성장
 // 위키 Template:Jungle_monster_stat - 몬스터 레벨별 배율(인덱스 = 레벨 1~18)
 const JUNGLE_HP_MULT = [0, 1, 1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35];
 const JUNGLE_AD_MULT = [0, 1, 1, 1.1, 1.15, 1.2, 1.25, 1.35, 1.45, 1.55, 1.65, 1.8, 1.95, 2.1, 2.25, 2.4, 2.6, 2.8, 3.0];

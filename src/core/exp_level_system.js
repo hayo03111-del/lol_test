@@ -27,9 +27,12 @@ function getExpRequired(level) { return EXP_BASE_REQUIRED + level * EXP_PER_LEVE
 // 요청 4/9: 여러 챔피언이 동시에 경험치를 받을 때 단순 N분의 1이 아니라
 // LoL 방식 공유 배율을 적용한다. 싱글플레이라 participants는 사실상 항상
 // [controller] 하나지만, 인원수 기반 구조라 아군이 늘어도 그대로 쓸 수 있다.
-function shareExperience(amount, participants) {
+// 258차: 협곡 미니언 경험치 나눔(V26.01) - 1~6명이 각자 100/65/43.3/32.5/26/21.7%.
+const SR_MINION_EXP_SHARE = { 1: 1.0, 2: 0.65, 3: 0.433, 4: 0.325, 5: 0.26, 6: 0.217 };
+function shareExperience(amount, participants, kind) {
   const n = participants ? participants.length : 0;
   if (n <= 0) return 0;
+  if (kind === 'minion' && GAME_MAP_ID === 'sr') return amount * SR_MINION_EXP_SHARE[Math.min(6, n)];
   const mult = EXP_SHARE_MULTIPLIER[n] != null ? EXP_SHARE_MULTIPLIER[n] : EXP_SHARE_MULTIPLIER[5];
   return amount * mult;
 }
@@ -72,6 +75,7 @@ function checkLevelUp(champion) {
 // 골드와는 완전히 독립 - rewardMinionKill과 이 함수는 서로 관여하지
 // 않는다, 요청 11-2). getMinionGoldValue와 대응하는 경험치 버전이다.
 function getMinionExpValue(minion) {
+  if (GAME_MAP_ID === 'sr' && typeof SR_MINION_STATS !== 'undefined' && SR_MINION_STATS[minion.type]) return SR_MINION_STATS[minion.type].xp; // 258차: 원작 expGivenOnDeath
   const d = MINION_STATS[minion.type];
   return (d && d.xp) || 0;
 }
@@ -89,14 +93,14 @@ function awardMinionExperience(minion) {
     const ally = typeof nilah._nilahNearestAlly === 'function' ? nilah._nilahNearestAlly(EXP_RANGE_LOL) : null;
     if (ally) {
       const participants = [nilah, ally];
-      const sharedEach = shareExperience(baseExp, participants);
+      const sharedEach = shareExperience(baseExp, participants, 'minion');
       const lost = Math.max(0, baseExp - sharedEach);
       for (const p of participants) gainExperience(p, applyExperienceModifiers(sharedEach, 'minion', p, null));
       gainExperience(nilah, lost * (CHAMPION_DATA.nilah.passive.xpLostCompensationPercent / 100));
       return;
     }
   }
-  const shared = shareExperience(baseExp, near);
+  const shared = shareExperience(baseExp, near, 'minion');
   for (const p of near) gainExperience(p, applyExperienceModifiers(shared, 'minion', p, null));
 }
 

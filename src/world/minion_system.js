@@ -137,7 +137,44 @@ const MINION_STATS = {
 };
 // 이동속도는 4종 전부 공통(요청 10) - 게임 전체 타이머 기준 구간표.
 const MINION_MOVE_SPEED_BREAKPOINTS = [[0, 325], [600, 350], [900, 375], [1200, 400], [1500, 425]];
+// 258차: 협곡(2026 시즌) 미니언 - 원작 캐릭터 정의(sru_orderminion*.bin: 체력·공격력·골드·경험치·이동 속도 350)와 PC 위키 성장식.
+// 강화(upgrade)는 0:30에 첫 번째, 그 뒤 90초마다(위키 Stats mechanics). 공식은 각 미니언 위키 문서 그대로다.
+const SR_MINION_STATS = {
+  melee:  { hp: 430, hpPer: 35, hpCap: 1550, ad: 11, adPer: 3, adFlatUntil: 5, adCap: 80, gold: 20, goldPer: 0, xp: 62 },
+  caster: { hp: 275, hpPer: 9, hpCap: 600, ad: 19.5, adPerEarly: 1.5, adPer: 4, adFlatUntil: 5, adCap: 125, gold: 14, goldPer: 0, xp: 31 },
+  siege:  { hp: 750, hpPer: 85, hpCap: 5850, ad: 36, adPer: 1.5, adCap: 126, gold: 49, goldPer: 1, xp: 75 },
+  super:  { hp: 1500, hpPer: 100, hpCap: 7500, ad: 180, adPer: 5, adCap: 480, gold: 49, goldPer: 1, xp: 75 },
+};
+// 위키: 기본 이동 속도 350, 11·16·21·26분에 +25(최대 450).
+const SR_MINION_MOVE_SPEED_BREAKPOINTS = [[0, 350], [660, 375], [960, 400], [1260, 425], [1560, 450]];
+function srMinionUpgradeCount(gameTimeSec) { return gameTimeSec < 30 ? 0 : Math.floor((gameTimeSec - 30) / 90) + 1; }
+function srMinionStats(type, gameTimeSec) {
+  const d = SR_MINION_STATS[type];
+  const n = srMinionUpgradeCount(gameTimeSec);
+  const maxHp = Math.min(d.hp + d.hpPer * n, d.hpCap);
+  let ad, armor = type === MINION_TYPE.SUPER ? 100 : 0;
+  if (type === MINION_TYPE.MELEE) {
+    ad = Math.min(d.ad + d.adPer * Math.max(0, n - d.adFlatUntil), d.adCap);
+    armor = n <= 5 ? 0 : Math.min(20, 0.085 * (n - 6) / 2 * (n - 5));
+  } else if (type === MINION_TYPE.CASTER) {
+    ad = Math.min(d.ad + d.adPerEarly * Math.min(n, d.adFlatUntil) + d.adPer * Math.max(0, n - d.adFlatUntil), d.adCap);
+  } else ad = Math.min(d.ad + d.adPer * n, d.adCap);
+  return { hp: maxHp, maxHp, ad, armor, magicResist: MINION_STATS[type].mr, attackSpeed: MINION_STATS[type].attackSpeed, range: MINION_STATS[type].range, moveSpeedLol: getMinionMoveSpeedLol(gameTimeSec) };
+}
+// 위키 Sidelane Speed: 첫 웨이브 뒤 ~14:00 전 위·아래 라인 미니언은 나올 때 추가 이동 속도를 받는다. 두 번째 웨이브 111에서 웨이브마다 4.5씩 줄고,
+// 7초·7초·7초·4초 네 단계가 끝날 때마다 15씩 줄다가 25초 뒤 사라진다.
+function srSidelaneBonusLol(u) {
+  if (typeof GAME_MAP_ID === 'undefined' || GAME_MAP_ID !== 'sr' || !u || !u.isMinion || (u.lane !== 'L' && u.lane !== 'R')) return 0;
+  const wave = u.spawnWaveIndex || 0;
+  if (wave < 2 || !(u.spawnedAt < 840)) return 0;
+  const now = typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0;
+  if (u._srSideT == null) u._srSideT = now;
+  const age = now - u._srSideT;
+  if (age >= 25) return 0;
+  return Math.max(0, 111 - 4.5 * (wave - 2) - 15 * Math.min(3, Math.floor(age / 7)));
+}
 function getMinionMoveSpeedLol(gameTimeSec) {
+  if (GAME_MAP_ID === 'sr') { let v = 350; for (const [t, val] of SR_MINION_MOVE_SPEED_BREAKPOINTS) if (gameTimeSec >= t) v = val; return v; }
   let v = 325;
   for (const [t, val] of MINION_MOVE_SPEED_BREAKPOINTS) if (gameTimeSec >= t) v = val;
   return v;
@@ -155,6 +192,7 @@ function minionGrowthTicks(gameTimeSec, startSec, capSec, stepSec) {
 // 훨씬 짧음)을 감안하면 차이가 미미해 불필요한 복잡도를 줄였다.
 function minionUpgradeCount(gameTimeSec) { return Math.max(0, Math.floor((gameTimeSec - MINION_UPGRADE_START_SEC) / MINION_UPGRADE_STEP_SEC)); }
 function getMinionStats(type, gameTimeSec) {
+  if (GAME_MAP_ID === 'sr' && SR_MINION_STATS[type]) return srMinionStats(type, gameTimeSec); // 258차
   const d = MINION_STATS[type];
   const n = minionUpgradeCount(gameTimeSec);
   let maxHp, ad, armor = d.armor || 0;
@@ -174,6 +212,7 @@ function getMinionStats(type, gameTimeSec) {
 }
 // 85차: 칼바람 미니언 골드 = 기본 + 90초마다 증가분(게임 시간 기준). 예전엔 협곡 값에, 공성·슈퍼는 "스폰 뒤 지난 웨이브/시간" 기준이었다.
 function getMinionGoldValue(minion, gameTimeSec) {
+  if (GAME_MAP_ID === 'sr' && SR_MINION_STATS[minion.type]) { const g = SR_MINION_STATS[minion.type]; return g.gold + g.goldPer * srMinionUpgradeCount(Math.max(0, minion.spawnedAt != null ? minion.spawnedAt : gameTimeSec)); } // 258차: 공성·슈퍼 49 + 강화당 1(위키 50 + 1)
   const d = MINION_STATS[minion.type];
   if (!d) return 0;
   return d.gold + (d.goldPer90 || 0) * Math.floor(Math.max(0, gameTimeSec) / 90);

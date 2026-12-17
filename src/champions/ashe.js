@@ -182,7 +182,7 @@ CharacterController.prototype._asheFireFlurry = function(originalTarget, originP
         // 91차: 화살은 모두 평타 피해(대상 종류와 무관하게 같은 분류). 적중 효과는 다발당 한 번이라 둘째 화살부터는
         // isOnHitBonus로 표시해 룬·아이템이 공격 횟수를 화살마다 세지 않게 한다. 예전엔 챔피언/미니언/구조물마다 분류가 달랐다.
         const hit = { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, source: this, isBasicAttack: true, isAbility: false, isOnHitBonus: !firstArrow, armorPenPercent: this.armorPenPercent || 0 };
-        if (u.isTurret) { applyDamageToTurret(u, hit, { isRanged: true, source: this }); return; }
+        if (u.isTurret) { applyDamageToTurret(u, hit, { isRanged: true, source: this, basicAttack: firstArrow }); return; }
         if (u.isMinion) { applyDamageToMinion(u, hit, true); this._asheApplyFrostShot(u, willCrit); return; }
         if (u.isInhibitor) { applyDamageToInhibitor(u, hit); return; }
         if (u.isNexus) { applyDamageToNexus(u, hit); return; }

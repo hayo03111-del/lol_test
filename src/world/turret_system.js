@@ -112,7 +112,8 @@ const TURRET_DATA = {
 // 247차: 소환사의 협곡 포탑(PC 위키 Turret - Summoner's Rift, 현재 판). 체력 외곽 9000·내부 5000·억제기 4750·넥서스 3500,
 // 방어력·마법 저항력 60. 공격력: 외곽 182 → 0:30부터 분당 +12(13:30에 350), 내부·억제기 187 → 3:00부터 분당 +16(17:00에 427),
 // 넥서스 165 → 3:00부터 분당 +16(17:00에 405). 공속 0.833. 파괴 골드는 팀 전체 보상(외곽·넥서스 50, 내부·억제기 25).
-// 억제기 포탑 초당 3·넥서스 포탑 초당 6 재생. 아직 없는 협곡 전용 특성: 포탑 방패(플레이팅)·보루·수정 과성장·외곽 포탑 약화·강화 방어.
+// 억제기 포탑 초당 3·넥서스 포탑 초당 6 재생. 258차: 플레이팅·보루·수정 과성장·외곽 약화·첫 포탑·근접 +20%·재생 한계·넥서스 포탑 부활은
+// sr_season_2026.js(2026 시즌 - 아타칸 없음).
 if (GAME_MAP_ID === 'sr') {
   const base = { attackSpeed: 0.833, armorMin: 60, armorMax: 60, mrMin: 60, mrMax: 60, armorMrGrowthStartSec: 0, armorMrGrowthEndSec: 0, armorMrGrowthStepSec: 60, armorMrGrowthPerStep: 0,
     xpReward: 0, hasFortification: false, hasShield: false, hasBastion: false };
@@ -425,6 +426,9 @@ function applyDamageToTurret(turret, result, sourceInfo = {}) {
   }
   if (isDoubleArmorActive(turret)) finalDmg *= 0.20; // 요청 18: 80% 감소
   if (isFortificationActive(turret)) finalDmg *= (1 - data.fortificationReduction); // 요청 23
+  // 258차(협곡 2026): 근접 챔피언 피해 +20%, 챔피언 평타가 수정 과성장을 깨면 최대 체력 % 고정 피해를 더한다.
+  if (typeof sr26IncomingDamageMult === 'function') finalDmg *= sr26IncomingDamageMult(turret, sourceInfo);
+  if (sourceInfo.basicAttack && typeof sr26ConsumeOvergrowth === 'function') finalDmg += sr26ConsumeOvergrowth(turret, sourceInfo.source);
   // 84차: 칼바람 억제기 포탑 - 같은 팀 외곽 포탑이 무너진 뒤 60초 동안 받는 피해 35% 감소.
   if (data.outerFallenDamageReduction) {
     const outer = turrets.find((t) => t.team === turret.team && t.type === TURRET_TYPE.OUTER1);
@@ -436,6 +440,7 @@ function applyDamageToTurret(turret, result, sourceInfo = {}) {
   turret.hp = Math.max(0, turret.hp - finalDmg);
   if (typeof _evDamage === 'function') _evDamage(sourceInfo.source || resolveDamageSource(result.source, turret), turret, finalDmg, result); // 93차: 게임 이벤트
   // 94차(성능): 포탑 피격마다 남기던 체력 로그는 지웠다(미니언이 몰리면 프레임마다 수십 줄) - 피해 기록은 gameSession.events()의 damage 이벤트로 본다.
+  if (typeof sr26AfterTurretDamage === 'function') sr26AfterTurretDamage(turret); // 258차: 플레이팅·보루
   updateTurretVisual(turret);
   if (turret.hp <= 0) destroyTurret(turret);
   if (GLB_DEBUG && beforeSnap) {
@@ -490,7 +495,9 @@ function destroyTurret(turret) {
 function updateTurretRegeneration(turret, dt) {
   const data = TURRET_DATA[turret.type];
   if (turret.destroyed || data.indestructible || !data.hpRegenPerSec) return;
-  turret.hp = Math.min(turret.maxHp, turret.hp + data.hpRegenPerSec * dt);
+  const cap = typeof sr26RegenCap === 'function' ? sr26RegenCap(turret) : 1; // 258차: 협곡 재생 한계(억제기 포탑 30/75/100%, 넥서스 포탑 40/70/100%)
+  if (turret.hp >= turret.maxHp * cap) return;
+  turret.hp = Math.min(turret.maxHp * cap, turret.hp + data.hpRegenPerSec * dt);
 }
 
 // 66차 원작식 구조물 체력바: 이름 글자 없이(원작은 포탑·억제기·넥서스 위에 이름을 띄우지 않는다) 굵은 바 하나 - 내 팀 파랑,
@@ -669,6 +676,7 @@ function createTurret(type, position, team = 'RED') {
     isTurret: true, isStructure: true, isChampion: false, isMonster: true, isTrainingDummy: false, destroyed: false,
     isUntargetable: false, traitsDiv: labelDiv.querySelector('.turretTraits'),
   };
+  if (typeof sr26InitTurret === 'function') sr26InitTurret(turret); // 258차: 협곡 2026 포탑(플레이팅·과성장)
   if (usingRealModel) {
     turret._shieldStageIndex = 0;
     turret._turretVisualState = 'PRE_DESTROY';
@@ -793,6 +801,8 @@ function updateTurretCombat(turret, dt) {
   if (turret.maxHp !== data.maxHp && Number.isFinite(data.maxHp)) turret.maxHp = data.maxHp;
   if (turret.usingRealModel && turret.mesh) turret.mesh.visible = true;
   if (data.indestructible) { if (!(typeof NET_SIM_SKIP_VISUALS !== 'undefined' && NET_SIM_SKIP_VISUALS) && turret.mixer) safeMixerUpdate(turret.mixer, dt, `well:${turret.team}`); updateNexusWell(turret, dt); return; } // 우물은 완전히 별도 로직(요청 6) - 항상 매 프레임 그대로 유지
+  if (turret.destroyed && typeof sr26TickDestroyedTurret === 'function') sr26TickDestroyedTurret(turret); // 258차: 넥서스 포탑 3분 뒤 부활
+  if (turret._sr26Og && typeof sr26TickOvergrowth === 'function') sr26TickOvergrowth(turret); // 258차: 수정 과성장
   if (turret.destroyed) {
     updateTurretAggroBeam(turret, null);
     if (turret._rangeRing) turret._rangeRing.visible = false;
@@ -843,8 +853,9 @@ function updateTurretCombat(turret, dt) {
   // 이 depthWrite/renderOrder 조작 자체를 제거한다.
   const stats = getTurretStats(turret);
   const bastion = getBastionBonus(turret);
-  turret.armor = stats.armor + bastion.armor;       // applyDamageToTurret이 참조하는 최신 방어 스탯
-  turret.magicResist = stats.magicResist + bastion.magicResist;
+  const sr26 = typeof sr26TurretResistDelta === 'function' ? sr26TurretResistDelta(turret) : 0; // 258차: 보루(+) · 외곽 포탑 약화(-)
+  turret.armor = Math.max(0, stats.armor + bastion.armor + sr26);       // applyDamageToTurret이 참조하는 최신 방어 스탯
+  turret.magicResist = Math.max(0, stats.magicResist + bastion.magicResist + sr26);
   updateTurretRegeneration(turret, dt);
   updateTurretBastion(turret);
   updateTurretShieldStageVisual(turret);

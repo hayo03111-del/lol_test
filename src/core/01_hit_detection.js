@@ -224,9 +224,10 @@ function getUnitMoveSpeedWorld(u) {
   if (!u) return 0;
   if (u.stats && typeof getFinalMoveSpeed === 'function' && u.stats.baseMoveSpeed != null) return getFinalMoveSpeed(u.stats);
   const baseLol = u.moveSpeedLol || (u.moveSpeedWorld ? worldDistanceToLol(u.moveSpeedWorld) : 345);
+  const sideLol = u.isMinion && typeof srSidelaneBonusLol === 'function' ? srSidelaneBonusLol(u) : 0; // 258차: 협곡 측면 라인 가속
   const buff = typeof getMoveSpeedBuffPercent === 'function' ? getMoveSpeedBuffPercent(u) : 0;
   const slow = typeof getSlowPercent === 'function' ? getSlowPercent(u) : 0;
-  return lolRangeToWorld(applyMoveSpeedSoftCap(baseLol * (1 + buff) * (1 - Math.min(1, slow))));
+  return lolRangeToWorld(applyMoveSpeedSoftCap((baseLol + sideLol) * (1 + buff) * (1 - Math.min(1, slow))));
 }
 // 매 프레임 상태이상을 갱신(DOT 틱 적용 + 만료 제거)
 function tickStatusEffects(target, dt) {
