@@ -4,7 +4,9 @@
 //     (CommunityDragon에는 .mapgeo가 없다. tools/riot_cdn.js가 manifest에서 필요한 조각만 받아 WAD 항목 하나를 꺼낸다)
 //   - 재질 → 텍스처: CommunityDragon game/data/maps/mapgeometry/map11/base.materials.bin.json
 //   - 텍스처: CommunityDragon assets/maps/kitpieces/... .png(원작 .tex와 같은 그림)
-// 고른 것: 기본 협곡 레이어(layer 비트 0)의 모델. 원소 협곡 변형(다른 레이어)·수풀 풀(VertexDeform)·행사 소품(srs/worlds)은 뺐다.
+// 고른 것: 기본 협곡 레이어(layer 비트 0)의 모델 + 257차: 원소 협곡 변형 모델(비트 1~6 - map11.bin VisibilityFlagDefines
+//   Fire 1·earth 2·Ocean 3·CLOUD 4·Hextech 5·Chemtech 6, FlagRange 1~6) → sr_geo_rift.bin. 공허(비트 7, 고르지 않는 원소)만 있는
+//   모델·레이어 0 모델·행사 소품(srs)은 뺐다. 묶음마다 layers(원작 레이어 비트)를 적는다 - 화면에서 (layers & 지금 마스크)로 보인다.
 // 게임 판정은 평평한 바닥(높이 0)이라, 원작 바닥 메시 높이(강 약 -100, 라인 약 +50)를 높이 격자로 만들어 모든 꼭짓점에서 뺀다
 //   → 바닥은 0이 되고 벽·절벽은 제자리 바닥에서 원작 높이 그대로 선다.
 // 출력: assets/maps/summoners_rift/geo/sr_geo.bin + 텍스처 .webp (형식은 아래 writeGeo 설명)
@@ -47,7 +49,7 @@ function writeGeo(groups, file) {
   for (const g of groups) {
     const P = quant(g.pos, 3), U = quant(g.uv, 2), nv = g.pos.length / 3, idx32 = nv > 65535;
     const pos = pad4(Buffer.from(P.q.buffer)), uv = pad4(Buffer.from(U.q.buffer)), idx = pad4(Buffer.from((idx32 ? new Uint32Array(g.idx) : new Uint16Array(g.idx)).buffer));
-    meta.push({ tex: g.tex, alpha: g.alpha, ground: g.ground, brush: !!g.brush, nv, ni: g.idx.length, pMin: P.min, pStep: P.step, uMin: U.min, uStep: U.step, idx32, posOff: off, uvOff: off + pos.length, idxOff: off + pos.length + uv.length });
+    meta.push({ tex: g.tex, alpha: g.alpha, ground: g.ground, brush: !!g.brush, layers: g.layers, blend: !!g.blend, noise: g.noise || undefined, alphaTest: g.alphaTestV, nv, ni: g.idx.length, pMin: P.min, pStep: P.step, uMin: U.min, uStep: U.step, idx32, posOff: off, uvOff: off + pos.length, idxOff: off + pos.length + uv.length });
     parts.push(pos, uv, idx); off += pos.length + uv.length + idx.length;
   }
   let js = Buffer.from(JSON.stringify({ groups: meta }), 'utf8'); const pad = (4 - (js.length % 4)) % 4; js = Buffer.concat([js, Buffer.alloc(pad, 32)]);
@@ -69,15 +71,23 @@ function writeGeo(groups, file) {
 
   // 1) 고를 모델·서브메시
   const picks = [];
+  const RIFT_BITS = 0x7e; // 원소 1~6
   for (const m of geo.models) {
-    if (!(m.layer & 1)) continue; // 기본 협곡 레이어
+    const rift = !(m.layer & 1);
+    if (rift && !(m.layer & RIFT_BITS)) continue; // 레이어 0·공허만 있는 모델
+
     const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; const M = m.matrix;
     const identity = M.every((v, i) => Math.abs(v - I[i]) < 1e-5);
     for (const s of m.submeshes) {
       const mat = mats[s.name]; const tex = diffuseOf(mat), sh = shaderOf(mat);
       if (!tex || /\/srs\//.test(tex)) continue;
       const brush = /vertexdeform/i.test(sh); // 풀(원작 VertexDeform 셰이더: 바람 흔들림 + 풀 색 지도)
-      picks.push({ m, s, tex, alpha: brush || /alphatest|alpha/i.test(sh) || /1bitalpha/.test(tex), ground: /grnd_terrain/.test(tex), brush, identity });
+      // 257차: 원소 협곡 셰이더(SRX_Blend_*): _Ground·_Dragon = 바닥에 겹쳐 그리는 원소 바닥, 노이즈 = 원작 전환(ENV_TRANSITION) 무늬
+      const noiseS = ((mat && mat.samplerValues) || []).find((x) => /noise/i.test(x.TextureName || ''));
+      const atp = ((mat && mat.paramValues) || []).find((x) => x.name === 'Alpha_Test_Value');
+      picks.push({ m, s, tex, alpha: brush || /alphatest|alpha/i.test(sh) || /1bitalpha/.test(tex), ground: !rift && /grnd_terrain/.test(tex), brush, identity, rift,
+        layers: m.layer, blend: /SRX_Blend_\w+_(Ground|Dragon)$/.test(sh), noise: noiseS && noiseS.texturePath ? noiseS.texturePath.toLowerCase() : null,
+        alphaTestV: atp && atp.value ? +atp.value[0].toFixed(3) : undefined });
     }
   }
   if (picks.some((p) => !p.identity)) console.warn('단위 행렬이 아닌 모델', picks.filter((p) => !p.identity).length, '- 행렬을 적용한다');
@@ -85,7 +95,7 @@ function writeGeo(groups, file) {
 
   // 2) 바닥 높이 격자
   const gtris = [];
-  for (const p of picks) if (p.ground) { const ix = p.m.indices; for (let i = p.s.indexStart; i < p.s.indexStart + p.s.indexCount; i += 3) gtris.push([xf(p.m, ix[i]), xf(p.m, ix[i + 1]), xf(p.m, ix[i + 2])]); }
+  for (const p of picks) if (p.ground && !p.rift) { const ix = p.m.indices; for (let i = p.s.indexStart; i < p.s.indexStart + p.s.indexCount; i += 3) gtris.push([xf(p.m, ix[i]), xf(p.m, ix[i + 1]), xf(p.m, ix[i + 2])]); }
   const H = groundHeightField(gtris);
   console.log('바닥 삼각형', gtris.length, '높이 예: 미드', H(7400, 7400).toFixed(1), '용 둥지', H(9866, 4414).toFixed(1), '바론 둥지', H(5007, 10471).toFixed(1), '강', H(8800, 5600).toFixed(1), '파랑 우물', H(400, 400).toFixed(1));
 
@@ -101,13 +111,15 @@ function writeGeo(groups, file) {
   // 3) 텍스처별로 합친다(꼭짓점 높이 - 그 자리 바닥 높이)
   const byTex = new Map();
   for (const p of picks) {
-    const key = p.tex; let g = byTex.get(key); if (!g) byTex.set(key, g = { tex: key, alpha: p.alpha, ground: p.ground, brush: p.brush, pos: [], uv: [], idx: [], remap: new Map() });
+    const key = p.tex + '|' + p.layers + '|' + (p.blend ? 1 : 0) + '|' + p.noise; let g = byTex.get(key);
+    if (!g) byTex.set(key, g = { tex: p.tex, alpha: p.alpha, ground: p.ground, brush: p.brush, rift: p.rift, layers: p.layers, blend: p.blend, noise: p.noise && path.basename(p.noise).replace(/\.tex$/, ''), alphaTestV: p.alphaTestV, pos: [], uv: [], idx: [], remap: new Map() });
     const m = p.m, ix = m.indices; const local = new Map();
     for (let i = p.s.indexStart; i < p.s.indexStart + p.s.indexCount; i++) {
       const v = ix[i]; let ni = local.get(v);
       if (ni === undefined) {
         ni = g.pos.length / 3; local.set(v, ni);
-        const [x, y, z] = xf(m, v); g.pos.push(x, p.ground ? y - clampH(y) : y - clampH(H(x, z)), z);
+        // 257차: 원소 바닥(SRX_Blend_*_Ground)은 기본 바닥 위에 겹친다 - 높이 격자 오차로 기본 바닥이 뚫고 나오지 않게 조금 띄운다(LoL 6)
+        const [x, y, z] = xf(m, v); g.pos.push(x, (p.ground ? y - clampH(y) : y - clampH(H(x, z))) + (p.blend ? 6 : 0), z);
         g.uv.push(m.uv0 ? m.uv0[v * 2] : 0, m.uv0 ? m.uv0[v * 2 + 1] : 0);
       }
       g.idx.push(ni);
@@ -116,7 +128,7 @@ function writeGeo(groups, file) {
   const groups = [...byTex.values()].map((g) => ({ ...g, tex: path.basename(g.tex).replace(/\.tex$/, '') }));
   fs.mkdirSync(OUT, { recursive: true });
   // 풀은 따로(지형을 먼저 그리고 풀은 뒤이어 받는다)
-  for (const [file, gs] of [['sr_geo.bin', groups.filter((g) => !g.brush)], ['sr_geo_brush.bin', groups.filter((g) => g.brush)]]) {
+  for (const [file, gs] of [['sr_geo.bin', groups.filter((g) => !g.brush && !g.rift)], ['sr_geo_brush.bin', groups.filter((g) => g.brush && !g.rift)], ['sr_geo_rift.bin', groups.filter((g) => g.rift)]]) {
     writeGeo(gs, path.join(OUT, file));
     console.log(file, '묶음', gs.length, '삼각형', gs.reduce((s, g) => s + g.idx.length / 3, 0), '바이트', fs.statSync(path.join(OUT, file)).size);
   }
@@ -143,8 +155,20 @@ im.save(sys.argv[2], 'WEBP', quality=82, method=6)
     total += fs.statSync(out).size;
   }
   console.log('텍스처', texPaths.length, '개', (total / 1e6).toFixed(1), 'MB');
+  // 257차: 원소 전환 노이즈(assets/shared/materials/srx_*.tex) - 작은 그림이라 원본 크기 그대로 webp
+  for (const t of new Set(picks.filter((p) => p.rift && p.noise).map((p) => p.noise))) {
+    const name = path.basename(t).replace(/\.tex$/, ''); const out = path.join(OUT, name + '.webp');
+    if (fs.existsSync(out)) continue;
+    await cached('tex_' + name + '.png', () => cdn.get(CDRAGON + t.replace(/\.tex$/, '.png')));
+    execFileSync('python3', ['-I', '-c', 'import sys\nfrom PIL import Image\nim = Image.open(sys.argv[1]).convert("RGB")\nim.save(sys.argv[2], "WEBP", quality=90, method=6)', path.join(CACHE, 'tex_' + name + '.png'), out]);
+    console.log('노이즈', name, fs.statSync(out).size);
+  }
   // 5) 맵 정보 텍스처(map11.bin MapSkins/Default·FogOfWarProperties.Base): 풀 색 지도, 안개 덮개 - 원본 png 그대로
-  for (const n of ['grasstint_srx', 'fogofwaroverlay']) {
+  // 257차: 원소별(MapSkins/Default mAlternateAssets mGrassTintTextureName·mFowOverlayTextureName)
+  const ELS = ['infernal', 'mountain', 'ocean', 'cloud', 'hextech', 'chemtech'];
+  // 미니맵 바탕(MinimapBackgroundConfig mCustomMinimapBackgrounds, mSize 14850): 기본·원소별 baron1(화학공학 그림은 원작에 없어 기본)
+  const MM = ['base', 'infernal', 'mountain', 'ocean', 'cloud', 'hextech'].map((e) => '2dlevelminimap_' + e + '_baron1');
+  for (const n of ['grasstint_srx', 'fogofwaroverlay', ...ELS.map((e) => 'grasstint_srx_' + e), ...ELS.map((e) => 'fogofwaroverlay_srx_' + e), ...MM]) {
     const out = path.join(OUT, n + '.png');
     if (!fs.existsSync(out)) fs.writeFileSync(out, await cached(n + '.png', () => cdn.get(CDRAGON + 'assets/maps/info/map11/' + n + '.png')));
   }

@@ -10,15 +10,15 @@ const pick = (src, re) => { const m = src.match(re); if (!m) throw new Error('no
 vm.runInContext([pick(consts, /const BASE_UNIT = [^\n]+/), pick(consts, /const ATTACK_RANGE = [^\n]+/), pick(consts, /const WORLD_DISTANCE_SCALE = [^\n]+/), pick(consts, /function lolRangeToWorld[^\n]+/)].join('\n'), ctx);
 const data = fs.readFileSync(path.join(root, 'src/world/summoners_rift_data.js'), 'utf8');
 const sr = fs.readFileSync(path.join(root, 'src/world/summoners_rift.js'), 'utf8');
-vm.runInContext(data + '\n' + sr.slice(0, sr.indexOf('// ---------- 바닥 텍스처')) + '\nthis.__g = createSrNavGrid(SR_NAV); this.SR_NAV = SR_NAV; this.SR_WAVE = SR_WAVE; this.SR_STRUCTURES_LOL = SR_STRUCTURES_LOL; this.srLolToWorld = srLolToWorld; this.srWorldToLol = srWorldToLol; this.SR_MINION_PATHS_LOL = SR_MINION_PATHS_LOL;', ctx);
+vm.runInContext(data + '\n' + sr.slice(0, sr.indexOf('// ---------- 바닥 텍스처')) + '\nthis.__g = createSrNavGrid(SR_NAV); this.SR_NAV = SR_NAV; this.SR_WAVE = SR_WAVE; this.SR_STRUCTURES_LOL = SR_STRUCTURES_LOL; this.srLolToWorld = srLolToWorld; this.srWorldToLol = srWorldToLol; this.SR_MINION_PATHS_LOL = SR_MINION_PATHS_LOL; this.SR_NAV_OVERLAYS = SR_NAV_OVERLAYS; this.createSrNavGrid = createSrNavGrid;', ctx);
 const g = ctx.__g;
 
-// 1. 이동 격자(원작 Map11 AIPath.aimesh_ngrid): 295x296, 걸을 수 있는 칸 52,950, 풀숲 1,782(걸을 수 있는 칸 안), 강 5,141
+// 1. 이동 격자(257차: 지금 원작 Map11.wad aipath.aimesh_ngrid v7): 295x296, 걸을 수 있는 칸 53,241, 풀숲 1,760(걸을 수 있는 칸 안), 강 5,123
 assert(g.cx === 295 && g.cy === 296 && g.cell === 50, '격자 크기 295x296, 칸 50유닛');
 const sum = (a) => a.reduce((s, v) => s + v, 0);
-assert(sum(g.walk) === 52950, '걸을 수 있는 칸 52,950');
+assert(sum(g.walk) === 53241, '걸을 수 있는 칸 53,241');
 assert(sum(g.grass) > 1500 && sum(g.grass) <= 1782, '풀숲 칸(걸을 수 있는 곳만)');
-assert(sum(g.river) === 5141, '강 칸 5,141');
+assert(sum(g.river) === 5123, '강 칸 5,123');
 assert(g.grassCells.length >= 20, `풀숲 덩어리 ${g.grassCells.length}개`);
 
 // 2. 좌표 변환 왕복, 파랑이 -z
@@ -74,4 +74,21 @@ const turret = fs.readFileSync(path.join(root, 'src/world/turret_system.js'), 'u
 assert(/function srIsStructureProtected/.test(turret) && /GAME_MAP_ID === 'sr'\) return srIsStructureProtected/.test(turret), '협곡 라인별 보호 순서');
 assert(/maxHp: 9000/.test(turret) && /maxHp: 4750/.test(turret) && /maxHp: 3500/.test(turret), '협곡 포탑 체력(위키 현재 판)');
 assert(/_navAim/.test(fs.readFileSync(path.join(root, 'src/core/controller_movement.js'), 'utf8')), '챔피언 이동이 길찾기 경유점을 따른다');
+// 257차: 원소 협곡 이동 격자 덮어쓰기(원작 .ngrid_overlay) - 칸 수가 바뀌고, 라인 경로·구조물은 어느 원소에서도 걸을 수 있다.
+{
+  const O = ctx.SR_NAV_OVERLAYS;
+  assert(O && ['fire', 'earth', 'water', 'chemtech'].every((k) => Array.isArray(O[k]) && O[k].length), '원소별 덮어쓰기 블록(불·대지·바다·화학공학)');
+  const want = { fire: 53305, earth: 53255, water: 53230, chemtech: 53238 };
+  for (const el of Object.keys(want)) {
+    const ge = ctx.createSrNavGrid(ctx.SR_NAV, O[el]);
+    assert(sum(ge.walk) === want[el], `${el} 협곡 걸을 수 있는 칸 ${want[el]}`);
+    let bad = 0;
+    for (const k of ['L', 'C', 'R']) for (const q of ctx.SR_MINION_PATHS_LOL[k]) { const [x, z] = ge.clampLol(q[0], q[1]); if (Math.hypot(x - q[0], z - q[1]) > 120) bad++; }
+    assert(bad === 0, `${el} 협곡에서도 미니언 경로가 막히지 않는다`);
+    const pth = ge.findPathLol(500, 500, 14200, 14300);
+    assert(pth && pth.length >= 1, `${el} 협곡 기지↔기지 길찾기`);
+  }
+  const gw = ctx.createSrNavGrid(ctx.SR_NAV, O.water);
+  assert(sum(gw.grass) > sum(g.grass) + 300, '바다 협곡은 풀숲이 늘어난다');
+}
 console.log(`\n${pass}개 통과`);

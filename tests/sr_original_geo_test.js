@@ -27,7 +27,17 @@ assert(!groups.some((g) => /sru_brush|\/srs\//.test(g.tex) || g.brush), '지형 
 {
   const bb = fs.readFileSync(path.join(dir, 'sr_geo_brush.bin'));
   const bg = ctx.parse(bb.buffer.slice(bb.byteOffset, bb.byteOffset + bb.length));
-  assert(bg.length === 1 && bg[0].brush && bg[0].tex === 'sru_brush' && bg[0].ni / 3 > 300000, `풀 메시 ${bg[0].ni / 3} 삼각형(원작 sru_brush)`);
+  const btri = bg.reduce((s, g) => s + g.ni / 3, 0);
+  assert(bg.length >= 1 && bg.every((g) => g.brush && g.tex === 'sru_brush' && (g.layers & 1)) && btri > 300000, `풀 메시 ${btri} 삼각형(원작 sru_brush, 레이어 ${bg.map((g) => g.layers)})`);
+  // 257차: 원작 레이어별 풀 - 불 협곡(비트 1)에서는 레이어 125·253 풀이 사라진다
+  assert(bg.some((g) => !(g.layers & 2)), '불 협곡에서 사라지는 풀 묶음(원작 레이어)');
+  const rb = fs.readFileSync(path.join(dir, 'sr_geo_rift.bin'));
+  const rg = ctx.parse(rb.buffer.slice(rb.byteOffset, rb.byteOffset + rb.length));
+  assert(rg.length > 30 && rg.every((g) => !(g.layers & 1) && (g.layers & 0x7e)), `원소 협곡 지형 묶음 ${rg.length}개(기본 비트 없음)`);
+  assert(rg.some((g) => g.layers & 2) && rg.some((g) => g.layers & 4) && rg.some((g) => g.layers & 8), '불·대지·바다 협곡 메시');
+  assert(rg.every((g) => fs.existsSync(path.join(dir, g.tex + '.webp'))) && ['srx_firetest', 'srx_mountain_noise'].every((n) => fs.existsSync(path.join(dir, n + '.webp'))), '원소 지형 텍스처·전환 노이즈');
+  assert(['infernal', 'mountain', 'ocean', 'cloud', 'hextech', 'chemtech'].every((e) => fs.existsSync(path.join(dir, 'grasstint_srx_' + e + '.png')) && fs.existsSync(path.join(dir, 'fogofwaroverlay_srx_' + e + '.png'))), '원소별 풀 색 지도·안개 덮개');
+  assert(['base', 'infernal', 'mountain', 'ocean', 'cloud', 'hextech'].every((e) => fs.existsSync(path.join(dir, '2dlevelminimap_' + e + '_baron1.png'))), '원작 미니맵 그림(기본·원소)');
   assert(['grasstint_srx.png', 'fogofwaroverlay.png'].every((f) => fs.existsSync(path.join(dir, f))), '원작 풀 색 지도·안개 덮개 그림');
   const hb = fs.readFileSync(path.join(dir, 'sr_height.bin')); const n = hb.readUInt32LE(12);
   assert(hb.toString('latin1', 0, 4) === 'SRH1' && hb.length === 16 + n * n * 2, '바닥 높이 격자 SRH1');
@@ -35,6 +45,7 @@ assert(!groups.some((g) => /sru_brush|\/srs\//.test(g.tex) || g.brush), '지형 
   assert(Math.abs(hAt(7400, 7400) - 44) <= 3 && Math.abs(hAt(5000, 10500) + 122) <= 8, `높이 격자: 미드 ${hAt(7400, 7400)}, 바론 둥지 ${hAt(5000, 10500)}`);
   const mv = JSON.parse(fs.readFileSync(path.join(root, 'assets/lolvfx/data/sr_map.json'), 'utf8'));
   assert(mv.placements.length > 300 && mv.placements.every((p) => mv.vfx[p.system]), `맵 배치 이펙트 ${mv.placements.length}개, 정의 모두 있음`);
+  assert(mv.placements.filter((p) => p.vis & 1).length > 300 && mv.placements.some((p) => p.vis === 2) && mv.placements.some((p) => p.vis === 8), '배치 가시성(기본·원소 협곡)');
   const names = mv.placements.map((p) => p.name);
   assert(['SRU_Order_Platform_waterfall_01_1', 'SRU_Order_platform_godrays1', 'SRUAP_Order_laserTurret_idle1'].every((nm) => names.includes(nm)), '우물 단상 폭포·빛줄기·레이저 포탑 대기 이펙트');
   const tex = new Set(JSON.stringify(mv.vfx).match(/"[^"]+\.(tex|dds)"/gi).map((t) => t.slice(1, -1)));

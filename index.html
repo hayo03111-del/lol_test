@@ -9045,10 +9045,12 @@ function createBlobShadow(radius) {
 
 /* ===== src/world/summoners_rift_data.js ===== */
 /* 247차: 소환사의 협곡 원작 데이터 - tools/fetch_sr_data.py가 만든 파일(손으로 고치지 않는다).
-   SR_NAV: LeagueSandbox-Default AIMesh/Map11/AIPath.aimesh_ngrid(원작 이동 격자, 50유닛 칸). 칸 순서는 z(행) → x(열),
+   SR_NAV: 지금 원작 게임 Map11.wad.client assets/maps/navgrid/map11/aipath.aimesh_ngrid(v7, 50유닛 칸 - 257차 tools/fetch_sr_nav.js). 칸 순서는 z(행) → x(열),
    walk/grass/river는 0부터 시작하는 교대 길이(varint, base64). grass = HAS_GRASS(풀숲), river = 바닥 높이 -20 미만.
+   SR_NAV_OVERLAYS: 원소 협곡 이동 격자 덮어쓰기(.ngrid_overlay) - 블록마다 칸 플래그(2 = 벽, 1 = 풀숲).
    SR_WAVE: CommunityDragon map11.bin BarracksConfig. 출현 지점·상점: LeagueSandbox-Default Maps/Map11. */
-const SR_NAV = {"minX": -1.1049, "minZ": 32.7558, "cell": 50.0, "cx": 295, "cy": 296, "walk": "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", "grass": "uiEInwIIoAIHvA4CpQIEowIGoQIHoAIJnwIJoAIIoAIIoAIJoAIIoAIIoAIHoQIHoQIGogIEpAICgQQEowIHTALRAQtIA9EBC0cF0AEKSAbTAQZIB9UBAkoGogIGoQIHoQIGogIGogIFogIGogIFogIGogIFowIF4QEDPgXgAQU+BOABCtoBBj0K1QEMPArVAQw+CNUBBwMCPgSjAgTCAQNeA8MBA6QCA6QCAy8G7wEDLQrtAQknC+wBCScDBQOcAgIHAkUEowIFoQIGoQIGoQIFogIFoQIGoQIFogIFogIFowIEog8BpgIFJwL5AQUmA/kBBSYD+QEGJQP5AQYkBPkBBiME+wEFIwT7AQImBE4C0wEDTgSjAgSjAgSeAgmeAgmeAgmeAgmeAgmjAgSjAgWjAgSjAgPlAQM8AuUBBaECBqECBaICBaMCA/UPAqMCBaECBqICBqICBhoDhQIHFwWFAggWBYYCBxcFhQIHFwSHAgYXBIcCBhcDiAIGogIFowICbAGkAgOkAgOkAgNsA7UBA2sEtQEDagWAAQYvA2kGgAEGLwNpBYABBzACaQSBAQcxAWkDwBQHfwSdAQaAAQScAQd/BGsCMAd/BGsEtAEEawWyAQRsBLMBBGwEawNGA2wEaQa0AQRoCLMBBGoIsQEEawiwAQROAxwHrwEETgQcB64BA08FHAetAQFSBhsHgAIIGQeBAgYbBqICBKQCAfAPA6MCBaICBqECBqECBqECBd0IAqQCBKMCBKMCBqECCZ4CCZ4CCZ4CCZ4CBaICBKMCBKMCBKMCBE4C1AEDTQMkBfoBBCQF+gEDJQX6AQMlBfoBAyYE+gECJwT5AQMpAvkBA6QCA9wIAaYCA6MCBKMCA6MCBKMCBKICBKMCBKICBKMCBKICBaICBUUB2wEFRQMHAtIBBEQGBAQlCqMBA0UNJQqkAQEeASgLLQPCAQMoCS4DwgEEXgPCAQReA8IBBKICBT4BCAPUAQk+DNQBCT4M1AEKPgvUAQs/BtcBC6ICBdwBBkEC3gEGogIGoQIGoQIHoQIGoQIGoQIHoQIGoQIFowIDpAICUwSjAgmeAgzOAQJLDM0BBE4HzQEGTwTMAQlPAs4BCZ8CCp4CCZ8CCKACBqICBaMCBKQCAgcDowIFogIIngILnAIMnQIKnwIIoQIGowIEpQICmwwDoQIInwIJtSE=", "river": "8YIBAaUCA6MCBaECB54CCpwCC5sCDZgCEJYCEpACGI8CGI4CGo0CG4wCGo0CGY4CGY4CGJACF5ECFpICFPoBBBUU+QEIEhT4AQoRE/gBDBAT9wEODhT2ARANFPQBEwwU8wEVChT0ARYJFPMBGAgU8wEYBxXzARgGFfQBFwUX9AEWBRj1ARQFGPYBEwUZ9gETBBn4ARMCGfkBLfsBLPwBKv4BKIgCHokCHokCHYgCHocCH4YCIYQCI4ECJvEBAQsr7gEEBi7uATjuATjvATECA/ABMAQC8QEvBQHxAS/4AS78ASr9ASj+ASf+ASb/ASWBAiWAAif+ASr8ASn9ASj9ASj+ASf/ASCHAh6KAhyMAhmPAhaSAhOVAhGXAg6bAgqeAgigAgaiAgOlAgKiIgGmAgSiAgahAgieAgqdAguaAg+WAhKUAhWQAhiOAhmMAhqMAhqLAhuAAgEJHP8BBgQd/gEp/AEq/AEp/QEpgAImgwIiggIkgQIkgQIl/wEmgAIn/gEs+gEt+AEv8QECBC/xAQMDMPABBAIw8AEFAi/xATbwASwGAvIBKP8BJYICI4QCIYYCH4cCHokCHIsCHIoCHokCJYECJoECJ/8BFgES/gEVAxL9ARQFEfwBFAYS+wESBxT5ARIHFfkBEQgV+AERCRX4ARAKFfcBEAsV9wEQDBT2ARAOEvcBEA8R9gEREA74ARERDPgBERQJ+QERGAP6ARKVAhOTAhSTAhWRAhiPAhiOAhiOAhmNAhqNAhmNAhqNAhmQAhaSAhGXAg+ZAg2bAgudAgmfAgeiAgKmAgHvggE="};
+const SR_NAV = {"minX":-1.1049,"minZ":32.7558,"cell":50,"cx":295,"cy":296,"walk":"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","grass":"uiEInwIIoAIHmAwCpQIDowIGoAIIngILnQILnQILnQILnQILngIKngIKngIJnwIIoAIGogIEpAICqAYFUQHQAQhMBM8BC0gGzQEMRwjNAQtGCdEBB0cJ0wEDSQmfAgigAgigAgifAgigAgigAgegAgigAgegAgWjAgPiAQQ/AeIBBqICC9kBBj0L1AEMPAvUAQw+CdQBDD4EowIEwgEDXgPDAQNeA8MBA6QCBC4G7wEFKwrtAQknC+wBCScEAwScAgMFA0UE1AEBBwJFBqACB6ACB6ACB6ACBqACB6ACB6ACBqECBqICBaUCAqUCAtMKBaICBSYD+QEFJQT5AQUlBPkBBiQE+QEGIwX5AQYjBPsBBSME+wEFIwROA9IBA04EowIEowIEngIJngIJngIJngIJngIJowIEowIFowIEowIE5AEDPAPkAQWhAgahAgWiAgWjAgPPDQGjAgSiAgagAgeiAgaiAgYaA4UCBxcFhQIIFQaGAgcVB4UCBxUGhwIGFQaHAgYVBYgCBqICBqICBGoBuAECagOkAgOkAgNsA7UBA2sEtQEDagWAAQYvA2kGgAEGLwNpBn8HMAJpBYABBzEBaQSHAQGQEQGmAgd+BZ0BBn8FnAEHfgVrAjAHfgVrBLMBBWsFsgEEbARrAkYEbARpBUYDbARoB7QBBGcJswEEagixAQRrCLABBE4FGgevAQROBhoHrgEDTwgZB60BAVIJGAeAAggZB4ECBhsHoQIFowIDpAIByQ0DowIFogIGoQIGoQIGoQIF3AgDpAIEowIEowIGoQIJngIJngIJngIJngIFogIEowIEowIEowIETgLTAQRNAyQF+gEEJAX6AQQkBfoBBCQF+gEEJQT6AQQlBPkBBCYE+QEEowIE2ggCpAIFogIFoQIFogIFoQIGoQIFoQIGoQIFoQIGoQIGoQIGRQLaAQVFBQQD0gEERAcCBSUKowEDRQ0lCqQBAR4CJwsrBcIBBCcJLQTCAQReA8IBBF4DwgEEogIFPgzUAQk+DNQBCT4M1AEKPgvUAQs/BtcBC6ICBd4BBEED3QEGoQIHoAIHoAIInwIIoAIHoAIInwIIoAIGoQIF+QIEowIJngIMzwEBSwzOAQNOCM0BBU8FzQEHTwPMAQqdAgudAgudAgmfAgehAgWjAgMKAZoCAgkDowIFoQIInwIKmwINmgIOmwIMnAIKnwIIoQIFpAID9gkDoQIInwIJtSE=","river":"8YIBAaUCA6MCBaECB54CCpwCC5sCDZgCEJYCEpACGI8CGI4CGo0CG4wCGo0CGY4CGY4CGJACF5ECFpICFPoBBBUU+QEIEhT4AQoRE/gBDBAT9wEODhT2ARANFPQBEwwU8wEVChT0ARYJFPMBGAgU8wEYBxXzARgGFfQBFwUX9AEWBRj1ARQFGPYBEwUZ9gETBBn4ARMCGfkBLfsBLPwBKv4BKIgCHokCHokCHYgCHocCH4YCIYQCI4ECJvEBAQsr7gEEBi7uATjuATjvATECA/ABMAQC8QEvBQHxAS/4AS78ASr9ASj+ASf+ASb/ASWBAiWAAif+ASr8ASn9ASj9ASj+ASf/ASCHAh6KAhyMAhmPAhaSAhOVAhGXAg6bAgqeAgigAgaiAgOlAgKiIgGmAgSiAgahAgieAgqdAguaAg+WAhKUAhWQAhiOAhmMAhqMAhqLAgQBAQMSgAIBCQQBAwMR/wEGBAkFD/4BFgMQ/AEq/AEbAgz9ASmAAiaDAiKCAiSBAiSBAiX/ASaAAif+ASz6AS34AS/xAQIEL/EBAwMw8AEEAjDwAQUCL/EBNvABLAYC8gEo/wElggIjhAIhhgIfhwIeiQIciwIcigIeiQIlgQImgQIn/wEWARL+ARUDEv0BFAUR/AEUBhL7ARIHFPkBEgcV+QERCBX4AREJFfgBEAoV9wEQCxX3ARAMFPYBEA4S9wEQDxH2AREQDvgBEREM+AERFAn5AREYA/oBEpUCE5MCFJMCFZECGI8CGI4CGI4CGY0CGo0CGY0CGo0CGZACFpICEZcCD5kCDZsCC50CCZ8CB6ICAqYCAe+CAQ=="};
+const SR_NAV_OVERLAYS = {"fire":[{"x0":206,"z0":85,"w":11,"h":9,"f":[0,0,0,0,66,2,2,2,2,2,66,128,128,128,0,0,0,0,66,66,66,0,128,128,0,0,0,0,0,0,0,0,0,128,0,0,0,0,0,0,0,0,0,0,128,0,0,0,0,0,0,0,0,128,128,128,0,0,0,0,0,0,0,128,128,128,128,0,0,0,0,0,0,128,128,128,128,128,128,128,0,0,0,128,128,128,128,128,0,128,128,0,128,128,128,128,128,128,128]},{"x0":192,"z0":98,"w":8,"h":6,"f":[130,194,128,128,128,128,128,128,2,66,0,0,0,0,0,128,2,66,0,0,0,128,128,128,2,0,0,128,128,128,128,128,66,128,128,128,128,128,128,128,0,128,128,128,128,128,128,128]}],"earth":[{"x0":148,"z0":47,"w":15,"h":19,"f":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,66,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,2,66,0,0,0,0,0,0,2,2,2,0,0,0,66,2,2,0,0,0,0,0,0,2,2,2,0,0,0,2,2,2,0,0,0,0,0,0,2,2,2,0,0,66,2,2,2,0,0,0,0,0,0,2,2,2,0,0,2,2,2,2,0,0,0,0,0,0,2,2,2,0,66,2,2,2,2,66,0,0,0,0,0,66,2,2,0,2,2,2,2,2,2,0,0,0,0,0,0,2,2,0,2,2,2,2,2,2,0,0,0,0,0,0,66,2,66,2,2,2,2,2,2,66,0,0,0,0,0,0,66,2,2,2,2,2,2,2,2,66,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,66,2,2,2,2,66,0,0,0,0,0,0,0,0,0]},{"x0":191,"z0":85,"w":24,"h":19,"f":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,66,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,2,66,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,2,2,2,66,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,2,2,2,2,66,0,0,0,0,0,66,0,0,0,0,0,0,0,0,0,66,2,2,2,2,2,2,66,0,0,0,0,0,0,2,66,0,0,0,0,0,0,0,66,2,2,2,2,2,2,66,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,2,2,2,2,2,2,66,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,66,2,2,2,2,66,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,66,2,66,0,0,0,0,0,0,0,0,0,0,0,2,66,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},{"x0":159,"z0":100,"w":7,"h":11,"f":[0,66,2,2,2,66,0,66,2,2,2,2,2,66,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,66,2,2,2,2,2,2,0,2,2,2,2,2,66,0,2,2,2,2,2,0,0,66,2,2,2,66,0,0,0,66,2,66,0,0,0]},{"x0":226,"z0":118,"w":16,"h":16,"f":[0,0,0,0,0,0,0,1,1,1,1,1,3,2,2,2,0,0,0,0,0,0,0,0,1,1,1,3,2,2,2,2,0,0,0,0,0,0,0,0,0,1,3,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,66,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,66,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,66,2,2,0,0,0,0,0,66,66,0,0,0,0,0,0,0,2,2,0,0,0,0,66,2,2,66,0,0,0,0,0,0,66,2,0,0,0,66,2,2,2,2,66,0,0,0,0,0,0,66,0,0,66,2,2,2,2,2,2,0,0,0,0,0,0,0,0,66,2,2,2,2,2,2,2,0,0,0,0,0,0,0,66,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,66,0,0,0,0,0,0,0,66,2,2,2,2,2,2,66,0,0,0,0,0,0,0,0,0,66,2,2,66,0,0,0,0,0,0,0,0,0,0,0]},{"x0":55,"z0":163,"w":16,"h":16,"f":[0,0,0,0,0,0,0,0,0,0,0,66,2,2,66,0,0,0,0,0,0,0,0,0,66,2,2,2,2,2,2,66,0,0,0,0,0,0,0,66,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,66,0,0,0,0,0,0,0,2,2,2,2,2,2,2,66,0,0,0,0,0,0,0,0,2,2,2,2,2,2,66,0,0,66,0,0,0,0,0,0,66,2,2,2,2,66,0,0,0,2,66,0,0,0,0,0,0,66,2,2,66,0,0,0,0,2,2,0,0,0,0,0,0,0,66,66,0,0,0,0,0,2,2,66,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,66,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,66,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,66,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,3,1,0,0,0,0,0,0,0,0,0,2,2,2,2,3,1,1,1,0,0,0,0,0,0,0,0,2,2,2,3,1,1,1,1,1,0,0,0,0,0,0,0]},{"x0":134,"z0":231,"w":15,"h":18,"f":[0,0,0,0,0,0,0,0,0,66,2,2,2,2,66,0,0,0,0,0,0,0,0,66,2,2,2,2,2,2,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,66,2,2,2,2,2,2,2,2,66,0,0,0,0,0,0,66,2,2,2,2,2,2,66,2,66,0,0,0,0,0,0,2,2,2,2,2,2,0,2,2,0,0,0,0,0,0,2,2,2,2,2,2,0,2,2,66,0,0,0,0,0,66,2,2,2,2,66,0,2,2,2,0,0,0,0,0,0,2,2,2,2,0,0,2,2,2,0,0,0,0,0,0,2,2,2,66,0,0,2,2,2,0,0,0,0,0,0,2,2,2,0,0,0,2,2,2,0,0,0,0,0,0,2,2,66,0,0,0,2,2,2,0,0,0,0,0,0,2,66,0,0,0,0,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,2,2,66,0,0,0,0,0,0,0,0,0,0,0,0,66,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,66,0,0,0,0,0,0,0,0,0,0,0,0,0]}],"water":[{"x0":157,"z0":62,"w":9,"h":6,"f":[3,1,1,1,1,1,1,0,66,0,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1]},{"x0":192,"z0":76,"w":11,"h":5,"f":[2,3,3,1,1,1,1,3,3,3,2,3,3,1,1,1,1,1,1,1,1,3,3,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,1,1,1]},{"x0":209,"z0":84,"w":13,"h":11,"f":[66,2,2,2,2,2,2,2,2,1,1,1,0,0,2,2,2,2,2,2,2,3,1,1,1,1,0,2,2,2,2,2,2,3,1,1,1,1,1,0,2,2,2,2,2,3,1,1,1,1,1,1,66,2,2,2,3,1,1,1,1,1,1,1,0,2,2,2,3,1,1,1,1,1,1,1,0,0,2,2,3,1,1,1,1,1,1,1,0,0,0,2,3,1,1,1,1,1,1,1,0,0,0,0,3,1,1,1,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0]},{"x0":154,"z0":93,"w":15,"h":5,"f":[3,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1]},{"x0":227,"z0":108,"w":11,"h":12,"f":[2,2,2,2,131,0,0,0,0,0,0,2,2,2,2,1,0,0,0,0,0,0,2,2,2,3,1,1,0,0,0,0,0,2,2,2,1,1,1,1,0,0,0,0,2,2,3,1,1,1,1,1,0,0,0,2,3,1,1,1,1,1,1,1,1,0,3,1,1,1,1,1,1,129,1,1,1,0,0,1,1,129,129,129,129,1,1,1,0,0,0,1,129,129,129,129,129,129,129,0,0,0,0,129,129,129,129,129,129,129,0,0,128,128,128,129,129,129,129,129,129,0,128,128,128,128,129,129,129,129,129,129]},{"x0":87,"z0":135,"w":12,"h":8,"f":[2,2,2,2,1,1,1,1,1,1,1,1,2,2,2,3,1,1,1,1,1,1,1,1,2,2,2,1,1,1,1,1,1,1,1,1,2,2,3,1,1,1,1,1,1,1,1,1,3,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,3]},{"x0":197,"z0":155,"w":1,"h":3,"f":[3,3,3]},{"x0":197,"z0":155,"w":11,"h":9,"f":[3,1,1,1,1,1,1,0,0,0,0,3,1,1,1,1,1,1,1,1,0,0,3,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,3,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,3,2,1,1,1,1,1,1,1,1,1,2,2,1,1,1,1,1,1,1,1,1,2,2,1,1,1,1,1,1,1,1,1,2,2]},{"x0":60,"z0":180,"w":11,"h":6,"f":[129,129,129,129,129,129,128,128,128,128,128,129,129,129,129,129,129,129,129,129,129,131,129,129,129,129,129,129,129,129,129,129,131,129,129,129,129,129,129,129,129,129,129,131,128,129,129,129,129,129,129,129,129,129,131,128,128,128,128,128,129,129,129,129,131,130]},{"x0":126,"z0":198,"w":17,"h":5,"f":[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,3,3,3,3,3,3,3,3,3,3,3,1,1,1,1]},{"x0":129,"z0":228,"w":10,"h":7,"f":[1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,0,2,3,1,1,1,1,1,1,1,0,2,2,3,1,1,1,1,1,1,3]}],"chemtech":[{"x0":189,"z0":96,"w":4,"h":2,"f":[2,66,0,0,2,2,2,66]}]};
 const SR_WAVE = {"InitialSpawnTimeSecs": 30.0, "WaveSpawnIntervalSecs": 30.0, "MinionSpawnIntervalSecs": 0.800000011920929, "UpgradeIntervalSecs": 90.0, "MoveSpeedIncreaseInitialDelaySecs": 600.0, "MoveSpeedIncreaseIntervalSecs": 300.0, "MoveSpeedIncreaseIncrement": 25, "MoveSpeedIncreaseMaxTimes": 4, "ExpRadius": 1500.0, "goldRadius": 1250.0, "units": {"super": {"perInhibitorDown": [1, 1, 2]}, "melee": {"schedule": [{"from": 0, "counts": [3]}, {"from": 840, "counts": [2, 3]}, {"from": 1500, "counts": [2]}]}, "siege": {"schedule": [{"from": 0, "counts": [0, 0, 1]}, {"from": 840, "counts": [1, 0]}, {"from": 1500, "counts": [1]}]}, "caster": {"schedule": [{"from": 0, "counts": [3]}, {"from": 1800, "counts": [2]}]}}};
 const SR_SPAWN_LOL = { BLUE: [560, 568], RED: [14114, 14181] };
 const SR_SHOP_LOL = { BLUE: [208.305, 1297.362], RED: [13744.157, 14822.366] };
@@ -9130,9 +9132,17 @@ function srDecodeRle(b64, n) {
   }
   return out;
 }
-function createSrNavGrid(nav = SR_NAV) {
+// 257차: overlay = 원작 원소 협곡 이동 격자 덮어쓰기 블록(SR_NAV_OVERLAYS[원소], .ngrid_overlay) - 블록 안 칸의 플래그를 통째로 바꾼다.
+function createSrNavGrid(nav = SR_NAV, overlay = null) {
   const cx = nav.cx, cy = nav.cy, n = cx * cy, cell = nav.cell;
   const walk = srDecodeRle(nav.walk, n), grass = srDecodeRle(nav.grass, n), river = srDecodeRle(nav.river, n);
+  if (overlay) for (const b of overlay) {
+    for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) {
+      const x = b.x0 + i, z = b.z0 + j; if (x < 0 || z < 0 || x >= cx || z >= cy) continue;
+      const f = b.f[j * b.w + i], k = z * cx + x;
+      walk[k] = (f & 2) ? 0 : 1; grass[k] = (f & 1) ? 1 : 0;
+    }
+  }
   for (let i = 0; i < n; i++) if (!walk[i]) grass[i] = 0; // 벽 속 풀숲 표시는 판정에 쓰지 않는다
   // 걸을 수 없는 칸 → 가장 가까운 걸을 수 있는 칸(다중 출발 BFS, 8방향) + 벽 깊이(칸 수, 벽 높이용)
   const nearest = new Int32Array(n).fill(-1), depth = new Uint16Array(n);
@@ -9303,12 +9313,18 @@ const SR_INFO_SIZE_LOL = 14850;
 // 256차: 원작 map11.bin FogOfWarProperties FadeStart·FadeFinish(높이, LoL). 덮개 그림 평균색(5,5,23)은 맵 바깥 빈 하늘(지우기 색)로 쓴다.
 const SR_FOW_FADE = { start: -100, finish: -15000, voidColor: 0x050517 };
 const SR_BRUSH_PARAMS = { waveFrequency: 1, waveAmplitude: 8, minDistance: 150, distControl: 200, seeThroughMin: 0.25, seeThroughMax: 1, alphaTest: 0.3 };
-const srGeoShared = { overlay: null, grassTint: null, time: { value: 0 }, player: { value: null }, seeThrough: { value: 0 } };
-function srGeoFogShader(fogU, brush) {
+const srGeoShared = { overlay: null, grassTint: null, time: { value: 0 }, player: { value: null }, seeThrough: { value: 0 },
+  overlayU: { value: null }, grassTintU: { value: null }, riftNoise: { value: null } };
+// 257차: 원소 협곡 전환(원작 SRX_Blend_* 셰이더의 ENV_TRANSITION) - 원작 노이즈 그림 값이 진행도보다 작은 곳부터 나타난다(사라질 때는 거꾸로).
+//   rift = { t: { value 0~1 }, dir: { value 0 꺼짐 | 1 나타남 | -1 사라짐 } } (재질마다)
+function srGeoFogShader(fogU, brush, rift) {
   return (sh) => {
     if (!srGeoShared.player.value) srGeoShared.player.value = new THREE.Vector2(-1e6, -1e6);
-    Object.assign(sh.uniforms, { uFogMap: fogU.uFogMap, uFogHalf: fogU.uFogHalf, uFogOn: fogU.uFogOn, uFowOverlay: { value: srGeoShared.overlay }, uGrassTint: { value: srGeoShared.grassTint },
-      uInfoSize: { value: SR_INFO_SIZE_LOL }, uTime: srGeoShared.time, uPlayerLol: srGeoShared.player, uSeeThrough: srGeoShared.seeThrough });
+    if (!srGeoShared.overlayU.value) srGeoShared.overlayU.value = srGeoShared.overlay;
+    if (!srGeoShared.grassTintU.value) srGeoShared.grassTintU.value = srGeoShared.grassTint;
+    Object.assign(sh.uniforms, { uFogMap: fogU.uFogMap, uFogHalf: fogU.uFogHalf, uFogOn: fogU.uFogOn, uFowOverlay: srGeoShared.overlayU, uGrassTint: srGeoShared.grassTintU,
+      uInfoSize: { value: SR_INFO_SIZE_LOL }, uTime: srGeoShared.time, uPlayerLol: srGeoShared.player, uSeeThrough: srGeoShared.seeThrough,
+      uRiftNoise: srGeoShared.riftNoise, uRiftT: rift ? rift.t : { value: 0 }, uRiftDir: rift ? rift.dir : { value: 0 } });
     const P = SR_BRUSH_PARAMS, f = (v) => v.toFixed(3);
     let vs = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol; varying float vSrY;\nuniform float uTime;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSrFogXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -9317,7 +9333,8 @@ function srGeoFogShader(fogU, brush) {
       ? `\n{ float k = clamp(transformed.y / 60.0, 0.0, 1.0); float ph = dot(transformed.xz, vec2(0.013, 0.017)); transformed.x += sin(uTime * ${f(P.waveFrequency)} * 6.2832 + ph) * ${f(P.waveAmplitude)} * k; transformed.z += cos(uTime * ${f(P.waveFrequency)} * 6.2832 + ph * 1.3) * ${f(P.waveAmplitude)} * k; }`
       : ''));
     sh.vertexShader = vs;
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol; varying float vSrY;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn; uniform sampler2D uFowOverlay; uniform sampler2D uGrassTint; uniform float uInfoSize; uniform vec2 uPlayerLol; uniform float uSeeThrough;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol; varying float vSrY;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn; uniform sampler2D uFowOverlay; uniform sampler2D uGrassTint; uniform float uInfoSize; uniform vec2 uPlayerLol; uniform float uSeeThrough; uniform sampler2D uRiftNoise; uniform float uRiftT; uniform float uRiftDir;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nif (uRiftDir != 0.0) { float rn = texture2D(uRiftNoise, vSrLol / 1024.0).r; if (uRiftDir > 0.0 ? rn > uRiftT : rn < uRiftT) discard; }');
     const infoUv = 'vec2(vSrLol.x / uInfoSize, 1.0 - vSrLol.y / uInfoSize)';
     if (brush) {
       // 원작 VertexDeform: 텍스처 × 풀 색 지도(USE_GRASS_TINT_MAP), 내 챔피언 둘레는 비쳐 보인다(SeeThroughAlphaMin~Max, MinDistance~+DistControlFactor).
@@ -9349,23 +9366,29 @@ function loadSrOriginalGeometry(mapGroup, fogU, fogHook, onLoaded, onBrushLoaded
   if (typeof fetch !== 'function' || typeof document === 'undefined') return;
   const holder = new THREE.Group(); holder.name = 'srOriginalGeometry';
   holder.matrixAutoUpdate = false; holder.matrix.copy(srGeoMatrix());
-  srOriginalGeometry = { group: holder, meshes: [], loaded: false, brushLoaded: false };
+  srOriginalGeometry = { group: holder, meshes: [], loaded: false, brushLoaded: false, riftLoaded: false, addGroups: null };
   const loader = new THREE.TextureLoader();
-  const addGroups = (groups) => {
+  const addGroups = srOriginalGeometry.addGroups = (groups) => {
     for (const g of groups) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
       geo.setIndex(new THREE.BufferAttribute(g.idx, 1));
       geo.computeBoundingSphere();
-      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaTest: g.brush ? 0 : (g.alpha ? 0.3 : 0), transparent: !!g.brush });
-      mat.onBeforeCompile = srGeoFogShader(fogU, !!g.brush); mat.customProgramCacheKey = () => (g.brush ? 'srGeoBrush' : 'srGeoFog');
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaTest: g.brush ? 0 : (g.alpha ? (g.alphaTest || 0.3) : 0), transparent: !!g.brush });
+      const rift = { t: { value: 0 }, dir: { value: 0 } };
+      mat.onBeforeCompile = srGeoFogShader(fogU, !!g.brush, rift); mat.customProgramCacheKey = () => (g.brush ? 'srGeoBrush' : 'srGeoFog');
+      // 257차: 원소 협곡 바닥(SRX_Blend_*_Ground)은 기본 바닥과 같은 높이에 겹쳐 그린다 - 깊이를 조금 당겨 위에 보이게
+      if (g.blend) { mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4; }
       const tex = loader.load(SR_GEO_DIR + g.tex + '.webp', () => { mat.needsUpdate = true; });
       tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       if (typeof renderer !== 'undefined' && renderer && renderer.capabilities) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       mat.map = tex;
       const mesh = new THREE.Mesh(geo, mat); mesh.name = 'srGeo:' + g.tex; mesh.userData.srGeoGround = !!g.ground;
       mesh.renderOrder = g.ground ? -1 : (g.brush ? 2 : 0); mesh.onBeforeRender = fogHook; mesh.userData.srGeoBrush = !!g.brush;
+      // 257차: 원작 레이어 비트(base.mapgeo) - (layers & 지금 마스크)가 0이면 안 보인다
+      mesh.userData.srLayers = g.layers == null ? 255 : g.layers; mesh.userData.srRift = rift;
+      mesh.visible = (mesh.userData.srLayers & srRiftShift.mask) !== 0;
       holder.add(mesh); srOriginalGeometry.meshes.push(mesh);
     }
   };
@@ -9382,11 +9405,80 @@ function loadSrOriginalGeometry(mapGroup, fogU, fogHook, onLoaded, onBrushLoaded
     if (onLoaded) onLoaded();
     // 풀(원작 sru_brush 메시)은 뒤이어 받는다. 받으면 247차 근사 풀숲(원뿔)을 숨긴다.
     return get('sr_geo_brush.bin').then((b) => { addGroups(parseSrGeo(b)); srOriginalGeometry.brushLoaded = true; if (onBrushLoaded) onBrushLoaded(); });
-  }).catch((e) => console.warn('[SR] 원작 지형 메시를 받지 못했다 - 근사 지형을 쓴다', e && e.message));
+  }).then(() => { if (srRiftShift.element) srRiftShiftLoadGeo(); })
+    .catch((e) => console.warn('[SR] 원작 지형 메시를 받지 못했다 - 근사 지형을 쓴다', e && e.message));
+}
+
+// ---------- 257차: 원소 협곡(Rift Shift) 화면 ----------
+// 원작 map11.bin VisibilityFlagDefines: 비트 1 Fire(Infernal) 8초 · 2 earth(Mountain) 8초 · 3 Ocean 9초 · 4 CLOUD 4.5초 · 5 Hextech · 6 Chemtech.
+// 원소 협곡이 되면 가시성 마스크가 1 << 비트가 되고(기본 비트 0은 빠진다), 지형 메시(base.mapgeo 레이어)·맵 배치 이펙트(vis)·
+// 풀 색 지도(grasstint_srx_<원소>)·안개 덮개(fogofwaroverlay_srx_<원소>)가 바뀐다(MapSkins/Default mAlternateAssets).
+const SR_RIFT_FLAGS = {
+  fire: { bit: 1, sec: 8, art: 'infernal', noise: 'srx_firetest' },
+  earth: { bit: 2, sec: 8, art: 'mountain', noise: 'srx_mountain_noise' },
+  water: { bit: 3, sec: 9, art: 'ocean', noise: null },
+  air: { bit: 4, sec: 4.5, art: 'cloud', noise: null },
+  hextech: { bit: 5, sec: 0, art: 'hextech', noise: null },
+  chemtech: { bit: 6, sec: 0, art: 'chemtech', noise: null },
+};
+const srRiftShift = { element: null, mask: 1, t: 0, sec: 0, active: [], pendingTex: null };
+function srRiftShiftLoadGeo() {
+  const o = srOriginalGeometry;
+  if (!o || !o.addGroups || o.riftLoaded || o.riftLoading || typeof fetch !== 'function') return;
+  o.riftLoading = true;
+  fetch(SR_GEO_DIR + 'sr_geo_rift.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => { const before = o.meshes.length; o.addGroups(parseSrGeo(b)); o.riftLoaded = true; srRiftShiftApplyMeshes(o.meshes.slice(before)); })
+    .catch((e) => console.warn('[SR] 원소 협곡 지형을 받지 못했다', e && e.message));
+}
+// 메시들을 지금 마스크에 맞춘다(전환 중이면 원작 노이즈로 나타나고/사라진다).
+function srRiftShiftApplyMeshes(meshes) {
+  const R = srRiftShift, F = R.element ? SR_RIFT_FLAGS[R.element] : null;
+  const animate = F && F.noise && R.sec > 0 && R.t < R.sec;
+  for (const m of meshes) {
+    const want = (m.userData.srLayers & R.mask) !== 0, rf = m.userData.srRift;
+    if (m.visible === want && !(rf && rf.dir.value)) continue;
+    if (animate && rf) { m.visible = true; rf.dir.value = want ? 1 : -1; rf.t.value = R.sec ? R.t / R.sec : 1; m.userData.srWant = want; R.active.push(m); }
+    else if (!F || !R.sec || R.t >= R.sec) { m.visible = want; if (rf) rf.dir.value = 0; }
+    else { m.userData.srWant = want; R.active.push(m); } // 노이즈가 없는 원소: 전환 시간이 끝날 때 바꾼다
+  }
+}
+function srRiftShiftVisuals(element) {
+  const R = srRiftShift, F = element ? SR_RIFT_FLAGS[element] : null;
+  R.element = F ? element : null; R.mask = F ? (1 << F.bit) : 1; R.sec = F ? F.sec : 0; R.t = 0;
+  for (const m of R.active) { const rf = m.userData.srRift; if (rf) rf.dir.value = 0; m.visible = (m.userData.srLayers & R.mask) !== 0; }
+  R.active = [];
+  if (typeof srMapVfxSetMask === 'function') srMapVfxSetMask(R.mask);
+  if (typeof THREE === 'undefined' || typeof document === 'undefined') return;
+  const tl = new THREE.TextureLoader();
+  if (F && F.noise) { const nt = tl.load(SR_GEO_DIR + F.noise + '.webp'); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; srGeoShared.riftNoise.value = nt; }
+  // 풀 색 지도·안개 덮개: 원소 그림을 받아 두고 전환이 끝나면 바꾼다(원작 전환 시간)
+  const art = F ? '_srx_' + F.art : '';
+  const ov = tl.load(SR_GEO_DIR + 'fogofwaroverlay' + art + '.png'), gt = tl.load(SR_GEO_DIR + (F ? 'grasstint' + art : 'grasstint_srx') + '.png');
+  ov.flipY = false; gt.flipY = false;
+  R.pendingTex = { ov, gt };
+  if (!R.sec) srRiftShiftFinishTex();
+  if (srOriginalGeometry) {
+    srRiftShiftApplyMeshes(srOriginalGeometry.meshes);
+    if (F) srRiftShiftLoadGeo();
+  }
+}
+function srRiftShiftFinishTex() {
+  const R = srRiftShift; if (!R.pendingTex) return;
+  srGeoShared.overlay = srGeoShared.overlayU.value = R.pendingTex.ov; srGeoShared.grassTint = srGeoShared.grassTintU.value = R.pendingTex.gt;
+  R.pendingTex = null;
+}
+function srRiftShiftTick(dt) {
+  const R = srRiftShift; if (!R.element || R.t >= R.sec) return;
+  R.t = Math.min(R.sec, R.t + dt); const k = R.sec ? R.t / R.sec : 1;
+  for (const m of R.active) { const rf = m.userData.srRift; if (rf && rf.dir.value) rf.t.value = k; }
+  if (R.t >= R.sec) {
+    for (const m of R.active) { const rf = m.userData.srRift; if (rf) rf.dir.value = 0; m.visible = !!m.userData.srWant; }
+    R.active = []; srRiftShiftFinishTex();
+  }
 }
 
 function createSummonersRiftMap(scene) {
-  const g = createSrNavGrid(SR_NAV);
+  let g = createSrNavGrid(SR_NAV);
   const L = lolRangeToWorld(1);
   const group = new THREE.Group(); group.name = 'summonersRift';
   // 지형: 격자 꼭짓점마다 높이(걸을 수 있는 칸에 닿으면 0, 벽 안쪽으로 갈수록 높아진다). 평면 UV로 바닥 텍스처를 입힌다.
@@ -9522,14 +9614,31 @@ if (uCliffOn > 0.5) {
   function grassComponentAt(p) { const [x, z] = toLol(p); const i = g.cellOfLol(x, z); return i >= 0 ? g.grassComp[i] : -1; }
   // 미니맵: 격자를 원작 축 그대로 그린 작은 그림 + 그 네 귀퉁이의 월드 위치
   const minimap = painted ? { canvas: painted.small, cornerTL: srLolToWorld([g.minX, g.minZ + cy * cell]), cornerBR: srLolToWorld([g.minX + cx * cell, g.minZ]) } : null;
-  // 249차: 미니맵 바탕도 원작 바닥 그림(받으면 바꾼다)
-  if (minimap && typeof Image !== 'undefined') {
+  // 원작 미니맵은 LoL 0~14850 전체를 그린다 - 축척을 그 범위에 맞춘다(그림을 받기 전 격자 그림은 같은 범위로 늘려 그린다)
+  if (minimap) { minimap.cornerTL = srLolToWorld([0, SR_INFO_SIZE_LOL]); minimap.cornerBR = srLolToWorld([SR_INFO_SIZE_LOL, 0]); }
+  // 257차: 미니맵 바탕 = 원작 미니맵 그림(map11.bin MinimapBackgroundConfig 2dlevelminimap_base_baron1, mSize 14850 - LoL (0,0)~(14850,14850),
+  // 그림 위쪽 = 북쪽). 원소 협곡이 되면 원소 그림(2dlevelminimap_<원소>_baron1)으로 바꾼다.
+  function setMinimapArt(name) {
+    if (!minimap || typeof Image === 'undefined') return;
     const img = new Image();
-    img.onload = () => { const GI = SR_GROUND_IMAGE_LOL; minimap.canvas = img; minimap.cornerTL = srLolToWorld([GI.x0, GI.z1]); minimap.cornerBR = srLolToWorld([GI.x1, GI.z0]); };
-    img.src = SR_GROUND_SMALL_URL;
+    img.onload = () => { minimap.canvas = img; minimap.cornerTL = srLolToWorld([0, SR_INFO_SIZE_LOL]); minimap.cornerBR = srLolToWorld([SR_INFO_SIZE_LOL, 0]); };
+    img.src = SR_GEO_DIR + '2dlevelminimap_' + name + '_baron1.png';
   }
+  setMinimapArt('base');
   const ext = lolRangeToWorld(cx * cell) * 0.75;
-  return {
+  // 257차: 원소 협곡(Rift Shift) - 원작 map11.bin MapNavGridOverlays의 원소별 .ngrid_overlay를 이동 격자에 덮어쓴다.
+  // 판정 함수들은 g를 그때그때 읽으므로 g만 바꾸면 이동·길찾기·풀숲이 바뀐다. 풀숲은 brushSystem이 다시 만든다.
+  function applyRiftShift(element) {
+    const ov = element && typeof SR_NAV_OVERLAYS !== 'undefined' ? SR_NAV_OVERLAYS[element] || null : null;
+    if ((map.riftShiftElement || null) === (element || null)) return false;
+    g = createSrNavGrid(SR_NAV, ov); map.nav = g; map.riftShiftElement = element || null;
+    if (typeof brushSystem !== 'undefined' && brushSystem && brushSystem._cellBrushMap === map) { brushSystem.clear(); brushSystem.addCellBrushes(map); }
+    if (typeof srRiftShiftVisuals === 'function') srRiftShiftVisuals(element || null);
+    const F = element ? SR_RIFT_FLAGS[element] : null;
+    setMinimapArt(F && F.art !== 'chemtech' ? F.art : 'base');
+    return true;
+  }
+  const map = {
     id: 'sr', group, scale: 1, lengthScale: 1, texturedMaterials: { groundMat }, nav: g,
     laneMinX: -ext, laneMaxX: ext, laneMinZ: -ext, laneMaxZ: ext,
     spawnBlue: srLolToWorld(SR_SPAWN_LOL.BLUE), spawnRed: srLolToWorld(SR_SPAWN_LOL.RED),
@@ -9537,8 +9646,10 @@ if (uCliffOn > 0.5) {
     blueNexus: null, redNexus: null, blueTurret: null, redTurret: null,
     pathBlueToRed: SR_MINION_PATHS_LOL.C.map((q) => srLolToWorld(q)), pathRedToBlue: SR_MINION_PATHS_LOL.C.slice().reverse().map((q) => srLolToWorld(q)),
     clampPosition, isInsidePlayableArea, lineWalkable, findPath, grassComponentAt, minimap, cameraYaw: Math.PI * 1.25,
-    updateSnow(dt, focus) { if (typeof srMapVfxUpdate === 'function') srMapVfxUpdate(dt, focus); }, // 252차: 맵 배치 원작 이펙트
+    updateSnow(dt, focus) { srRiftShiftTick(dt); if (typeof srMapVfxUpdate === 'function') srMapVfxUpdate(dt, focus); }, // 252차: 맵 배치 원작 이펙트
+    applyRiftShift, riftShiftElement: null,
   };
+  return map;
 }
 
 // 라인별 미니언 경로(월드). 빨강은 파랑 경로를 거꾸로 걷는다.
@@ -48242,6 +48353,13 @@ function _riftNewTeam() { return { drakes: [], soul: null, voidStacks: 0, baron:
 function riftReset() {
   riftState = { teams: {}, dragonHistory: [], riftElement: null, drakesKilled: 0, elderPhase: false, nextDragon: null, shrines: [], burns: [], structBurns: [], tickAcc: 0 };
   _riftPendingExec.length = 0;
+  riftApplyShift(null);
+}
+// 257차: 협곡 원소 변화(Rift Shift) - 협곡 맵이면 원작 원소 지형·이동 격자·풀숲 색·안개 그림으로 바꾼다(summoners_rift.js applyRiftShift).
+function riftApplyShift(element) {
+  const m = typeof howlingAbyssMap !== 'undefined' ? howlingAbyssMap : null;
+  if (m && m.id === 'sr' && typeof m.applyRiftShift === 'function') return m.applyRiftShift(element);
+  return false;
 }
 function riftTeam(team) {
   if (!riftState) riftReset();
@@ -48343,6 +48461,7 @@ function riftOnMonsterKilled(u, killer) {
     if (riftState.drakesKilled === 2 && !riftState.riftElement) {
       riftState.nextDragon = riftPickNextDragon();
       _riftAnnounce(`협곡이 ${RIFT_ELEMENT_KO[riftState.riftElement]} 원소로 변합니다`, null);
+      riftApplyShift(riftState.riftElement);
     }
     if (t.drakes.length >= 4 && !t.soul) {
       t.soul = riftState.riftElement || el;
@@ -49662,7 +49781,11 @@ if (typeof window !== 'undefined') { window.epicFx = epicFx; window.epicVfxLoad 
  */
 const SR_MAP_VFX_URL = 'assets/lolvfx/data/sr_map.json';
 const SR_MAP_VFX_RANGE = 2600; // LoL 단위(카메라 최대 거리 2250에서 화면 모서리까지 + 여유)
-const srMapVfx = { state: 'idle', placements: [], height: null, timer: 0 };
+// 257차: mask = 지금 협곡 가시성 마스크(기본 1, 원소 협곡 1 << 원소 비트 - map11.bin VisibilityFlagDefines). 배치의 vis와 겹칠 때만 켠다.
+//   이름에 Transition이 든 원작 전환 이펙트(SRX_*_Transition_*)는 바뀔 때 한 번만 튼다(원작 전환 시간 안, 끝나면 다시 켜지 않는다).
+const SR_MAP_VFX_TRANSITION_SEC = 10;
+const srMapVfx = { state: 'idle', placements: [], height: null, timer: 0, mask: 1, sinceMask: 1e9 };
+function srMapVfxSetMask(mask) { srMapVfx.mask = mask; srMapVfx.timer = 0; srMapVfx.sinceMask = 0; for (const p of srMapVfx.placements) p.played = false; }
 
 function srMapVfxHeightAt(x, z) {
   const h = srMapVfx.height; if (!h) return 0;
@@ -49690,7 +49813,7 @@ function srMapVfxLoad() {
       const m = p.m; // 원작 행 벡터 행렬(행 0~2 = 축, 행 3 = 위치)
       const cols = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]].map((v) => Math.hypot(v[0], v[1], v[2]) || 1);
       const R = [m[0] / cols[0], m[4] / cols[1], m[8] / cols[2], m[1] / cols[0], m[5] / cols[1], m[9] / cols[2], m[2] / cols[0], m[6] / cols[1], m[10] / cols[2]];
-      return { name: p.name, system: p.system, x: m[12], y: m[13], z: m[14], rot: srMapVfxMul3(SR_MAP_VFX_Q, R), scale: (cols[0] + cols[1] + cols[2]) / 3, sys: null };
+      return { name: p.name, system: p.system, x: m[12], y: m[13], z: m[14], rot: srMapVfxMul3(SR_MAP_VFX_Q, R), scale: (cols[0] + cols[1] + cols[2]) / 3, vis: p.vis == null ? 255 : p.vis, once: /transition/i.test(p.system), played: false, sys: null };
     });
     srMapVfx.state = 'ready';
     console.log('[SR] 맵 배치 이펙트', srMapVfx.placements.length, '개(원작 정의', Object.keys(d.vfx).length, '개)');
@@ -49710,12 +49833,14 @@ function srMapVfxFocusLol(fallbackWorld) {
 function srMapVfxUpdate(dt, focusWorld) {
   if (srMapVfx.state === 'idle') srMapVfxLoad();
   if (srMapVfx.state !== 'ready') return;
+  srMapVfx.sinceMask += dt;
   srMapVfx.timer -= dt; if (srMapVfx.timer > 0) return; srMapVfx.timer = 0.4;
   const f = srMapVfxFocusLol(focusWorld); if (!f) return;
   const unit = lolRangeToWorld(1);
   for (const p of srMapVfx.placements) {
-    const near = Math.hypot(p.x - f[0], p.z - f[1]) < SR_MAP_VFX_RANGE;
-    if (p.sys && p.sys.done) p.sys = null;
+    if (p.sys && p.sys.done) { p.sys = null; if (p.once) p.played = true; }
+    const near = (p.vis & srMapVfx.mask) !== 0 && Math.hypot(p.x - f[0], p.z - f[1]) < SR_MAP_VFX_RANGE
+      && !(p.once && (p.played || srMapVfx.sinceMask > SR_MAP_VFX_TRANSITION_SEC));
     if (near && !p.sys) {
       const w = srLolToWorld([p.x, p.z]); w.y = (p.y - srMapVfxHeightAt(p.x, p.z)) * unit;
       p.sys = lolVfx.spawn(p.system, { position: w, rotLol: p.rot, scale: p.scale });

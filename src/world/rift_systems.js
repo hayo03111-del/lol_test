@@ -63,6 +63,13 @@ function _riftNewTeam() { return { drakes: [], soul: null, voidStacks: 0, baron:
 function riftReset() {
   riftState = { teams: {}, dragonHistory: [], riftElement: null, drakesKilled: 0, elderPhase: false, nextDragon: null, shrines: [], burns: [], structBurns: [], tickAcc: 0 };
   _riftPendingExec.length = 0;
+  riftApplyShift(null);
+}
+// 257차: 협곡 원소 변화(Rift Shift) - 협곡 맵이면 원작 원소 지형·이동 격자·풀숲 색·안개 그림으로 바꾼다(summoners_rift.js applyRiftShift).
+function riftApplyShift(element) {
+  const m = typeof howlingAbyssMap !== 'undefined' ? howlingAbyssMap : null;
+  if (m && m.id === 'sr' && typeof m.applyRiftShift === 'function') return m.applyRiftShift(element);
+  return false;
 }
 function riftTeam(team) {
   if (!riftState) riftReset();
@@ -164,6 +171,7 @@ function riftOnMonsterKilled(u, killer) {
     if (riftState.drakesKilled === 2 && !riftState.riftElement) {
       riftState.nextDragon = riftPickNextDragon();
       _riftAnnounce(`협곡이 ${RIFT_ELEMENT_KO[riftState.riftElement]} 원소로 변합니다`, null);
+      riftApplyShift(riftState.riftElement);
     }
     if (t.drakes.length >= 4 && !t.soul) {
       t.soul = riftState.riftElement || el;

@@ -6,7 +6,11 @@
  */
 const SR_MAP_VFX_URL = 'assets/lolvfx/data/sr_map.json';
 const SR_MAP_VFX_RANGE = 2600; // LoL 단위(카메라 최대 거리 2250에서 화면 모서리까지 + 여유)
-const srMapVfx = { state: 'idle', placements: [], height: null, timer: 0 };
+// 257차: mask = 지금 협곡 가시성 마스크(기본 1, 원소 협곡 1 << 원소 비트 - map11.bin VisibilityFlagDefines). 배치의 vis와 겹칠 때만 켠다.
+//   이름에 Transition이 든 원작 전환 이펙트(SRX_*_Transition_*)는 바뀔 때 한 번만 튼다(원작 전환 시간 안, 끝나면 다시 켜지 않는다).
+const SR_MAP_VFX_TRANSITION_SEC = 10;
+const srMapVfx = { state: 'idle', placements: [], height: null, timer: 0, mask: 1, sinceMask: 1e9 };
+function srMapVfxSetMask(mask) { srMapVfx.mask = mask; srMapVfx.timer = 0; srMapVfx.sinceMask = 0; for (const p of srMapVfx.placements) p.played = false; }
 
 function srMapVfxHeightAt(x, z) {
   const h = srMapVfx.height; if (!h) return 0;
@@ -34,7 +38,7 @@ function srMapVfxLoad() {
       const m = p.m; // 원작 행 벡터 행렬(행 0~2 = 축, 행 3 = 위치)
       const cols = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]].map((v) => Math.hypot(v[0], v[1], v[2]) || 1);
       const R = [m[0] / cols[0], m[4] / cols[1], m[8] / cols[2], m[1] / cols[0], m[5] / cols[1], m[9] / cols[2], m[2] / cols[0], m[6] / cols[1], m[10] / cols[2]];
-      return { name: p.name, system: p.system, x: m[12], y: m[13], z: m[14], rot: srMapVfxMul3(SR_MAP_VFX_Q, R), scale: (cols[0] + cols[1] + cols[2]) / 3, sys: null };
+      return { name: p.name, system: p.system, x: m[12], y: m[13], z: m[14], rot: srMapVfxMul3(SR_MAP_VFX_Q, R), scale: (cols[0] + cols[1] + cols[2]) / 3, vis: p.vis == null ? 255 : p.vis, once: /transition/i.test(p.system), played: false, sys: null };
     });
     srMapVfx.state = 'ready';
     console.log('[SR] 맵 배치 이펙트', srMapVfx.placements.length, '개(원작 정의', Object.keys(d.vfx).length, '개)');
@@ -54,12 +58,14 @@ function srMapVfxFocusLol(fallbackWorld) {
 function srMapVfxUpdate(dt, focusWorld) {
   if (srMapVfx.state === 'idle') srMapVfxLoad();
   if (srMapVfx.state !== 'ready') return;
+  srMapVfx.sinceMask += dt;
   srMapVfx.timer -= dt; if (srMapVfx.timer > 0) return; srMapVfx.timer = 0.4;
   const f = srMapVfxFocusLol(focusWorld); if (!f) return;
   const unit = lolRangeToWorld(1);
   for (const p of srMapVfx.placements) {
-    const near = Math.hypot(p.x - f[0], p.z - f[1]) < SR_MAP_VFX_RANGE;
-    if (p.sys && p.sys.done) p.sys = null;
+    if (p.sys && p.sys.done) { p.sys = null; if (p.once) p.played = true; }
+    const near = (p.vis & srMapVfx.mask) !== 0 && Math.hypot(p.x - f[0], p.z - f[1]) < SR_MAP_VFX_RANGE
+      && !(p.once && (p.played || srMapVfx.sinceMask > SR_MAP_VFX_TRANSITION_SEC));
     if (near && !p.sys) {
       const w = srLolToWorld([p.x, p.z]); w.y = (p.y - srMapVfxHeightAt(p.x, p.z)) * unit;
       p.sys = lolVfx.spawn(p.system, { position: w, rotLol: p.rot, scale: p.scale });
