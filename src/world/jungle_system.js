@@ -359,6 +359,7 @@ function killJungleMonster(u) {
     });
   }
   if (typeof riftOnMonsterKilled === 'function' && !(typeof gameEnded !== 'undefined' && gameEnded)) riftOnMonsterKilled(u, killer);
+  if (u.kind === 'sru_horde_mini' && typeof epicVfxDeath === 'function') epicVfxDeath(u); // 256차: 진드기 원작 죽음 이펙트
   if (u.isEpicMonster && typeof epicOnDeath === 'function') epicOnDeath(u); // 255차: 유충 방어 수단 // 253차: 문장·드래곤·바론·유충·성소
   // 돌거북: 죽으면 작은 돌거북으로 나뉜다(위키 - 고대 돌거북 4, 돌거북 2). 나뉜 몬스터는 같은 캠프·같은 대상.
   const d = JUNGLE_UNIT_DATA[u.kind];
@@ -441,12 +442,14 @@ function updateJungleMonster(u, dt) {
         // 원작 시전 시점: mAttackCastTime, 없으면 공격 주기 × (0.3 + mAttackDelayCastOffsetPercent)
         const cast = d.cast != null ? Math.min(d.cast, total * 0.9) : total * (0.3 + (d.castOffset || 0));
         u._anim.lunge = cast; u._anim.lungeT = 0;
+        if (u.isEpicMonster && typeof epicVfxAttackStart === 'function') epicVfxAttackStart(u, t, cast); // 256차: 원작 공격 이펙트
         u._pendingHit = { at: _jungleSimTime + cast, fn: () => {
           if (!isJungleTargetValid(u, t)) return;
           let raw = u.attackDamage;
           if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
           if (d.epic && typeof epicOnAttack === 'function') epicOnAttack(u, t); // 255차: 드래곤·바론·전령·유충 공격 효과
           else applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
+          if (u.kind === 'sru_horde_mini' && typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t); // 256차
           u._lastAttackLandedAt = _jungleSimTime;
         } };
       }

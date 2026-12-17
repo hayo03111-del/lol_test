@@ -11,7 +11,7 @@
 // 사용법: NODE_USE_ENV_PROXY=1 node tools/fetch_sr_mapgeo.js [캐시 폴더] [텍스처 최대 px=1024]
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const cdn = require('./riot_cdn.js');
-const { parseMapgeo } = require('./mapgeo_parse.js');
+const { parseMapgeo, groundHeightField } = require('./mapgeo_parse.js');
 
 const CACHE = process.argv[2] || '/tmp/sr_mapgeo_cache';
 const TEX_MAX = +(process.argv[3] || 1024);
@@ -31,47 +31,6 @@ function diffuseOf(mat) {
   return s && s.texturePath ? s.texturePath.toLowerCase() : null;
 }
 function shaderOf(mat) { return (((mat || {}).techniques || [])[0] || {}).passes?.[0]?.shader || ''; }
-
-// 원작 바닥 메시로 높이 격자(25 LoL)를 만든다. 바닥이 없는 칸(벽 밑)은 이웃 값으로 채운다.
-function groundHeightField(tris) {
-  const CELL = 25, MIN = -1000, N = Math.ceil(17000 / CELL);
-  const top = new Float32Array(N * N).fill(-1e9), cnt = new Uint16Array(N * N); // 칸마다 가장 높은 바닥면(가장자리가 땅속으로 내려가는 치마 부분은 무시)
-  for (const [a, b, c] of tris) {
-    const x0 = Math.max(0, Math.floor((Math.min(a[0], b[0], c[0]) - MIN) / CELL)), x1 = Math.min(N - 1, Math.ceil((Math.max(a[0], b[0], c[0]) - MIN) / CELL));
-    const z0 = Math.max(0, Math.floor((Math.min(a[2], b[2], c[2]) - MIN) / CELL)), z1 = Math.min(N - 1, Math.ceil((Math.max(a[2], b[2], c[2]) - MIN) / CELL));
-    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-6) continue;
-    { // 가파른 면(바닥 가장자리가 땅속으로 내려가는 치마)은 높이 격자에 넣지 않는다
-      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      if (Math.abs(ny) < 0.5 * Math.hypot(nx, ny, nz)) continue;
-    }
-    for (let gz = z0; gz <= z1; gz++) for (let gx = x0; gx <= x1; gx++) {
-      const px = MIN + gx * CELL, pz = MIN + gz * CELL;
-      const l1 = ((b[2] - c[2]) * (px - c[0]) + (c[0] - b[0]) * (pz - c[2])) / d, l2 = ((c[2] - a[2]) * (px - c[0]) + (a[0] - c[0]) * (pz - c[2])) / d, l3 = 1 - l1 - l2;
-      if (l1 < -0.02 || l2 < -0.02 || l3 < -0.02) continue;
-      const k = gz * N + gx; top[k] = Math.max(top[k], l1 * a[1] + l2 * b[1] + l3 * c[1]); cnt[k]++;
-    }
-  }
-  let h = new Float32Array(N * N), known = new Uint8Array(N * N);
-  for (let k = 0; k < N * N; k++) if (cnt[k]) { h[k] = top[k]; known[k] = 1; }
-  // 빈칸 채우기: 아는 이웃 평균으로 번져 나간다
-  for (let it = 0; it < 400; it++) {
-    let changed = 0; const nh = h.slice(), nk = known.slice();
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const k = z * N + x; if (known[k]) continue;
-      let s = 0, c = 0;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, zz = z + dz; if (xx < 0 || zz < 0 || xx >= N || zz >= N) continue; const kk = zz * N + xx; if (known[kk]) { s += h[kk]; c++; } }
-      if (c) { nh[k] = s / c; nk[k] = 1; changed++; }
-    }
-    h = nh; known = nk; if (!changed) break;
-  }
-  return (x, z) => {
-    const fx = (x - MIN) / CELL, fz = (z - MIN) / CELL, x0 = Math.max(0, Math.min(N - 2, Math.floor(fx))), z0 = Math.max(0, Math.min(N - 2, Math.floor(fz)));
-    const tx = Math.max(0, Math.min(1, fx - x0)), tz = Math.max(0, Math.min(1, fz - z0));
-    const v = (xx, zz) => h[zz * N + xx];
-    return (v(x0, z0) * (1 - tx) + v(x0 + 1, z0) * tx) * (1 - tz) + (v(x0, z0 + 1) * (1 - tx) + v(x0 + 1, z0 + 1) * tx) * tz;
-  };
-}
 
 // sr_geo.bin: 'SRG2', u32 JSON 길이, JSON(UTF-8, 4바이트 맞춤), 그 뒤 묶음마다 [positions u16 xyz][uv u16][indices u16|u32] (각 4바이트 맞춤)
 //   JSON = { groups: [{ tex, alpha, ground, nv, ni, pMin, pStep, uMin, uStep, idx32, posOff, uvOff, idxOff }] }

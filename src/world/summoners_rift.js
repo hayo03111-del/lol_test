@@ -244,6 +244,8 @@ function srGeoMatrix() {
 // 252차: 원작 안개(map11.bin FogOfWarProperties.Base = fogofwaroverlay.tex)와 풀(VertexDeform_inst) 값.
 //   안개 덮개 그림은 미니맵 배경과 같은 범위(MinimapBackground mSize 14850)에 깔린다.
 const SR_INFO_SIZE_LOL = 14850;
+// 256차: 원작 map11.bin FogOfWarProperties FadeStart·FadeFinish(높이, LoL). 덮개 그림 평균색(5,5,23)은 맵 바깥 빈 하늘(지우기 색)로 쓴다.
+const SR_FOW_FADE = { start: -100, finish: -15000, voidColor: 0x050517 };
 const SR_BRUSH_PARAMS = { waveFrequency: 1, waveAmplitude: 8, minDistance: 150, distControl: 200, seeThroughMin: 0.25, seeThroughMax: 1, alphaTest: 0.3 };
 const srGeoShared = { overlay: null, grassTint: null, time: { value: 0 }, player: { value: null }, seeThrough: { value: 0 } };
 function srGeoFogShader(fogU, brush) {
@@ -252,14 +254,14 @@ function srGeoFogShader(fogU, brush) {
     Object.assign(sh.uniforms, { uFogMap: fogU.uFogMap, uFogHalf: fogU.uFogHalf, uFogOn: fogU.uFogOn, uFowOverlay: { value: srGeoShared.overlay }, uGrassTint: { value: srGeoShared.grassTint },
       uInfoSize: { value: SR_INFO_SIZE_LOL }, uTime: srGeoShared.time, uPlayerLol: srGeoShared.player, uSeeThrough: srGeoShared.seeThrough });
     const P = SR_BRUSH_PARAMS, f = (v) => v.toFixed(3);
-    let vs = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol;\nuniform float uTime;')
+    let vs = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol; varying float vSrY;\nuniform float uTime;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSrFogXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     // 지형 메시의 꼭짓점은 원작 LoL 좌표(x, 높이, z) 그대로다.
-    vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSrLol = transformed.xz;' + (brush
+    vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSrLol = transformed.xz; vSrY = transformed.y;' + (brush
       ? `\n{ float k = clamp(transformed.y / 60.0, 0.0, 1.0); float ph = dot(transformed.xz, vec2(0.013, 0.017)); transformed.x += sin(uTime * ${f(P.waveFrequency)} * 6.2832 + ph) * ${f(P.waveAmplitude)} * k; transformed.z += cos(uTime * ${f(P.waveFrequency)} * 6.2832 + ph * 1.3) * ${f(P.waveAmplitude)} * k; }`
       : ''));
     sh.vertexShader = vs;
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn; uniform sampler2D uFowOverlay; uniform sampler2D uGrassTint; uniform float uInfoSize; uniform vec2 uPlayerLol; uniform float uSeeThrough;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol; varying float vSrY;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn; uniform sampler2D uFowOverlay; uniform sampler2D uGrassTint; uniform float uInfoSize; uniform vec2 uPlayerLol; uniform float uSeeThrough;');
     const infoUv = 'vec2(vSrLol.x / uInfoSize, 1.0 - vSrLol.y / uInfoSize)';
     if (brush) {
       // 원작 VertexDeform: 텍스처 × 풀 색 지도(USE_GRASS_TINT_MAP), 내 챔피언 둘레는 비쳐 보인다(SeeThroughAlphaMin~Max, MinDistance~+DistControlFactor).
@@ -268,6 +270,9 @@ function srGeoFogShader(fogU, brush) {
         + `diffuseColor.a = mix(1.0, mix(${f(P.seeThroughMin)}, ${f(P.seeThroughMax)}, smoothstep(${f(P.minDistance)}, ${f(P.minDistance + P.distControl)}, distance(vSrLol, uPlayerLol))), uSeeThrough);`);
     }
     fs = fs.replace('#include <dithering_fragment>', `#include <dithering_fragment>\nif (uFogOn > 0.5) { vec2 fuv = vec2((vSrFogXZ.x + uFogHalf) / (2.0 * uFogHalf), 1.0 - (vSrFogXZ.y + uFogHalf) / (2.0 * uFogHalf)); float fog = clamp(texture2D(uFogMap, fuv).a / ${f(typeof VISION_CONFIG !== 'undefined' ? VISION_CONFIG.fogOverlay.darkness : 0.75)}, 0.0, 1.0); vec4 ov = texture2D(uFowOverlay, ${infoUv}); gl_FragColor.rgb = mix(gl_FragColor.rgb, ov.rgb, ov.a * fog); }`);
+    // 256차: 원작 FogOfWarProperties FadeStart -100 → FadeFinish -15000 - 바닥보다 아래로 내려간 맵 바깥(절벽 아래·먼 배경)은
+    // 깊을수록 안개 덮개 색으로 덮인다(낭떠러지 아래가 남색 심연으로 사라지는 원작 모습).
+    if (!brush) fs = fs.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n{ float dk = clamp((vSrY - (${f(SR_FOW_FADE.start)})) / (${f(SR_FOW_FADE.finish - SR_FOW_FADE.start)}), 0.0, 1.0); if (dk > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, texture2D(uFowOverlay, clamp(${infoUv}, 0.0, 1.0)).rgb, dk); }`);
     sh.fragmentShader = fs;
   };
 }
@@ -429,7 +434,13 @@ if (uCliffOn > 0.5) {
   ground.onBeforeRender = srFogHook;
   group.add(ground);
   // 251차: 원작 지형 메시(base.mapgeo의 바닥·벽·절벽·맵 바깥 배경)를 받으면 근사 지형 대신 그린다.
-  loadSrOriginalGeometry(group, fogU, srFogHook, () => { ground.visible = false; outer.visible = false; },
+  loadSrOriginalGeometry(group, fogU, srFogHook, () => {
+    ground.visible = false; outer.visible = false;
+    // 256차: 맵 바깥 원작 배경(periph·bk_distant_horizon, 최대 약 4만 LoL 밖·1.2만 아래)이 거리 안개(기본 90~250)와 카메라 끝(300)에
+    // 잘려 어둡게 묻혔다. 원작에는 거리 안개가 없으므로 협곡 원작 지형을 받으면 끄고, 카메라 끝을 배경 끝까지 늘린다.
+    scene.fog = null; scene.background = new THREE.Color(SR_FOW_FADE.voidColor);
+    if (typeof camera !== 'undefined' && camera && camera.far < 700) { camera.far = 700; camera.updateProjectionMatrix(); }
+  },
     () => { if (typeof brushSystem !== 'undefined' && brushSystem) for (const b of brushSystem.brushes) if (b.group && b.cellComp != null) b.group.visible = false; });
   // 격자 밖(맵 바깥) 어두운 바닥
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x1d2a17, roughness: 1 }));

@@ -53,7 +53,7 @@ assert(near(dealt[0].r.rawDamage, earth.attackDamage + 2000 * 0.07), '대지 드
 reset();
 const water = mon('sru_dragon_water'); const t2 = mk('BLUE', 52, 50);
 ev('epicOnAttack')(water, t2);
-assert(statuses.some((s) => s.t === t2 && s.e.type === 'SLOW'), '바다 드래곤: 공격이 둔화');
+assert(statuses.some((s) => s.t === t2 && s.e.type === 'SLOW' && s.e.value === 0.3 && s.e.duration === 2), '바다 드래곤: 공격이 30% 2초 둔화(위키)');
 // 마법공학: 4번째 공격마다 최대 4명에게 튀는 번개 + 40% 둔화 2초(줄어듦)
 reset();
 const hex = mon('sru_dragon_hextech');
@@ -65,7 +65,8 @@ const slowed = statuses.filter((s) => s.e.id === 'sru_dragon_hextech_Attack2_Slo
 assert(slowed.length === 4 && slowed.every((s) => s.e.value === 0.4 && s.e.duration === 2 && s.e.decayLinear) && !slowed.some((s) => s.t === h5), '4번째 공격: 700 안 최대 4명, 40% 둔화 2초');
 reset();
 const chem = mon('sru_dragon_chemtech'); chem.state = 'combat'; chem.hp = chem.maxHp * 0.5;
-assert(near(ev('epicAttackSpeedMult')(chem), 1.5), '화학공학: 체력 50%면 공속 1.5배(최대 2배)');
+assert(near(ev('epicAttackSpeedMult')(chem), 2), '화학공학: 체력 50%면 추가 공속 100%(잃은 체력 1%당 2%)');
+chem.hp = 1; assert(near(ev('epicAttackSpeedMult')(chem), 3, 1e-3), '화학공학: 추가 공속 최대 200%(ASMax 2)');
 const air = mon('sru_dragon_air'); air.state = 'combat'; air.aggroTarget = mk('BLUE', 55, 50);
 assert(near(ev('epicMoveSpeedMult')(air), 1.5), '바람 드래곤: 1200 안 대상 추격 이동 속도 +50%');
 reset();
@@ -132,9 +133,9 @@ assert(ev('epicTick')(her, 0.016) && her._epic.cast.kind === 'charge', '전투 �
 reset(); champs.push(front);
 ctx.adv(2.6); for (let i = 0; i < 20; i++) { ctx.adv(0.02); ev('epicTick')(her, 0.02); }
 assert(dealt.some((x) => x.t === front && near(x.r.rawDamage, her.attackDamage * 2)) && front._pullState, '돌진: 경로의 적에게 200% 공격력 + 옆으로 밀침');
-her._epic.cast = null; her.hp = her.maxHp * 0.6;
+her._epic.cast = null; her.hp = her.maxHp * 0.65;
 ev('epicTick')(her, 0.016);
-assert(her._epic.cast && her._epic.cast.kind === 'swipe', '체력 65.75% 아래: 휘두르기');
+assert(her._epic.cast && her._epic.cast.kind === 'swipe', '체력 66% 아래: 휘두르기(HeraldSpinAttack 0.66)');
 
 // 4. 공허 유충
 reset();

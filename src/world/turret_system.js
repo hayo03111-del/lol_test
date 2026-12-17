@@ -583,6 +583,8 @@ function createTurret(type, position, team = 'RED') {
     ringMesh.rotation.x = -Math.PI / 2;
     ringMesh.position.set(position.x, 0.035, position.z);
     scene.add(ringMesh);
+    // 256차: 원작 우물에는 바닥 구역 표시가 없다(지어낸 파란/빨간 원). 판정용 위치·반경만 남기고 그리지 않는다.
+    zoneMesh.visible = false; ringMesh.visible = false;
     return {
       mesh: zoneMesh, body: zoneMesh, _ring: ringMesh, type, team, // _ring: 94차 초기화 때 함께 지운다
       hp: Infinity, maxHp: Infinity, radius: zoneRadius, collisionRadius: 0, // 충돌 없음(요청)

@@ -17,17 +17,18 @@
    - 공허 유충: 위키 Voidgrub camp(약자 도태 50%, 군중 제어 면역, 무리 - 전투 시작·12초마다 4마리, 6초 동안 체력 감소,
      방어 수단 - 30% 최대 + 30% 잃은 체력 회복 후 10초 동안 그만큼 자해) + 공허 진드기 sru_horde_mini.bin
      (체력 180+30/레벨, 공격력 1.8+0.3/레벨, 공속 2.0, 사거리 125, 이동 속도 420, 골드 1).
-   근사(README 255차): 바다 드래곤 둔화 수치(WaterDragonSlow 값 미공개 - 30% 1초), 바람 드래곤 이동 속도 조건(전투 중),
-   화학공학 공속 증가 방식(잃은 체력 비율로 최대 2배), 대지 드래곤 보호막(ShieldAmount 발동 조건 미공개 - 없음),
-   장로 두 번째 숨결 대상, 산성 웅덩이 크기(반경 200, 정면 부채꼴 3곳), 끌어당기기 부채꼴 반각 35°, 뒤쪽 가시 자리(바론 뒤 250),
-   전령 휘두르기 부채꼴(반경 299.3·반각 45°), 돌진 거리(대상 위치까지 최대 1000), 능력 이펙트(원작 공용 파티클 미공개 -
-   엔진 공용 지면 예고 표시만), 바론 형태별 지형 변화 없음.
+   256차: 원작 자료로 바꾼 값 - 바다 둔화 30% 2초(위키), 화학공학 잃은 체력 1%당 공속 2%(최대 200%, 조건 없음),
+   전령 휘두르기 HeraldSpinAttack(350·120°·0.66/0.33·125%), 돌진 SRU_RiftHeraldSpell1(사거리 3000·반폭 100),
+   바론 뒤쪽 가시 BaronTail(Area, 반경 250·사거리 1200), 앞쪽 침 발사 공허 부식 2중첩 더. 이펙트는 epic_vfx.js(원작 정의).
+   남은 근사(README 256차): 대지 드래곤 보호막(ShieldAmount 25% 현재 체력 - 발동 조건 미공개라 없음), 장로 두 번째 숨결 대상,
+   바람 드래곤 이동 속도 조건(전투 중), 산성 웅덩이 크기·배치(반경 200, 정면 부채꼴 3곳), 끌어당기기 부채꼴 반각 35°,
+   전령 돌진 밀어내기 거리, 바론 근접 내려찍기(범위 미공개 - 없음), 지면 예고 표시(원작 표시가 없는 능력만).
    ============================================================ */
 
 const EPIC_DRAKE_ATTACK = {
   sru_dragon_fire: { pctCurHp: 0.05, splashRadius: 350 },
   sru_dragon_earth: { pctCurHp: 0.07 },
-  sru_dragon_water: { pctCurHp: 0.05, slow: 0.3, slowSec: 1 },
+  sru_dragon_water: { pctCurHp: 0.05, slow: 0.3, slowSec: 2 }, // 256차: 위키 Ocean Drake - 30% 2초
   sru_dragon_air: { pctCurHp: 0.04, msRadius: 1200, msMod: 0.5 },
   sru_dragon_hextech: { pctCurHp: 0.04, everyX: 4, chain: 4, bounceRadius: 700, slow: 0.4, slowSec: 2 },
   sru_dragon_chemtech: { pctCurHp: 0.04, asMax: 2 },
@@ -40,7 +41,8 @@ const EPIC_BARON = {
   pool: { windup: 2, land: 0.75, adRatio: 1, slow: 0.6, fieldSec: 2.5, radius: 200, count: 3, dist: 500, spreadDeg: 30 },
   shot: { windup: 2, duration: 2, adRatio: 1, length: 800, halfWidth: 87.5 },
   tentacle: { delay: 1.25, adRatio: 1, radius: 220, knockSec: 1.25 },
-  rear: { adRatio: 0.5, radius: 250, offset: 250, stunSec: 0.5 },
+  rear: { adRatio: 0.5, radius: 250, range: 1200, stunSec: 0.5 }, // 256차: BaronTail castRadius 250·castRange 1200(Area - 뒤쪽 대상 자리에)
+  frontShotExtraStacks: 2, // 위키 Single-target Ranged Attack: 앞쪽 대상에게 쏘면 공허 부식 2중첩 더
   hunting: { first: 0.7, next: 0.1, curHpPct: 0.2 },
   territorial: { lean: 0.5, delay: 1, pullSec: 0.33, pullDist: 300, range: 600, halfAngleDeg: 35, adRatio: 1.4 },
   allSeeing: { range: 2200, length: 1400, halfWidth: 80, sec: 3, first: 150, tick: 50, tickSec: 0.166, ticks: 18 },
@@ -48,8 +50,8 @@ const EPIC_BARON = {
 const EPIC_HERALD = {
   gazeDR: 0.5, gazeSec: 8, curHpPct: 0.2, nonChampMult: 1.5,
   eye: { maxHpPct: 0.12, closeSec: 6, minOpenGap: 3, minHpPct: 0.15 },
-  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 1000, speed: 1750, knockDist: 150, knockSec: 0.3 },
-  swipe: { thresholds: [0.6575, 0.3275], windup: 1.5, adRatio: 1.25, radius: 299.3, halfAngleDeg: 45 },
+  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 3000, speed: 1750, knockDist: 150, knockSec: 0.3 }, // 256차: SRU_RiftHeraldSpell1 castRange 3000(LocationClamped)·mLineWidth 100(반폭 - 스킬샷 폭 규칙)·속도 1750
+  swipe: { thresholds: [0.66, 0.33], windup: 1.5, adRatio: 1.25, radius: 350, halfAngleDeg: 60 }, // 256차: HeraldSpinAttack mEffectAmount 350·120°·1.5·0.66·0.33, mCoefficient 1.25
 };
 const EPIC_GRUB = { nonChampMult: 1.5, hordeEvery: 12, mites: 4, miteDecaySec: 6, healMaxPct: 0.3, healMissingPct: 0.3, selfDamageSec: 10 };
 
@@ -88,6 +90,7 @@ function _epicTelegraph(opts) {
   if (typeof skillTelegraphs === 'undefined' || !skillTelegraphs || typeof skillTelegraphs.spawn !== 'function') return null;
   return skillTelegraphs.spawn({ team: 'NEUTRAL', color: 0x9b4dff, opacity: 0.5, pulse: true, ...opts });
 }
+function _epicFxA(u, ev, a) { if (typeof epicVfxAbility === 'function') epicVfxAbility(u, ev, a); } // 256차: 원작 이펙트(epic_vfx.js)
 function _epicV(x, z) { return typeof THREE !== 'undefined' ? new THREE.Vector3(x, 0, z) : { x, y: 0, z, clone() { return _epicV(this.x, this.z); } }; }
 
 // ---------------- 기본 공격(jungle_system의 명중 시점에서 부른다) ----------------
@@ -106,7 +109,7 @@ function epicOnAttack(u, t) {
     const tp = getWorldPosition(t);
     if (D.splashRadius && tp) for (const o of _epicNear(tp, D.splashRadius, false)) if (o !== t) _epicDeal(u, o, u.attackDamage + (o.hp || 0) * D.pctCurHp, DAMAGE_TYPE.PHYSICAL);
     if (D.slow && !D.everyX && typeof applyStatus === 'function') applyStatus(t, { id: 'epicDrakeSlow', type: 'SLOW', duration: D.slowSec, value: D.slow, source: u });
-    if (D.everyX && st.attacks % D.everyX === 0) epicHextechChain(u, t, D);
+    if (D.everyX && st.attacks % D.everyX === 0) st.lastChain = epicHextechChain(u, t, D);
     if (D.secondRange) {
       const up = u.mesh.position;
       const other = _epicNear(up, D.secondRange, true).filter((c) => c !== t).sort((a, b) => b.hp - a.hp)[0];
@@ -114,10 +117,16 @@ function epicOnAttack(u, t) {
     }
   }
   if (d.epic === 'baron') {
-    _epicCorrupt(t, false);
+    _epicCorrupt(t, false, u);
+    { // 256차: 앞쪽 대상에게는 침 발사(공허 부식 2중첩 더), 뒤쪽 대상에게는 쫓아가는 가시(피해만) - 위키 기본 공격 변형
+      const tp = getWorldPosition(t), p = u.mesh.position, f = _epicFacing(u);
+      if (tp && (tp.x - p.x) * f.x + (tp.z - p.z) * f.z >= 0) for (let i = 0; i < EPIC_BARON.frontShotExtraStacks; i++) _epicCorrupt(t, true, u);
+    }
     epicBaronCorrosion(u);
     if (st.attacks % EPIC_BARON.abilityEvery === 0 && !st.cast) st.pendingAbility = true;
   }
+  if (typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t, { chain: st.lastChain || null });
+  st.lastChain = null;
 }
 // 마법공학 드래곤: 4번째 공격마다 번개가 근처 유닛으로 튄다(최대 4, 700), 40% 둔화가 2초에 걸쳐 줄어든다.
 function epicHextechChain(u, first, D) {
@@ -138,7 +147,7 @@ function epicHextechChain(u, first, D) {
 }
 
 // ---------------- 내셔 남작 ----------------
-function _epicCorrupt(t, addStack) {
+function _epicCorrupt(t, addStack, u) {
   if (!t || !_epicIsChamp(t) && !t.isMinion) return;
   const B = EPIC_BARON;
   t._baronCorruption = t._baronCorruption && t._baronCorruption.until > _epicNow() ? t._baronCorruption : { stacks: 0, until: 0 };
@@ -150,6 +159,7 @@ function _epicCorrupt(t, addStack) {
     applyStatus(t, { id: 'baronCorruptionArmor', type: 'ARMOR_SHRED_FLAT', duration: B.corruptionSec, value: v });
     applyStatus(t, { id: 'baronCorruptionMr', type: 'MR_SHRED', duration: B.corruptionSec, value: v });
   }
+  if (u && typeof epicVfxCorruption === 'function') epicVfxCorruption(u, t);
   return c.stacks;
 }
 function epicCorruptionStacks(t) { return t && t._baronCorruption && t._baronCorruption.until > _epicNow() ? t._baronCorruption.stacks : 0; }
@@ -161,10 +171,10 @@ function epicBaronCorrosion(u) {
   cands.sort((a, b) => (epicCorruptionStacks(a) - epicCorruptionStacks(b)) || (Math.hypot(getWorldPosition(a).x - p.x, getWorldPosition(a).z - p.z) - Math.hypot(getWorldPosition(b).x - p.x, getWorldPosition(b).z - p.z)));
   const t = cands[0];
   _epicDeal(u, t, u.attackDamage * EPIC_BARON.corrosionAdRatio, DAMAGE_TYPE.MAGICAL);
-  _epicCorrupt(t, true);
+  _epicCorrupt(t, true, u);
   return t;
 }
-function _epicBaronHit(u, t, raw, type) { const d = _epicDeal(u, t, raw, type || DAMAGE_TYPE.MAGICAL); _epicCorrupt(t, false); return d; }
+function _epicBaronHit(u, t, raw, type) { const d = _epicDeal(u, t, raw, type || DAMAGE_TYPE.MAGICAL); _epicCorrupt(t, false, u); return d; }
 // 뒤쪽에 앞쪽보다 유닛이 많은가(바론 몸 방향 기준).
 function epicBaronRearHeavy(u) {
   const p = u.mesh.position, f = _epicFacing(u);
@@ -174,7 +184,7 @@ function epicBaronRearHeavy(u) {
 }
 function epicBaronStartAbility(u, target) {
   const st = _epicSt(u), B = EPIC_BARON;
-  if (!st.form) st.form = B.forms[Math.floor(Math.random() * B.forms.length)];
+  if (!st.form) { st.form = B.forms[Math.floor(Math.random() * B.forms.length)]; _epicFxA(u, 'baronForm', { form: st.form }); }
   if (st.cycleIdx == null) st.cycleIdx = Math.floor(Math.random() * B.cycle.length); // 첫 능력은 무작위, 그 뒤는 순서대로
   let kind;
   if (epicBaronRearHeavy(u)) kind = 'rear';
@@ -187,15 +197,20 @@ function epicBaronStartAbility(u, target) {
     const P = B.pool, base = Math.atan2(f.x, f.z), pts = [];
     for (let i = 0; i < P.count; i++) { const a = base + ((i - (P.count - 1) / 2) * P.spreadDeg) * Math.PI / 180; pts.push(_epicV(p.x + Math.sin(a) * lolRangeToWorld(P.dist), p.z + Math.cos(a) * lolRangeToWorld(P.dist))); }
     for (const q of pts) _epicTelegraph({ shape: 'circle', center: q, radius: P.radius, duration: P.windup + P.land, color: 0x7dff4a });
+    _epicFxA(u, 'baronPoolCast', { pts, sec: P.windup + P.land });
+    ev(P.windup, () => _epicFxA(u, 'baronPoolThrow', { pts, sec: P.land }));
     ev(P.windup + P.land, () => {
       const hitOnce = new Set();
-      for (const q of pts) for (const t of _epicNear(q, P.radius, true)) if (!hitOnce.has(t)) { hitOnce.add(t); _epicBaronHit(u, t, u.attackDamage * P.adRatio); }
+      for (const q of pts) for (const t of _epicNear(q, P.radius, true)) if (!hitOnce.has(t)) { hitOnce.add(t); _epicBaronHit(u, t, u.attackDamage * P.adRatio); _epicFxA(u, 'baronPoolHit', { unit: t }); }
+      _epicFxA(u, 'baronPoolLand', { pts, sec: P.fieldSec });
       for (const q of pts) { _epicTelegraph({ shape: 'circle', center: q, radius: P.radius, duration: P.fieldSec, color: 0x7dff4a, pulse: false, opacity: 0.35 }); st.fields = (st.fields || []).concat([{ pos: q, until: _epicNow() + P.fieldSec }]); }
     });
     c.endAt = now + P.windup + P.land;
   } else if (kind === 'shot') {
     const S = B.shot, dir = tp ? (() => { const dx = tp.x - p.x, dz = tp.z - p.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; })() : f;
     _epicTelegraph({ shape: 'rect', center: p, dir: _epicV(dir.x, dir.z), length: S.length, width: S.halfWidth * 2, duration: S.windup + S.duration, color: 0x7dff4a });
+    _epicFxA(u, 'baronShotWarn', { from: p, dir, sec: S.windup });
+    ev(S.windup, () => _epicFxA(u, 'baronShotFire', { from: p, dir, sec: S.duration }));
     const hit = new Set();
     const steps = 8;
     for (let i = 1; i <= steps; i++) ev(S.windup + S.duration * i / steps, () => {
@@ -205,29 +220,37 @@ function epicBaronStartAbility(u, target) {
   } else if (kind === 'tentacle') {
     const T = B.tentacle, at = tp ? _epicV(tp.x, tp.z) : _epicV(p.x + f.x * 3, p.z + f.z * 3);
     _epicTelegraph({ shape: 'circle', center: at, radius: T.radius, duration: T.delay, color: 0x9b4dff });
-    ev(T.delay, () => { for (const t of _epicNear(at, T.radius, false)) { _epicBaronHit(u, t, u.attackDamage * T.adRatio); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronTentacleKnockup', type: 'KNOCKUP', duration: T.knockSec, value: 1, source: u }); } });
+    _epicFxA(u, 'baronTentacleWarn', { at, sec: T.delay });
+    ev(T.delay, () => { _epicFxA(u, 'baronTentacleHit', { at }); for (const t of _epicNear(at, T.radius, false)) { _epicBaronHit(u, t, u.attackDamage * T.adRatio); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronTentacleKnockup', type: 'KNOCKUP', duration: T.knockSec, value: 1, source: u }); } });
     c.endAt = now + T.delay;
   } else if (kind === 'rear') {
-    const R = B.rear, at = _epicV(p.x - f.x * lolRangeToWorld(R.offset), p.z - f.z * lolRangeToWorld(R.offset));
+    // 256차: 원작 BaronTail은 지점(Area) 대상 - 사거리 1200 안 뒤쪽 유닛 중 가장 가까운 자리에 가시 무리를 세운다
+    const R = B.rear, behind = _epicNear(p, R.range, false).map((t) => ({ t, q: getWorldPosition(t) })).filter((o) => (o.q.x - p.x) * f.x + (o.q.z - p.z) * f.z < 0)
+      .sort((a, b2) => Math.hypot(a.q.x - p.x, a.q.z - p.z) - Math.hypot(b2.q.x - p.x, b2.q.z - p.z))[0];
+    const at = behind ? _epicV(behind.q.x, behind.q.z) : _epicV(p.x - f.x * lolRangeToWorld(R.radius), p.z - f.z * lolRangeToWorld(R.radius));
     _epicTelegraph({ shape: 'circle', center: at, radius: R.radius, duration: 0.35, color: 0x9b4dff });
-    ev(0.35, () => { for (const t of _epicNear(at, R.radius, false)) { _epicDeal(u, t, u.attackDamage * R.adRatio, DAMAGE_TYPE.PHYSICAL); _epicCorrupt(t, false); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronSpikeStun', type: 'STUN', duration: R.stunSec, value: 1, source: u }); } });
+    _epicFxA(u, 'baronRear', { at, dir: { x: -f.x, z: -f.z } });
+    ev(0.35, () => { for (const t of _epicNear(at, R.radius, false)) { _epicDeal(u, t, u.attackDamage * R.adRatio, DAMAGE_TYPE.PHYSICAL); _epicCorrupt(t, false, u); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronSpikeStun', type: 'STUN', duration: R.stunSec, value: 1, source: u }); } });
     c.endAt = now + 0.35;
   } else if (kind === 'form') {
     c.form = st.form;
     if (st.form === 'hunting') {
       const H = B.hunting, champs = _epicNear(p, 2500, true).sort(() => Math.random() - 0.5);
       let mult = 1;
+      _epicFxA(u, 'baronHuntCast', {});
       champs.forEach((t, i) => {
         const at = getWorldPosition(t).clone();
         _epicTelegraph({ shape: 'circle', center: at, radius: 120, duration: H.first + H.next * i, color: 0xc070ff });
-        ev(H.first + H.next * i, () => { const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(120) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
+        ev(H.first + H.next * i, () => { _epicFxA(u, 'baronHuntHit', { at }); const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(120) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
       });
       c.endAt = now + H.first + H.next * Math.max(0, champs.length - 1);
     } else if (st.form === 'territorial') {
       const T = B.territorial;
       const dir = tp ? (() => { const dx = tp.x - p.x, dz = tp.z - p.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; })() : f;
       _epicTelegraph({ shape: 'circle', center: p, radius: T.range, duration: T.lean + T.delay, color: 0x9b4dff, opacity: 0.25 });
+      _epicFxA(u, 'baronPullCast', { dir });
       ev(T.lean + T.delay, () => {
+        _epicFxA(u, 'baronPullHit', { dir });
         for (const t of _epicFoes(false)) {
           const q = getWorldPosition(t);
           if (!_epicInCone(p, dir, q, T.range, T.halfAngleDeg, getCollisionRadius(t) || 0)) continue;
@@ -240,6 +263,7 @@ function epicBaronStartAbility(u, target) {
     } else {
       const A = B.allSeeing;
       const far = _epicNear(p, A.range, true).sort((a, b) => { const qa = getWorldPosition(a), qb = getWorldPosition(b); return Math.hypot(qb.x - p.x, qb.z - p.z) - Math.hypot(qa.x - p.x, qa.z - p.z); }).slice(0, 2);
+      _epicFxA(u, 'baronRiftCast', { dirs: far.map((t) => { const q = getWorldPosition(t); return { x: q.x - p.x, z: q.z - p.z }; }), sec: A.sec });
       for (const t of far) {
         const q = getWorldPosition(t), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, dir = { x: dx / l, z: dz / l };
         _epicTelegraph({ shape: 'rect', center: p.clone(), dir: _epicV(dir.x, dir.z), length: A.length, width: A.halfWidth * 2, duration: A.sec, color: 0xc070ff, pulse: false });
@@ -264,6 +288,7 @@ function epicHeraldEyeHit(u, src, result) {
   if ((sp.x - p.x) * f.x + (sp.z - p.z) * f.z >= 0) return 0; // 앞쪽에서 친 공격
   const st = _epicSt(u), E = EPIC_HERALD.eye;
   st.eyeClosedUntil = _epicNow() + E.closeSec;
+  _epicFxA(u, 'heraldEyeHit', {});
   return u.maxHp * E.maxHpPct;
 }
 function epicHeraldStart(u, kind, target) {
@@ -278,11 +303,12 @@ function epicHeraldStart(u, kind, target) {
     if (u.body) u.body.rotation.y = Math.atan2(dx, dz);
     _epicTelegraph({ shape: 'rect', center: p, dir: _epicV(dx, dz), length: dist / lolRangeToWorld(1), width: C.halfWidth * 2, duration: C.windup, color: 0xff6a3d });
     c.moveAt = now + C.windup; c.moveSec = dist / lolRangeToWorld(C.speed);
+    _epicFxA(u, 'heraldChargeWind', { sec: C.windup + c.moveSec });
     c.endAt = c.moveAt + c.moveSec;
   } else {
     const S = H.swipe, f = _epicFacing(u);
     _epicTelegraph({ shape: 'circle', center: p, radius: S.radius, duration: S.windup, color: 0xff6a3d });
-    c.events.push({ at: now + S.windup, fn: () => { for (const t of _epicFoes(false)) if (_epicInCone(p, f, getWorldPosition(t), S.radius, S.halfAngleDeg, getCollisionRadius(t) || 0)) _epicDeal(u, t, u.attackDamage * S.adRatio * (_epicIsChamp(t) ? 1 : H.nonChampMult), DAMAGE_TYPE.PHYSICAL); } });
+    c.events.push({ at: now + S.windup, fn: () => { _epicFxA(u, 'heraldSwipe', {}); for (const t of _epicFoes(false)) if (_epicInCone(p, f, getWorldPosition(t), S.radius, S.halfAngleDeg, getCollisionRadius(t) || 0)) { _epicDeal(u, t, u.attackDamage * S.adRatio * (_epicIsChamp(t) ? 1 : H.nonChampMult), DAMAGE_TYPE.PHYSICAL); _epicFxA(u, 'heraldSwipeHit', { unit: t }); } } });
     c.endAt = now + S.windup;
   }
   st.cast = c;
@@ -300,6 +326,7 @@ function _epicHeraldMove(u, c, dt) {
   for (const t of _epicNear(u.mesh.position, JUNGLE_UNIT_DATA[u.kind].col + C.halfWidth, false)) {
     if (c.hit.has(t)) continue;
     c.hit.add(t);
+    _epicFxA(u, 'heraldChargeHit', { unit: t });
     _epicDeal(u, t, u.attackDamage * C.adRatio * (_epicIsChamp(t) ? 1 : EPIC_HERALD.nonChampMult), DAMAGE_TYPE.PHYSICAL);
     const q = getWorldPosition(t), side = (q.x - u.mesh.position.x) * c.dir.z - (q.z - u.mesh.position.z) * c.dir.x >= 0 ? 1 : -1;
     const kd = lolRangeToWorld(C.knockDist);
@@ -312,6 +339,7 @@ function epicGrubHorde(u) {
   const G = EPIC_GRUB, out = [];
   if (typeof createJungleMonster !== 'function') return out;
   const lol = srWorldToLol(u.mesh.position);
+  _epicFxA(u, 'grubSpawnMinis', {});
   const miteCamp = { def: { leash: (u.camp && u.camp.def.leash) || 800, units: [], mite: true, respawn: Infinity }, alive: [] };
   for (let i = 0; i < G.mites; i++) {
     const a = (i / G.mites) * Math.PI * 2 + Math.random() * 0.4, r = 90;
@@ -334,6 +362,7 @@ function epicGrubDefensive(dead) {
     if (over > 0) g.maxHp += over;
     g.hp = Math.min(g.maxHp, g.hp + heal);
     _epicSt(g).selfDmg = { perSec: heal / G.selfDamageSec, left: heal };
+    _epicFxA(g, 'grubShield', {});
     if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(g);
     out.push({ g, heal });
   }
@@ -352,7 +381,7 @@ function epicDamageTaken(u, src, dmg, result) {
 function epicCcImmune(u) { const e = (JUNGLE_UNIT_DATA[u.kind] || {}).epic; return e === 'herald' || e === 'grub' || e === 'baron'; }
 function epicAttackSpeedMult(u) {
   const D = EPIC_DRAKE_ATTACK[u.kind];
-  if (D && D.asMax && u.state === 'combat') return 1 + (D.asMax - 1) * Math.max(0, 1 - u.hp / u.maxHp);
+  if (D && D.asMax) return 1 + Math.min(D.asMax, 2 * Math.max(0, 1 - u.hp / u.maxHp)); // 256차: 위키 Chemtech Drake - 잃은 체력 1%당 추가 공속 2%, 최대 200%(ASMax 2)
   return 1;
 }
 function epicMoveSpeedMult(u) {
@@ -363,11 +392,13 @@ function epicMoveSpeedMult(u) {
 // 매 프레임(updateJungleMonster 앞). 능력 시전 중이면 true - 그동안 평타·이동을 하지 않는다.
 function epicTick(u, dt) {
   const st = _epicSt(u), d = JUNGLE_UNIT_DATA[u.kind] || {}, now = _epicNow();
+  if (typeof epicVfxTick === 'function') epicVfxTick(u);
   if (u.kind === 'sru_horde_mini' && u._miteDecay) { u.hp -= u._miteDecay * dt; if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u); if (u.hp <= 0 && typeof killJungleMonster === 'function') { killJungleMonster(u); return true; } return false; }
   if (st.selfDmg && st.selfDmg.left > 0) { const k = Math.min(st.selfDmg.left, st.selfDmg.perSec * dt); if (u.hp - k > 1) { u.hp -= k; st.selfDmg.left -= k; } else st.selfDmg.left = 0; }
   if (st.fields) { st.fields = st.fields.filter((f) => f.until > now); for (const f of st.fields) for (const t of _epicNear(f.pos, EPIC_BARON.pool.radius, false)) if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronAcidPoolSlow', type: 'SLOW', duration: 0.25, value: EPIC_BARON.pool.slow, source: u }); }
   if (u.state !== 'combat') { // 초기화되면 능력 상태도 처음으로
-    if (u.state === 'reset' || u.state === 'idle') { st.cast = null; st.pendingAbility = false; st.charged = false; st.hordeAt = null; st.attacks = 0; st.firstDamager = null; }
+    if (u.state === 'reset' || u.state === 'idle') { st.cast = null; st.pendingAbility = false; st.charged = false; st.hordeAt = null; st.attacks = 0; st.firstDamager = null; if (u.state === 'reset' && typeof epicVfxReset === 'function' && !st.vfxReset) { st.vfxReset = true; epicVfxReset(u); } }
+    if (u.state === 'idle') st.vfxReset = false;
     return false;
   }
   if (st.cast) {
@@ -390,6 +421,7 @@ function epicTick(u, dt) {
 }
 function epicOnDeath(u) {
   const d = JUNGLE_UNIT_DATA[u.kind] || {};
+  if (typeof epicVfxDeath === 'function') epicVfxDeath(u);
   if (d.epic === 'grub') return epicGrubDefensive(u);
   return null;
 }

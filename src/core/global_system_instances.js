@@ -419,7 +419,20 @@ function getGroundPoint(clientX, clientY) {
   mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouseNDC, camera);
   const hits = raycaster.intersectObject(ground, false);
-  return hits.length ? hits[0].point : null;
+  if (!hits.length) return null;
+  const pt = hits[0].point;
+  // 256차: 협곡 우물 단상(바닥보다 솟은 걷는 면)에서는 화면 광선이 단상 윗면과 만나는 곳을 찾는다(몇 번 고쳐 가며)
+  if (typeof srStand !== 'undefined' && srStand.active()) {
+    const o = raycaster.ray.origin, d = raycaster.ray.direction;
+    if (Math.abs(d.y) > 1e-6) {
+      let h = 0;
+      for (let i = 0; i < 4; i++) {
+        const nh = srStand.liftWorld(pt.x, pt.z); if (Math.abs(nh - h) < 1e-4 && i) break; h = nh;
+        const t = (h - o.y) / d.y; pt.set(o.x + d.x * t, 0, o.z + d.z * t);
+      }
+    }
+  }
+  return pt;
 }
 // 요청("미니언도 지정 가능하게 하고 지정 쉽게 해줘") - 미니언은 몸집이
 // 작고 계속 움직여서 실제 메쉬를 픽셀 단위로 정확히 클릭하기 어렵다.

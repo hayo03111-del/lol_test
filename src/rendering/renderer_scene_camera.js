@@ -135,6 +135,9 @@ function updateCameraTransform(targetPos, dt) {
   // 움직이면 챔피언이 화면 가운데에서 밀려났다. 고정을 풀고 가장자리로 움직일 때·미니맵으로 볼 때만 부드럽게 옮긴다.
   const rigid = (cameraRig.locked || cameraRig.centerHeld) && !cameraRig.minimapFocus;
   const k = rigid ? 1 : Math.min(1, dt * 6);
+  // 256차: 협곡 우물 단상 위에서는 원작처럼 단상 높이를 본다
+  const lift = (typeof srStand !== 'undefined') ? srStand.liftWorld(targetPos.x, targetPos.z) : 0;
+  if (lift) targetPos = new THREE.Vector3(targetPos.x, targetPos.y + lift, targetPos.z);
   cameraRig.followPos.lerp(targetPos, k);
   const d = cameraRig.distance;
   const offset = new THREE.Vector3(

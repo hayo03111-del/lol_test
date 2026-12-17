@@ -7235,6 +7235,9 @@ function updateCameraTransform(targetPos, dt) {
   // 움직이면 챔피언이 화면 가운데에서 밀려났다. 고정을 풀고 가장자리로 움직일 때·미니맵으로 볼 때만 부드럽게 옮긴다.
   const rigid = (cameraRig.locked || cameraRig.centerHeld) && !cameraRig.minimapFocus;
   const k = rigid ? 1 : Math.min(1, dt * 6);
+  // 256차: 협곡 우물 단상 위에서는 원작처럼 단상 높이를 본다
+  const lift = (typeof srStand !== 'undefined') ? srStand.liftWorld(targetPos.x, targetPos.z) : 0;
+  if (lift) targetPos = new THREE.Vector3(targetPos.x, targetPos.y + lift, targetPos.z);
   cameraRig.followPos.lerp(targetPos, k);
   const d = cameraRig.distance;
   const offset = new THREE.Vector3(
@@ -7600,6 +7603,8 @@ function srGeoMatrix() {
 // 252차: 원작 안개(map11.bin FogOfWarProperties.Base = fogofwaroverlay.tex)와 풀(VertexDeform_inst) 값.
 //   안개 덮개 그림은 미니맵 배경과 같은 범위(MinimapBackground mSize 14850)에 깔린다.
 const SR_INFO_SIZE_LOL = 14850;
+// 256차: 원작 map11.bin FogOfWarProperties FadeStart·FadeFinish(높이, LoL). 덮개 그림 평균색(5,5,23)은 맵 바깥 빈 하늘(지우기 색)로 쓴다.
+const SR_FOW_FADE = { start: -100, finish: -15000, voidColor: 0x050517 };
 const SR_BRUSH_PARAMS = { waveFrequency: 1, waveAmplitude: 8, minDistance: 150, distControl: 200, seeThroughMin: 0.25, seeThroughMax: 1, alphaTest: 0.3 };
 const srGeoShared = { overlay: null, grassTint: null, time: { value: 0 }, player: { value: null }, seeThrough: { value: 0 } };
 function srGeoFogShader(fogU, brush) {
@@ -7608,14 +7613,14 @@ function srGeoFogShader(fogU, brush) {
     Object.assign(sh.uniforms, { uFogMap: fogU.uFogMap, uFogHalf: fogU.uFogHalf, uFogOn: fogU.uFogOn, uFowOverlay: { value: srGeoShared.overlay }, uGrassTint: { value: srGeoShared.grassTint },
       uInfoSize: { value: SR_INFO_SIZE_LOL }, uTime: srGeoShared.time, uPlayerLol: srGeoShared.player, uSeeThrough: srGeoShared.seeThrough });
     const P = SR_BRUSH_PARAMS, f = (v) => v.toFixed(3);
-    let vs = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol;\nuniform float uTime;')
+    let vs = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol; varying float vSrY;\nuniform float uTime;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSrFogXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     // 지형 메시의 꼭짓점은 원작 LoL 좌표(x, 높이, z) 그대로다.
-    vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSrLol = transformed.xz;' + (brush
+    vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSrLol = transformed.xz; vSrY = transformed.y;' + (brush
       ? `\n{ float k = clamp(transformed.y / 60.0, 0.0, 1.0); float ph = dot(transformed.xz, vec2(0.013, 0.017)); transformed.x += sin(uTime * ${f(P.waveFrequency)} * 6.2832 + ph) * ${f(P.waveAmplitude)} * k; transformed.z += cos(uTime * ${f(P.waveFrequency)} * 6.2832 + ph * 1.3) * ${f(P.waveAmplitude)} * k; }`
       : ''));
     sh.vertexShader = vs;
-    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn; uniform sampler2D uFowOverlay; uniform sampler2D uGrassTint; uniform float uInfoSize; uniform vec2 uPlayerLol; uniform float uSeeThrough;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSrFogXZ; varying vec2 vSrLol; varying float vSrY;\nuniform sampler2D uFogMap; uniform float uFogHalf; uniform float uFogOn; uniform sampler2D uFowOverlay; uniform sampler2D uGrassTint; uniform float uInfoSize; uniform vec2 uPlayerLol; uniform float uSeeThrough;');
     const infoUv = 'vec2(vSrLol.x / uInfoSize, 1.0 - vSrLol.y / uInfoSize)';
     if (brush) {
       // 원작 VertexDeform: 텍스처 × 풀 색 지도(USE_GRASS_TINT_MAP), 내 챔피언 둘레는 비쳐 보인다(SeeThroughAlphaMin~Max, MinDistance~+DistControlFactor).
@@ -7624,6 +7629,9 @@ function srGeoFogShader(fogU, brush) {
         + `diffuseColor.a = mix(1.0, mix(${f(P.seeThroughMin)}, ${f(P.seeThroughMax)}, smoothstep(${f(P.minDistance)}, ${f(P.minDistance + P.distControl)}, distance(vSrLol, uPlayerLol))), uSeeThrough);`);
     }
     fs = fs.replace('#include <dithering_fragment>', `#include <dithering_fragment>\nif (uFogOn > 0.5) { vec2 fuv = vec2((vSrFogXZ.x + uFogHalf) / (2.0 * uFogHalf), 1.0 - (vSrFogXZ.y + uFogHalf) / (2.0 * uFogHalf)); float fog = clamp(texture2D(uFogMap, fuv).a / ${f(typeof VISION_CONFIG !== 'undefined' ? VISION_CONFIG.fogOverlay.darkness : 0.75)}, 0.0, 1.0); vec4 ov = texture2D(uFowOverlay, ${infoUv}); gl_FragColor.rgb = mix(gl_FragColor.rgb, ov.rgb, ov.a * fog); }`);
+    // 256차: 원작 FogOfWarProperties FadeStart -100 → FadeFinish -15000 - 바닥보다 아래로 내려간 맵 바깥(절벽 아래·먼 배경)은
+    // 깊을수록 안개 덮개 색으로 덮인다(낭떠러지 아래가 남색 심연으로 사라지는 원작 모습).
+    if (!brush) fs = fs.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n{ float dk = clamp((vSrY - (${f(SR_FOW_FADE.start)})) / (${f(SR_FOW_FADE.finish - SR_FOW_FADE.start)}), 0.0, 1.0); if (dk > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, texture2D(uFowOverlay, clamp(${infoUv}, 0.0, 1.0)).rgb, dk); }`);
     sh.fragmentShader = fs;
   };
 }
@@ -7785,7 +7793,13 @@ if (uCliffOn > 0.5) {
   ground.onBeforeRender = srFogHook;
   group.add(ground);
   // 251차: 원작 지형 메시(base.mapgeo의 바닥·벽·절벽·맵 바깥 배경)를 받으면 근사 지형 대신 그린다.
-  loadSrOriginalGeometry(group, fogU, srFogHook, () => { ground.visible = false; outer.visible = false; },
+  loadSrOriginalGeometry(group, fogU, srFogHook, () => {
+    ground.visible = false; outer.visible = false;
+    // 256차: 맵 바깥 원작 배경(periph·bk_distant_horizon, 최대 약 4만 LoL 밖·1.2만 아래)이 거리 안개(기본 90~250)와 카메라 끝(300)에
+    // 잘려 어둡게 묻혔다. 원작에는 거리 안개가 없으므로 협곡 원작 지형을 받으면 끄고, 카메라 끝을 배경 끝까지 늘린다.
+    scene.fog = null; scene.background = new THREE.Color(SR_FOW_FADE.voidColor);
+    if (typeof camera !== 'undefined' && camera && camera.far < 700) { camera.far = 700; camera.updateProjectionMatrix(); }
+  },
     () => { if (typeof brushSystem !== 'undefined' && brushSystem) for (const b of brushSystem.brushes) if (b.group && b.cellComp != null) b.group.visible = false; });
   // 격자 밖(맵 바깥) 어두운 바닥
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(lolRangeToWorld(60000), lolRangeToWorld(60000)), new THREE.MeshStandardMaterial({ color: 0x1d2a17, roughness: 1 }));
@@ -7868,6 +7882,83 @@ function spawnSummonersRiftStructures() {
   if (typeof spawnSrFountainProps === 'function') spawnSrFountainProps(); // 249차
   return true;
 }
+
+/* ===== src/world/sr_stand_data.js ===== */
+// 256차: tools/fetch_sr_stand.js가 만든 파일 - 손으로 고치지 않는다.
+// 협곡에서 바닥보다 솟은 걷는 면(우물 단상·경사로)의 높이(LoL, 평평하게 만든 바닥 기준). 원작 이동 격자 + 원작 지형 메시.
+const SR_STAND = {"cell":25,"regions":[{"x0":75,"z0":100,"w":52,"h":50,"d":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBJAEcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAEkASABIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAUABKAEkASAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAEsASgBJAEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYASwBLAEsAPwA8ADoAKwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBNAEwATAA+ADsAOgArACsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAE0ATABMAEIAOwA6ACsAKwAsAB0AGwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYATQBNAEwAOwA7ADoAKwArACwAHQAbABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBOAE0ASwA7ADsAOQArACwAKwAcABsAGQAQAA8ADQAAAAAAAAAAAAAAAAAAAAAAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAE4ATQBLADsAOgA5ACsAKwArABwAGgAZABAADwANAAsAAAAAAAAAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYATgBNAEsAOwA6ADkAKwArACsAGwAaABgAEAAPAA0ACgAHAAYABgAAAAAAAAAAAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBOAEwASgA7ADoAOQArACsAKgAbABoAGAAPAA8ADQAHAAUABQAFAAUAAAAAAAAAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAE4ATABJADsAOgAzACsAKgAqABsAGQAYAA8ADgANAAUABAAEAAQABQAGAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFQATQBLAEMAOwA5ADEAKgAqACkAGgAZABcADwAOAA0ABAADAAQABQAFAAYAAAAAAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAUgBMAEoAPAA6ADkAKwAqACoAHgAaABgAFgAPAA4ADQADAAMABAAFAAUAAAAAAAAAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBOAEwASQA7ADoAOAArACoAKgAbABkAGAAQAA4ADQAIAAMABAAEAAUAAAAAAAAAAABWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBQAEwASgBFADsAOQAxACoAKgApABoAGQAYAA4ADgANAAMAAwAEAAQABQAAAAAAAAAAAFUAVQBVAFUAVQBVAFUAVQBVAFUAVQBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBTAE0ASwBJADwAOgA4ACwAKgAqACAAGgAZABgADgANAAwAAwADAAQABQAFAAAAAAAAAAAAVQBVAFUAVQBVAFUAVQBVAFUAVQBVAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAE4ATABKAD0AOwA5ADQAKwAqACoAGgAZABgAEwAOAA0ABgADAAQABAAFAAYAAAAAAAAAAABUAFUAVQBVAFUAVQBVAFUAVQBVAFUAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAE8ATQBLAEEAOwA6ADgAKwAqACoAKAAaABkAGAAOAA0ADQADAAMABAAFAAUABgAAAAAAAAAAAAAAVQBVAFUAVQBVAFUAVQBVAFUAVQBVAFYAVgBWAFYAVgBWAFYAVgBWAFYAVgBWAE8ATQBMAEYAPAA6ADkALAAqACoAKgAbABoAGQAYAA0ADQAKAAMABAAEAAUABQAGAAAAAAAAAAAAAAAAAFQAVABVAFUAVQBVAFUAVQBVAFUAVgBWAFYAVgBWAFYAVgBWAFYAVgBUAE4ATQBMAEoAPAA7ADkAMAArACoAKgAgABoAGQAZABUADQANAAMAAwAEAAUABQAGAAYAAAAAAAAAAAAAAAAAAAAAAAAAVQBVAFUAVQBVAFUAVQBWAFYAVgBWAFYAVgBWAFYAVgBRAE4ATQBLAEUAPAA8ADoANAArACoAKgAkABsAGgAZABgADQANAA0AAwAEAAQABQAFAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFQAVABUAFQAVQBVAFUAVgBWAFYAVgBWAFYAUgBPAE0ATABLAEAAPAA7ADoANwArACoAKgAoABsAGgAZABkADgAOAA0ABAADAAQABQAFAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUgBVAFUAVQBWAFYAVQBQAE0ATQBNAE0ATABHAD0AOwA7ADoANAArACsAKgAqABwAGwAaABkAEQAOAA4ACAADAAQABAAFAAUABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEoASgBKAEoASgBLAEsATABMAEsASQBDADwAOwA6ADkAMAArACsAKgAqACAAGwAaABkAFQAOAA4ADAADAAMABAAFAAUABgAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIAEcASABJAEoASgBLAEUAPwA8ADsAOgA5ADcAKwArACoAKgAqACEAGwAbABoAGAAOAA4ADgADAAMABAAEAAUABgAGAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARABDAEEAQAA+ADwAOwA6ADoAOQA4ADMAKwArACoAKgAqAB4AGwAbABoAGQAOAA4ADgAGAAMABAAEAAUABQAGAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AOgA6ADoAOgA5ADkAOAAyACsAKwAqACoAKgAnABwAGwAaABoAGQARAA4ADgAJAAMAAwAEAAQABQAGAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4ADgAOAA5ADcALwArACoAKgAqACoAKQAkABsAGwAaABoAGQAPAA4ADgANAAIAAwAEAAQABQAFAAYABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADEALwAuACwAKwAqACoAKgAqACkAKQAgABsAGgAaABoAFwAPAA4ADgAOAAUAAwADAAQABQAFAAYABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALgAtACwAKwAqACoAKgAqACgAIQAbABsAGgAaABkAFAAPAA4ADgAMAAQAAwADAAQABQAFAAYABgACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAuAC0ALAArACoAKQAiABwAHAAbABsAGgAaABkAEQAOAA4ADgALAAMAAwADAAQABAAFAAYABgAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC8ALQAnACIAHAAcABwAGwAbABsAGgAaABkADwAOAA4ADgAJAAMAAwAEAAQABAAFAAYABgAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnACAAHgAcABwAGwAbABoAGgAXABIADwAOAA4ADgAGAAMABAAEAAQABQAFAAYABgAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAeABwAGwAbABcAEgAPAA8ADwAOAA4ADgADAAQABAAEAAUABQAFAAYABgAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdABoAFgASAA8ADwAPAA8ADwAOAA4ACwAEAAQABAAEAAUABQAFAAYABgAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABcAEwAQAA8ADwAOAA4ADgAOAAgAAwAEAAQABAAFAAUABQAGAAYABgADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFgATABAADgAOAA0ACgAEAAMABAAEAAQABQAFAAUABgAGAAYABwABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWABMADwANAAYAAwADAAMABAAEAAUABQAFAAUABgAGAAYABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAACwAHAAMAAwADAAQABAAEAAUABQAFAAYABgAGAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEgAOAAkABAAEAAQABAAFAAUABQAGAAYABgAHAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVABAACwAGAAQABQAFAAUABQAGAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABUAEgANAAkABQAFAAYABgAGAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="},{"x0":13275,"z0":13375,"w":54,"h":53,"d":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAgADAAMABAADAAIAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAEAAYABwAGAAYABQAEAAMAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQADAAYACAAIAAgACAAHAAYABQAEAAMAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAUACAAIAAgACAAIAAgACAAHAAcABgAFAAQAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIABQAIAAgACAAIAAgACAAIAAgACAAHAAcABgAFAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAGAAgACAAIAAgACAAIAAgACAAIAAgACAAHAAcABgAGAAUABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAYACAAIAAgACAAIAAgACAAIAAgACAAIAAgACAAIAAcABgAGAAUABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//BAAIAAgACAAIAAgACAAIAAgACAAIAAgACAAIAAgACgAMAA0ADQAOAA8ADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAUACAAIAAgACAAIAAgACAAIAAgACAAIAAkADAAPABEAEAAPAA4ADQAMAAwACwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAIAAgACAAIAAgACAAIAAgACAAIAAkAEAASABEAEAAOAA0ADAALAAoACgAJAAgABwAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wQACAAIAAgACAAIAAgACAAIAAgACQASABEADwAOAA0ADAAKAAkADAAPABAAEAARABEAEgARAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v8FAAgACAAIAAgACAAIAAgACAAJABIAEgAPAA0ACwAKAA0AEAATABIAEgARABEAEQAQABAAEAAQABEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3/BAAIAAgACAAIAAgACAAIAAgAEAASAA8ADQALAAwAFAATABMAEgASABEAEAAQABAADwAPAA8ADwAPABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8/wUACAAIAAgACAAIAAgACAAIABMAEQANAAsADQATABMAEwASABIAEQAQABMAGQAdAB0AHQAdAB0AHQAcABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P8FAAgACAAIAAgACAAIAAgACgATABAADAAKABMAEgASABIAEQAVABkAHgAeAB0AHQAcABwAHAAcABwAGwAbABsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPv/BQAIAAgACAAIAAgACAAIAA4AEgAPAAwADQATABIAEgARABQAHgAeAB4AHQAdABwAHAAbABsAGwAbABsAHAAcAB0AIwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD3/wIACAAIAAgACAAIAAgACAAPABIADwAMABAAEwASABEAFwAeAB4AHgAeAB0AHQAcAB4AJAAqACkAKQApACkAKQAoACgAJwAmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+/wgACAAIAAgACAAIAAgADgASAA8ADAARABQAEwASABgAHgAdAB0AHQAdACMAKAAqACoAKQApACgAKAAnACcAJwAnACYAJgAmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+/8GAAgACAAIAAgACAAIAA0AEgAPAAwAFAAUABMAEgAcAB4AHgAdAB0AIwAqACoAKgApACkAKAAoACgALgAvAC8ALwAtACkAKQAqAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAIAAgACAAIAAgACAALABIADwAMABEAFAATABIAHQAfAB4AHQAiACoAKgAqACoAKQApADAANAA1ADYANgA2ADYANgA2ADUANAAzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//BwAHAAgACAAIAAgACQASAA8ADAAQABMAEwASAB4AHwAeAB4AIwApACkAKQApADAANQA2ADcAOAA5ADoAOgA6ADoAOgA6ADkAOAA3AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD7/wcABwAHAAgACAAIAAgAEwAQAAwAEAATABMAEgAdAB8AHgAeACUAKQApACgALwA1ADcAOQA5ADoAOwBBAEkASQBJAEkAQwBJAEkAPgA/AEQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAcABwAIAAgACAAIAA8AEQANABAAEwASABIAHAAfAB4AHgAqACoAKQAoADQANgA4ADoAPABCAEkASQBJAEkASQBJAEkASQBJAEoASgBKAEoASgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v8HAAcACAAIAAgACAAKABIADgALABMAEwASABoAHgAeAB4AJQAqACkAKQA1ADcAOQA7AEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASgBKAEoASgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAHAAcACAAIAAgACAATABAADAATABMAEgAYAB4AHgAeACMAKgApACkANQA4ADoAQABJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBKAEoASgAAAAAAAAAAAAAAAAAAAAAAAAAAAP//BwAHAAcACAAIAAgADQASAA4ADQATABMAEgAeAB4AHgAeACoAKQApADUAOAA7AEEASQBJAEkASQBJAEkASQBJAEkASQBJAEkASgBKAEoASgBKAEoASwBLAAAAAAAAAAAAAAAAAAAAAAAAAAUABwAHAAcABwAIAAgAEwASAA4AFAATABIAHgAeAB4AHgAqACkAKQAwADcAOgBBAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASgBKAEoASgBLAEsASwBLAEsAAAAAAAAAAAAAAAAAAAABAAcABwAHAAcABwAIAAsAEwASAA4AFQAUABgAHgAeAB4AJAAqACkAKAA2ADkAQABJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASgBKAEoASwBLAEsASwBLAEsAAAAAAAAAAAAAAAAA/f8GAAcABwAHAAcABwAIABEAEwASABQAFQAVABwAHQAeAB4AKgApACgANQA4ADwASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBKAEsASwBLAEsASwBLAEwAAAAAAAAAAAAAAAAAAQAHAAgABwAHAAcABwAKABIAEwATABQAFQAWABoAGwAdACUAKwAqADEAOAA7AEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBKAEsASwBLAEsASwBMAEsAAAAAAAAAAAAAAAAABQAGAAgACAAIAAgACAAMABIAEgATABUAFgAXABkAHAAfACsALAArADcAOgBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBLAEsASwBLAEsATABLAEsAAAAAAAAAAAAAAAAABQAGAAcACQAJAAkACQANABEAEQATABQAFgAZABsAHgAnACsALAAvADgAOwBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBLAEsASwBMAEwATABLAEsASwAAAAAAAAAAAAMABAAFAAcACAAKAAoACgAOAA8AEQASABUAGQAcAB4AIQArACwALQA1ADkAQQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBLAEsASwBLAEsASwBLAEsASwBKAAAAAAAAAAIAAwAFAAYACAAJAAsACwAOAA8AEQAVABgAHAAfACEAJQArACwAMAA3ADoASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBKAEsASwBLAEsASwBLAEsASgBKAAAAAAAAAAIAAwAEAAYABwAJAAoACwANABEAFAAYABsAHwAiACUAKAAsADAAMwA4ADsASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBKAEoASgBKAEsASwBLAEsASwBLAEoASgBKAAAAAAAAAAEAAwAEAAYABwAIAAoACwANABEAFQAYABwAHwAjACcAKgAuADEANQA4ADwASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASgBKAEsASgBKAEoASgBKAEoASgBKAAAAAAAAAAEAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6ADwASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASgBKAEoASgBKAEoASgBKAEoASgBJAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASgBKAEoASgBKAEoASgBKAEoASQBKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARgBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASgBKAEkASQBJAEkASQBJAEkASgBKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASgBKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASQBJAEkASQBJAEkASQBJAEkASgBKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASQBJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEoASgBJAEkASQBJAEkASQBJAEkASgBLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABJAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASgBKAEkASQBJAEkASQBJAEkASgBLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEkASQBJAEkASQBJAEkASQBJAEkASQBJAEkASgBKAEoASQBJAEkASQBJAEkASgBLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASQBJAEkASQBJAEkASQBJAEkASQBJAEkASgBKAEoASgBJAEkASQBJAEkASgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABJAEkASQBJAEkASQBJAEkASQBJAEkASgBKAEoASgBKAEkASQBJAEkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABJAEkASQBJAEkASQBJAEkASgBKAEoASgBKAEoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEkASQBJAEkASQBJAEkASgBKAEoASgBKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASQBJAEkASQBJAEkASgBKAEoASgBKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABJAEkASQBJAEkASgBKAEoASgBKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}]};
+
+/* ===== src/world/sr_stand.js ===== */
+/* ============================================================
+   256차: 협곡 우물 단상 높이 - 사용자 요청 "우물 높이 맞게해줘"
+   ------------------------------------------------------------
+   원작 우물 단상(pally_platform, 빨강 mage_spawn_pad)은 기지 바닥보다 86(빨강 76) 높고 경사로로 이어진다
+   (원작 이동 격자 AIPath.aimesh_ngrid의 걷는 높이 183 대 기지 바닥 93과 같다). 게임 판정은 바닥 높이 0이라
+   예전엔 우물 위 챔피언이 단상 속에 묻혀 보였다.
+   판정(위치·거리·길찾기)은 그대로 두고, 그리기 직전에 단상 위에 있는 물체를 그 자리 단상 높이만큼 올렸다가
+   그린 뒤(이름표·체력 바까지) 되돌린다. 카메라도 원작처럼 챔피언이 선 높이를 본다.
+   높이 자료: SR_STAND(tools/fetch_sr_stand.js - 원작 이동 격자 + 원작 지형 메시 윗면).
+   ============================================================ */
+const srStand = (() => {
+  let regions = null;
+  const decode = () => {
+    if (regions || typeof SR_STAND === 'undefined') return regions;
+    regions = SR_STAND.regions.map((r) => {
+      let arr;
+      if (typeof Buffer !== 'undefined') { const b = Buffer.from(r.d, 'base64'); arr = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }
+      else { const s = atob(r.d), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); arr = new Int16Array(u.buffer); }
+      return { x0: r.x0, z0: r.z0, w: r.w, h: r.h, x1: r.x0 + r.w * SR_STAND.cell, z1: r.z0 + r.h * SR_STAND.cell, arr };
+    });
+    return regions;
+  };
+  // 원작 좌표(LoL) 높이. 칸 가운데 값 사이를 이어 그린다(경사로가 계단지지 않게).
+  function heightLol(x, z) {
+    const rs = decode(); if (!rs) return 0;
+    const c = SR_STAND.cell;
+    for (const r of rs) {
+      if (x < r.x0 || z < r.z0 || x >= r.x1 || z >= r.z1) continue;
+      const fx = (x - r.x0) / c - 0.5, fz = (z - r.z0) / c - 0.5;
+      const i0 = Math.max(0, Math.min(r.w - 2, Math.floor(fx))), j0 = Math.max(0, Math.min(r.h - 2, Math.floor(fz)));
+      const tx = Math.max(0, Math.min(1, fx - i0)), tz = Math.max(0, Math.min(1, fz - j0));
+      const v = (i, j) => r.arr[j * r.w + i];
+      return (v(i0, j0) * (1 - tx) + v(i0 + 1, j0) * tx) * (1 - tz) + (v(i0, j0 + 1) * (1 - tx) + v(i0 + 1, j0 + 1) * tx) * tz;
+    }
+    return 0;
+  }
+  const active = () => typeof GAME_MAP_ID !== 'undefined' && GAME_MAP_ID === 'sr' && typeof srOriginalGeometry !== 'undefined' && srOriginalGeometry && srOriginalGeometry.loaded && typeof srWorldToLol === 'function';
+  // 월드 좌표 → 올릴 높이(월드 단위)
+  function liftWorld(x, z) {
+    if (!active()) return 0;
+    const l = srWorldToLol({ x, z }); const h = heightLol(l[0], l[1]);
+    return h > 0 ? lolRangeToWorld(h) : 0;
+  }
+  // 그리기 전: 장면 맨 위 물체(유닛·이펙트·표시)를 그 자리 단상 높이만큼 올린다. 원점에 놓인 묶음(이펙트 그릇 등)은 한 단계 안쪽 물체를 본다.
+  const lifted = [];
+  const skip = new Set();
+  function liftScene(sceneRoot) {
+    lifted.length = 0;
+    if (!active() || !sceneRoot) return;
+    skip.clear();
+    if (typeof howlingAbyssMap !== 'undefined' && howlingAbyssMap && howlingAbyssMap.group) skip.add(howlingAbyssMap.group);
+    const visit = (o, depth) => {
+      if (skip.has(o) || o.isLight || o.isCamera || !o.visible) return;
+      const p = o.position;
+      const atOrigin = Math.abs(p.x) < 1e-6 && Math.abs(p.z) < 1e-6;
+      if (o.matrixAutoUpdate === false) return; // 고정 행렬(맵 등)은 건드리지 않는다
+      // 원점에 놓인 회전·크기 없는 묶음이면 자식 위치 = 월드 위치 → 한 단계 안쪽 물체를 올린다
+      const plain = Math.abs(p.y) < 1e-6 && Math.abs(o.quaternion.w) > 0.999999 && Math.abs(o.scale.x - 1) < 1e-6 && Math.abs(o.scale.y - 1) < 1e-6 && Math.abs(o.scale.z - 1) < 1e-6;
+      if (atOrigin && plain && o.children.length && depth < 2 && !o.isMesh && !o.isPoints && !o.isSprite) { for (const ch of o.children) visit(ch, depth + 1); return; }
+      const h = liftWorld(p.x, p.z);
+      if (h > 1e-5) { p.y += h; lifted.push(o, h); }
+    };
+    for (const ch of sceneRoot.children) visit(ch, 0);
+  }
+  function restoreScene() {
+    for (let i = 0; i < lifted.length; i += 2) lifted[i].position.y -= lifted[i + 1];
+    lifted.length = 0;
+  }
+  return { heightLol, liftWorld, liftScene, restoreScene, active };
+})();
 
 /* ===== src/world/howling_abyss.js ===== */
 /* ============================================================
@@ -43289,6 +43380,8 @@ function createTurret(type, position, team = 'RED') {
     ringMesh.rotation.x = -Math.PI / 2;
     ringMesh.position.set(position.x, 0.035, position.z);
     scene.add(ringMesh);
+    // 256차: 원작 우물에는 바닥 구역 표시가 없다(지어낸 파란/빨간 원). 판정용 위치·반경만 남기고 그리지 않는다.
+    zoneMesh.visible = false; ringMesh.visible = false;
     return {
       mesh: zoneMesh, body: zoneMesh, _ring: ringMesh, type, team, // _ring: 94차 초기화 때 함께 지운다
       hp: Infinity, maxHp: Infinity, radius: zoneRadius, collisionRadius: 0, // 충돌 없음(요청)
@@ -46183,6 +46276,7 @@ function killJungleMonster(u) {
     });
   }
   if (typeof riftOnMonsterKilled === 'function' && !(typeof gameEnded !== 'undefined' && gameEnded)) riftOnMonsterKilled(u, killer);
+  if (u.kind === 'sru_horde_mini' && typeof epicVfxDeath === 'function') epicVfxDeath(u); // 256차: 진드기 원작 죽음 이펙트
   if (u.isEpicMonster && typeof epicOnDeath === 'function') epicOnDeath(u); // 255차: 유충 방어 수단 // 253차: 문장·드래곤·바론·유충·성소
   // 돌거북: 죽으면 작은 돌거북으로 나뉜다(위키 - 고대 돌거북 4, 돌거북 2). 나뉜 몬스터는 같은 캠프·같은 대상.
   const d = JUNGLE_UNIT_DATA[u.kind];
@@ -46265,12 +46359,14 @@ function updateJungleMonster(u, dt) {
         // 원작 시전 시점: mAttackCastTime, 없으면 공격 주기 × (0.3 + mAttackDelayCastOffsetPercent)
         const cast = d.cast != null ? Math.min(d.cast, total * 0.9) : total * (0.3 + (d.castOffset || 0));
         u._anim.lunge = cast; u._anim.lungeT = 0;
+        if (u.isEpicMonster && typeof epicVfxAttackStart === 'function') epicVfxAttackStart(u, t, cast); // 256차: 원작 공격 이펙트
         u._pendingHit = { at: _jungleSimTime + cast, fn: () => {
           if (!isJungleTargetValid(u, t)) return;
           let raw = u.attackDamage;
           if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
           if (d.epic && typeof epicOnAttack === 'function') epicOnAttack(u, t); // 255차: 드래곤·바론·전령·유충 공격 효과
           else applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
+          if (u.kind === 'sru_horde_mini' && typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t); // 256차
           u._lastAttackLandedAt = _jungleSimTime;
         } };
       }
@@ -47255,17 +47351,18 @@ function junglePlantsState() {
    - 공허 유충: 위키 Voidgrub camp(약자 도태 50%, 군중 제어 면역, 무리 - 전투 시작·12초마다 4마리, 6초 동안 체력 감소,
      방어 수단 - 30% 최대 + 30% 잃은 체력 회복 후 10초 동안 그만큼 자해) + 공허 진드기 sru_horde_mini.bin
      (체력 180+30/레벨, 공격력 1.8+0.3/레벨, 공속 2.0, 사거리 125, 이동 속도 420, 골드 1).
-   근사(README 255차): 바다 드래곤 둔화 수치(WaterDragonSlow 값 미공개 - 30% 1초), 바람 드래곤 이동 속도 조건(전투 중),
-   화학공학 공속 증가 방식(잃은 체력 비율로 최대 2배), 대지 드래곤 보호막(ShieldAmount 발동 조건 미공개 - 없음),
-   장로 두 번째 숨결 대상, 산성 웅덩이 크기(반경 200, 정면 부채꼴 3곳), 끌어당기기 부채꼴 반각 35°, 뒤쪽 가시 자리(바론 뒤 250),
-   전령 휘두르기 부채꼴(반경 299.3·반각 45°), 돌진 거리(대상 위치까지 최대 1000), 능력 이펙트(원작 공용 파티클 미공개 -
-   엔진 공용 지면 예고 표시만), 바론 형태별 지형 변화 없음.
+   256차: 원작 자료로 바꾼 값 - 바다 둔화 30% 2초(위키), 화학공학 잃은 체력 1%당 공속 2%(최대 200%, 조건 없음),
+   전령 휘두르기 HeraldSpinAttack(350·120°·0.66/0.33·125%), 돌진 SRU_RiftHeraldSpell1(사거리 3000·반폭 100),
+   바론 뒤쪽 가시 BaronTail(Area, 반경 250·사거리 1200), 앞쪽 침 발사 공허 부식 2중첩 더. 이펙트는 epic_vfx.js(원작 정의).
+   남은 근사(README 256차): 대지 드래곤 보호막(ShieldAmount 25% 현재 체력 - 발동 조건 미공개라 없음), 장로 두 번째 숨결 대상,
+   바람 드래곤 이동 속도 조건(전투 중), 산성 웅덩이 크기·배치(반경 200, 정면 부채꼴 3곳), 끌어당기기 부채꼴 반각 35°,
+   전령 돌진 밀어내기 거리, 바론 근접 내려찍기(범위 미공개 - 없음), 지면 예고 표시(원작 표시가 없는 능력만).
    ============================================================ */
 
 const EPIC_DRAKE_ATTACK = {
   sru_dragon_fire: { pctCurHp: 0.05, splashRadius: 350 },
   sru_dragon_earth: { pctCurHp: 0.07 },
-  sru_dragon_water: { pctCurHp: 0.05, slow: 0.3, slowSec: 1 },
+  sru_dragon_water: { pctCurHp: 0.05, slow: 0.3, slowSec: 2 }, // 256차: 위키 Ocean Drake - 30% 2초
   sru_dragon_air: { pctCurHp: 0.04, msRadius: 1200, msMod: 0.5 },
   sru_dragon_hextech: { pctCurHp: 0.04, everyX: 4, chain: 4, bounceRadius: 700, slow: 0.4, slowSec: 2 },
   sru_dragon_chemtech: { pctCurHp: 0.04, asMax: 2 },
@@ -47278,7 +47375,8 @@ const EPIC_BARON = {
   pool: { windup: 2, land: 0.75, adRatio: 1, slow: 0.6, fieldSec: 2.5, radius: 200, count: 3, dist: 500, spreadDeg: 30 },
   shot: { windup: 2, duration: 2, adRatio: 1, length: 800, halfWidth: 87.5 },
   tentacle: { delay: 1.25, adRatio: 1, radius: 220, knockSec: 1.25 },
-  rear: { adRatio: 0.5, radius: 250, offset: 250, stunSec: 0.5 },
+  rear: { adRatio: 0.5, radius: 250, range: 1200, stunSec: 0.5 }, // 256차: BaronTail castRadius 250·castRange 1200(Area - 뒤쪽 대상 자리에)
+  frontShotExtraStacks: 2, // 위키 Single-target Ranged Attack: 앞쪽 대상에게 쏘면 공허 부식 2중첩 더
   hunting: { first: 0.7, next: 0.1, curHpPct: 0.2 },
   territorial: { lean: 0.5, delay: 1, pullSec: 0.33, pullDist: 300, range: 600, halfAngleDeg: 35, adRatio: 1.4 },
   allSeeing: { range: 2200, length: 1400, halfWidth: 80, sec: 3, first: 150, tick: 50, tickSec: 0.166, ticks: 18 },
@@ -47286,8 +47384,8 @@ const EPIC_BARON = {
 const EPIC_HERALD = {
   gazeDR: 0.5, gazeSec: 8, curHpPct: 0.2, nonChampMult: 1.5,
   eye: { maxHpPct: 0.12, closeSec: 6, minOpenGap: 3, minHpPct: 0.15 },
-  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 1000, speed: 1750, knockDist: 150, knockSec: 0.3 },
-  swipe: { thresholds: [0.6575, 0.3275], windup: 1.5, adRatio: 1.25, radius: 299.3, halfAngleDeg: 45 },
+  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 3000, speed: 1750, knockDist: 150, knockSec: 0.3 }, // 256차: SRU_RiftHeraldSpell1 castRange 3000(LocationClamped)·mLineWidth 100(반폭 - 스킬샷 폭 규칙)·속도 1750
+  swipe: { thresholds: [0.66, 0.33], windup: 1.5, adRatio: 1.25, radius: 350, halfAngleDeg: 60 }, // 256차: HeraldSpinAttack mEffectAmount 350·120°·1.5·0.66·0.33, mCoefficient 1.25
 };
 const EPIC_GRUB = { nonChampMult: 1.5, hordeEvery: 12, mites: 4, miteDecaySec: 6, healMaxPct: 0.3, healMissingPct: 0.3, selfDamageSec: 10 };
 
@@ -47326,6 +47424,7 @@ function _epicTelegraph(opts) {
   if (typeof skillTelegraphs === 'undefined' || !skillTelegraphs || typeof skillTelegraphs.spawn !== 'function') return null;
   return skillTelegraphs.spawn({ team: 'NEUTRAL', color: 0x9b4dff, opacity: 0.5, pulse: true, ...opts });
 }
+function _epicFxA(u, ev, a) { if (typeof epicVfxAbility === 'function') epicVfxAbility(u, ev, a); } // 256차: 원작 이펙트(epic_vfx.js)
 function _epicV(x, z) { return typeof THREE !== 'undefined' ? new THREE.Vector3(x, 0, z) : { x, y: 0, z, clone() { return _epicV(this.x, this.z); } }; }
 
 // ---------------- 기본 공격(jungle_system의 명중 시점에서 부른다) ----------------
@@ -47344,7 +47443,7 @@ function epicOnAttack(u, t) {
     const tp = getWorldPosition(t);
     if (D.splashRadius && tp) for (const o of _epicNear(tp, D.splashRadius, false)) if (o !== t) _epicDeal(u, o, u.attackDamage + (o.hp || 0) * D.pctCurHp, DAMAGE_TYPE.PHYSICAL);
     if (D.slow && !D.everyX && typeof applyStatus === 'function') applyStatus(t, { id: 'epicDrakeSlow', type: 'SLOW', duration: D.slowSec, value: D.slow, source: u });
-    if (D.everyX && st.attacks % D.everyX === 0) epicHextechChain(u, t, D);
+    if (D.everyX && st.attacks % D.everyX === 0) st.lastChain = epicHextechChain(u, t, D);
     if (D.secondRange) {
       const up = u.mesh.position;
       const other = _epicNear(up, D.secondRange, true).filter((c) => c !== t).sort((a, b) => b.hp - a.hp)[0];
@@ -47352,10 +47451,16 @@ function epicOnAttack(u, t) {
     }
   }
   if (d.epic === 'baron') {
-    _epicCorrupt(t, false);
+    _epicCorrupt(t, false, u);
+    { // 256차: 앞쪽 대상에게는 침 발사(공허 부식 2중첩 더), 뒤쪽 대상에게는 쫓아가는 가시(피해만) - 위키 기본 공격 변형
+      const tp = getWorldPosition(t), p = u.mesh.position, f = _epicFacing(u);
+      if (tp && (tp.x - p.x) * f.x + (tp.z - p.z) * f.z >= 0) for (let i = 0; i < EPIC_BARON.frontShotExtraStacks; i++) _epicCorrupt(t, true, u);
+    }
     epicBaronCorrosion(u);
     if (st.attacks % EPIC_BARON.abilityEvery === 0 && !st.cast) st.pendingAbility = true;
   }
+  if (typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t, { chain: st.lastChain || null });
+  st.lastChain = null;
 }
 // 마법공학 드래곤: 4번째 공격마다 번개가 근처 유닛으로 튄다(최대 4, 700), 40% 둔화가 2초에 걸쳐 줄어든다.
 function epicHextechChain(u, first, D) {
@@ -47376,7 +47481,7 @@ function epicHextechChain(u, first, D) {
 }
 
 // ---------------- 내셔 남작 ----------------
-function _epicCorrupt(t, addStack) {
+function _epicCorrupt(t, addStack, u) {
   if (!t || !_epicIsChamp(t) && !t.isMinion) return;
   const B = EPIC_BARON;
   t._baronCorruption = t._baronCorruption && t._baronCorruption.until > _epicNow() ? t._baronCorruption : { stacks: 0, until: 0 };
@@ -47388,6 +47493,7 @@ function _epicCorrupt(t, addStack) {
     applyStatus(t, { id: 'baronCorruptionArmor', type: 'ARMOR_SHRED_FLAT', duration: B.corruptionSec, value: v });
     applyStatus(t, { id: 'baronCorruptionMr', type: 'MR_SHRED', duration: B.corruptionSec, value: v });
   }
+  if (u && typeof epicVfxCorruption === 'function') epicVfxCorruption(u, t);
   return c.stacks;
 }
 function epicCorruptionStacks(t) { return t && t._baronCorruption && t._baronCorruption.until > _epicNow() ? t._baronCorruption.stacks : 0; }
@@ -47399,10 +47505,10 @@ function epicBaronCorrosion(u) {
   cands.sort((a, b) => (epicCorruptionStacks(a) - epicCorruptionStacks(b)) || (Math.hypot(getWorldPosition(a).x - p.x, getWorldPosition(a).z - p.z) - Math.hypot(getWorldPosition(b).x - p.x, getWorldPosition(b).z - p.z)));
   const t = cands[0];
   _epicDeal(u, t, u.attackDamage * EPIC_BARON.corrosionAdRatio, DAMAGE_TYPE.MAGICAL);
-  _epicCorrupt(t, true);
+  _epicCorrupt(t, true, u);
   return t;
 }
-function _epicBaronHit(u, t, raw, type) { const d = _epicDeal(u, t, raw, type || DAMAGE_TYPE.MAGICAL); _epicCorrupt(t, false); return d; }
+function _epicBaronHit(u, t, raw, type) { const d = _epicDeal(u, t, raw, type || DAMAGE_TYPE.MAGICAL); _epicCorrupt(t, false, u); return d; }
 // 뒤쪽에 앞쪽보다 유닛이 많은가(바론 몸 방향 기준).
 function epicBaronRearHeavy(u) {
   const p = u.mesh.position, f = _epicFacing(u);
@@ -47412,7 +47518,7 @@ function epicBaronRearHeavy(u) {
 }
 function epicBaronStartAbility(u, target) {
   const st = _epicSt(u), B = EPIC_BARON;
-  if (!st.form) st.form = B.forms[Math.floor(Math.random() * B.forms.length)];
+  if (!st.form) { st.form = B.forms[Math.floor(Math.random() * B.forms.length)]; _epicFxA(u, 'baronForm', { form: st.form }); }
   if (st.cycleIdx == null) st.cycleIdx = Math.floor(Math.random() * B.cycle.length); // 첫 능력은 무작위, 그 뒤는 순서대로
   let kind;
   if (epicBaronRearHeavy(u)) kind = 'rear';
@@ -47425,15 +47531,20 @@ function epicBaronStartAbility(u, target) {
     const P = B.pool, base = Math.atan2(f.x, f.z), pts = [];
     for (let i = 0; i < P.count; i++) { const a = base + ((i - (P.count - 1) / 2) * P.spreadDeg) * Math.PI / 180; pts.push(_epicV(p.x + Math.sin(a) * lolRangeToWorld(P.dist), p.z + Math.cos(a) * lolRangeToWorld(P.dist))); }
     for (const q of pts) _epicTelegraph({ shape: 'circle', center: q, radius: P.radius, duration: P.windup + P.land, color: 0x7dff4a });
+    _epicFxA(u, 'baronPoolCast', { pts, sec: P.windup + P.land });
+    ev(P.windup, () => _epicFxA(u, 'baronPoolThrow', { pts, sec: P.land }));
     ev(P.windup + P.land, () => {
       const hitOnce = new Set();
-      for (const q of pts) for (const t of _epicNear(q, P.radius, true)) if (!hitOnce.has(t)) { hitOnce.add(t); _epicBaronHit(u, t, u.attackDamage * P.adRatio); }
+      for (const q of pts) for (const t of _epicNear(q, P.radius, true)) if (!hitOnce.has(t)) { hitOnce.add(t); _epicBaronHit(u, t, u.attackDamage * P.adRatio); _epicFxA(u, 'baronPoolHit', { unit: t }); }
+      _epicFxA(u, 'baronPoolLand', { pts, sec: P.fieldSec });
       for (const q of pts) { _epicTelegraph({ shape: 'circle', center: q, radius: P.radius, duration: P.fieldSec, color: 0x7dff4a, pulse: false, opacity: 0.35 }); st.fields = (st.fields || []).concat([{ pos: q, until: _epicNow() + P.fieldSec }]); }
     });
     c.endAt = now + P.windup + P.land;
   } else if (kind === 'shot') {
     const S = B.shot, dir = tp ? (() => { const dx = tp.x - p.x, dz = tp.z - p.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; })() : f;
     _epicTelegraph({ shape: 'rect', center: p, dir: _epicV(dir.x, dir.z), length: S.length, width: S.halfWidth * 2, duration: S.windup + S.duration, color: 0x7dff4a });
+    _epicFxA(u, 'baronShotWarn', { from: p, dir, sec: S.windup });
+    ev(S.windup, () => _epicFxA(u, 'baronShotFire', { from: p, dir, sec: S.duration }));
     const hit = new Set();
     const steps = 8;
     for (let i = 1; i <= steps; i++) ev(S.windup + S.duration * i / steps, () => {
@@ -47443,29 +47554,37 @@ function epicBaronStartAbility(u, target) {
   } else if (kind === 'tentacle') {
     const T = B.tentacle, at = tp ? _epicV(tp.x, tp.z) : _epicV(p.x + f.x * 3, p.z + f.z * 3);
     _epicTelegraph({ shape: 'circle', center: at, radius: T.radius, duration: T.delay, color: 0x9b4dff });
-    ev(T.delay, () => { for (const t of _epicNear(at, T.radius, false)) { _epicBaronHit(u, t, u.attackDamage * T.adRatio); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronTentacleKnockup', type: 'KNOCKUP', duration: T.knockSec, value: 1, source: u }); } });
+    _epicFxA(u, 'baronTentacleWarn', { at, sec: T.delay });
+    ev(T.delay, () => { _epicFxA(u, 'baronTentacleHit', { at }); for (const t of _epicNear(at, T.radius, false)) { _epicBaronHit(u, t, u.attackDamage * T.adRatio); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronTentacleKnockup', type: 'KNOCKUP', duration: T.knockSec, value: 1, source: u }); } });
     c.endAt = now + T.delay;
   } else if (kind === 'rear') {
-    const R = B.rear, at = _epicV(p.x - f.x * lolRangeToWorld(R.offset), p.z - f.z * lolRangeToWorld(R.offset));
+    // 256차: 원작 BaronTail은 지점(Area) 대상 - 사거리 1200 안 뒤쪽 유닛 중 가장 가까운 자리에 가시 무리를 세운다
+    const R = B.rear, behind = _epicNear(p, R.range, false).map((t) => ({ t, q: getWorldPosition(t) })).filter((o) => (o.q.x - p.x) * f.x + (o.q.z - p.z) * f.z < 0)
+      .sort((a, b2) => Math.hypot(a.q.x - p.x, a.q.z - p.z) - Math.hypot(b2.q.x - p.x, b2.q.z - p.z))[0];
+    const at = behind ? _epicV(behind.q.x, behind.q.z) : _epicV(p.x - f.x * lolRangeToWorld(R.radius), p.z - f.z * lolRangeToWorld(R.radius));
     _epicTelegraph({ shape: 'circle', center: at, radius: R.radius, duration: 0.35, color: 0x9b4dff });
-    ev(0.35, () => { for (const t of _epicNear(at, R.radius, false)) { _epicDeal(u, t, u.attackDamage * R.adRatio, DAMAGE_TYPE.PHYSICAL); _epicCorrupt(t, false); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronSpikeStun', type: 'STUN', duration: R.stunSec, value: 1, source: u }); } });
+    _epicFxA(u, 'baronRear', { at, dir: { x: -f.x, z: -f.z } });
+    ev(0.35, () => { for (const t of _epicNear(at, R.radius, false)) { _epicDeal(u, t, u.attackDamage * R.adRatio, DAMAGE_TYPE.PHYSICAL); _epicCorrupt(t, false, u); if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronSpikeStun', type: 'STUN', duration: R.stunSec, value: 1, source: u }); } });
     c.endAt = now + 0.35;
   } else if (kind === 'form') {
     c.form = st.form;
     if (st.form === 'hunting') {
       const H = B.hunting, champs = _epicNear(p, 2500, true).sort(() => Math.random() - 0.5);
       let mult = 1;
+      _epicFxA(u, 'baronHuntCast', {});
       champs.forEach((t, i) => {
         const at = getWorldPosition(t).clone();
         _epicTelegraph({ shape: 'circle', center: at, radius: 120, duration: H.first + H.next * i, color: 0xc070ff });
-        ev(H.first + H.next * i, () => { const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(120) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
+        ev(H.first + H.next * i, () => { _epicFxA(u, 'baronHuntHit', { at }); const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(120) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
       });
       c.endAt = now + H.first + H.next * Math.max(0, champs.length - 1);
     } else if (st.form === 'territorial') {
       const T = B.territorial;
       const dir = tp ? (() => { const dx = tp.x - p.x, dz = tp.z - p.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; })() : f;
       _epicTelegraph({ shape: 'circle', center: p, radius: T.range, duration: T.lean + T.delay, color: 0x9b4dff, opacity: 0.25 });
+      _epicFxA(u, 'baronPullCast', { dir });
       ev(T.lean + T.delay, () => {
+        _epicFxA(u, 'baronPullHit', { dir });
         for (const t of _epicFoes(false)) {
           const q = getWorldPosition(t);
           if (!_epicInCone(p, dir, q, T.range, T.halfAngleDeg, getCollisionRadius(t) || 0)) continue;
@@ -47478,6 +47597,7 @@ function epicBaronStartAbility(u, target) {
     } else {
       const A = B.allSeeing;
       const far = _epicNear(p, A.range, true).sort((a, b) => { const qa = getWorldPosition(a), qb = getWorldPosition(b); return Math.hypot(qb.x - p.x, qb.z - p.z) - Math.hypot(qa.x - p.x, qa.z - p.z); }).slice(0, 2);
+      _epicFxA(u, 'baronRiftCast', { dirs: far.map((t) => { const q = getWorldPosition(t); return { x: q.x - p.x, z: q.z - p.z }; }), sec: A.sec });
       for (const t of far) {
         const q = getWorldPosition(t), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, dir = { x: dx / l, z: dz / l };
         _epicTelegraph({ shape: 'rect', center: p.clone(), dir: _epicV(dir.x, dir.z), length: A.length, width: A.halfWidth * 2, duration: A.sec, color: 0xc070ff, pulse: false });
@@ -47502,6 +47622,7 @@ function epicHeraldEyeHit(u, src, result) {
   if ((sp.x - p.x) * f.x + (sp.z - p.z) * f.z >= 0) return 0; // 앞쪽에서 친 공격
   const st = _epicSt(u), E = EPIC_HERALD.eye;
   st.eyeClosedUntil = _epicNow() + E.closeSec;
+  _epicFxA(u, 'heraldEyeHit', {});
   return u.maxHp * E.maxHpPct;
 }
 function epicHeraldStart(u, kind, target) {
@@ -47516,11 +47637,12 @@ function epicHeraldStart(u, kind, target) {
     if (u.body) u.body.rotation.y = Math.atan2(dx, dz);
     _epicTelegraph({ shape: 'rect', center: p, dir: _epicV(dx, dz), length: dist / lolRangeToWorld(1), width: C.halfWidth * 2, duration: C.windup, color: 0xff6a3d });
     c.moveAt = now + C.windup; c.moveSec = dist / lolRangeToWorld(C.speed);
+    _epicFxA(u, 'heraldChargeWind', { sec: C.windup + c.moveSec });
     c.endAt = c.moveAt + c.moveSec;
   } else {
     const S = H.swipe, f = _epicFacing(u);
     _epicTelegraph({ shape: 'circle', center: p, radius: S.radius, duration: S.windup, color: 0xff6a3d });
-    c.events.push({ at: now + S.windup, fn: () => { for (const t of _epicFoes(false)) if (_epicInCone(p, f, getWorldPosition(t), S.radius, S.halfAngleDeg, getCollisionRadius(t) || 0)) _epicDeal(u, t, u.attackDamage * S.adRatio * (_epicIsChamp(t) ? 1 : H.nonChampMult), DAMAGE_TYPE.PHYSICAL); } });
+    c.events.push({ at: now + S.windup, fn: () => { _epicFxA(u, 'heraldSwipe', {}); for (const t of _epicFoes(false)) if (_epicInCone(p, f, getWorldPosition(t), S.radius, S.halfAngleDeg, getCollisionRadius(t) || 0)) { _epicDeal(u, t, u.attackDamage * S.adRatio * (_epicIsChamp(t) ? 1 : H.nonChampMult), DAMAGE_TYPE.PHYSICAL); _epicFxA(u, 'heraldSwipeHit', { unit: t }); } } });
     c.endAt = now + S.windup;
   }
   st.cast = c;
@@ -47538,6 +47660,7 @@ function _epicHeraldMove(u, c, dt) {
   for (const t of _epicNear(u.mesh.position, JUNGLE_UNIT_DATA[u.kind].col + C.halfWidth, false)) {
     if (c.hit.has(t)) continue;
     c.hit.add(t);
+    _epicFxA(u, 'heraldChargeHit', { unit: t });
     _epicDeal(u, t, u.attackDamage * C.adRatio * (_epicIsChamp(t) ? 1 : EPIC_HERALD.nonChampMult), DAMAGE_TYPE.PHYSICAL);
     const q = getWorldPosition(t), side = (q.x - u.mesh.position.x) * c.dir.z - (q.z - u.mesh.position.z) * c.dir.x >= 0 ? 1 : -1;
     const kd = lolRangeToWorld(C.knockDist);
@@ -47550,6 +47673,7 @@ function epicGrubHorde(u) {
   const G = EPIC_GRUB, out = [];
   if (typeof createJungleMonster !== 'function') return out;
   const lol = srWorldToLol(u.mesh.position);
+  _epicFxA(u, 'grubSpawnMinis', {});
   const miteCamp = { def: { leash: (u.camp && u.camp.def.leash) || 800, units: [], mite: true, respawn: Infinity }, alive: [] };
   for (let i = 0; i < G.mites; i++) {
     const a = (i / G.mites) * Math.PI * 2 + Math.random() * 0.4, r = 90;
@@ -47572,6 +47696,7 @@ function epicGrubDefensive(dead) {
     if (over > 0) g.maxHp += over;
     g.hp = Math.min(g.maxHp, g.hp + heal);
     _epicSt(g).selfDmg = { perSec: heal / G.selfDamageSec, left: heal };
+    _epicFxA(g, 'grubShield', {});
     if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(g);
     out.push({ g, heal });
   }
@@ -47590,7 +47715,7 @@ function epicDamageTaken(u, src, dmg, result) {
 function epicCcImmune(u) { const e = (JUNGLE_UNIT_DATA[u.kind] || {}).epic; return e === 'herald' || e === 'grub' || e === 'baron'; }
 function epicAttackSpeedMult(u) {
   const D = EPIC_DRAKE_ATTACK[u.kind];
-  if (D && D.asMax && u.state === 'combat') return 1 + (D.asMax - 1) * Math.max(0, 1 - u.hp / u.maxHp);
+  if (D && D.asMax) return 1 + Math.min(D.asMax, 2 * Math.max(0, 1 - u.hp / u.maxHp)); // 256차: 위키 Chemtech Drake - 잃은 체력 1%당 추가 공속 2%, 최대 200%(ASMax 2)
   return 1;
 }
 function epicMoveSpeedMult(u) {
@@ -47601,11 +47726,13 @@ function epicMoveSpeedMult(u) {
 // 매 프레임(updateJungleMonster 앞). 능력 시전 중이면 true - 그동안 평타·이동을 하지 않는다.
 function epicTick(u, dt) {
   const st = _epicSt(u), d = JUNGLE_UNIT_DATA[u.kind] || {}, now = _epicNow();
+  if (typeof epicVfxTick === 'function') epicVfxTick(u);
   if (u.kind === 'sru_horde_mini' && u._miteDecay) { u.hp -= u._miteDecay * dt; if (typeof drawMinionHealthBar === 'function') drawMinionHealthBar(u); if (u.hp <= 0 && typeof killJungleMonster === 'function') { killJungleMonster(u); return true; } return false; }
   if (st.selfDmg && st.selfDmg.left > 0) { const k = Math.min(st.selfDmg.left, st.selfDmg.perSec * dt); if (u.hp - k > 1) { u.hp -= k; st.selfDmg.left -= k; } else st.selfDmg.left = 0; }
   if (st.fields) { st.fields = st.fields.filter((f) => f.until > now); for (const f of st.fields) for (const t of _epicNear(f.pos, EPIC_BARON.pool.radius, false)) if (typeof applyStatus === 'function') applyStatus(t, { id: 'baronAcidPoolSlow', type: 'SLOW', duration: 0.25, value: EPIC_BARON.pool.slow, source: u }); }
   if (u.state !== 'combat') { // 초기화되면 능력 상태도 처음으로
-    if (u.state === 'reset' || u.state === 'idle') { st.cast = null; st.pendingAbility = false; st.charged = false; st.hordeAt = null; st.attacks = 0; st.firstDamager = null; }
+    if (u.state === 'reset' || u.state === 'idle') { st.cast = null; st.pendingAbility = false; st.charged = false; st.hordeAt = null; st.attacks = 0; st.firstDamager = null; if (u.state === 'reset' && typeof epicVfxReset === 'function' && !st.vfxReset) { st.vfxReset = true; epicVfxReset(u); } }
+    if (u.state === 'idle') st.vfxReset = false;
     return false;
   }
   if (st.cast) {
@@ -47628,9 +47755,206 @@ function epicTick(u, dt) {
 }
 function epicOnDeath(u) {
   const d = JUNGLE_UNIT_DATA[u.kind] || {};
+  if (typeof epicVfxDeath === 'function') epicVfxDeath(u);
   if (d.epic === 'grub') return epicGrubDefensive(u);
   return null;
 }
+
+/* ===== src/world/epic_vfx.js ===== */
+/* ============================================================
+   256차: 에픽 몬스터 원작 이펙트(VfxSystemDefinitionData)
+   ------------------------------------------------------------
+   데이터: assets/lolvfx/data/<종류>_skin0.json (tools/fetch_epic_vfx.js - CommunityDragon skin0.bin +
+   Map11.wad.client 안의 *_Multi_Skins_* .bin에서 꺼낸 원작 정의, tools/ritobin.js로 읽음).
+   이펙트 이름은 원작 정의 이름 그대로 쓴다. 어느 능력에 어느 이펙트를 붙이는지는 원작 이름(Attack_Missile,
+   AcidBall_Pool, DeathBreath, SpinAttack_Swipe …)을 따랐다. 원작 정의가 없는 화염·바다·바람·장로 드래곤은 이펙트가 없다.
+   이펙트는 보이기만 한다(판정은 epic_abilities.js). 데이터를 못 읽으면 지면 예고 표시만 남는다.
+   ============================================================ */
+const EPIC_VFX_FILES = {
+  sru_baron: 'sru_baron', sru_riftherald: 'sru_riftherald', sru_horde: 'sru_horde', sru_horde_mini: 'sru_horde_mini',
+  sru_dragon_hextech: 'sru_dragon_hextech', sru_dragon_chemtech: 'sru_dragon_chemtech', sru_dragon_earth: 'sru_dragon_earth',
+};
+const _epicVfxState = {}; // 파일 → { state, promise }
+function epicVfxLoad(kind) {
+  const f = EPIC_VFX_FILES[kind];
+  if (!f) return Promise.resolve(false);
+  const s = _epicVfxState[f] || (_epicVfxState[f] = { state: 'idle', promise: null });
+  if (s.promise) return s.promise;
+  if (typeof document === 'undefined' || typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  s.state = 'loading';
+  s.promise = fetch('assets/lolvfx/data/' + f + '_skin0.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    s.state = 'ready';
+    return true;
+  }).catch((err) => { s.state = 'failed'; console.warn('[Epic VFX] 이펙트 정의를 못 읽었다:', f, err && err.message); return false; });
+  return s.promise;
+}
+function epicVfxReady(kind) { const f = EPIC_VFX_FILES[kind]; return !!f && !!_epicVfxState[f] && _epicVfxState[f].state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+const _epicVfxUp = typeof THREE !== 'undefined' ? new THREE.Vector3(0, 0, 1) : null;
+function _epicVfxQuat(dir) {
+  if (!dir || typeof THREE === 'undefined') return typeof THREE !== 'undefined' ? new THREE.Quaternion() : null;
+  const d = new THREE.Vector3(dir.x, 0, dir.z);
+  return d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_epicVfxUp, d.normalize()) : new THREE.Quaternion();
+}
+function _epicVfxUnitPos(t) { return t ? (typeof getWorldPosition === 'function' ? getWorldPosition(t) : null) || (t.mesh && t.mesh.position) || (t.root && t.root.position) : null; }
+// 이펙트 하나를 낸다. u = 이펙트 주인 몬스터(정의 파일), name = 원작 이름(마지막 경로 조각).
+//   opts.at: 'unit'(opts.unit 또는 u를 따라감, 방향은 몸 방향) | 'fixed'(opts.position·opts.dir) | 'proj'(opts.from → opts.to를 opts.sec초에 날아감)
+//   opts.target: 빔 끝(위치 또는 위치 함수), opts.stopAfter(초), opts.key(같은 키 이펙트는 바꿔 낀다)
+function epicFx(u, name, opts = {}) {
+  if (!u || typeof THREE === 'undefined') return null;
+  if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return null; }
+  try {
+    const at = opts.at || 'unit', unit = opts.unit || u;
+    let attach = null, position, quaternion, visible = null;
+    if (at === 'unit') {
+      const yawObj = unit.body || unit.root || unit.mesh;
+      attach = () => ({ position: _epicVfxUnitPos(unit) || u.mesh.position, quaternion: yawObj ? yawObj.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion() });
+      visible = () => !(unit.mesh && unit.mesh.visible === false) && !(unit.root && unit.root.visible === false);
+    } else if (at === 'proj') {
+      const from = opts.from.clone(), sec = Math.max(0.05, opts.sec || 0.3), t0 = performance.now();
+      const toOf = () => (typeof opts.to === 'function' ? opts.to() : opts.to) || from;
+      let sys = null, ended = false;
+      attach = () => {
+        const k = Math.min(1, (performance.now() - t0) / 1000 / sec), to = toOf();
+        const p = from.clone().lerp(to, k);
+        if (k >= 1 && sys && !ended) { ended = true; sys.stop(false); }
+        return { position: p, quaternion: _epicVfxQuat({ x: to.x - from.x, z: to.z - from.z }) };
+      };
+      const s = lolVfx.spawn(name, { attach, groundY: 0, scale: opts.scale });
+      sys = s;
+      return s;
+    } else {
+      position = opts.position.clone ? opts.position.clone() : new THREE.Vector3(opts.position.x, opts.position.y || 0, opts.position.z);
+      quaternion = _epicVfxQuat(opts.dir || (u.body ? { x: Math.sin(u.body.rotation.y), z: Math.cos(u.body.rotation.y) } : null));
+    }
+    const s = lolVfx.spawn(name, { attach, position, quaternion, visible, groundY: 0, scale: opts.scale, target: opts.target || null,
+      boundObject: { size: (JUNGLE_UNIT_DATA[unit.kind] || {}).col ? JUNGLE_UNIT_DATA[unit.kind].col * 2 : 130, height: (JUNGLE_UNIT_DATA[unit.kind] || {}).selH || 130 } });
+    if (s && opts.stopAfter > 0) setTimeout(() => s.stop(false), opts.stopAfter * 1000);
+    if (s && opts.key) { const m = u._epicFxKeyed || (u._epicFxKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Epic VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+function epicFxStop(u, key, hard) { const m = u && u._epicFxKeyed; if (m && m[key]) { m[key].stop(!!hard); m[key] = null; } }
+function _epicFxMouth(u) { const p = u.mesh.position; return new THREE.Vector3(p.x, (u.modelHeight || 1) * 0.6, p.z); }
+function _epicFxChest(t) { const p = _epicVfxUnitPos(t); return p ? new THREE.Vector3(p.x, p.y + lolRangeToWorld(100), p.z) : null; }
+function _epicFxDir(a, b) { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; }
+
+// 평타 시작(jungle_system: 공격 동작을 시작할 때) - cast초 뒤에 맞는다.
+function epicVfxAttackStart(u, t, cast) {
+  if (!u || !t) return;
+  const k = u.kind, tp = _epicVfxUnitPos(t);
+  if (!tp) return;
+  const tgt = () => _epicFxChest(t);
+  if (k === 'sru_baron') {
+    const p = u.mesh.position, f = _epicFacing(u);
+    epicFx(u, 'SRU_Baron_Base_Attack_Mouth');
+    if ((tp.x - p.x) * f.x + (tp.z - p.z) * f.z >= 0) epicFx(u, 'SRU_Baron_Base_Attack_Missile', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast });
+    else epicFx(u, 'SRU_Baron_Base_BA1', { at: 'fixed', position: tp, dir: _epicFxDir(p, tp) }); // 뒤쪽 대상: 땅에서 솟는 가시
+  } else if (k === 'sru_horde') epicFx(u, 'SRU_Horde_Base_AA_mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast });
+  else if (k === 'sru_dragon_chemtech') { epicFx(u, 'sru_dragon_chemtech_Base_BA_Cas'); epicFx(u, 'sru_dragon_chemtech_Base_BA_Mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast }); }
+  else if (k === 'sru_dragon_hextech') {
+    const st = _epicSt(u), D = EPIC_DRAKE_ATTACK[k], emp = D && (st.attacks + 1) % D.everyX === 0;
+    epicFx(u, emp ? 'sru_dragon_hextech_Base_BA_Empowered_Charge' : 'sru_dragon_hextech_Base_BA_Charge');
+  }
+}
+// 평타 적중(epicOnAttack 안).
+function epicVfxAttackHit(u, t, extra) {
+  const k = u.kind, tp = _epicVfxUnitPos(t);
+  if (!tp) return;
+  if (k === 'sru_baron') epicFx(u, 'SRU_Baron_Base_BA1_tar', { unit: t });
+  else if (k === 'sru_riftherald') epicFx(u, _epicIsChamp(t) ? 'SRU_RiftHerald_Base_BA_1_fistslam' : 'SRU_RiftHerald_Base_BA_minion', { unit: t });
+  else if (k === 'sru_horde') epicFx(u, 'SRU_Horde_Base_AA_tar', { unit: t });
+  else if (k === 'sru_horde_mini') epicFx(u, 'SRU_Horde_Mini_Base_BA_Melee_Tar', { unit: t }) // 진드기는 근접(사거리 125);
+  else if (k === 'sru_dragon_chemtech') epicFx(u, 'sru_dragon_chemtech_Base_BA_Tar', { unit: t });
+  else if (k === 'sru_dragon_earth') epicFx(u, 'sru_dragon_earth_Base_BA_Tar', { unit: t });
+  else if (k === 'sru_dragon_hextech') {
+    const chain = extra && extra.chain;
+    if (chain && chain.length) {
+      let prev = u;
+      for (const c of chain) {
+        const a = prev, b = c;
+        epicFx(u, 'SRU_Dragon_Hextech_Base_BA_Empowered_Beam', { at: 'unit', unit: a, target: () => _epicFxChest(b), stopAfter: 0.4 });
+        epicFx(u, 'SRU_Dragon_Hextech_BA_Empowered_Tar', { unit: b });
+        prev = c;
+      }
+    } else {
+      epicFx(u, 'SRU_Dragon_Hextech_Base_BA_Beam', { target: () => _epicFxChest(t), stopAfter: 0.35 });
+      epicFx(u, 'SRU_Dragon_Hextech_BA_Tar', { unit: t });
+    }
+  }
+  if (k === 'sru_baron' || k === 'sru_riftherald') { // 시선: 마지막으로 평타를 맞은 유닛 위(8초)
+    const name = k === 'sru_baron' ? 'SRU_Baron_Base_Gaze_Debuff' : 'SRU_RiftHerald_Base_Gaze_Debuff';
+    const m = u._epicFxKeyed || {};
+    if (!m.gaze || u._epicFxGazeOn !== t) { u._epicFxGazeOn = t; epicFx(u, name, { unit: t, key: 'gaze', stopAfter: k === 'sru_baron' ? EPIC_BARON.gazeSec : EPIC_HERALD.gazeSec }); }
+  }
+}
+// 공허 부식 중첩(대상 머리 위 표식) - 대상마다 하나, 8초 뒤 꺼진다.
+function epicVfxCorruption(u, t) {
+  if (!t) return;
+  const m = t._epicCorruptFx;
+  if (m && !m.done && t._epicCorruptFxUntil > performance.now()) { t._epicCorruptFxUntil = performance.now() + EPIC_BARON.corruptionSec * 1000; return; }
+  const s = epicFx(u, 'SRU_Baron_Base_Debuff', { unit: t });
+  if (!s) return;
+  t._epicCorruptFx = s; t._epicCorruptFxUntil = performance.now() + EPIC_BARON.corruptionSec * 1000;
+  const check = () => { if (s.done) return; if (performance.now() >= t._epicCorruptFxUntil || t.isDead) { s.stop(false); return; } setTimeout(check, 500); };
+  setTimeout(check, 500);
+}
+// 능력(epic_abilities.js에서 부른다). ev = 이름, a = 자리·방향 등.
+function epicVfxAbility(u, ev, a = {}) {
+  switch (ev) {
+    case 'baronPoolCast': epicFx(u, 'SRU_Baron_Base_AcidBall_Cast'); for (const q of a.pts) epicFx(u, 'SRU_Baron_Base_AcidBall_Indicator', { at: 'fixed', position: q, stopAfter: a.sec }); break;
+    case 'baronPoolThrow': for (const q of a.pts) epicFx(u, 'SRU_Baron_Base_AcidBall', { at: 'proj', from: _epicFxMouth(u), to: q, sec: a.sec }); break;
+    case 'baronPoolLand': for (const q of a.pts) { epicFx(u, 'SRU_Baron_Base_AcidBall_Explosion', { at: 'fixed', position: q }); epicFx(u, 'SRU_Baron_Base_AcidBall_Pool', { at: 'fixed', position: q, stopAfter: a.sec }); } break;
+    case 'baronPoolHit': epicFx(u, 'SRU_Baron_Base_AcidBall_Champion', { unit: a.unit }); break;
+    case 'baronShotWarn': epicFx(u, 'SRU_Baron_Base_DeathBreath_Warn'); epicFx(u, 'SRU_Baron_Base_DeathBreath_Indicator', { at: 'fixed', position: a.from, dir: a.dir, stopAfter: a.sec }); break;
+    case 'baronShotFire': epicFx(u, 'SRU_Baron_Base_DeathBreath', { at: 'fixed', position: a.from, dir: a.dir, stopAfter: a.sec }); break;
+    case 'baronTentacleWarn': epicFx(u, 'SRU_Baron_Base_Tail_Target', { at: 'fixed', position: a.at, stopAfter: a.sec }); break;
+    case 'baronTentacleHit': epicFx(u, 'SRU_Baron_Base_Spike_Animated', { at: 'fixed', position: a.at }); break;
+    case 'baronRear': epicFx(u, 'SRU_Baron_Base_BackSpikes'); epicFx(u, 'SRU_Baron_Base_TailAttack', { at: 'fixed', position: a.at, dir: a.dir }); break;
+    case 'baronHuntCast': epicFx(u, 'SRU_Baron_Base_BA_newspell_cas_red'); break;
+    case 'baronHuntHit': epicFx(u, 'SRU_Baron_Base_BA_newspell_aoe_explosion', { at: 'fixed', position: a.at }); break;
+    case 'baronPullCast': epicFx(u, 'SRU_Baron_Base_BA_Pull_AoE_Cast'); epicFx(u, 'SRU_Baron_Base_Pull_AoE', { at: 'fixed', position: u.mesh.position, dir: a.dir }); break;
+    case 'baronPullHit': epicFx(u, 'SRU_Baron_Base_Z_Pull_AoE_Slash', { at: 'fixed', position: u.mesh.position, dir: a.dir }); break;
+    case 'baronRiftCast': epicFx(u, 'SRU_Baron_Base_BA_Rift_AoE_Cast'); for (const d of a.dirs) epicFx(u, 'SRU_Baron_Base_W_RiftAttack', { at: 'fixed', position: u.mesh.position, dir: d, stopAfter: a.sec }); break;
+    case 'baronRiftZone': for (const d of a.dirs) epicFx(u, 'SRU_Baron_Base_BA_Rift_AoE_Long', { at: 'fixed', position: u.mesh.position, dir: d, stopAfter: a.sec }); break;
+    case 'baronForm': { // 형태(사냥·영역·전지) - 둥지 지형 변화: 영역 = 벽(Walled), 사냥 = 굴(Tunnel)
+      const name = a.form === 'territorial' ? 'SRU_Baron_Base_Terrain_Walled' : a.form === 'hunting' ? 'SRU_Baron_Base_Terrain_Tunnel' : null;
+      if (name) epicFx(u, name, { at: 'fixed', position: u.home, key: 'form' });
+      break;
+    }
+    case 'heraldChargeWind': epicFx(u, 'SRU_RiftHerald_Base_SRU_RiftHerald_Dash', { key: 'dash', stopAfter: a.sec }); break;
+    case 'heraldChargeHit': epicFx(u, 'SRU_RiftHerald_Base_Dash_Impact', { unit: a.unit }); break;
+    case 'heraldSwipe': epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Swipe'); break;
+    case 'heraldSwipeHit': epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Tar', { unit: a.unit }); break;
+    case 'heraldEyeHit': epicFx(u, 'SRU_RiftHerald_Base_BloodSpurt'); break;
+    case 'grubSpawnMinis': epicFx(u, 'SRU_Horde_Base_SpawnMinis_Cas'); break;
+    case 'grubShield': epicFx(u, 'SRU_Horde_Base_Shield', { stopAfter: EPIC_GRUB.selfDamageSec }); break;
+    case 'chemEnrage': epicFx(u, 'sru_dragon_chemtech_Base_Passive_Enrage_Start'); epicFx(u, 'sru_dragon_chemtech_Base_Passive_Enrage_Persistent', { key: 'enrage' }); break;
+    default: break;
+  }
+}
+// 매 프레임 켜 두는 이펙트: 전령 눈 빛(눈이 열려 있을 때), 화학공학 분노(체력 절반 아래), 마법공학 강화 상태.
+function epicVfxTick(u) {
+  if (!u || u.isDead) return;
+  if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return; }
+  const m = u._epicFxKeyed || (u._epicFxKeyed = {});
+  const want = (key, on, name) => { if (on && !m[key]) epicFx(u, name, { key }); else if (!on && m[key]) epicFxStop(u, key); };
+  if (u.kind === 'sru_riftherald') want('eye', typeof epicHeraldEyeOpen === 'function' && epicHeraldEyeOpen(u), 'SRU_RiftHerald_Base_EyeGlow');
+  if (u.kind === 'sru_dragon_chemtech') { const on = u.hp < u.maxHp * 0.5; if (on && !m.enrage) epicVfxAbility(u, 'chemEnrage'); else if (!on && m.enrage) epicFxStop(u, 'enrage'); }
+  if (u.kind === 'sru_dragon_hextech') { const st = _epicSt(u), D = EPIC_DRAKE_ATTACK[u.kind]; want('emp', (st.attacks + 1) % D.everyX === 0 && u.state === 'combat', 'sru_dragon_hextech_Base_BA_Empowered_State'); }
+}
+function epicVfxDeath(u) {
+  if (!u) return;
+  const m = u._epicFxKeyed;
+  if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; }
+  const names = { sru_baron: 'SRU_Baron_Base_Death', sru_riftherald: 'SRU_RiftHerald_Base_Death', sru_horde: 'SRU_Horde_Base_Death', sru_horde_mini: 'SRU_Horde_Mini_Base_Death',
+    sru_dragon_hextech: 'sru_dragon_hextech_Base_Death', sru_dragon_chemtech: 'sru_dragon_chemtech_Base_Death' };
+  if (names[u.kind]) epicFx(u, names[u.kind], { at: 'fixed', position: u.mesh.position });
+}
+// 초기화(리셋) - 켜 둔 이펙트·형태 지형을 끈다.
+function epicVfxReset(u) { const m = u && u._epicFxKeyed; if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; } }
+if (typeof window !== 'undefined') { window.epicFx = epicFx; window.epicVfxLoad = epicVfxLoad; window.epicVfxReady = epicVfxReady; }
 
 /* ===== src/world/sr_map_vfx.js ===== */
 /* sr_map_vfx.js — 252차: 소환사의 협곡 맵에 배치된 원작 이펙트(MapParticle)를 원작 파티클 엔진(lolVfx)으로 재생한다.
@@ -55257,7 +55581,20 @@ function getGroundPoint(clientX, clientY) {
   mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouseNDC, camera);
   const hits = raycaster.intersectObject(ground, false);
-  return hits.length ? hits[0].point : null;
+  if (!hits.length) return null;
+  const pt = hits[0].point;
+  // 256차: 협곡 우물 단상(바닥보다 솟은 걷는 면)에서는 화면 광선이 단상 윗면과 만나는 곳을 찾는다(몇 번 고쳐 가며)
+  if (typeof srStand !== 'undefined' && srStand.active()) {
+    const o = raycaster.ray.origin, d = raycaster.ray.direction;
+    if (Math.abs(d.y) > 1e-6) {
+      let h = 0;
+      for (let i = 0; i < 4; i++) {
+        const nh = srStand.liftWorld(pt.x, pt.z); if (Math.abs(nh - h) < 1e-4 && i) break; h = nh;
+        const t = (h - o.y) / d.y; pt.set(o.x + d.x * t, 0, o.z + d.z * t);
+      }
+    }
+  }
+  return pt;
 }
 // 요청("미니언도 지정 가능하게 하고 지정 쉽게 해줘") - 미니언은 몸집이
 // 작고 계속 움직여서 실제 메쉬를 픽셀 단위로 정확히 클릭하기 어렵다.
@@ -57972,8 +58309,10 @@ function animate() {
     if (_debugPanelAccumMs >= 100) { _debugPanelAccumMs = 0; updateDebugPanel(); }
   }
   if (typeof markFlatDecalsSinglePass === 'function') markFlatDecalsSinglePass(scene, __gcRealNow()); // 153차: 납작한 반투명 표시는 한 번에 그린다
+  if (typeof srStand !== 'undefined') srStand.liftScene(scene); // 256차: 협곡 우물 단상 위 물체를 단상 높이로 올려 그린다(판정은 그대로)
   renderer.render(scene, camera);
   renderLabels(scene, camera); // 209차: 숨겨진 유닛의 체력 바·이름표는 그리지 않는다
+  if (typeof srStand !== 'undefined') srStand.restoreScene();
 }
 animate();
 

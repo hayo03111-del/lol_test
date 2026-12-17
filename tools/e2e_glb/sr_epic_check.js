@@ -36,6 +36,8 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_epic_out');
     }
     return { kind: u.kind, state: u.state, attacks, casts: [...kinds], mites: maxMites, miteModel: ev('jungleMonsters').some((m) => m.kind === 'sru_horde_mini' && m.usingRealModel) || maxMites === 0 ? undefined : 'loading', corruption: ev('epicCorruptionStacks')(c), gaze: !!(u._epic && u._epic.gaze) };
   }, [kindPred, distLol, sec]).then(async (r) => { await page.screenshot({ path: path.join(OUT, `epic_${name}.png`) }); return r; });
+  // 256차: 원작 이펙트가 실제로 나오는지 - lolVfx.spawn으로 낸 정의 이름을 모은다
+  await page.evaluate(() => { const L = window.lolVfx, o = L.spawn.bind(L); window.__fx = new Set(); L.spawn = (d, opts) => { const s = o(d, opts); if (s) window.__fx.add(typeof d === 'string' ? d : (d.particleName || '?')); return s; }; });
   const r = {};
   await page.evaluate(async () => { window.__e2e.setGameTimeSec(482); await window.__e2e.realWait(2500); });
   r.grubs = await fight("m.epicKind === 'grub'", 300, 4, 'grubs');
@@ -44,10 +46,12 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_epic_out');
   await page.evaluate(async () => { window.__e2e.setGameTimeSec(1202); await window.__e2e.realWait(2500); });
   r.baron = await fight("m.epicKind === 'baron'", 500, 25, 'baron');
   r.dragon = await fight("m.epicKind === 'dragon'", 400, 6, 'dragon');
+  r.vfx = await page.evaluate(() => [...window.__fx].filter((n) => /^(SRU|sru)_/.test(n)).sort());
   r.errors = errors.slice(0, 10);
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(r, null, 1));
   console.log(JSON.stringify(r, null, 1));
-  const ok = r.grubs.mites >= 4 && r.herald.casts.includes('charge') && r.baron.attacks >= 6 && r.baron.casts.length >= 1 && r.baron.corruption > 0 && r.dragon.attacks > 0 && !errors.length;
+  const ok = r.grubs.mites >= 4 && r.herald.casts.includes('charge') && r.baron.attacks >= 6 && r.baron.casts.length >= 1 && r.baron.corruption > 0 && r.dragon.attacks > 0 && !errors.length
+    && ['SRU_Baron_Base_Attack_Mouth', 'SRU_Baron_Base_BA1_tar', 'SRU_Baron_Base_Gaze_Debuff', 'SRU_RiftHerald_Base_SRU_RiftHerald_Dash', 'SRU_Horde_Base_SpawnMinis_Cas'].every((n) => r.vfx.includes(n));
   console.log(ok ? 'ALL OK' : 'CHECK FAILED');
   await browser.close(); srv.close();
   process.exit(ok ? 0 : 1);

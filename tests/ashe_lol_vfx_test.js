@@ -28,7 +28,10 @@ const tex = new Set((JSON.stringify(d.vfx).match(/"ASSETS\/[^"]+\.(tex|dds)"/gi)
 const noFile = [...tex].filter((f) => !fs.existsSync(path.join(ROOT, f)));
 assert(tex.size >= 20 && noFile.length === 0, `텍스처 ${tex.size}개가 모두 있다${noFile.length ? ' - 없음: ' + noFile.join(',') : ''}`);
 const dir = 'assets/lolvfx/assets/characters/ashe/skins/base/particles/';
-const extra = fs.readdirSync(path.join(ROOT, dir)).filter((f) => !tex.has(dir + f));
+// 256차: 다른 정의(에픽 몬스터 등)가 같은 원작 경로의 공용 텍스처를 쓰면 그쪽 것이다
+const otherTex = new Set();
+for (const f of fs.readdirSync(path.join(ROOT, 'assets/lolvfx/data'))) if (f.endsWith('.json') && !/^ashe/.test(f)) for (const t of (fs.readFileSync(path.join(ROOT, 'assets/lolvfx/data', f), 'utf8').match(/"ASSETS\/[^"]+\.(tex|dds)"/gi) || [])) otherTex.add('assets/lolvfx/' + t.slice(1, -1).toLowerCase().replace(/\.(tex|dds)$/, '.png'));
+const extra = fs.readdirSync(path.join(ROOT, dir)).filter((f) => !tex.has(dir + f) && !otherTex.has(dir + f));
 assert(extra.length === 0, `안 쓰는 텍스처가 없다${extra.length ? ' - ' + extra.join(',') : ''}`);
 const ems = (n) => d.vfx[P + 'Ashe_Base_' + n].complexEmitterDefinitionData;
 const emOf = (n, e) => ems(n).find((x) => x.emitterName === e);

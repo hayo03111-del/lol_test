@@ -1819,7 +1819,9 @@ function animate() {
     if (_debugPanelAccumMs >= 100) { _debugPanelAccumMs = 0; updateDebugPanel(); }
   }
   if (typeof markFlatDecalsSinglePass === 'function') markFlatDecalsSinglePass(scene, __gcRealNow()); // 153차: 납작한 반투명 표시는 한 번에 그린다
+  if (typeof srStand !== 'undefined') srStand.liftScene(scene); // 256차: 협곡 우물 단상 위 물체를 단상 높이로 올려 그린다(판정은 그대로)
   renderer.render(scene, camera);
   renderLabels(scene, camera); // 209차: 숨겨진 유닛의 체력 바·이름표는 그리지 않는다
+  if (typeof srStand !== 'undefined') srStand.restoreScene();
 }
 animate();
