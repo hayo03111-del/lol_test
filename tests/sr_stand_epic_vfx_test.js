@@ -66,4 +66,18 @@ const out = parseBin(Buffer.concat(parts), H);
 const e = out['Test/Entry'];
 assert(e && e.__type === 'TestData' && Math.abs(e.mValue - 0.25) < 1e-6 && e.mOn === 1 && e.mList.length === 2 && e.mList[1] === -2 && out.__linked[0] === 'a.bn', '원작 PROP 형식(실수·깃발·목록·연결 파일)을 읽는다');
 
+// ---- 257차: 에픽 원작 주문 값·평타 투사체·장로 원작 이펙트 ----
+{
+  const ea = src('src/world/epic_abilities.js'), js = src('src/world/jungle_system.js'), ev = src('src/world/epic_vfx.js');
+  assert(/charge: \{ windup: 2\.5, adRatio: 2, halfWidth: 100, maxDist: 3000, speed: 1700,[^}]*knockSec: 0\.25 \}/.test(ea), '전령 돌진 HeraldLeapAttack 속도 1700·밀어내기 0.25초');
+  assert(/hunting: \{[^}]*radius: 240 \}/.test(ea) && /lolRangeToWorld\(H\.radius\)/.test(ea), '바론 사냥 형태 반경 240(NewSpellLivingArtillery castRadius)');
+  for (const k of ['fire', 'earth', 'water', 'air', 'chemtech']) assert(new RegExp(`sru_dragon_${k}:[^\n]*missile: \\{ time: 0\\.34 \\}`).test(js), `${k} 드래곤 평타 FixedTimeMovement 0.34초`);
+  assert(/sru_dragon_elder:[^\n]*missile: \{ speed: 700 \}/.test(js) && /sru_baron:[^\n]*missile: \{ speed: 1300, frontOnly: true \}/.test(js), '장로 700·바론 1300(앞쪽만) 투사체');
+  assert(!/sru_dragon_hextech:[^\n]*missile:/.test(js), '마법공학 드래곤은 광선(즉시)');
+  const el = JSON.parse(src('assets/lolvfx/data/sr_elder_skin0.json'));
+  const names = Object.keys(el.vfx).map((k) => k.split('/').pop());
+  assert(['SRX_Dragon_Elder_Cast1', 'SRX_Dragon_Elder_Cast2', 'SRX_Dragon_Elder_Tar1', 'SRX_Dragon_Elder_Indicator', 'SRX_Dragon_Elder_Model_VFX', 'SRX_Elder_Drake_Burn', 'SRX_Elder_Drake_Flames_Buff', 'SRX_Elder_Drake_Activation_Buff'].every((n) => names.includes(n)), '장로 원작 이펙트 정의 8개(map11.bin)');
+  assert(['SRX_Dragon_Elder_Cast1', 'SRX_Dragon_Elder_Tar1', 'SRX_Dragon_Elder_Model_VFX', 'SRX_Elder_Drake_Burn', 'SRX_Elder_Drake_Flames_Buff'].every((n) => ev.includes("'" + n + "'")) && /sru_dragon_elder: 'sr_elder'/.test(ev), '장로 이펙트 연결');
+}
+
 console.log(`${pass} passed`);

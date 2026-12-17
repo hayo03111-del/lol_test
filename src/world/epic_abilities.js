@@ -43,14 +43,16 @@ const EPIC_BARON = {
   tentacle: { delay: 1.25, adRatio: 1, radius: 220, knockSec: 1.25 },
   rear: { adRatio: 0.5, radius: 250, range: 1200, stunSec: 0.5 }, // 256차: BaronTail castRadius 250·castRange 1200(Area - 뒤쪽 대상 자리에)
   frontShotExtraStacks: 2, // 위키 Single-target Ranged Attack: 앞쪽 대상에게 쏘면 공허 부식 2중첩 더
-  hunting: { first: 0.7, next: 0.1, curHpPct: 0.2 },
+  hunting: { first: 0.7, next: 0.1, curHpPct: 0.2, radius: 240 }, // 257차: 반경 = 원작 NewSpellLivingArtillery castRadius 240(사거리 2500)
   territorial: { lean: 0.5, delay: 1, pullSec: 0.33, pullDist: 300, range: 600, halfAngleDeg: 35, adRatio: 1.4 },
   allSeeing: { range: 2200, length: 1400, halfWidth: 80, sec: 3, first: 150, tick: 50, tickSec: 0.166, ticks: 18 },
 };
 const EPIC_HERALD = {
   gazeDR: 0.5, gazeSec: 8, curHpPct: 0.2, nonChampMult: 1.5,
   eye: { maxHpPct: 0.12, closeSec: 6, minOpenGap: 3, minHpPct: 0.15 },
-  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 3000, speed: 1750, knockDist: 150, knockSec: 0.3 }, // 256차: SRU_RiftHeraldSpell1 castRange 3000(LocationClamped)·mLineWidth 100(반폭 - 스킬샷 폭 규칙)·속도 1750
+  // 257차: 실제 돌진 주문 HeraldLeapAttack(애니메이션 dash_windup, mCoefficient 2, mEffectAmount …1700·2.5·…·0.25, 돌진 길이 계산 3000) -
+  //   준비 2.5초(위키와 같음)·속도 1700·밀어내기 0.25초. 폭 100은 SRU_RiftHeraldSpell1 mLineWidth. 밀어내기 거리는 원작 값 이름이 없어 150(근사).
+  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 3000, speed: 1700, knockDist: 150, knockSec: 0.25 },
   swipe: { thresholds: [0.66, 0.33], windup: 1.5, adRatio: 1.25, radius: 350, halfAngleDeg: 60 }, // 256차: HeraldSpinAttack mEffectAmount 350·120°·1.5·0.66·0.33, mCoefficient 1.25
 };
 const EPIC_GRUB = { nonChampMult: 1.5, hordeEvery: 12, mites: 4, miteDecaySec: 6, healMaxPct: 0.3, healMissingPct: 0.3, selfDamageSec: 10 };
@@ -113,7 +115,7 @@ function epicOnAttack(u, t) {
     if (D.secondRange) {
       const up = u.mesh.position;
       const other = _epicNear(up, D.secondRange, true).filter((c) => c !== t).sort((a, b) => b.hp - a.hp)[0];
-      if (other) _epicDeal(u, other, u.attackDamage, DAMAGE_TYPE.PHYSICAL, { isBasicAttack: true });
+      if (other) { _epicDeal(u, other, u.attackDamage, DAMAGE_TYPE.PHYSICAL, { isBasicAttack: true }); st.lastSecond = other; } else st.lastSecond = null;
     }
   }
   if (d.epic === 'baron') {
@@ -125,7 +127,7 @@ function epicOnAttack(u, t) {
     epicBaronCorrosion(u);
     if (st.attacks % EPIC_BARON.abilityEvery === 0 && !st.cast) st.pendingAbility = true;
   }
-  if (typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t, { chain: st.lastChain || null });
+  if (typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t, { chain: st.lastChain || null, second: st.lastSecond || null });
   st.lastChain = null;
 }
 // 마법공학 드래곤: 4번째 공격마다 번개가 근처 유닛으로 튄다(최대 4, 700), 40% 둔화가 2초에 걸쳐 줄어든다.
@@ -240,8 +242,8 @@ function epicBaronStartAbility(u, target) {
       _epicFxA(u, 'baronHuntCast', {});
       champs.forEach((t, i) => {
         const at = getWorldPosition(t).clone();
-        _epicTelegraph({ shape: 'circle', center: at, radius: 120, duration: H.first + H.next * i, color: 0xc070ff });
-        ev(H.first + H.next * i, () => { _epicFxA(u, 'baronHuntHit', { at }); const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(120) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
+        _epicTelegraph({ shape: 'circle', center: at, radius: H.radius, duration: H.first + H.next * i, color: 0xc070ff });
+        ev(H.first + H.next * i, () => { _epicFxA(u, 'baronHuntHit', { at }); const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(H.radius) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
       });
       c.endAt = now + H.first + H.next * Math.max(0, champs.length - 1);
     } else if (st.form === 'territorial') {

@@ -184,7 +184,7 @@ function riftOnMonsterKilled(u, killer) {
     t.elderUntil = riftNow() + B.durationSec;
     const min = riftNow() / 60;
     t.elderBurnTotal = B.burnMin + (B.burnMax - B.burnMin) * Math.max(0, Math.min(1, Math.floor((min - B.burnFromMin) / 2) * 2 / (B.burnToMin - B.burnFromMin)));
-    for (const c of members) if (_riftAlive(c)) _riftHolder(c).elderUntil = t.elderUntil;
+    for (const c of members) if (_riftAlive(c)) { _riftHolder(c).elderUntil = t.elderUntil; if (typeof epicVfxElderBuff === 'function') epicVfxElderBuff(c, B.durationSec); }
     _riftAnnounce(`${team === 'BLUE' ? '파랑' : '빨강'} 팀이 장로 드래곤을 처치했습니다`, team);
   } else if (d.epic === 'baron') {
     const B = RIFT_BUFF_DATA.baron, min = Math.min(40, riftNow() / 60);
@@ -216,7 +216,7 @@ function riftOnChampionDeath(c) {
     if (h[kind + 'Until'] > now && killer) riftGiveCrest(killer, kind);
     h[kind + 'Until'] = 0;
   }
-  h.baron = null; h.elderUntil = 0;
+  h.baron = null; h.elderUntil = 0; if (typeof epicVfxElderBuffEnd === 'function') epicVfxElderBuffEnd(c);
   _riftRecompute(c);
 }
 
@@ -280,6 +280,7 @@ function riftOnDamageDealt(c, target, finalDmg, damageType, meta) {
     riftState.burns = riftState.burns.filter((b) => !(b.target === target && b.kind === 'elder'));
     const per = (t.elderBurnTotal || B.burnMin) / 3;
     riftState.burns.push({ kind: 'elder', src: c, target, per, at: B.tickAt.map((x) => now + x) });
+    if (typeof epicVfxElderBurn === 'function') epicVfxElderBurn(target); // 257차: 원작 SRX_Elder_Drake_Burn
     if (target.isChampion && target.hp > 0 && target.hp < target.maxHp * B.executePct && !(target._riftExecLockUntil > now)) {
       target._riftExecLockUntil = now + B.executeLockoutSec;
       _riftPendingExec.push({ src: c, target, at: now + B.executeDelaySec });

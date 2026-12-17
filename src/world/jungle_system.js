@@ -30,14 +30,14 @@ const JUNGLE_UNIT_DATA = {
   sru_krugminimini:  { name: '작은 돌거북',   hp: 60, ad: 13, as: 0.613, range: 110, armor: 20, mr: 20, ms: 400, gold: 14, exp: 16, cs: 0.25, sel: 50, col: 25, selH: 55, bar: 30, castOffset: 0.11, mesh: 'sru_krugmini' },
   // 253차 에픽 몬스터: CharacterRecords(체력·공격력 레벨당 성장, 공속, 사거리, 방어/마저 34+8·32+4) + 위키 시작 레벨·보상.
   // start: 시작 레벨(그보다 낮게 생기지 않는다), hpPer/adPer/armorPer/mrPer: 레벨당 성장, teamGold/teamExp: 처치 팀 다른 챔피언 몫.
-  sru_dragon_fire:     { name: '화염 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_earth:    { name: '대지 드래곤',   epic: 'dragon', start: 6, hp: 4200, hpPer: 430, ad: 105, as: 0.25, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_water:    { name: '바다 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_air:      { name: '바람 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 35, as: 1.0, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
+  sru_dragon_fire:     { name: '화염 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_earth:    { name: '대지 드래곤',   epic: 'dragon', start: 6, hp: 4200, hpPer: 430, ad: 105, as: 0.25, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_water:    { name: '바다 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_air:      { name: '바람 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 35, as: 1.0, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
   sru_dragon_hextech:  { name: '마법공학 드래곤', epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 47, as: 0.75, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_chemtech: { name: '화학공학 드래곤', epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 47, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_elder:    { name: '장로 드래곤',   epic: 'elder', start: 13, hp: 11500, hpPer: 575, ad: 150, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_baron:           { name: '내셔 남작',     epic: 'baron', start: 11, hp: 16300, hpPer: 170, ad: 175, adPer: 20, as: 0.625, range: 900, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 300, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 180, col: 105, selH: 350, bar: 260, cast: 0.283, large: true, immobile: true },
+  sru_dragon_chemtech: { name: '화학공학 드래곤', epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 47, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_elder:    { name: '장로 드래곤',   epic: 'elder', start: 13, hp: 11500, hpPer: 575, ad: 150, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { speed: 700 } },
+  sru_baron:           { name: '내셔 남작',     epic: 'baron', start: 11, hp: 16300, hpPer: 170, ad: 175, adPer: 20, as: 0.625, range: 900, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 300, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 180, col: 105, selH: 350, bar: 260, cast: 0.283, large: true, immobile: true, missile: { speed: 1300, frontOnly: true } },
   sru_riftherald:      { name: '협곡의 전령',   epic: 'herald', start: 9, hp: 7000, hpPer: 700, ad: 121.5, adPer: 14.17, as: 0.4, range: 250, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 325, gold: 100, exp: 240, cs: 4, sel: 120, col: 110, selH: 250, bar: 0, cast: 0.5, large: true },
   sru_horde:           { name: '공허 유충',     epic: 'grub', start: 7, hp: 1300, hpPer: 200, ad: 12, adPer: 2, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 350, gold: 30, exp: 65, cs: 2, sel: 80, col: 70, selH: 120, bar: 0, cast: 0.6, large: true },
   // 254차 정글 식물: CharacterRecords(baseHP 1, selectionRadius 60, selectionHeight, healthBarHeight, unitTags "Ward | Plant |
@@ -415,6 +415,7 @@ function updateJungleMonster(u, dt) {
   const stunned = !ccImmune && typeof isStunned === 'function' && isStunned(u);
   const rooted = !ccImmune && typeof isRooted === 'function' && isRooted(u);
   if (u._pendingHit && _jungleSimTime >= u._pendingHit.at) { const h = u._pendingHit; u._pendingHit = null; if (!stunned) h.fn(); }
+  if (u._missiles && u._missiles.length) { const due = u._missiles.filter((m) => _jungleSimTime >= m.at); if (due.length) { u._missiles = u._missiles.filter((m) => _jungleSimTime < m.at); for (const m of due) m.fn(); } } // 날아가는 평타(쏜 뒤에는 기절해도 맞는다)
   u.attackCooldown = Math.max(0, u.attackCooldown - dt);
   const d = JUNGLE_UNIT_DATA[u.kind];
   const p = u.mesh.position;
@@ -445,12 +446,23 @@ function updateJungleMonster(u, dt) {
         if (u.isEpicMonster && typeof epicVfxAttackStart === 'function') epicVfxAttackStart(u, t, cast); // 256차: 원작 공격 이펙트
         u._pendingHit = { at: _jungleSimTime + cast, fn: () => {
           if (!isJungleTargetValid(u, t)) return;
-          let raw = u.attackDamage;
-          if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
-          if (d.epic && typeof epicOnAttack === 'function') epicOnAttack(u, t); // 255차: 드래곤·바론·전령·유충 공격 효과
-          else applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
-          if (u.kind === 'sru_horde_mini' && typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t); // 256차
-          u._lastAttackLandedAt = _jungleSimTime;
+          const land = () => {
+            if (!isJungleTargetValid(u, t)) return;
+            let raw = u.attackDamage;
+            if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
+            if (d.epic && typeof epicOnAttack === 'function') epicOnAttack(u, t); // 255차: 드래곤·바론·전령·유충 공격 효과
+            else applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
+            if (u.kind === 'sru_horde_mini' && typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t); // 256차
+            u._lastAttackLandedAt = _jungleSimTime;
+          };
+          // 257차: 원작 평타 투사체 - 드래곤 FixedTimeMovement 0.34초, 장로 missileSpeed 700, 바론 FixedSpeedMovement 1300(앞쪽 대상만 - 뒤쪽은 땅 가시)
+          const M = d.missile, q = getWorldPosition(t), p2 = u.mesh.position;
+          const front = !M || !M.frontOnly || (typeof _epicFacing !== 'function') || ((q.x - p2.x) * _epicFacing(u).x + (q.z - p2.z) * _epicFacing(u).z >= 0);
+          if (M && front) {
+            const sec = M.time != null ? M.time : Math.hypot(q.x - p2.x, q.z - p2.z) / lolRangeToWorld(M.speed);
+            (u._missiles || (u._missiles = [])).push({ at: _jungleSimTime + sec, fn: land });
+            if (typeof epicVfxMissile === 'function') epicVfxMissile(u, t, sec);
+          } else land();
         } };
       }
     }

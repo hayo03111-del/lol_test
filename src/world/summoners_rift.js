@@ -5,7 +5,8 @@
    (group·clampPosition·spawnBlue/Red …)이라 이동·카메라·와드·스킬 경계 코드가 그대로 쓴다.
 
    원작 자료(CLAUDE.md 원작 재현 원칙)
-   - 걸을 수 있는 곳·풀숲·강: 원작 이동 격자(LeagueSandbox-Default AIMesh/Map11/AIPath.aimesh_ngrid, 50유닛 칸) - SR_NAV.
+   - 걸을 수 있는 곳·풀숲·강: 원작 이동 격자(257차: 지금 게임 Map11.wad aipath.aimesh_ngrid v7, 50유닛 칸) - SR_NAV,
+     원소 협곡 덮어쓰기(.ngrid_overlay) - SR_NAV_OVERLAYS(applyRiftShift).
    - 포탑·억제기·넥서스·분수·병영 좌표, 미니언 라인 경로: LeagueSandbox GameServer Maps/Map11 LevelScriptObjects.cs ·
      LevelScript.cs(원작 게임 파일에서 옮긴 값). 출현 지점·상점: LeagueSandbox-Default Maps/Map11.
    - 웨이브 시각·간격·구성: CommunityDragon map11.bin BarracksConfig(SR_WAVE).

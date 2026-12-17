@@ -10,6 +10,7 @@
 const EPIC_VFX_FILES = {
   sru_baron: 'sru_baron', sru_riftherald: 'sru_riftherald', sru_horde: 'sru_horde', sru_horde_mini: 'sru_horde_mini',
   sru_dragon_hextech: 'sru_dragon_hextech', sru_dragon_chemtech: 'sru_dragon_chemtech', sru_dragon_earth: 'sru_dragon_earth',
+  sru_dragon_elder: 'sr_elder', // 257차: 장로 이펙트는 맵 파일 map11.bin에 있다(tools/fetch_elder_vfx.py)
 };
 const _epicVfxState = {}; // 파일 → { state, promise }
 function epicVfxLoad(kind) {
@@ -86,14 +87,22 @@ function epicVfxAttackStart(u, t, cast) {
   if (k === 'sru_baron') {
     const p = u.mesh.position, f = _epicFacing(u);
     epicFx(u, 'SRU_Baron_Base_Attack_Mouth');
-    if ((tp.x - p.x) * f.x + (tp.z - p.z) * f.z >= 0) epicFx(u, 'SRU_Baron_Base_Attack_Missile', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast });
-    else epicFx(u, 'SRU_Baron_Base_BA1', { at: 'fixed', position: tp, dir: _epicFxDir(p, tp) }); // 뒤쪽 대상: 땅에서 솟는 가시
+    // 257차: 앞쪽 대상은 시전 시점에 투사체가 날아간다(epicVfxMissile)
+    if ((tp.x - p.x) * f.x + (tp.z - p.z) * f.z < 0) epicFx(u, 'SRU_Baron_Base_BA1', { at: 'fixed', position: tp, dir: _epicFxDir(p, tp) }); // 뒤쪽 대상: 땅에서 솟는 가시
   } else if (k === 'sru_horde') epicFx(u, 'SRU_Horde_Base_AA_mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast });
-  else if (k === 'sru_dragon_chemtech') { epicFx(u, 'sru_dragon_chemtech_Base_BA_Cas'); epicFx(u, 'sru_dragon_chemtech_Base_BA_Mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast }); }
+  else if (k === 'sru_dragon_chemtech') epicFx(u, 'sru_dragon_chemtech_Base_BA_Cas');
+  else if (k === 'sru_dragon_elder') epicFx(u, 'SRX_Dragon_Elder_Cast1');
   else if (k === 'sru_dragon_hextech') {
     const st = _epicSt(u), D = EPIC_DRAKE_ATTACK[k], emp = D && (st.attacks + 1) % D.everyX === 0;
     epicFx(u, emp ? 'sru_dragon_hextech_Base_BA_Empowered_Charge' : 'sru_dragon_hextech_Base_BA_Charge');
   }
+}
+// 257차: 평타 투사체(시전 시점에 쏴서 원작 비행 시간 sec 뒤 맞는다 - jungle_system.js d.missile).
+function epicVfxMissile(u, t, sec) {
+  if (!u || !t) return;
+  const tgt = () => _epicFxChest(t);
+  if (u.kind === 'sru_baron') epicFx(u, 'SRU_Baron_Base_Attack_Missile', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec });
+  else if (u.kind === 'sru_dragon_chemtech') epicFx(u, 'sru_dragon_chemtech_Base_BA_Mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec });
 }
 // 평타 적중(epicOnAttack 안).
 function epicVfxAttackHit(u, t, extra) {
@@ -105,6 +114,12 @@ function epicVfxAttackHit(u, t, extra) {
   else if (k === 'sru_horde_mini') epicFx(u, 'SRU_Horde_Mini_Base_BA_Melee_Tar', { unit: t }) // 진드기는 근접(사거리 125);
   else if (k === 'sru_dragon_chemtech') epicFx(u, 'sru_dragon_chemtech_Base_BA_Tar', { unit: t });
   else if (k === 'sru_dragon_earth') epicFx(u, 'sru_dragon_earth_Base_BA_Tar', { unit: t });
+  else if (k === 'sru_dragon_elder') {
+    epicFx(u, 'SRX_Dragon_Elder_Tar1', { unit: t });
+    // 두 번째 숨결(ElderDragonAttack2 사거리 1500): 표시 광선 + 시전 + 적중
+    const o = extra && extra.second;
+    if (o) { epicFx(u, 'SRX_Dragon_Elder_Indicator', { target: () => _epicFxChest(o), stopAfter: 0.34 }); epicFx(u, 'SRX_Dragon_Elder_Cast2', { dir: _epicFxDir(u.mesh.position, _epicVfxUnitPos(o) || u.mesh.position) }); setTimeout(() => epicFx(u, 'SRX_Dragon_Elder_Tar1', { unit: o }), 340); }
+  }
   else if (k === 'sru_dragon_hextech') {
     const chain = extra && extra.chain;
     if (chain && chain.length) {
@@ -177,6 +192,7 @@ function epicVfxTick(u) {
   if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return; }
   const m = u._epicFxKeyed || (u._epicFxKeyed = {});
   const want = (key, on, name) => { if (on && !m[key]) epicFx(u, name, { key }); else if (!on && m[key]) epicFxStop(u, key); };
+  if (u.kind === 'sru_dragon_elder') want('model', true, 'SRX_Dragon_Elder_Model_VFX'); // 257차: 장로 몸 주변 원작 이펙트
   if (u.kind === 'sru_riftherald') want('eye', typeof epicHeraldEyeOpen === 'function' && epicHeraldEyeOpen(u), 'SRU_RiftHerald_Base_EyeGlow');
   if (u.kind === 'sru_dragon_chemtech') { const on = u.hp < u.maxHp * 0.5; if (on && !m.enrage) epicVfxAbility(u, 'chemEnrage'); else if (!on && m.enrage) epicFxStop(u, 'enrage'); }
   if (u.kind === 'sru_dragon_hextech') { const st = _epicSt(u), D = EPIC_DRAKE_ATTACK[u.kind]; want('emp', (st.attacks + 1) % D.everyX === 0 && u.state === 'combat', 'sru_dragon_hextech_Base_BA_Empowered_State'); }
@@ -188,6 +204,19 @@ function epicVfxDeath(u) {
   const names = { sru_baron: 'SRU_Baron_Base_Death', sru_riftherald: 'SRU_RiftHerald_Base_Death', sru_horde: 'SRU_Horde_Base_Death', sru_horde_mini: 'SRU_Horde_Mini_Base_Death',
     sru_dragon_hextech: 'sru_dragon_hextech_Base_Death', sru_dragon_chemtech: 'sru_dragon_chemtech_Base_Death' };
   if (names[u.kind]) epicFx(u, names[u.kind], { at: 'fixed', position: u.mesh.position });
+}
+// 257차: 장로의 위상(버프) 원작 이펙트 - 얻을 때 SRX_Elder_Drake_Activation_Buff, 지속 SRX_Elder_Drake_Flames_Buff, 화상 SRX_Elder_Drake_Burn.
+const _epicElderFxOwner = { kind: 'sru_dragon_elder', mesh: { position: typeof THREE !== 'undefined' ? new THREE.Vector3() : { x: 0, y: 0, z: 0 } } };
+function epicVfxElderBuff(c, sec) {
+  if (!epicVfxReady('sru_dragon_elder')) { epicVfxLoad('sru_dragon_elder').then((ok) => ok && epicVfxElderBuff(c, sec)); return; }
+  epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Activation_Buff', { unit: c });
+  if (c._elderFlamesFx) c._elderFlamesFx.stop(false);
+  c._elderFlamesFx = epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Flames_Buff', { unit: c, stopAfter: sec });
+}
+function epicVfxElderBuffEnd(c) { if (c && c._elderFlamesFx) { c._elderFlamesFx.stop(false); c._elderFlamesFx = null; } }
+function epicVfxElderBurn(target) {
+  if (!epicVfxReady('sru_dragon_elder')) { epicVfxLoad('sru_dragon_elder'); return; }
+  epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Burn', { unit: target });
 }
 // 초기화(리셋) - 켜 둔 이펙트·형태 지형을 끈다.
 function epicVfxReset(u) { const m = u && u._epicFxKeyed; if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; } }

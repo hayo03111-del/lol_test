@@ -5880,3 +5880,72 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - 이펙트를 어느 능력 순간에 붙일지는 원작 이름을 보고 정했다(원작 애니메이션 이벤트에 능력 이펙트가 없다).
   - 이펙트는 보이기만 하고, 온라인 참가자 화면에는 보내지 않는다.
   - 원작 정의가 없는 능력(예: 영역 형태 범위)만 엔진 공용 지면 예고를 남겼다.
+
+## 257차: 남은 원작과 다른 부분 - 현재 원작 이동 격자, 원소 협곡(Rift Shift), 원작 미니맵, 에픽 원작 주문 값·투사체, 장로 원작 이펙트
+
+사용자 요청: "남은 원작과 다른 부분도 찾아서 다 만들어줘"
+
+- 이동 격자를 지금 게임 원작으로 바꿨다(`tools/fetch_sr_nav.js`).
+  - 예전 격자는 옛 패치(LeagueSandbox)였다. 지금은 Riot 공식 패치 CDN의 Map11.wad `aipath.aimesh_ngrid`(v7, 50유닛 칸)이다.
+  - 벽 401칸이 달라졌다. 걸을 수 있는 칸 52,950 → 53,241.
+  - 원소 협곡 덮어쓰기(map11.bin MapNavGridOverlays의 `.ngrid_overlay`)를 `SR_NAV_OVERLAYS`로 넣었다.
+    - 대상: 불(Infernal)·대지(Mountain)·바다(Ocean)·화학공학.
+    - 걸을 수 있는 칸: 불 53,305, 대지 53,255, 바다 53,230(풀숲 +514), 화학공학 53,238.
+  - `summoners_rift_data.js`의 SR_NAV 줄은 이제 이 도구가 쓴다. `fetch_sr_data.py`를 다시 돌리면 옛 격자로 돌아가니 이어서 이 도구도 돌린다.
+- 원소 협곡(Rift Shift)을 만들었다. 두 번째 드래곤이 죽으면 협곡이 그 원소로 바뀐다(`rift_systems.js` → `map.applyRiftShift`).
+  - 가시성 마스크: map11.bin VisibilityFlagDefines를 따른다.
+    - 비트: 불 1, 대지 2, 바다 3, 바람 4, 마법공학 5, 화학공학 6.
+    - 기본 비트 0은 빠지고 `1 << 비트`가 된다.
+  - 지형 메시: base.mapgeo 모델의 레이어 비트를 그대로 쓴다.
+    - 원소 전용 모델은 새 `sr_geo_rift.bin`에 담았다(73묶음, 약 2만 5천 삼각형, 텍스처 47장).
+      - 불: 용암 바닥·용 둥지.
+      - 대지: 모래 바닥·바위 가시·섬.
+      - 바다: 풀.
+    - 원소에 따라 사라지는 풀(레이어 125·253 - 불 협곡)도 원작대로 숨긴다.
+    - 레이어 0과 공허(비트 7)만 있는 모델은 고를 수 없는 원소(FlagRange 1~6)라 뺐다.
+  - 이동 격자: 원소 덮어쓰기를 적용한다. 풀숲(부쉬 판정)도 다시 만든다.
+  - 맵 배치 이펙트: 원소 묶음(SRX_VFX_Fire·Earth·Ocean·Wind·Hextech, Chemtech)을 넣었다. 배치는 321개에서 780개, 정의는 222개가 됐다.
+    - 배치마다 `vis` = mVisibilityFlags & 가시성 컨트롤러 마스크다.
+      - 원작 컨트롤러 정의 {c406a533}의 원소 마스크를 쓴다.
+      - ChildMapVisibilityController ParentMode 1은 부모 마스크의 합이다.
+    - 기본 화로는 원소 화로(SRX_Braziers_<원소>)로 바뀐다.
+    - 이름에 Transition이 든 전환 이펙트는 바뀔 때 한 번만 튼다.
+  - 풀 색 지도·안개 덮개: MapSkins/Default mAlternateAssets의 `grasstint_srx_<원소>`·`fogofwaroverlay_srx_<원소>`로 바꾼다.
+  - 전환: 원작 TransitionTime(불·대지 8초, 바다 9초, 바람 4.5초) 동안 진행한다.
+    - 원작 재질이 적은 노이즈 그림(`srx_firetest`, `srx_mountain_noise`)이 진행도보다 작은 곳부터 나타나고 사라진다.
+- 미니맵 바탕을 원작 그림으로 바꿨다.
+  - 기본: map11.bin MinimapBackgroundConfig `2dlevelminimap_base_baron1`(LoL 0~14850).
+  - 원소 협곡이 되면 원소 그림(infernal·mountain·ocean·cloud·hextech)으로 바꾼다.
+- 에픽 몬스터 원작 값을 바로잡았다.
+  - 전령 돌진: 실제 돌진 주문 HeraldLeapAttack(애니메이션 dash_windup, mEffectAmount)으로 바꿨다.
+    - 속도 1750(다른 주문 값)을 1700으로, 밀어내기 0.3초를 0.25초로 고쳤다.
+  - 바론 사냥 형태 반경: 120 → 240(NewSpellLivingArtillery castRadius).
+  - 평타 투사체: 지금까지는 시전 순간에 바로 맞았다. 이제 원작처럼 날아간 뒤 맞는다.
+    - 화염·대지·바다·바람·화학공학 드래곤: FixedTimeMovement 0.34초.
+    - 장로: missileSpeed 700.
+    - 바론 앞쪽 대상: FixedSpeedMovement 1300. 뒤쪽 대상은 땅 가시라 바로 맞는다.
+    - 마법공학 드래곤은 광선이라 바로 맞는다.
+- 장로 드래곤 원작 이펙트(새 `tools/fetch_elder_vfx.py` → `assets/lolvfx/data/sr_elder_skin0.json`).
+  - 장로 스킨 파일에는 정의가 없다. 원작 정의는 map11.bin에 있다.
+  - 시전 `SRX_Dragon_Elder_Cast1`, 적중 `Tar1`.
+  - 두 번째 숨결: `Indicator` 광선 + `Cast2` + `Tar1`.
+  - 몸 주변 `Model_VFX`.
+  - 장로의 위상: 얻을 때 `SRX_Elder_Drake_Activation_Buff`, 지속 `Flames_Buff`, 화상 `SRX_Elder_Drake_Burn`.
+- 테스트와 점검:
+  - `summoners_rift_test.js`: 새 격자 칸 수. 원소마다 미니언 경로가 막히지 않는지, 기지 사이 길찾기가 되는지.
+  - `sr_original_geo_test.js`: 레이어 묶음, 원소 지형·노이즈·풀 색·안개·미니맵 그림, 배치 가시성.
+  - `sr_stand_epic_vfx_test.js`: 에픽 원작 값, 투사체, 장로 이펙트.
+  - 전체 102개 파일 통과.
+  - 새 `tools/e2e_glb/sr_shift_check.js` ALL OK: 불·대지·바다로 바뀌고 다시 돌아온다. 메시·격자·이펙트 마스크·풀 색·미니맵을 확인했다. 오류 없음.
+  - `sr_epic_check.js` ALL OK: 장로 원작 이펙트 3종이 나온다.
+  - `sr_map_check`·`sr_rift_check`·`sr_jungle_check` 통과. 로컬 서버의 `/status` 404는 예전부터 있던 것이다.
+- 남은 근사(원작 자료 미공개):
+  - 원소 전환 셰이더(SRX_Blend_*)는 공개되지 않았다.
+    - 노이즈 무늬를 월드 좌표 1024 LoL 간격으로 깔아 그 값으로 나타나고 사라지게 했다.
+    - 바다·바람처럼 노이즈 그림이 없는 원소는 전환 시간이 끝날 때 바꾼다.
+    - 불 바닥 색조(Tint_Color)와 대지 바닥 무늬(Decal_Texture)는 셰이더 식을 몰라 넣지 않았다. 텍스처만 그린다.
+  - 원소 바닥 조각은 기본 바닥 위에 LoL 6만큼 띄웠다(높이 격자 오차로 기본 바닥이 비쳐 나오지 않게).
+  - 이벤트·뮤테이터 컨트롤러가 켜는 배치(트로피, 전당, 아타칸 등)는 넣지 않았다.
+  - 장로 불꽃 메시 `srx_elderdrake_flames_mesh.scb`는 CommunityDragon에 없다. 이 메시 조각만 빠진다.
+  - 전령 돌진 밀어내기 거리(150)는 원작 값 이름이 없어 그대로 두었다.
+  - 장로 두 번째 숨결 피해는 첫 적중과 함께 바로 들어간다(이펙트만 0.34초 뒤에 맞는다).

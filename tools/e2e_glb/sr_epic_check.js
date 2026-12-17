@@ -46,11 +46,15 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_epic_out');
   await page.evaluate(async () => { window.__e2e.setGameTimeSec(1202); await window.__e2e.realWait(2500); });
   r.baron = await fight("m.epicKind === 'baron'", 500, 25, 'baron');
   r.dragon = await fight("m.epicKind === 'dragon'", 400, 6, 'dragon');
-  r.vfx = await page.evaluate(() => [...window.__fx].filter((n) => /^(SRU|sru)_/.test(n)).sort());
+  // 257차: 장로 드래곤(원작 map11.bin 이펙트) - 용 둥지 몬스터를 장로로 바꿔 싸운다
+  await page.evaluate(async () => { const ev = window.__e2eEval; for (const m of ev('jungleMonsters').filter((m) => m.epicKind === 'dragon')) ev('killJungleMonster')(m); ev('riftState').elderPhase = true; window.__e2e.setGameTimeSec(1700); await window.__e2e.realWait(3000); });
+  r.elder = await fight("m.kind === 'sru_dragon_elder'", 400, 7, 'elder');
+  r.vfx = await page.evaluate(() => [...window.__fx].filter((n) => /^(SRU|sru|SRX)_/.test(n)).sort());
   r.errors = errors.slice(0, 10);
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(r, null, 1));
   console.log(JSON.stringify(r, null, 1));
   const ok = r.grubs.mites >= 4 && r.herald.casts.includes('charge') && r.baron.attacks >= 6 && r.baron.casts.length >= 1 && r.baron.corruption > 0 && r.dragon.attacks > 0 && !errors.length
+    && r.elder && r.elder.attacks > 0 && ['SRX_Dragon_Elder_Cast1', 'SRX_Dragon_Elder_Tar1', 'SRX_Dragon_Elder_Model_VFX'].every((n) => r.vfx.includes(n))
     && ['SRU_Baron_Base_Attack_Mouth', 'SRU_Baron_Base_BA1_tar', 'SRU_Baron_Base_Gaze_Debuff', 'SRU_RiftHerald_Base_SRU_RiftHerald_Dash', 'SRU_Horde_Base_SpawnMinis_Cas'].every((n) => r.vfx.includes(n));
   console.log(ok ? 'ALL OK' : 'CHECK FAILED');
   await browser.close(); srv.close();

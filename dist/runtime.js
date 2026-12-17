@@ -7366,7 +7366,8 @@ const SR_SHOP_LOL = { BLUE: [208.305, 1297.362], RED: [13744.157, 14822.366] };
    (group·clampPosition·spawnBlue/Red …)이라 이동·카메라·와드·스킬 경계 코드가 그대로 쓴다.
 
    원작 자료(CLAUDE.md 원작 재현 원칙)
-   - 걸을 수 있는 곳·풀숲·강: 원작 이동 격자(LeagueSandbox-Default AIMesh/Map11/AIPath.aimesh_ngrid, 50유닛 칸) - SR_NAV.
+   - 걸을 수 있는 곳·풀숲·강: 원작 이동 격자(257차: 지금 게임 Map11.wad aipath.aimesh_ngrid v7, 50유닛 칸) - SR_NAV,
+     원소 협곡 덮어쓰기(.ngrid_overlay) - SR_NAV_OVERLAYS(applyRiftShift).
    - 포탑·억제기·넥서스·분수·병영 좌표, 미니언 라인 경로: LeagueSandbox GameServer Maps/Map11 LevelScriptObjects.cs ·
      LevelScript.cs(원작 게임 파일에서 옮긴 값). 출현 지점·상점: LeagueSandbox-Default Maps/Map11.
    - 웨이브 시각·간격·구성: CommunityDragon map11.bin BarracksConfig(SR_WAVE).
@@ -46058,14 +46059,14 @@ const JUNGLE_UNIT_DATA = {
   sru_krugminimini:  { name: '작은 돌거북',   hp: 60, ad: 13, as: 0.613, range: 110, armor: 20, mr: 20, ms: 400, gold: 14, exp: 16, cs: 0.25, sel: 50, col: 25, selH: 55, bar: 30, castOffset: 0.11, mesh: 'sru_krugmini' },
   // 253차 에픽 몬스터: CharacterRecords(체력·공격력 레벨당 성장, 공속, 사거리, 방어/마저 34+8·32+4) + 위키 시작 레벨·보상.
   // start: 시작 레벨(그보다 낮게 생기지 않는다), hpPer/adPer/armorPer/mrPer: 레벨당 성장, teamGold/teamExp: 처치 팀 다른 챔피언 몫.
-  sru_dragon_fire:     { name: '화염 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_earth:    { name: '대지 드래곤',   epic: 'dragon', start: 6, hp: 4200, hpPer: 430, ad: 105, as: 0.25, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_water:    { name: '바다 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_air:      { name: '바람 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 35, as: 1.0, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
+  sru_dragon_fire:     { name: '화염 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_earth:    { name: '대지 드래곤',   epic: 'dragon', start: 6, hp: 4200, hpPer: 430, ad: 105, as: 0.25, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_water:    { name: '바다 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 70, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_air:      { name: '바람 드래곤',   epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 35, as: 1.0, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
   sru_dragon_hextech:  { name: '마법공학 드래곤', epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 47, as: 0.75, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_chemtech: { name: '화학공학 드래곤', epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 47, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_dragon_elder:    { name: '장로 드래곤',   epic: 'elder', start: 13, hp: 11500, hpPer: 575, ad: 150, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true },
-  sru_baron:           { name: '내셔 남작',     epic: 'baron', start: 11, hp: 16300, hpPer: 170, ad: 175, adPer: 20, as: 0.625, range: 900, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 300, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 180, col: 105, selH: 350, bar: 260, cast: 0.283, large: true, immobile: true },
+  sru_dragon_chemtech: { name: '화학공학 드래곤', epic: 'dragon', start: 6, hp: 3625, hpPer: 375, ad: 47, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 75, exp: 160, expPer: 20, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { time: 0.34 } },
+  sru_dragon_elder:    { name: '장로 드래곤',   epic: 'elder', start: 13, hp: 11500, hpPer: 575, ad: 150, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 330, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 200, col: 125, selH: 250, bar: 0, cast: 0.8, large: true, missile: { speed: 700 } },
+  sru_baron:           { name: '내셔 남작',     epic: 'baron', start: 11, hp: 16300, hpPer: 170, ad: 175, adPer: 20, as: 0.625, range: 900, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 300, gold: 100, teamGold: 150, exp: 650, teamExp: 650, cs: 4, sel: 180, col: 105, selH: 350, bar: 260, cast: 0.283, large: true, immobile: true, missile: { speed: 1300, frontOnly: true } },
   sru_riftherald:      { name: '협곡의 전령',   epic: 'herald', start: 9, hp: 7000, hpPer: 700, ad: 121.5, adPer: 14.17, as: 0.4, range: 250, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 325, gold: 100, exp: 240, cs: 4, sel: 120, col: 110, selH: 250, bar: 0, cast: 0.5, large: true },
   sru_horde:           { name: '공허 유충',     epic: 'grub', start: 7, hp: 1300, hpPer: 200, ad: 12, adPer: 2, as: 0.5, range: 500, armor: 34, armorPer: 8, mr: 32, mrPer: 4, ms: 350, gold: 30, exp: 65, cs: 2, sel: 80, col: 70, selH: 120, bar: 0, cast: 0.6, large: true },
   // 254차 정글 식물: CharacterRecords(baseHP 1, selectionRadius 60, selectionHeight, healthBarHeight, unitTags "Ward | Plant |
@@ -46443,6 +46444,7 @@ function updateJungleMonster(u, dt) {
   const stunned = !ccImmune && typeof isStunned === 'function' && isStunned(u);
   const rooted = !ccImmune && typeof isRooted === 'function' && isRooted(u);
   if (u._pendingHit && _jungleSimTime >= u._pendingHit.at) { const h = u._pendingHit; u._pendingHit = null; if (!stunned) h.fn(); }
+  if (u._missiles && u._missiles.length) { const due = u._missiles.filter((m) => _jungleSimTime >= m.at); if (due.length) { u._missiles = u._missiles.filter((m) => _jungleSimTime < m.at); for (const m of due) m.fn(); } } // 날아가는 평타(쏜 뒤에는 기절해도 맞는다)
   u.attackCooldown = Math.max(0, u.attackCooldown - dt);
   const d = JUNGLE_UNIT_DATA[u.kind];
   const p = u.mesh.position;
@@ -46473,12 +46475,23 @@ function updateJungleMonster(u, dt) {
         if (u.isEpicMonster && typeof epicVfxAttackStart === 'function') epicVfxAttackStart(u, t, cast); // 256차: 원작 공격 이펙트
         u._pendingHit = { at: _jungleSimTime + cast, fn: () => {
           if (!isJungleTargetValid(u, t)) return;
-          let raw = u.attackDamage;
-          if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
-          if (d.epic && typeof epicOnAttack === 'function') epicOnAttack(u, t); // 255차: 드래곤·바론·전령·유충 공격 효과
-          else applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
-          if (u.kind === 'sru_horde_mini' && typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t); // 256차
-          u._lastAttackLandedAt = _jungleSimTime;
+          const land = () => {
+            if (!isJungleTargetValid(u, t)) return;
+            let raw = u.attackDamage;
+            if (d.currentHpBonusPct) raw += (t.hp || 0) * d.currentHpBonusPct; // 붉은 덩굴정령: 대상 현재 체력 5% 추가 물리 피해(위키)
+            if (d.epic && typeof epicOnAttack === 'function') epicOnAttack(u, t); // 255차: 드래곤·바론·전령·유충 공격 효과
+            else applyDamage(t, { rawDamage: raw, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: false, critMultiplier: 1, isBasicAttack: true, source: u });
+            if (u.kind === 'sru_horde_mini' && typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t); // 256차
+            u._lastAttackLandedAt = _jungleSimTime;
+          };
+          // 257차: 원작 평타 투사체 - 드래곤 FixedTimeMovement 0.34초, 장로 missileSpeed 700, 바론 FixedSpeedMovement 1300(앞쪽 대상만 - 뒤쪽은 땅 가시)
+          const M = d.missile, q = getWorldPosition(t), p2 = u.mesh.position;
+          const front = !M || !M.frontOnly || (typeof _epicFacing !== 'function') || ((q.x - p2.x) * _epicFacing(u).x + (q.z - p2.z) * _epicFacing(u).z >= 0);
+          if (M && front) {
+            const sec = M.time != null ? M.time : Math.hypot(q.x - p2.x, q.z - p2.z) / lolRangeToWorld(M.speed);
+            (u._missiles || (u._missiles = [])).push({ at: _jungleSimTime + sec, fn: land });
+            if (typeof epicVfxMissile === 'function') epicVfxMissile(u, t, sec);
+          } else land();
         } };
       }
     }
@@ -46777,7 +46790,7 @@ function riftOnMonsterKilled(u, killer) {
     t.elderUntil = riftNow() + B.durationSec;
     const min = riftNow() / 60;
     t.elderBurnTotal = B.burnMin + (B.burnMax - B.burnMin) * Math.max(0, Math.min(1, Math.floor((min - B.burnFromMin) / 2) * 2 / (B.burnToMin - B.burnFromMin)));
-    for (const c of members) if (_riftAlive(c)) _riftHolder(c).elderUntil = t.elderUntil;
+    for (const c of members) if (_riftAlive(c)) { _riftHolder(c).elderUntil = t.elderUntil; if (typeof epicVfxElderBuff === 'function') epicVfxElderBuff(c, B.durationSec); }
     _riftAnnounce(`${team === 'BLUE' ? '파랑' : '빨강'} 팀이 장로 드래곤을 처치했습니다`, team);
   } else if (d.epic === 'baron') {
     const B = RIFT_BUFF_DATA.baron, min = Math.min(40, riftNow() / 60);
@@ -46809,7 +46822,7 @@ function riftOnChampionDeath(c) {
     if (h[kind + 'Until'] > now && killer) riftGiveCrest(killer, kind);
     h[kind + 'Until'] = 0;
   }
-  h.baron = null; h.elderUntil = 0;
+  h.baron = null; h.elderUntil = 0; if (typeof epicVfxElderBuffEnd === 'function') epicVfxElderBuffEnd(c);
   _riftRecompute(c);
 }
 
@@ -46873,6 +46886,7 @@ function riftOnDamageDealt(c, target, finalDmg, damageType, meta) {
     riftState.burns = riftState.burns.filter((b) => !(b.target === target && b.kind === 'elder'));
     const per = (t.elderBurnTotal || B.burnMin) / 3;
     riftState.burns.push({ kind: 'elder', src: c, target, per, at: B.tickAt.map((x) => now + x) });
+    if (typeof epicVfxElderBurn === 'function') epicVfxElderBurn(target); // 257차: 원작 SRX_Elder_Drake_Burn
     if (target.isChampion && target.hp > 0 && target.hp < target.maxHp * B.executePct && !(target._riftExecLockUntil > now)) {
       target._riftExecLockUntil = now + B.executeLockoutSec;
       _riftPendingExec.push({ src: c, target, at: now + B.executeDelaySec });
@@ -47496,14 +47510,16 @@ const EPIC_BARON = {
   tentacle: { delay: 1.25, adRatio: 1, radius: 220, knockSec: 1.25 },
   rear: { adRatio: 0.5, radius: 250, range: 1200, stunSec: 0.5 }, // 256차: BaronTail castRadius 250·castRange 1200(Area - 뒤쪽 대상 자리에)
   frontShotExtraStacks: 2, // 위키 Single-target Ranged Attack: 앞쪽 대상에게 쏘면 공허 부식 2중첩 더
-  hunting: { first: 0.7, next: 0.1, curHpPct: 0.2 },
+  hunting: { first: 0.7, next: 0.1, curHpPct: 0.2, radius: 240 }, // 257차: 반경 = 원작 NewSpellLivingArtillery castRadius 240(사거리 2500)
   territorial: { lean: 0.5, delay: 1, pullSec: 0.33, pullDist: 300, range: 600, halfAngleDeg: 35, adRatio: 1.4 },
   allSeeing: { range: 2200, length: 1400, halfWidth: 80, sec: 3, first: 150, tick: 50, tickSec: 0.166, ticks: 18 },
 };
 const EPIC_HERALD = {
   gazeDR: 0.5, gazeSec: 8, curHpPct: 0.2, nonChampMult: 1.5,
   eye: { maxHpPct: 0.12, closeSec: 6, minOpenGap: 3, minHpPct: 0.15 },
-  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 3000, speed: 1750, knockDist: 150, knockSec: 0.3 }, // 256차: SRU_RiftHeraldSpell1 castRange 3000(LocationClamped)·mLineWidth 100(반폭 - 스킬샷 폭 규칙)·속도 1750
+  // 257차: 실제 돌진 주문 HeraldLeapAttack(애니메이션 dash_windup, mCoefficient 2, mEffectAmount …1700·2.5·…·0.25, 돌진 길이 계산 3000) -
+  //   준비 2.5초(위키와 같음)·속도 1700·밀어내기 0.25초. 폭 100은 SRU_RiftHeraldSpell1 mLineWidth. 밀어내기 거리는 원작 값 이름이 없어 150(근사).
+  charge: { windup: 2.5, adRatio: 2, halfWidth: 100, maxDist: 3000, speed: 1700, knockDist: 150, knockSec: 0.25 },
   swipe: { thresholds: [0.66, 0.33], windup: 1.5, adRatio: 1.25, radius: 350, halfAngleDeg: 60 }, // 256차: HeraldSpinAttack mEffectAmount 350·120°·1.5·0.66·0.33, mCoefficient 1.25
 };
 const EPIC_GRUB = { nonChampMult: 1.5, hordeEvery: 12, mites: 4, miteDecaySec: 6, healMaxPct: 0.3, healMissingPct: 0.3, selfDamageSec: 10 };
@@ -47566,7 +47582,7 @@ function epicOnAttack(u, t) {
     if (D.secondRange) {
       const up = u.mesh.position;
       const other = _epicNear(up, D.secondRange, true).filter((c) => c !== t).sort((a, b) => b.hp - a.hp)[0];
-      if (other) _epicDeal(u, other, u.attackDamage, DAMAGE_TYPE.PHYSICAL, { isBasicAttack: true });
+      if (other) { _epicDeal(u, other, u.attackDamage, DAMAGE_TYPE.PHYSICAL, { isBasicAttack: true }); st.lastSecond = other; } else st.lastSecond = null;
     }
   }
   if (d.epic === 'baron') {
@@ -47578,7 +47594,7 @@ function epicOnAttack(u, t) {
     epicBaronCorrosion(u);
     if (st.attacks % EPIC_BARON.abilityEvery === 0 && !st.cast) st.pendingAbility = true;
   }
-  if (typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t, { chain: st.lastChain || null });
+  if (typeof epicVfxAttackHit === 'function') epicVfxAttackHit(u, t, { chain: st.lastChain || null, second: st.lastSecond || null });
   st.lastChain = null;
 }
 // 마법공학 드래곤: 4번째 공격마다 번개가 근처 유닛으로 튄다(최대 4, 700), 40% 둔화가 2초에 걸쳐 줄어든다.
@@ -47693,8 +47709,8 @@ function epicBaronStartAbility(u, target) {
       _epicFxA(u, 'baronHuntCast', {});
       champs.forEach((t, i) => {
         const at = getWorldPosition(t).clone();
-        _epicTelegraph({ shape: 'circle', center: at, radius: 120, duration: H.first + H.next * i, color: 0xc070ff });
-        ev(H.first + H.next * i, () => { _epicFxA(u, 'baronHuntHit', { at }); const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(120) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
+        _epicTelegraph({ shape: 'circle', center: at, radius: H.radius, duration: H.first + H.next * i, color: 0xc070ff });
+        ev(H.first + H.next * i, () => { _epicFxA(u, 'baronHuntHit', { at }); const q = getWorldPosition(t); if (q && Math.hypot(q.x - at.x, q.z - at.z) <= lolRangeToWorld(H.radius) + (getCollisionRadius(t) || 0)) { _epicBaronHit(u, t, (t.hp || 0) * H.curHpPct * mult); mult *= 0.5; } });
       });
       c.endAt = now + H.first + H.next * Math.max(0, champs.length - 1);
     } else if (st.form === 'territorial') {
@@ -47892,6 +47908,7 @@ function epicOnDeath(u) {
 const EPIC_VFX_FILES = {
   sru_baron: 'sru_baron', sru_riftherald: 'sru_riftherald', sru_horde: 'sru_horde', sru_horde_mini: 'sru_horde_mini',
   sru_dragon_hextech: 'sru_dragon_hextech', sru_dragon_chemtech: 'sru_dragon_chemtech', sru_dragon_earth: 'sru_dragon_earth',
+  sru_dragon_elder: 'sr_elder', // 257차: 장로 이펙트는 맵 파일 map11.bin에 있다(tools/fetch_elder_vfx.py)
 };
 const _epicVfxState = {}; // 파일 → { state, promise }
 function epicVfxLoad(kind) {
@@ -47968,14 +47985,22 @@ function epicVfxAttackStart(u, t, cast) {
   if (k === 'sru_baron') {
     const p = u.mesh.position, f = _epicFacing(u);
     epicFx(u, 'SRU_Baron_Base_Attack_Mouth');
-    if ((tp.x - p.x) * f.x + (tp.z - p.z) * f.z >= 0) epicFx(u, 'SRU_Baron_Base_Attack_Missile', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast });
-    else epicFx(u, 'SRU_Baron_Base_BA1', { at: 'fixed', position: tp, dir: _epicFxDir(p, tp) }); // 뒤쪽 대상: 땅에서 솟는 가시
+    // 257차: 앞쪽 대상은 시전 시점에 투사체가 날아간다(epicVfxMissile)
+    if ((tp.x - p.x) * f.x + (tp.z - p.z) * f.z < 0) epicFx(u, 'SRU_Baron_Base_BA1', { at: 'fixed', position: tp, dir: _epicFxDir(p, tp) }); // 뒤쪽 대상: 땅에서 솟는 가시
   } else if (k === 'sru_horde') epicFx(u, 'SRU_Horde_Base_AA_mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast });
-  else if (k === 'sru_dragon_chemtech') { epicFx(u, 'sru_dragon_chemtech_Base_BA_Cas'); epicFx(u, 'sru_dragon_chemtech_Base_BA_Mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec: cast }); }
+  else if (k === 'sru_dragon_chemtech') epicFx(u, 'sru_dragon_chemtech_Base_BA_Cas');
+  else if (k === 'sru_dragon_elder') epicFx(u, 'SRX_Dragon_Elder_Cast1');
   else if (k === 'sru_dragon_hextech') {
     const st = _epicSt(u), D = EPIC_DRAKE_ATTACK[k], emp = D && (st.attacks + 1) % D.everyX === 0;
     epicFx(u, emp ? 'sru_dragon_hextech_Base_BA_Empowered_Charge' : 'sru_dragon_hextech_Base_BA_Charge');
   }
+}
+// 257차: 평타 투사체(시전 시점에 쏴서 원작 비행 시간 sec 뒤 맞는다 - jungle_system.js d.missile).
+function epicVfxMissile(u, t, sec) {
+  if (!u || !t) return;
+  const tgt = () => _epicFxChest(t);
+  if (u.kind === 'sru_baron') epicFx(u, 'SRU_Baron_Base_Attack_Missile', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec });
+  else if (u.kind === 'sru_dragon_chemtech') epicFx(u, 'sru_dragon_chemtech_Base_BA_Mis', { at: 'proj', from: _epicFxMouth(u), to: tgt, sec });
 }
 // 평타 적중(epicOnAttack 안).
 function epicVfxAttackHit(u, t, extra) {
@@ -47987,6 +48012,12 @@ function epicVfxAttackHit(u, t, extra) {
   else if (k === 'sru_horde_mini') epicFx(u, 'SRU_Horde_Mini_Base_BA_Melee_Tar', { unit: t }) // 진드기는 근접(사거리 125);
   else if (k === 'sru_dragon_chemtech') epicFx(u, 'sru_dragon_chemtech_Base_BA_Tar', { unit: t });
   else if (k === 'sru_dragon_earth') epicFx(u, 'sru_dragon_earth_Base_BA_Tar', { unit: t });
+  else if (k === 'sru_dragon_elder') {
+    epicFx(u, 'SRX_Dragon_Elder_Tar1', { unit: t });
+    // 두 번째 숨결(ElderDragonAttack2 사거리 1500): 표시 광선 + 시전 + 적중
+    const o = extra && extra.second;
+    if (o) { epicFx(u, 'SRX_Dragon_Elder_Indicator', { target: () => _epicFxChest(o), stopAfter: 0.34 }); epicFx(u, 'SRX_Dragon_Elder_Cast2', { dir: _epicFxDir(u.mesh.position, _epicVfxUnitPos(o) || u.mesh.position) }); setTimeout(() => epicFx(u, 'SRX_Dragon_Elder_Tar1', { unit: o }), 340); }
+  }
   else if (k === 'sru_dragon_hextech') {
     const chain = extra && extra.chain;
     if (chain && chain.length) {
@@ -48059,6 +48090,7 @@ function epicVfxTick(u) {
   if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return; }
   const m = u._epicFxKeyed || (u._epicFxKeyed = {});
   const want = (key, on, name) => { if (on && !m[key]) epicFx(u, name, { key }); else if (!on && m[key]) epicFxStop(u, key); };
+  if (u.kind === 'sru_dragon_elder') want('model', true, 'SRX_Dragon_Elder_Model_VFX'); // 257차: 장로 몸 주변 원작 이펙트
   if (u.kind === 'sru_riftherald') want('eye', typeof epicHeraldEyeOpen === 'function' && epicHeraldEyeOpen(u), 'SRU_RiftHerald_Base_EyeGlow');
   if (u.kind === 'sru_dragon_chemtech') { const on = u.hp < u.maxHp * 0.5; if (on && !m.enrage) epicVfxAbility(u, 'chemEnrage'); else if (!on && m.enrage) epicFxStop(u, 'enrage'); }
   if (u.kind === 'sru_dragon_hextech') { const st = _epicSt(u), D = EPIC_DRAKE_ATTACK[u.kind]; want('emp', (st.attacks + 1) % D.everyX === 0 && u.state === 'combat', 'sru_dragon_hextech_Base_BA_Empowered_State'); }
@@ -48070,6 +48102,19 @@ function epicVfxDeath(u) {
   const names = { sru_baron: 'SRU_Baron_Base_Death', sru_riftherald: 'SRU_RiftHerald_Base_Death', sru_horde: 'SRU_Horde_Base_Death', sru_horde_mini: 'SRU_Horde_Mini_Base_Death',
     sru_dragon_hextech: 'sru_dragon_hextech_Base_Death', sru_dragon_chemtech: 'sru_dragon_chemtech_Base_Death' };
   if (names[u.kind]) epicFx(u, names[u.kind], { at: 'fixed', position: u.mesh.position });
+}
+// 257차: 장로의 위상(버프) 원작 이펙트 - 얻을 때 SRX_Elder_Drake_Activation_Buff, 지속 SRX_Elder_Drake_Flames_Buff, 화상 SRX_Elder_Drake_Burn.
+const _epicElderFxOwner = { kind: 'sru_dragon_elder', mesh: { position: typeof THREE !== 'undefined' ? new THREE.Vector3() : { x: 0, y: 0, z: 0 } } };
+function epicVfxElderBuff(c, sec) {
+  if (!epicVfxReady('sru_dragon_elder')) { epicVfxLoad('sru_dragon_elder').then((ok) => ok && epicVfxElderBuff(c, sec)); return; }
+  epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Activation_Buff', { unit: c });
+  if (c._elderFlamesFx) c._elderFlamesFx.stop(false);
+  c._elderFlamesFx = epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Flames_Buff', { unit: c, stopAfter: sec });
+}
+function epicVfxElderBuffEnd(c) { if (c && c._elderFlamesFx) { c._elderFlamesFx.stop(false); c._elderFlamesFx = null; } }
+function epicVfxElderBurn(target) {
+  if (!epicVfxReady('sru_dragon_elder')) { epicVfxLoad('sru_dragon_elder'); return; }
+  epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Burn', { unit: target });
 }
 // 초기화(리셋) - 켜 둔 이펙트·형태 지형을 끈다.
 function epicVfxReset(u) { const m = u && u._epicFxKeyed; if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; } }
