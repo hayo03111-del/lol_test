@@ -714,9 +714,10 @@ class LolVfxEmitter {
     }
     for (let i = 0; i < n - 1; i++) {
       const A = pts[i], B = pts[i + 1];
-      // 262차: opts.trailFullWidth - birthScale.x를 꼬리 전체 폭으로 본다(빔·광선과 같은 해석, 반폭 = 크기 / 2). 기본은 예전처럼 반폭 = 크기.
+      // 262차: opts.trailFullWidth - birthScale.x를 꼬리 전체 폭으로 본다(반폭 = 크기 / 2). 기본은 원작 문서(meta-wiki VfxPrimitiveTrailBase: "양쪽으로 scale.x, 전체 2·scale.x") 그대로다.
+      //   다이애나 Q 꼬리만 공식 영상에 맞춰 켠다(docs/KNOWN_LIMITATIONS.md 262차).
       const wk = this.system.opts.trailFullWidth ? 0.5 : 1, wa = A.scale[0] * wk, wb = B.scale[0] * wk;
-      const ua = this.trailU(A, ds[i], ds[n - 1]), ub = this.trailU(B, ds[i + 1], ds[n - 1]);
+      const ua = this.trailU(A, ds[i]), ub = this.trailU(B, ds[i + 1]);
       const va = this.trailV(A, wa), vb = this.trailV(B, wb);
       const corners = [lolV.add(A.world, lolV.mul(side[i], wa)), lolV.sub(A.world, lolV.mul(side[i], wa)), lolV.sub(B.world, lolV.mul(side[i + 1], wb)), lolV.add(B.world, lolV.mul(side[i + 1], wb))];
       const uvs = [this.uvTransform(A, [ua, va[0]], sysT), this.uvTransform(A, [ua, va[1]], sysT), this.uvTransform(B, [ub, vb[1]], sysT), this.uvTransform(B, [ub, vb[0]], sysT)];
@@ -725,8 +726,8 @@ class LolVfxEmitter {
       b.quad(corners, uvs, [A.color, A.color, B.color, B.color], [this.cellOf(A), this.cellOf(A), this.cellOf(B), this.cellOf(B)], [this.lookupOf(A), this.lookupOf(A), this.lookupOf(B), this.lookupOf(B)], uv2, [xa, xa, xb, xb]);
     }
   }
-  // 262차: opts.trailStretchU - 반복 길이(mBirthTilingSize.x)가 없으면 텍스처 한 장을 꼬리 길이 전체(머리 0 → 끝 1)에 늘인다. 기본은 예전처럼 u = 0.
-  trailU(p, distAlong, total) { const tx = (p.tiling || [0])[0]; if (!(tx > 0)) return this.system.opts.trailStretchU && total > 0 ? distAlong / total : 0; return ((this.trail.mMode || 0) !== 0 ? (this.trailTravel - p.trailU) : distAlong) / tx; }
+  // 원작 문서(meta-wiki VfxTrailDefinitionData.mBirthTilingSize): x가 0 이하면 u = 0(꼬리 전체가 텍스처 한 열을 읽는다)
+  trailU(p, distAlong) { const tx = (p.tiling || [0])[0]; if (!(tx > 0)) return 0; return ((this.trail.mMode || 0) !== 0 ? (this.trailTravel - p.trailU) : distAlong) / tx; }
   trailV(p, halfWidth) { const ty = (p.tiling || [0, 0])[1]; if (!ty) return [0, 1]; const span = ty > 0 ? halfWidth / ty : -ty; return [0.5 - span / 2, 0.5 + span / 2]; }
   dispose() { if (this.attached) this.attached.dispose(); if (this.matOverride) this.matOverride.dispose(); this.system.group.remove(this.batch.mesh); this.batch.dispose(); this.material.dispose(); for (const p of this.particles) if (p.child) p.child.stop(true); this.particles = []; }
 }

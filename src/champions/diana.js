@@ -262,10 +262,10 @@ CharacterController.prototype._dianaCastQ = function(mouseWorldPoint, free = fal
   });
 };
 // 262차: Q 검기 꼬리의 꼬리 해석(공식 Q1 영상과 맞춘 것 - docs/KNOWN_LIMITATIONS.md 262차)
-//   trailFullWidth: birthScale.x = 꼬리 전체 폭(빔·광선과 같은 해석). 예전 반폭 해석은 영상보다 2배 넓었다.
+//   trailFullWidth: birthScale.x = 꼬리 전체 폭. 원작 문서(전체 폭 = 2·scale.x)대로 그리면 공식 Q1 영상보다 2배 넓어, 이 꼬리만 영상에 맞췄다.
 //   subStepRot: 휘어 나는 동안 한 단계(1/30초) 안의 입자 방향을 나눈다. 예전엔 단계마다 꺾여 꼬리가 부채꼴 조각으로 갈라졌다.
-//   trailStretchU: 반복 길이가 없는 꼬리(Trail_Alpha, 둥근 빛 텍스처)는 텍스처를 꼬리 길이에 늘인다. 예전엔 가장자리 한 줄(검정)만 읽어 보이지 않았다.
-const DIANA_Q_TRAIL_RULES = { trailFullWidth: true, subStepRot: true, trailStretchU: true };
+//   (반복 길이가 없는 Trail_Alpha는 원작 문서대로 u = 0 - 텍스처 한 열만 읽어 거의 보이지 않는다)
+const DIANA_Q_TRAIL_RULES = { trailFullWidth: true, subStepRot: true };
 CharacterController.prototype._dianaQHit = function(bolt, u) {
   const q = this._champData().Q;
   const raw = skillVal(q.damageByLevel, bolt.lvl) + q.apRatio * bolt.ap;

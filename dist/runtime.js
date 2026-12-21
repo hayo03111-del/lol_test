@@ -11022,9 +11022,10 @@ class LolVfxEmitter {
     }
     for (let i = 0; i < n - 1; i++) {
       const A = pts[i], B = pts[i + 1];
-      // 262차: opts.trailFullWidth - birthScale.x를 꼬리 전체 폭으로 본다(빔·광선과 같은 해석, 반폭 = 크기 / 2). 기본은 예전처럼 반폭 = 크기.
+      // 262차: opts.trailFullWidth - birthScale.x를 꼬리 전체 폭으로 본다(반폭 = 크기 / 2). 기본은 원작 문서(meta-wiki VfxPrimitiveTrailBase: "양쪽으로 scale.x, 전체 2·scale.x") 그대로다.
+      //   다이애나 Q 꼬리만 공식 영상에 맞춰 켠다(docs/KNOWN_LIMITATIONS.md 262차).
       const wk = this.system.opts.trailFullWidth ? 0.5 : 1, wa = A.scale[0] * wk, wb = B.scale[0] * wk;
-      const ua = this.trailU(A, ds[i], ds[n - 1]), ub = this.trailU(B, ds[i + 1], ds[n - 1]);
+      const ua = this.trailU(A, ds[i]), ub = this.trailU(B, ds[i + 1]);
       const va = this.trailV(A, wa), vb = this.trailV(B, wb);
       const corners = [lolV.add(A.world, lolV.mul(side[i], wa)), lolV.sub(A.world, lolV.mul(side[i], wa)), lolV.sub(B.world, lolV.mul(side[i + 1], wb)), lolV.add(B.world, lolV.mul(side[i + 1], wb))];
       const uvs = [this.uvTransform(A, [ua, va[0]], sysT), this.uvTransform(A, [ua, va[1]], sysT), this.uvTransform(B, [ub, vb[1]], sysT), this.uvTransform(B, [ub, vb[0]], sysT)];
@@ -11033,8 +11034,8 @@ class LolVfxEmitter {
       b.quad(corners, uvs, [A.color, A.color, B.color, B.color], [this.cellOf(A), this.cellOf(A), this.cellOf(B), this.cellOf(B)], [this.lookupOf(A), this.lookupOf(A), this.lookupOf(B), this.lookupOf(B)], uv2, [xa, xa, xb, xb]);
     }
   }
-  // 262차: opts.trailStretchU - 반복 길이(mBirthTilingSize.x)가 없으면 텍스처 한 장을 꼬리 길이 전체(머리 0 → 끝 1)에 늘인다. 기본은 예전처럼 u = 0.
-  trailU(p, distAlong, total) { const tx = (p.tiling || [0])[0]; if (!(tx > 0)) return this.system.opts.trailStretchU && total > 0 ? distAlong / total : 0; return ((this.trail.mMode || 0) !== 0 ? (this.trailTravel - p.trailU) : distAlong) / tx; }
+  // 원작 문서(meta-wiki VfxTrailDefinitionData.mBirthTilingSize): x가 0 이하면 u = 0(꼬리 전체가 텍스처 한 열을 읽는다)
+  trailU(p, distAlong) { const tx = (p.tiling || [0])[0]; if (!(tx > 0)) return 0; return ((this.trail.mMode || 0) !== 0 ? (this.trailTravel - p.trailU) : distAlong) / tx; }
   trailV(p, halfWidth) { const ty = (p.tiling || [0, 0])[1]; if (!ty) return [0, 1]; const span = ty > 0 ? halfWidth / ty : -ty; return [0.5 - span / 2, 0.5 + span / 2]; }
   dispose() { if (this.attached) this.attached.dispose(); if (this.matOverride) this.matOverride.dispose(); this.system.group.remove(this.batch.mesh); this.batch.dispose(); this.material.dispose(); for (const p of this.particles) if (p.child) p.child.stop(true); this.particles = []; }
 }
@@ -42551,10 +42552,10 @@ CharacterController.prototype._dianaCastQ = function(mouseWorldPoint, free = fal
   });
 };
 // 262차: Q 검기 꼬리의 꼬리 해석(공식 Q1 영상과 맞춘 것 - docs/KNOWN_LIMITATIONS.md 262차)
-//   trailFullWidth: birthScale.x = 꼬리 전체 폭(빔·광선과 같은 해석). 예전 반폭 해석은 영상보다 2배 넓었다.
+//   trailFullWidth: birthScale.x = 꼬리 전체 폭. 원작 문서(전체 폭 = 2·scale.x)대로 그리면 공식 Q1 영상보다 2배 넓어, 이 꼬리만 영상에 맞췄다.
 //   subStepRot: 휘어 나는 동안 한 단계(1/30초) 안의 입자 방향을 나눈다. 예전엔 단계마다 꺾여 꼬리가 부채꼴 조각으로 갈라졌다.
-//   trailStretchU: 반복 길이가 없는 꼬리(Trail_Alpha, 둥근 빛 텍스처)는 텍스처를 꼬리 길이에 늘인다. 예전엔 가장자리 한 줄(검정)만 읽어 보이지 않았다.
-const DIANA_Q_TRAIL_RULES = { trailFullWidth: true, subStepRot: true, trailStretchU: true };
+//   (반복 길이가 없는 Trail_Alpha는 원작 문서대로 u = 0 - 텍스처 한 열만 읽어 거의 보이지 않는다)
+const DIANA_Q_TRAIL_RULES = { trailFullWidth: true, subStepRot: true };
 CharacterController.prototype._dianaQHit = function(bolt, u) {
   const q = this._champData().Q;
   const raw = skillVal(q.damageByLevel, bolt.lvl) + q.apRatio * bolt.ap;
