@@ -96,6 +96,10 @@ const SKILL_TIMING_DATABASE = {
   wukong: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: false, lockAbility: false },
   },
+  // 260차: 다이애나 GLB에도 Channel·Channel_Wndup 클립이 있지만 R(달빛 낙하)은 0.25초 시전이다(실제 시전은 diana.js).
+  diana: {
+    R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
+  },
   // 105차: 쉔 R은 3초 정신 집중 뒤 순간 이동 - shen.js가 직접 처리(GLB Channel 클립으로 채널을 추정하지 않게 등록).
   shen: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -171,6 +175,7 @@ const CHAMPION_ALIASES = {
   'lissandra':'lissandra', '리산드라':'lissandra',
   'olaf':'olaf', '올라프':'olaf', // 185차 // 181차
   'wukong':'wukong', '오공':'wukong', 'monkeyking':'wukong', // 186차
+  'diana':'diana', '다이애나':'diana', // 260차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',

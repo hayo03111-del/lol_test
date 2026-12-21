@@ -136,6 +136,7 @@ const CHAMPION_UNIT_SIZE_LOL = {
   olaf:        { selHeight: 191.7, pathing: 35, selection: 111.1, skinScale: 1.2, verified: true },
   lissandra:   { selHeight: 250, pathing: 35, selection: 120, skinScale: 1.12, verified: true },
   wukong:      { selHeight: 122.2, pathing: 35, selection: 100, skinScale: 1.2, verified: true },
+  diana:       { selHeight: 188.9, pathing: 35, selection: 120, skinScale: 1.2, verified: true }, // 260차: diana.bin·skin0.bin
   blitzcrank:  { selHeight: 170, gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true },
   ornn:        { selHeight: 155, gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true },
   aatrox:      { selHeight: 180, gameplay: 65, pathing: 35, selection: 135, skinScale: 1.09, verified: true },

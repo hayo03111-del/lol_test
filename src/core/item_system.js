@@ -242,6 +242,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   olaf: ['Q'], // 185차: Q 둔화
   lissandra: ['W', 'R'], // 181차: W 속박, R 기절
   wukong: ['R'], // 186차: R 공중에 뜸
+  diana: ['R'], // 260차: R 끌어당김(공중에 뜸)
   blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
 function abilityHasteCooldown(ctrl, baseCd, slot) {

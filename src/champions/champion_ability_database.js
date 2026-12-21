@@ -353,6 +353,18 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
     R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i], substateLocomotion: { moveClips: ['Spell4'], idleClips: ['Spell4'] } },
   },
+  // 260차: 다이애나 diana.glb(26클립, 사용자 제공). 게임 데이터(diana.bin 스킬별 mAnimationName): 평타 Attack1·2·3(DianaBasicAttack·2·3),
+  // Q Spell1(DianaQ), W Spell2(DianaOrbs), R Spell3(DianaR). E(DianaTeleport)는 데이터에 동작 이름이 없다 - 짧은 돌진 클립 Spell4(0.24초)를 쓴다[추정:
+  // 예전 다이애나의 R(돌진)이 Spell4였고 개편 때 E와 R이 자리를 바꿨다 - 그림으로 확인]. Channel·Channel_Wndup은 R이 아니다(R은 0.25초 시전).
+  diana: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run_Base'],
+    attackAnimationNames: ['Attack1', 'Attack2', 'Attack3'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
+    R: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+  },
   rammus: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],

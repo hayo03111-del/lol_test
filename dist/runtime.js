@@ -435,6 +435,7 @@ const CHAMPION_UNIT_SIZE_LOL = {
   olaf:        { selHeight: 191.7, pathing: 35, selection: 111.1, skinScale: 1.2, verified: true },
   lissandra:   { selHeight: 250, pathing: 35, selection: 120, skinScale: 1.12, verified: true },
   wukong:      { selHeight: 122.2, pathing: 35, selection: 100, skinScale: 1.2, verified: true },
+  diana:       { selHeight: 188.9, pathing: 35, selection: 120, skinScale: 1.2, verified: true }, // 260차: diana.bin·skin0.bin
   blitzcrank:  { selHeight: 170, gameplay: 80, pathing: 50, selection: 140, skinScale: 1.35, verified: true },
   ornn:        { selHeight: 155, gameplay: 80, pathing: 25.7666, selection: 125, skinScale: 0.95, verified: true },
   aatrox:      { selHeight: 180, gameplay: 65, pathing: 35, selection: 135, skinScale: 1.09, verified: true },
@@ -3385,6 +3386,63 @@ const CHAMPION_DATA = {
       recastWindowSec: 8, recastLockSec: 1, endRecastAfterSec: 0.5, abilityLockSec: 0.3,
     },
   },
+  diana: {
+    displayName: '다이애나',
+    // 260차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/diana/diana.bin - 기본 능력치·스킬 DataValues·계산식·재사용 대기시간·
+    // 마나·사거리·투사체 경로·시전 시간)와 Data Dragon ko_KR(이름·설명), 위키(wiki.leagueoflegends.com Template:Data Diana/* - 동작 설명·반경).
+    // 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다(마나는 0번이 1랭크). 게임 데이터·위키에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 640, hpGrowth: 109, hpRegen: 6.5, hpRegenGrowth: 0.85, // 게임 데이터 초당 1.3·0.17 = 5초당 6.5·0.85
+      ad: 57, adGrowth: 3, attackSpeed: 0.625, attackSpeedRatio: 0.694, attackSpeedGrowthPercent: 2, // 공격력 성장 3은 게임 데이터·위키(Data Dragon은 0)
+      armor: 31, armorGrowth: 4.3, mr: 32, mrGrowth: 2.05,
+      range: 150, moveSpeed: 345, mana: 375, manaGrowth: 25, manaRegen: 8, manaRegenGrowth: 0.8, // 마나 재생 초당 1.6·0.16
+      windupPercent: 0.2083, // 게임 데이터 mAttackDelayCastOffsetPercent -0.0917 → 0.3 - 0.0917(위키 Windup 20.833%)
+    },
+    passive: {
+      name: '서늘한 달빛 검',
+      desc: '추가 공격 속도를 얻고, 스킬을 쓴 뒤 5초 동안 3배가 된다. 3번째 평타마다 주변 적을 베어 추가 마법 피해를 준다.',
+      bonusAsLevel1: 15, bonusAsLevel18: 35, empoweredAsMultiplier: 3, empoweredSec: 5, // 계산식 BonusAS(레벨 1~18 보간)·EmpoweredAS(×3)·BuffDuration 5
+      // 베기 피해(계산식 CleaveDamage): 레벨 1에 20, 레벨당 +5 → 7레벨부터 +10 → 12레벨부터 +15 → 17레벨부터 +25 (+ 주문력 50%)
+      cleaveLevel1: 20, cleaveInitialPerLevel: 5, cleaveBreakpoints: [{ level: 7, perLevel: 10 }, { level: 12, perLevel: 15 }, { level: 17, perLevel: 25 }],
+      apRatio: 0.5, radius: 175, monsterMultiplier: 2.7, damageType: 'MAGICAL', // APRatio·MonsterMod 2.7, 반경 175(위키)
+      attackCount: 3, stackSec: 5, // AttackCount 3 - 평타 적중마다 중첩(5초, 새로 고침), 2중첩이면 다음 평타가 소모하며 벤다(위키)
+    },
+    Q: {
+      name: '초승달 검기', cooldown: [8, 7.5, 7, 6.5, 6], mana: 50, range: 900, castTimeSec: 0.25,
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.7, damageType: 'MAGICAL', moonlightSec: 3, // BaseDamage·APRatio·MoonlightDuration
+      // 두 갈래 투사체(DianaQOuterMissile·DianaQInnerMissile): 시작점(시전자 기준 오른쪽 20.9·앞 81.8)에서 목표 지점까지 Hermite 곡선으로
+      // 반시계 방향 호를 그린다. 접선 = 계수 × (시작→목표 거리), x = 오른쪽·z = 앞(게임 데이터 mSplineInfo). 속도는 곡선 길이 기준 mSpeed.
+      startOffset: [20.888782501220703, 81.77568817138672],
+      outer: { speed: 2100, cp1: [1.8616324663162231, -0.003753664204850793], cp2: [-1.3954554796218872, 0.012537208385765553] },
+      inner: { speed: 1900, cp1: [1.1648650169372559, 0.01497435662895441], cp2: [-0.886760413646698, -0.04764879122376442] },
+      missileRadius: 70, // mMissileWidth 70(리산드라 240차와 같이 반지름으로 읽었다)
+      explosionRadius: 185, // [추정] 목표 지점 폭발 반경 - 게임 데이터·위키에 값이 없다
+      sightSec: 0.5, // 폭발 자리 시야 0.5초(위키)
+    },
+    W: {
+      name: '은빛 가호', cooldown: [15, 13.5, 12, 10.5, 9], mana: [40, 45, 50, 55, 60],
+      shieldByLevel: [45, 60, 75, 90, 105], shieldApRatio: 0.3, shieldBonusHpRatio: 0.14, shieldSec: 5, // ShieldBase·ShieldAPRatio·ShieldBHPRatio(추가 체력)·ShieldDuration
+      orbDamageByLevel: [20, 32, 44, 56, 68], orbApRatio: 0.18, damageType: 'MAGICAL', orbs: 3, // OrbDamage·OrbAPRatio, 구체 3개(위키)
+      orbitRadius: 200, explosionRadius: 200, orbitRadPerSec: 5.2, orbSec: 5, // 반경 200(위키 "Orbit and explosion"), 각속도 5.2(DianaOrbsMissile CircleMovement)·수명 5
+      orbContactLol: 30, // [추정] 구체가 적에 닿았다고 보는 여유(적 충돌 반경에 더한다) - 구체 크기 값이 없다
+      // 세 구체가 모두 터지면 같은 보호막을 한 번 더 얹고 지속시간을 새로 고친다. 재사용 대기시간은 구체가 다 터지거나 사라진 뒤 시작(위키 cdstart).
+    },
+    E: {
+      name: '월광 쇄도', cooldown: [22, 20, 18, 16, 14], mana: [40, 45, 50, 55, 60], range: 825,
+      damageByLevel: [50, 70, 90, 110, 130], apRatio: 0.6, damageType: 'MAGICAL', moonlightResetSec: 0.25, // BaseDamage·APRatio·CDResetTime
+      throughRange: 400, // 대상이 400 안이면 대상 자리를 지나간다(위키)
+      dashSpeed: 2500, // [추정] 돌진 속도 - 게임 데이터(스크립트 값)·위키에 없다
+      throughLol: 100, // [추정] 가까운 대상을 지나가는 거리
+    },
+    R: {
+      name: '달빛 낙하', cooldown: [100, 90, 80], mana: 100, castTimeSec: 0.25, radius: 475, // castRadius 475
+      pullMaxLol: 225, pullSec: 0.5, // 최대 끌어당김 거리 225, 끌려가는 시간 약 0.5초(위키)
+      slowPercentByLevel: [40, 50, 60], slowSec: 2, // SlowPotency·SlowDuration
+      delaySec: 1, damageByLevel: [200, 300, 400], apRatio: 0.6, damageType: 'MAGICAL', // Delay·Damage·RExplosionDamage 계수 0.6
+      perExtraChampByLevel: [35, 60, 85], perExtraChampApRatio: 0.15, // MultihitAmp + 주문력 15% - 끌어당긴 챔피언 2명째부터 한 명마다
+      // 적 챔피언을 하나도 끌어당기지 못하면 달빛이 떨어지지 않는다(위키).
+    },
+  },
   leesin: {
     displayName: '리 신',
     stats: {
@@ -6325,6 +6383,18 @@ const championAbilityDatabase = {
     E: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
     R: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i], substateLocomotion: { moveClips: ['Spell4'], idleClips: ['Spell4'] } },
   },
+  // 260차: 다이애나 diana.glb(26클립, 사용자 제공). 게임 데이터(diana.bin 스킬별 mAnimationName): 평타 Attack1·2·3(DianaBasicAttack·2·3),
+  // Q Spell1(DianaQ), W Spell2(DianaOrbs), R Spell3(DianaR). E(DianaTeleport)는 데이터에 동작 이름이 없다 - 짧은 돌진 클립 Spell4(0.24초)를 쓴다[추정:
+  // 예전 다이애나의 R(돌진)이 Spell4였고 개편 때 E와 R이 자리를 바꿨다 - 그림으로 확인]. Channel·Channel_Wndup은 R이 아니다(R은 0.25초 시전).
+  diana: {
+    idleAnimationNames: ['Idle1'],
+    moveAnimationNames: ['Run_Base'],
+    attackAnimationNames: ['Attack1', 'Attack2', 'Attack3'],
+    Q: { animationNames: ['Spell1'], animationPatterns: [/^spell1$/i] },
+    W: { animationNames: ['Spell2'], animationPatterns: [/^spell2$/i] },
+    E: { animationNames: ['Spell4'], animationPatterns: [/^spell4$/i] },
+    R: { animationNames: ['Spell3'], animationPatterns: [/^spell3$/i] },
+  },
   rammus: {
     idleAnimationNames: ['Idle1'],
     moveAnimationNames: ['Run'],
@@ -6655,6 +6725,10 @@ const SKILL_TIMING_DATABASE = {
   wukong: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: false, lockAbility: false },
   },
+  // 260차: 다이애나 GLB에도 Channel·Channel_Wndup 클립이 있지만 R(달빛 낙하)은 0.25초 시전이다(실제 시전은 diana.js).
+  diana: {
+    R: { eventTime: 0.25, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
+  },
   // 105차: 쉔 R은 3초 정신 집중 뒤 순간 이동 - shen.js가 직접 처리(GLB Channel 클립으로 채널을 추정하지 않게 등록).
   shen: {
     R: { eventTime: 0, recovery: ENGINE_BUFFER, lockMove: true, lockAbility: true },
@@ -6730,6 +6804,7 @@ const CHAMPION_ALIASES = {
   'lissandra':'lissandra', '리산드라':'lissandra',
   'olaf':'olaf', '올라프':'olaf', // 185차 // 181차
   'wukong':'wukong', '오공':'wukong', 'monkeyking':'wukong', // 186차
+  'diana':'diana', '다이애나':'diana', // 260차
   'leesin':'leesin', '리신':'leesin',
   'masteryi':'masteryi', '마스터이':'masteryi',
   'mel':'mel', '멜':'mel',
@@ -14822,6 +14897,12 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' },
   },
+  diana: { // 260차 - Q 지점(900, 곡선으로 날아가 목표 지점 폭발), W 즉시(자기 보호막·구체), E 적 대상(825), R 즉시(자기 주변 475)
+    Q: { type: 'circleAt', range: (c, d) => d.range, radius: (c, d) => d.explosionRadius, path: true },
+    W: { type: 'instant' },
+    E: { type: 'unit', range: (c, d) => d.range },
+    R: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' },
+  },
   blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'instant' }, E: { type: 'instant' },
@@ -15675,6 +15756,7 @@ const ATTACK_SEQUENCE_OVERRIDES = {
   olaf: ['attack1', 'attack2', 'attack3'], // 185차: 게임 데이터 평타 3개(Attack1·2·3)+Crit
   lissandra: ['attack1', 'attack2'], // 181차: 게임 데이터 평타 2개(각 50%)+Crit
   wukong: ['attack1', 'attack2'], // 186차: 게임 데이터 평타 2개(각 50%)+Crit
+  diana: ['attack1', 'attack2', 'attack3'], // 260차: 평타 3개(DianaBasicAttack·2·3) - 3번째가 패시브 베기(손 번호는 diana.js가 중첩으로 정한다)
 };
 // 시퀀스 배열에서의 위치를 챔피언 고유의 "손/방향" 의미로 변환한다.
 // 새 챔피언이 추가되면 이 매핑만 확장하면 된다 - 애니메이션 선택 로직
@@ -16603,6 +16685,7 @@ class CharacterController {
     if (typeof this._olafReset === 'function') this._olafReset(); else this._olaf = null; // 185차 올라프(olaf.js) - 도끼 메시 정리
     if (typeof this._lissReset === 'function') this._lissReset(); else this._liss = null; // 181차 리산드라(lissandra.js) - 창·갈퀴·얼음 지대·노예 메시 정리
     if (typeof this._wukongReset === 'function') this._wukongReset(); else this._wukong = null; // 186차 오공(wukong.js) - 분신·투명 정리
+    if (typeof this._dianaReset === 'function') this._dianaReset(); else this._diana = null; // 260차 다이애나(diana.js) - 검기·구체 메시 정리
     if (typeof this._blitzReset === 'function') this._blitzReset(); else this._blitz = null; // 175차 블리츠크랭크(blitzcrank.js) - 손·사슬 메시 정리
     this._nautilus = {
       passiveReadyAt: new Map(),
@@ -16673,6 +16756,7 @@ class CharacterController {
     if (typeof this._olafReset === 'function' && this._olaf) this._olafReset(); // 185차: 올라프 도끼
     if (typeof this._lissReset === 'function' && this._liss) this._lissReset(); // 181차: 리산드라 메시
     if (typeof this._wukongReset === 'function' && this._wukong) this._wukongReset(); // 186차: 오공 분신
+    if (typeof this._dianaReset === 'function' && this._diana) this._dianaReset(); // 260차: 다이애나 검기·구체 메시
     if (typeof this._blitzReset === 'function' && this._blitz && this._blitz.hook) this._blitzReset(); // 175차: 블리츠크랭크 손·사슬 메시
     if (typeof this._luxReset === 'function' && this._lux && (this._lux.zone || (this._lux.orbs && this._lux.orbs.length) || (this._lux.wands && this._lux.wands.length))) this._luxReset(); // 113차: 럭스 E 영역·구체가 터지기 전에 봇을 지우면 남았다(cleanup_check)
     // 챔피언 교체/재선택 중 이전 레넥톤의 지속 R 오라가 남지 않도록 정리한다.
@@ -19737,6 +19821,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._wukongCastQ(m, f), W: (c, m, f) => c._wukongCastW(m, f),
     E: (c, m, f) => c._wukongCastE(m, f), R: (c, m, f) => c._wukongCastR(m, f),
   },
+  diana: { // 260차
+    Q: (c, m, f) => c._dianaCastQ(m, f), W: (c, m, f) => c._dianaCastW(m, f),
+    E: (c, m, f) => c._dianaCastE(m, f), R: (c, m, f) => c._dianaCastR(m, f),
+  },
   blitzcrank: { // 175차
     Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
     E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
@@ -19996,6 +20084,8 @@ const CHAMPION_CAST_RULES = {
   // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
   // 192차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
   wukong: { bypassGate: { Q: true, R: true, W: (c) => c.currentActionKey === 'wukongW', E: (c) => c.currentActionKey === 'wukongW' } },
+  // 260차: 다이애나 W(은빛 가호)는 시전 시간 없는 자기 보호막 - 평타를 끊지 않고 바로. E 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Lunar Rush).
+  diana: { bypassGate: { W: true, Q: (c) => c.currentActionKey === 'dianaE', R: (c) => c.currentActionKey === 'dianaE' } },
   // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
   blitzcrank: { bypassGate: { W: true, E: true } },
   // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
@@ -21307,6 +21397,7 @@ CharacterController.prototype._isMovementAbility = function(slot) {
       return false;
     case 'lissandra': return slot === 'E' && !!(this._liss && this._liss.claw); // 181차: E 재사용(갈퀴 자리로 순간이동)
     case 'wukong': return slot === 'W' || slot === 'E'; // 186차: W 돌진(분신)·E 근두운 급습
+    case 'diana': return slot === 'E'; // 260차: E 월광 쇄도(돌진)
     case 'vex': return slot === 'R' && !!(this._vex && this._vex.recastTarget && now < this._vex.recastReadyUntil); // 재시전 돌진
     default: return false;
   }
@@ -42140,6 +42231,528 @@ function wukongLolVfxUpdate(c) {
 }
 if (typeof window !== 'undefined') { window.wukongLolVfxActive = wukongLolVfxActive; window.wukongLolVfxLoad = wukongLolVfxLoad; window.wukongLolFx = wukongLolFx; } // 점검 도구용
 
+/* ===== src/champions/diana.js ===== */
+/* ============================================================
+   다이애나(Diana) 전투 로직 - 260차
+   ------------------------------------------------------------
+   수치는 전부 champion_data.js의 diana 항목(출처·추정 표시도 그쪽 주석). 동작 규칙은 위키(Template:Data Diana/*).
+   이번 차수는 전투 로직만 - 원작 형식 이펙트는 다음 차수. 지금은 단순 도형(달빛색 검기·구체·고리)으로 보여 준다.
+
+   - 패시브(서늘한 달빛 검): 추가 공격 속도 15~35%(레벨 비례), 스킬을 쓰면 5초 동안 3배.
+     평타 적중마다 중첩(5초, 새로 고침, 최대 2). 2중첩이면 다음 평타가 중첩을 소모하며 대상 주변 175의 적을 벤다
+     (마법 피해 20~220 + 주문력 50%, 몬스터 270%). 평타 동작은 중첩에 맞춰 Attack1 → Attack2 → Attack3(베기).
+   - Q(초승달 검기): 0.25초 시전 뒤 두 갈래 검기가 목표 지점(최대 900)까지 반시계 방향 호를 그리며 날아가 폭발한다.
+     맞은 적(검기·폭발, 적마다 한 번)에게 마법 피해 + 달빛 3초(드러남). 폭발 자리 시야 0.5초.
+   - W(은빛 가호): 즉시. 보호막 5초 + 구체 3개가 5초 동안 반경 200을 반시계 방향으로 돈다.
+     구체는 적에게 닿으면 터져 주변 200에 마법 피해. 세 개가 모두 터지면 같은 보호막을 한 번 더 얹고 지속시간을 새로 고친다.
+     재사용 대기시간은 구체가 다 터지거나 사라진 뒤 흐르기 시작한다.
+   - E(월광 쇄도): 적(825)에게 돌진(대상이 400 안이면 지나간다). 도착하면 마법 피해, 모든 적의 달빛을 거둔다.
+     대상에게 달빛이 있었으면 재사용 대기시간이 0.25초가 된다. 돌진 중에도 모든 스킬을 쓸 수 있다. 끝나면 대상을 평타한다.
+   - R(달빛 낙하): 0.25초 시전 뒤 반경 475의 적을 끌어당긴다(최대 225, 0.5초 공중에 뜸·드러남), 그 뒤 2초 둔화 40/50/60%.
+     적 챔피언을 끌어당겼으면 1초 뒤 다이애나 주변 475에 달빛이 떨어져 마법 피해(2명째부터 한 명마다 추가 피해).
+   ============================================================ */
+
+const DIANA_MOON = 0xcfe2ff, DIANA_PALE = 0x8fb4ff;
+CharacterController.prototype._dianaIsAlive = function() {
+  return this.hp > 0 && this.state !== STATE.DEAD && this.state !== STATE.RESPAWN;
+};
+CharacterController.prototype._dianaCastGate = function() {
+  return this._dianaIsAlive() && !isSilenced(this) && !isCrowdControlled(this);
+};
+CharacterController.prototype._dianaMagic = function(u, raw, isUltimate = false) {
+  if (!u || u.hp <= 0) return 0;
+  return applyDamage(u, { isUltimate, rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this }) || 0;
+};
+// 스킬이 맞힐 수 있는 적(구조물·와드·대상 지정 불가 제외)
+function _dianaHittable(c, u) {
+  if (!u || u.hp <= 0 || u.isStructure || u.isWard || u.isUntargetable || u.isDead) return false;
+  if ((u.team || ENEMY_TEAM) === (c.team || PLAYER_TEAM)) return false;
+  return !(typeof canRealmInteract === 'function' && !canRealmInteract(c, u));
+}
+const _dianaIsMonster = (u) => !!(u && (u.isMonster || u.isJungleMonster));
+const _dianaIsChamp = (u) => (typeof isChampionLike === 'function' ? isChampionLike(u) : !!(u && (u.isChampion || typeof u.championId === 'string')));
+
+/* ---------------- 단순 도형(원작 형식 이펙트는 다음 차수) ---------------- */
+function _dianaAdd(m) {
+  if (typeof scene !== 'undefined' && scene) scene.add(m);
+  if (typeof netMirror === 'function') netMirror(m); // 100차 방식: 온라인 대전 참가자 화면에도
+  return m;
+}
+function _dianaDispose(m) {
+  if (!m) return;
+  if (m.parent) m.parent.remove(m);
+  m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+}
+function _dianaMakeOrb(radiusLol, color = DIANA_MOON, opacity = 0.9) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(lolRangeToWorld(radiusLol), 14, 10),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  return _dianaAdd(m);
+}
+function _dianaMakeRing(radiusLol, color = DIANA_PALE, opacity = 0.45) {
+  const r = lolRangeToWorld(radiusLol);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r, 56), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  const g = new THREE.Group(); g.add(ring);
+  return _dianaAdd(g);
+}
+function _dianaFx(pos, color = DIANA_MOON) {
+  if (typeof vfx !== 'undefined' && vfx && pos) vfx.spawn('hit', pos.clone().add(new THREE.Vector3(0, BASE_UNIT * 0.7, 0)), undefined, { color });
+}
+
+/* ---------------- 시전 공통 ---------------- */
+// 시전 시간 동안 잠그고(clip 재생) fire()를 부른 뒤, 남은 모션은 이동으로 끊을 수 있는 후딜(리산드라·럭스와 같은 처리).
+CharacterController.prototype._dianaBeginCast = function(slot, dir, castTimeSec, clipNames, fire) {
+  const key = 'diana' + slot;
+  const dashing = this.currentActionKey === 'dianaE' && this._dashState; // E 돌진 중에 쓴 스킬은 돌진을 끊지 않는다
+  if (dir && !dashing) this.faceDirectionInstant(dir);
+  this._clearActionTimers();
+  if (!dashing) { this.targetPos = null; this.isChasing = false; }
+  this.currentActionKey = key; this.currentPhase = 'STARTUP'; this.phaseCancelable = false;
+  this.setState(STATE[slot + '_CAST']);
+  const clip = this.resolveClip(clipNames);
+  this.playFirstAvailable(clipNames, { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: true });
+  const fireTimer = this._champTimeout(() => {
+    if (this.currentActionKey !== key || !this._dianaIsAlive()) return;
+    this.currentPhase = 'ACTIVE';
+    fire();
+    if (this.currentActionKey !== key) return;
+    this.currentPhase = 'RECOVERY'; this.phaseCancelable = true;
+    if (this.pendingMove || this.pendingCast) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, castTimeSec * 1000);
+  this._actionTimers.push(fireTimer);
+  const doneTimer = this._champTimeout(() => {
+    if (this.currentActionKey === key) { this.currentActionKey = null; this.currentPhase = null; this._resumeAfterAction(); }
+  }, Math.max(castTimeSec + 0.05, clip ? clip.duration : castTimeSec + 0.3) * 1000);
+  this._actionTimers.push(doneTimer);
+};
+// 스킬을 쓸 때마다: 패시브 공격 속도 3배(5초)
+CharacterController.prototype._dianaOnAbilityCast = function() {
+  const p = this._champData().passive;
+  this._diana.empUntil = performance.now() + p.empoweredSec * 1000;
+};
+
+/* ---------------- 패시브 - 서늘한 달빛 검 ---------------- */
+// 추가 공격 속도(비율 - 0.15 = 15%). 계산식 BonusAS: 레벨 1~18 사이 보간, 스킬 사용 뒤 5초 동안 ×3.
+CharacterController.prototype._dianaBonusAs = function() {
+  if (!this._diana) return 0;
+  const p = this._champData().passive;
+  const lvl = Math.max(1, Math.min(18, this.champLevel || 1));
+  const base = (p.bonusAsLevel1 + (p.bonusAsLevel18 - p.bonusAsLevel1) * (lvl - 1) / 17) / 100;
+  return base * (this._diana.empUntil > performance.now() ? p.empoweredAsMultiplier : 1);
+};
+// 베기 피해(계산식 CleaveDamage): 레벨 1에 20, 레벨이 오를 때마다 그 레벨 구간의 증가량(5 → 7레벨부터 10 → 12레벨부터 15 → 17레벨부터 25)
+function dianaCleaveBase(p, level) {
+  let v = p.cleaveLevel1;
+  for (let l = 2; l <= Math.max(1, Math.min(18, level)); l++) {
+    let per = p.cleaveInitialPerLevel;
+    for (const b of p.cleaveBreakpoints) if (l >= b.level) per = b.perLevel;
+    v += per;
+  }
+  return v;
+}
+CharacterController.prototype._dianaCleaveRaw = function() {
+  const p = this._champData().passive;
+  return dianaCleaveBase(p, this.champLevel || 1) + p.apRatio * (this.stats.abilityPower || 0);
+};
+// 평타 적중: 2중첩이었으면 소모하며 벤다(대상 + 대상 주변 175의 적), 아니면 1중첩(5초).
+CharacterController.prototype._dianaOnBasicAttackHit = function(target, structureApply) {
+  const s = this._diana; if (!s || !target) return;
+  const p = this._champData().passive, now = performance.now();
+  if (s.stacks >= p.attackCount - 1) {
+    s.stacks = 0; s.stackUntil = 0;
+    const raw = this._dianaCleaveRaw();
+    const center = getWorldPosition(target);
+    const hit = new Set();
+    if (structureApply) { structureApply(target, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this }); hit.add(target); }
+    else if (target.hp > 0) { this._dianaMagic(target, raw * (_dianaIsMonster(target) ? p.monsterMultiplier : 1)); hit.add(target); }
+    if (center) for (const { unit } of findEnemiesInRadius(center, p.radius)) {
+      if (hit.has(unit) || !_dianaHittable(this, unit)) continue;
+      hit.add(unit);
+      this._dianaMagic(unit, raw * (_dianaIsMonster(unit) ? p.monsterMultiplier : 1));
+    }
+    _dianaFx(center, DIANA_PALE);
+    debugSkillHit('Diana 패시브(서늘한 달빛 검) 베기', target, { hits: hit.size, dmg: raw.toFixed(1) });
+  } else {
+    s.stacks++;
+    s.stackUntil = now + p.stackSec * 1000;
+  }
+};
+
+/* ---------------- 달빛(Q 표식) ---------------- */
+CharacterController.prototype._dianaApplyMoonlight = function(u) {
+  if (!u || u.hp <= 0) return;
+  const q = this._champData().Q;
+  applyStatus(u, { id: 'dianaMoonlight', type: 'DIANA_MOONLIGHT', duration: q.moonlightSec, value: 1, source: this });
+  if (typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.revealUnit === 'function') visionSystem.revealUnit(u, q.moonlightSec, this.team);
+  const s = this._diana;
+  let m = s.marks.get(u);
+  if (!m) { m = { mesh: _dianaMakeRing(45, DIANA_MOON, 0.8), until: 0 }; s.marks.set(u, m); }
+  m.until = performance.now() + q.moonlightSec * 1000;
+};
+function _dianaHasMoonlight(u) {
+  const e = u && (u.statusEffects || []).find((x) => x.id === 'dianaMoonlight' && x.expiresAt > performance.now());
+  return !!e;
+}
+CharacterController.prototype._dianaConsumeMoonlight = function() {
+  const s = this._diana;
+  for (const [u, m] of s.marks) {
+    if (typeof clearStatus === 'function') clearStatus(u, 'dianaMoonlight');
+    _dianaDispose(m.mesh);
+  }
+  s.marks.clear();
+};
+CharacterController.prototype._dianaTickMarks = function() {
+  const s = this._diana, now = performance.now();
+  for (const [u, m] of s.marks) {
+    if (now >= m.until || !(u.hp > 0) || !_dianaHasMoonlight(u)) { _dianaDispose(m.mesh); s.marks.delete(u); continue; }
+    const up = getWorldPosition(u);
+    if (up && m.mesh) { m.mesh.position.set(up.x, (up.y || 0) + BASE_UNIT * 2.2, up.z); m.mesh.rotation.y += 0.05; }
+  }
+};
+
+/* ---------------- Q - 초승달 검기 ---------------- */
+// Hermite 곡선(게임 데이터 mSplineInfo): 시작점 P0, 끝점 P1, 접선 T0·T1 = 계수 × |P1−P0| (x = 오른쪽, z = 앞 - P0→P1 기준).
+// 오른쪽 = (−앞.z, 0, 앞.x): 위에서 내려다보는 카메라에서 처음엔 오른쪽으로 나가 왼쪽으로 휘는 반시계 방향 호가 된다.
+function dianaHermitePoints(p0, p1, cp1, cp2, samples = 48) {
+  const fx = p1.x - p0.x, fz = p1.z - p0.z, d = Math.hypot(fx, fz) || 1e-6;
+  const ux = fx / d, uz = fz / d, rx = -uz, rz = ux;
+  const t0x = d * (cp1[0] * rx + cp1[1] * ux), t0z = d * (cp1[0] * rz + cp1[1] * uz);
+  const t1x = d * (cp2[0] * rx + cp2[1] * ux), t1z = d * (cp2[0] * rz + cp2[1] * uz);
+  const pts = [], cum = [0];
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples, t2 = t * t, t3 = t2 * t;
+    const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    pts.push(new THREE.Vector3(h00 * p0.x + h10 * t0x + h01 * p1.x + h11 * t1x, p0.y, h00 * p0.z + h10 * t0z + h01 * p1.z + h11 * t1z));
+    if (i) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  }
+  return { pts, cum, length: cum[cum.length - 1] };
+}
+function _dianaPathAt(path, dist) {
+  const { pts, cum } = path;
+  if (dist <= 0) return pts[0].clone();
+  if (dist >= path.length) return pts[pts.length - 1].clone();
+  let i = 1; while (i < cum.length - 1 && cum[i] < dist) i++;
+  const a = cum[i - 1], b = cum[i], f = b > a ? (dist - a) / (b - a) : 0;
+  return new THREE.Vector3().lerpVectors(pts[i - 1], pts[i], f);
+}
+// 선분 a→b(XZ)에서 점 p까지의 거리
+function _dianaSegDist(p, a, b) {
+  const abx = b.x - a.x, abz = b.z - a.z, l2 = abx * abx + abz * abz;
+  const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.z - a.z) * abz) / l2)) : 0;
+  return Math.hypot(p.x - (a.x + abx * t), p.z - (a.z + abz * t));
+}
+// 목표 지점(사거리 밖이면 최대 사거리로 당긴다 - 위키 "cast at max")
+CharacterController.prototype._dianaQTarget = function(mouseWorldPoint) {
+  const q = this._champData().Q, me = this.root.position;
+  const dir = mouseWorldPoint ? new THREE.Vector3(mouseWorldPoint.x - me.x, 0, mouseWorldPoint.z - me.z) : new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0);
+  let dist = dir.length();
+  if (dist < 1e-6) { dir.set(0, 0, 1).applyQuaternion(this.root.quaternion).setY(0); dist = 0; }
+  dir.normalize();
+  // [추정] 아주 가까운 지점은 100까지 띄운다(곡선이 한 점으로 줄지 않게) - 원작의 최소 거리는 확인하지 못했다
+  dist = Math.max(lolRangeToWorld(100), Math.min(dist, lolRangeToWorld(q.range)));
+  return { dir, point: new THREE.Vector3(me.x + dir.x * dist, me.y, me.z + dir.z * dist) };
+};
+CharacterController.prototype._dianaCastQ = function(mouseWorldPoint, free = false) {
+  if (!this._dianaCastGate()) return;
+  const q = this._champData().Q;
+  const { dir, point } = this._dianaQTarget(mouseWorldPoint);
+  if (!this._payCost('Q', free)) return;
+  this._dianaOnAbilityCast();
+  const lvl = Math.max(1, this.skillLevels.Q || 1);
+  this._dianaBeginCast('Q', dir, q.castTimeSec, ['Spell1'], () => {
+    const me = this.root.position;
+    // 시작점: 시전 방향 기준 오른쪽 20.9·앞 81.8(게임 데이터 mStartPositionOffset). 목표 지점은 시전 때 정한 그대로.
+    const f = new THREE.Vector3(point.x - me.x, 0, point.z - me.z);
+    if (f.lengthSq() < 1e-10) f.copy(dir); f.normalize();
+    const r = new THREE.Vector3(-f.z, 0, f.x);
+    const p0 = new THREE.Vector3(me.x + r.x * lolRangeToWorld(q.startOffset[0]) + f.x * lolRangeToWorld(q.startOffset[1]), me.y,
+      me.z + r.z * lolRangeToWorld(q.startOffset[0]) + f.z * lolRangeToWorld(q.startOffset[1]));
+    const end = point.clone().setY(me.y);
+    const bolt = { lvl, ap: this.stats.abilityPower || 0, end, hit: new Set(), arms: [], exploded: false };
+    for (const arm of [q.outer, q.inner]) {
+      const path = dianaHermitePoints(p0, end, arm.cp1, arm.cp2);
+      bolt.arms.push({ path, traveled: 0, speed: lolRangeToWorld(arm.speed), prev: p0.clone(), done: false, mesh: _dianaMakeOrb(arm === q.outer ? 34 : 26, arm === q.outer ? DIANA_MOON : DIANA_PALE) });
+    }
+    this._diana.bolts.push(bolt);
+  });
+};
+CharacterController.prototype._dianaQHit = function(bolt, u) {
+  const q = this._champData().Q;
+  const raw = skillVal(q.damageByLevel, bolt.lvl) + q.apRatio * bolt.ap;
+  this._dianaMagic(u, raw);
+  this._dianaApplyMoonlight(u);
+  _dianaFx(getWorldPosition(u));
+  debugSkillHit('Diana Q(초승달 검기)', u, { dmg: raw.toFixed(1) });
+};
+CharacterController.prototype._dianaTickBolts = function(dt) {
+  const s = this._diana, q = this._champData().Q;
+  for (let i = s.bolts.length - 1; i >= 0; i--) {
+    const b = s.bolts[i];
+    for (const arm of b.arms) {
+      if (arm.done) continue;
+      arm.traveled = Math.min(arm.path.length, arm.traveled + arm.speed * dt);
+      const cur = _dianaPathAt(arm.path, arm.traveled);
+      // 검기가 이번 프레임에 지나간 구간에 닿은 적(적마다 한 번 - 두 갈래·폭발 통틀어)
+      for (const u of getAllEnemyUnits()) {
+        if (b.hit.has(u) || !_dianaHittable(this, u)) continue;
+        const up = getWorldPosition(u); if (!up) continue;
+        if (_dianaSegDist(up, arm.prev, cur) <= lolRangeToWorld(q.missileRadius) + getCollisionRadius(u)) { b.hit.add(u); this._dianaQHit(b, u); }
+      }
+      arm.prev = cur;
+      if (arm.mesh) arm.mesh.position.set(cur.x, cur.y + BASE_UNIT * 0.7, cur.z);
+      if (arm.traveled >= arm.path.length - 1e-6) { arm.done = true; _dianaDispose(arm.mesh); arm.mesh = null; }
+    }
+    // [추정] 두 갈래가 모두 목표 지점에 닿으면 폭발한다(위키 "exploding at the target location" - 어느 갈래 기준인지는 확인 못 함)
+    if (!b.exploded && b.arms.every((a) => a.done)) {
+      b.exploded = true;
+      let hits = 0;
+      for (const { unit } of findEnemiesInRadius(b.end, q.explosionRadius)) {
+        if (b.hit.has(unit) || !_dianaHittable(this, unit)) continue;
+        b.hit.add(unit); this._dianaQHit(b, unit); hits++;
+      }
+      if (typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.grantVision === 'function') visionSystem.grantVision(b.end.clone(), q.explosionRadius, q.sightSec, this.team);
+      s.fields.push({ mesh: _dianaMakeRing(q.explosionRadius, DIANA_MOON, 0.5), center: b.end.clone(), until: performance.now() + 350 });
+      if (!b.hit.size) debugSkillMiss('Diana Q(초승달 검기)', '맞은 대상 없음');
+      else debugSkillHit('Diana Q(초승달 검기) 폭발', this, { hits, total: b.hit.size });
+      s.bolts.splice(i, 1);
+    }
+  }
+};
+
+/* ---------------- W - 은빛 가호 ---------------- */
+CharacterController.prototype._dianaWShieldAmount = function(lvl) {
+  const w = this._champData().W;
+  const raw = skillVal(w.shieldByLevel, lvl) + w.shieldApRatio * (this.stats.abilityPower || 0) + w.shieldBonusHpRatio * (typeof getUnitBonusHealth === 'function' ? getUnitBonusHealth(this) : 0);
+  return raw * (typeof getShieldReceivedMultiplier === 'function' ? getShieldReceivedMultiplier(this) : 1);
+};
+CharacterController.prototype._dianaCastW = function(mouseWorldPoint, free = false) {
+  if (!this._dianaCastGate()) return;
+  if (!this._payCost('W', free)) return;
+  this._dianaOnAbilityCast();
+  const w = this._champData().W, s = this._diana;
+  const lvl = Math.max(1, this.skillLevels.W || 1);
+  this._dianaEndOrbs(); // (재사용 대기시간 중이라 보통 없다 - 비용 없는 테스트 시전에 대비)
+  addShield(this, 'dianaW', this._dianaWShieldAmount(lvl), w.shieldSec);
+  s.wCdHeld = this.cooldowns.W; // 재사용 대기시간은 구체가 다 사라진 뒤 흐른다(위키 cdstart)
+  s.orbs = [];
+  for (let k = 0; k < w.orbs; k++) s.orbs.push({ phase: (k * 2 * Math.PI) / w.orbs, alive: true, mesh: _dianaMakeOrb(30, DIANA_MOON) });
+  s.orbAngle = 0; s.orbUntil = performance.now() + w.orbSec * 1000; s.orbLvl = lvl; s.orbAp = this.stats.abilityPower || 0; s.orbsPopped = 0;
+  // 즉시 시전 - 평타·이동 중이 아니면 동작만 보여 준다(행동을 끊지 않는다)
+  if (!this.currentActionKey && !this._dashState) this.playFirstAvailable(['Spell2'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
+  debugSkillHit('Diana W(은빛 가호)', this, { shield: getShieldById(this, 'dianaW').toFixed(1) });
+};
+CharacterController.prototype._dianaOrbPos = function(o) {
+  // 반시계 방향(위에서 볼 때 +x → −z): 각도가 늘면 (cos, −sin)
+  const w = this._champData().W, me = this.root.position, a = o.phase + this._diana.orbAngle, r = lolRangeToWorld(w.orbitRadius);
+  return new THREE.Vector3(me.x + Math.cos(a) * r, me.y, me.z - Math.sin(a) * r);
+};
+CharacterController.prototype._dianaPopOrb = function(o, at) {
+  const w = this._champData().W, s = this._diana;
+  o.alive = false; _dianaDispose(o.mesh); o.mesh = null;
+  const raw = skillVal(w.orbDamageByLevel, s.orbLvl) + w.orbApRatio * s.orbAp;
+  let hits = 0;
+  for (const { unit } of findEnemiesInRadius(at, w.explosionRadius)) {
+    if (!_dianaHittable(this, unit)) continue;
+    this._dianaMagic(unit, raw); hits++;
+  }
+  _dianaFx(at, DIANA_PALE);
+  s.orbsPopped++;
+  debugSkillHit('Diana W 구체 폭발', this, { hits, dmg: raw.toFixed(1), popped: s.orbsPopped });
+  // 세 개가 모두 터지면: 남은 보호막에 같은 보호막을 한 번 더 얹고 지속시간을 새로 고친다(위키 Pale Cascade 2)
+  if (s.orbsPopped >= w.orbs) {
+    const left = getShieldById(this, 'dianaW');
+    addShield(this, 'dianaW', left + this._dianaWShieldAmount(s.orbLvl), w.shieldSec);
+    debugSkillHit('Diana W 보호막 다시 얹기', this, { shield: getShieldById(this, 'dianaW').toFixed(1) });
+  }
+};
+CharacterController.prototype._dianaTickOrbs = function(dt) {
+  const s = this._diana, w = this._champData().W;
+  if (!s.orbs) return;
+  this.cooldowns.W = Math.max(this.cooldowns.W || 0, s.wCdHeld || 0); // 구체가 남아 있는 동안 재사용 대기시간을 멈춰 둔다
+  s.orbAngle += w.orbitRadPerSec * dt;
+  for (const o of s.orbs) {
+    if (!o.alive) continue;
+    const at = this._dianaOrbPos(o);
+    if (o.mesh) o.mesh.position.set(at.x, at.y + BASE_UNIT * 0.9, at.z);
+    for (const u of getAllEnemyUnits()) {
+      if (!_dianaHittable(this, u)) continue;
+      const up = getWorldPosition(u);
+      if (up && getHorizontalDistance(up, at) <= getCollisionRadius(u) + lolRangeToWorld(w.orbContactLol)) { this._dianaPopOrb(o, at); break; }
+    }
+  }
+  if (performance.now() >= s.orbUntil || !s.orbs.some((o) => o.alive)) this._dianaEndOrbs();
+};
+CharacterController.prototype._dianaEndOrbs = function() {
+  const s = this._diana; if (!s || !s.orbs) return;
+  for (const o of s.orbs) _dianaDispose(o.mesh);
+  s.orbs = null;
+  if (s.wCdHeld) this.cooldowns.W = Math.max(this.cooldowns.W || 0, s.wCdHeld); // 여기서부터 재사용 대기시간이 흐른다
+  s.wCdHeld = 0;
+};
+
+/* ---------------- E - 월광 쇄도 ---------------- */
+CharacterController.prototype._dianaCastE = function(mouseWorldPoint, free = false) {
+  if (!this._dianaCastGate() || (typeof isRooted === 'function' && isRooted(this))) return;
+  const e = this._champData().E;
+  const target = this.currentTarget;
+  if (!target || !_dianaHittable(this, target)) return;
+  if (!isInRange(this, target, e.range)) return;
+  if (!this._payCost('E', free)) return;
+  this._dianaOnAbilityCast();
+  const lvl = Math.max(1, this.skillLevels.E || 1), ap = this.stats.abilityPower || 0;
+  const from = this.root.position.clone();
+  const tp = getWorldPosition(target);
+  const dir = new THREE.Vector3().subVectors(tp, from).setY(0);
+  const near = worldDistanceToLol(dir.length()) <= e.throughRange;
+  if (dir.lengthSq() > 1e-8) { dir.normalize(); this.faceDirectionInstant(dir); } else dir.set(0, 0, 1).applyQuaternion(this.root.quaternion);
+  this._clearActionTimers();
+  this.targetPos = null; this.isChasing = false;
+  this.currentActionKey = 'dianaE'; this.currentPhase = 'ACTIVE'; this.phaseCancelable = false;
+  this.setState(STATE.E_CAST);
+  this.playFirstAvailable(['Spell4'], { loop: THREE.LoopOnce, fade: 0.04, clampWhenFinished: true });
+  const speed = lolRangeToWorld(e.dashSpeed);
+  // 가까운 대상(400 안)은 그 자리를 지나간다 - 대상 너머 throughLol 지점까지[추정 거리]. 멀면 대상 자리까지 따라간다.
+  const arrive = () => {
+    const tPos = getWorldPosition(target);
+    const reached = tPos && getHorizontalDistance(this.root.position, tPos) <= lolRangeToWorld(150) + getCollisionRadius(target) + getCollisionRadius(this);
+    const hadMoon = _dianaHasMoonlight(target);
+    if (reached && target.hp > 0) {
+      const raw = skillVal(e.damageByLevel, lvl) + e.apRatio * ap;
+      this._dianaMagic(target, raw);
+      _dianaFx(tPos);
+      debugSkillHit('Diana E(월광 쇄도)', target, { dmg: raw.toFixed(1), moonlight: hadMoon });
+    } else debugSkillMiss('Diana E(월광 쇄도)', '대상에 닿지 못함');
+    // 돌진이 끝나면(끊겨도) 모든 적의 달빛을 거둔다. 대상에게 달빛이 있었으면 지금 재사용 대기시간이 0.25초(대상이 돌진 중 죽어도).
+    this._dianaConsumeMoonlight();
+    if (hadMoon && (reached || !(target.hp > 0))) this.cooldowns.E = Math.min(this.cooldowns.E || 0, e.moonlightResetSec);
+    if (this.currentActionKey === 'dianaE') { this.currentActionKey = null; this.currentPhase = null; this.currentTarget = target.hp > 0 ? target : null; this._resumeAfterAction(); }
+  };
+  if (near) {
+    const to = tp.clone().addScaledVector(dir, lolRangeToWorld(e.throughLol) + getCollisionRadius(target)).setY(from.y);
+    const duration = Math.max(0.05, getHorizontalDistance(from, to) / speed);
+    this._dashState = { from, to, duration, elapsed: 0, faceDir: dir.clone(), onArrive: arrive };
+  } else {
+    this._dashState = {
+      from, to: tp.clone().setY(from.y), duration: 3, elapsed: 0, faceDir: dir.clone(),
+      follow: { target, speed, stopDist: 0, lastTargetPos: tp.clone() },
+      onArrive: arrive,
+    };
+  }
+};
+
+/* ---------------- R - 달빛 낙하 ---------------- */
+CharacterController.prototype._dianaCastR = function(mouseWorldPoint, free = false) {
+  if (!this._dianaCastGate()) return;
+  if (!this._payCost('R', free)) return;
+  this._dianaOnAbilityCast();
+  const r = this._champData().R;
+  const lvl = Math.max(1, this.skillLevels.R || 1);
+  this._dianaBeginCast('R', null, r.castTimeSec, ['Spell3'], () => {
+    const me = this.root.position.clone();
+    let champs = 0, pulled = 0;
+    for (const { unit } of findEnemiesInRadius(me, r.radius)) {
+      if (!_dianaHittable(this, unit)) continue;
+      pulled++;
+      if (_dianaIsChamp(unit)) champs++;
+      // 다이애나 쪽으로 최대 225 끌어당긴다(맞닿는 거리보다 가까이는 오지 않는다) - 공용 강제 이동(tickPullEffects)이 공중에 뜸을 건다.
+      if (unit.mesh && !unit.isStructure) {
+        const from = unit.mesh.position.clone();
+        const d = new THREE.Vector3(me.x - from.x, 0, me.z - from.z), dist = d.length();
+        const stopAt = getCollisionRadius(this) + getCollisionRadius(unit);
+        const move = Math.max(0, Math.min(lolRangeToWorld(r.pullMaxLol), dist - stopAt));
+        if (dist > 1e-6 && move > 1e-4) unit._pullState = { from, to: new THREE.Vector3(from.x + d.x / dist * move, from.y, from.z + d.z / dist * move), duration: r.pullSec, elapsed: 0 };
+        else applyStatus(unit, { id: 'dianaR_air', type: 'KNOCKUP', duration: r.pullSec, value: 1, source: this });
+      }
+      if (typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.revealUnit === 'function') visionSystem.revealUnit(unit, r.pullSec, this.team);
+      // 끌려간 뒤 2초 둔화
+      this._champTimeout(() => {
+        if (unit.hp > 0) applyStatus(unit, { id: 'dianaR_slow', type: 'SLOW', duration: r.slowSec, value: skillVal(r.slowPercentByLevel, lvl) / 100, source: this });
+      }, r.pullSec * 1000);
+    }
+    this._diana.fields.push({ mesh: _dianaMakeRing(r.radius, DIANA_PALE, 0.5), follow: true, until: performance.now() + 400 });
+    debugSkillHit('Diana R(달빛 낙하) 끌어당김', this, { pulled, champs });
+    // 적 챔피언을 끌어당겼으면 1초 뒤 다이애나 주변에 달빛이 떨어진다(2명째부터 추가 피해). 못 끌어당겼으면 떨어지지 않는다(위키).
+    if (champs > 0) this._diana.moonfall = { at: performance.now() + r.delaySec * 1000, lvl, ap: this.stats.abilityPower || 0, champs, mesh: _dianaMakeRing(r.radius, DIANA_MOON, 0.3) };
+  });
+};
+CharacterController.prototype._dianaTickMoonfall = function() {
+  const s = this._diana, m = s.moonfall; if (!m) return;
+  const me = this.root.position;
+  if (m.mesh) m.mesh.position.set(me.x, me.y + 0.03, me.z);
+  if (performance.now() < m.at) return;
+  s.moonfall = null; _dianaDispose(m.mesh);
+  if (!this._dianaIsAlive()) return;
+  const r = this._champData().R;
+  const raw = skillVal(r.damageByLevel, m.lvl) + r.apRatio * m.ap
+    + Math.max(0, m.champs - 1) * (skillVal(r.perExtraChampByLevel, m.lvl) + r.perExtraChampApRatio * m.ap);
+  let hits = 0;
+  for (const { unit } of findEnemiesInRadius(me.clone(), r.radius)) {
+    if (!_dianaHittable(this, unit)) continue;
+    this._dianaMagic(unit, raw, true); hits++;
+    _dianaFx(getWorldPosition(unit), DIANA_MOON);
+  }
+  s.fields.push({ mesh: _dianaMakeRing(r.radius, 0xffffff, 0.7), center: me.clone(), until: performance.now() + 450 });
+  debugSkillHit('Diana R(달빛 낙하) 달빛', this, { hits, champs: m.champs, dmg: raw.toFixed(1) });
+};
+
+/* ---------------- 매 프레임 / 정리 ---------------- */
+CharacterController.prototype._dianaTickFields = function() {
+  const s = this._diana, now = performance.now(), me = this.root.position;
+  for (let i = s.fields.length - 1; i >= 0; i--) {
+    const f = s.fields[i];
+    if (now >= f.until) { _dianaDispose(f.mesh); s.fields.splice(i, 1); continue; }
+    const at = f.follow ? me : f.center;
+    if (f.mesh && at) f.mesh.position.set(at.x, (at.y || 0) + 0.03, at.z);
+  }
+};
+CharacterController.prototype._dianaUpdate = function(dt) {
+  if (this.championId !== 'diana' || !this._diana) return;
+  const s = this._diana, now = performance.now();
+  if (s.stacks && now >= s.stackUntil) { s.stacks = 0; s.stackUntil = 0; }
+  if (s.bolts.length) this._dianaTickBolts(dt);
+  if (s.orbs) this._dianaTickOrbs(dt);
+  if (s.marks.size) this._dianaTickMarks();
+  if (s.moonfall) this._dianaTickMoonfall();
+  if (s.fields.length) this._dianaTickFields();
+};
+CharacterController.prototype._dianaReset = function() {
+  const s = this._diana;
+  if (s) {
+    for (const b of s.bolts) for (const a of b.arms) _dianaDispose(a.mesh);
+    if (s.orbs) for (const o of s.orbs) _dianaDispose(o.mesh);
+    for (const m of s.marks.values()) _dianaDispose(m.mesh);
+    for (const f of s.fields) _dianaDispose(f.mesh);
+    if (s.moonfall) _dianaDispose(s.moonfall.mesh);
+  }
+  this._diana = { stacks: 0, stackUntil: 0, empUntil: 0, bolts: [], orbs: null, orbAngle: 0, orbUntil: 0, orbLvl: 1, orbAp: 0, orbsPopped: 0, wCdHeld: 0, marks: new Map(), fields: [], moonfall: null };
+};
+// 죽으면: 구체·떨어질 달빛을 거둔다(보호막은 공용 사망 처리가 지운다). 이미 날아간 검기는 끝까지 간다(원작과 같은지는 확인 못 함).
+CharacterController.prototype._dianaOnDeath = function() {
+  const s = this._diana; if (!s) return;
+  this._dianaEndOrbs();
+  if (s.moonfall) { _dianaDispose(s.moonfall.mesh); s.moonfall = null; }
+  s.stacks = 0; s.stackUntil = 0; s.empUntil = 0;
+};
+
+// 공용 평타 흐름 안의 다이애나 동작(controller_combat.js CHAMPION_ATTACK_HOOKS 설명 참고).
+CHAMPION_ATTACK_HOOKS.diana = {
+  // 평타 동작을 중첩에 맞춘다: 0중첩 Attack1, 1중첩 Attack2, 2중첩(베기) Attack3(위키 "Each attack has a distinct animation")
+  beforeAttackSwing(c) { if (c._diana) c.comboIndex = c._diana.stacks || 0; },
+  onHit(c, target) { c._dianaOnBasicAttackHit(target, null); },
+  onStructureHit(c, target, applyFn) { c._dianaOnBasicAttackHit(target, applyFn); }, // 위키: 베기는 구조물에도 들어간다
+};
+// 캐릭터 본체(character_controller.js)·사망(controller_lifecycle.js) 안의 다이애나 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
+CHAMPION_CONTROLLER_HOOKS.diana = {
+  bonusAttackSpeedPercent(c) { return c._dianaBonusAs(); },
+  update(c, dt) { c._dianaUpdate(dt); },
+  onDeath(c) { c._dianaOnDeath(); },
+};
+// 평타·대기·이동 클립 고정(action_timing.js CHAMPION_ACTION_DATA_HOOKS 설명 참고) - DB의 Attack1·2·3, Idle1·Run_Base.
+CHAMPION_ACTION_DATA_HOOKS.diana = {
+  attackClips(resolver) { const v = actionDbClips('diana', 'attackAnimationNames', resolver); return v.length ? v : null; },
+  adjust(data, resolver) { pinDbIdleMove(data, 'diana', resolver); },
+};
+
 /* ===== src/champions/vex_lol_vfx.js ===== */
 /* vex_lol_vfx.js — 154차: 벡스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(오른 이펙트 파일과 같은 구조)
  * 데이터: assets/lolvfx/data/vex_skin0.json (tools/vex_vfx_authored.py)
@@ -49396,6 +50009,7 @@ const IMMOBILIZING_SKILL_SLOTS = {
   olaf: ['Q'], // 185차: Q 둔화
   lissandra: ['W', 'R'], // 181차: W 속박, R 기절
   wukong: ['R'], // 186차: R 공중에 뜸
+  diana: ['R'], // 260차: R 끌어당김(공중에 뜸)
   blitzcrank: ['Q', 'E', 'R'], // 175차: Q 끌어오기, E 공중에 뜸, R 침묵
 };
 function abilityHasteCooldown(ctrl, baseCd, slot) {
@@ -54855,6 +55469,17 @@ const CHAMPION_ICON_META = {
    "R": "회전격"
   },
   "iconVariants": []
+ },
+ "diana": {
+  "passiveName": "서늘한 달빛 검",
+  "passiveDesc": "3번째 공격마다 근처 적들을 베어 추가 마법 피해를 입힙니다. 스킬 사용 후 5초 동안 공격 속도가 증가합니다.",
+  "spellNames": {
+   "Q": "초승달 검기",
+   "W": "은빛 가호",
+   "E": "월광 쇄도",
+   "R": "달빛 낙하"
+  },
+  "iconVariants": []
  }
 };
 
@@ -55371,7 +55996,7 @@ const RUNE_SHARD_ROWS = [
    ============================================================ */
 const RUNE_STORAGE_KEY = 'lolsim.runePage.v1';
 // 적응형 능력치가 주문력으로 가는 챔피언(아이템 추가 공격력·주문력이 같을 때) - 원작은 챔피언마다 기본값이 있다.
-const RUNE_ADAPTIVE_AP_CHAMPS = new Set(['ahri', 'lux', 'vex', 'mordekaiser', 'chogath', 'gwen', 'lissandra']); // 181차: 리산드라 // 107차: 그웬(위키 adaptivetype Magic)
+const RUNE_ADAPTIVE_AP_CHAMPS = new Set(['ahri', 'lux', 'vex', 'mordekaiser', 'chogath', 'gwen', 'lissandra', 'diana']); // 260차: 다이애나(게임 데이터 mAdaptiveForceToAbilityPowerWeight 1) // 181차: 리산드라 // 107차: 그웬(위키 adaptivetype Magic)
 const RUNE_SHARD_EFFECTS = {
   adaptive: { adaptive: 9 }, as: { asPercent: 0.10 }, ah: { ah: 8 }, ms: { msPercent: 0.02 },
   hpScale: { hpScale: [10, 180] }, hp: { hp: 65 }, tenacity: { tenacity: 0.15, slowResist: 0.15 }, // 83차: V25.22부터 강인함·둔화 저항 각 15%
@@ -57849,6 +58474,7 @@ const CHAMPION_MODEL_LIBRARY = [
   ['lissandra', '리산드라'],
   ['olaf', '올라프'], // 185차 // 181차
   ['wukong', '오공'], // 186차
+  ['diana', '다이애나'], // 260차
 ];
 const CHAMPION_MODEL_DIR = 'assets/champions/';
 function loadChampionFromLibrary(id) {
@@ -59227,7 +59853,7 @@ const BOT_DIFFICULTY = {
 const BOT_SKILL_ORDER = ['Q', 'E', 'W'];
 const BOT_LEVEL_ORDER = ['R', 'Q', 'E', 'W'];
 // 215차: 싸움을 여는 궁극기 - 교전이 시작되면 바로 쓴다(마무리용 궁극기는 상대 체력이 깎인 뒤).
-const BOT_ENGAGE_ULTS = new Set(['mordekaiser', 'nautilus', 'ornn', 'sett', 'rammus', 'lissandra', 'blitzcrank', 'leesin', 'olaf', 'renekton', 'shen', 'masteryi', 'wukong', 'yone', 'gwen', 'aatrox', 'nilah', 'vex', 'ashe', 'varus', 'lux']);
+const BOT_ENGAGE_ULTS = new Set(['mordekaiser', 'nautilus', 'ornn', 'sett', 'rammus', 'lissandra', 'blitzcrank', 'leesin', 'olaf', 'renekton', 'shen', 'masteryi', 'wukong', 'diana', 'yone', 'gwen', 'aatrox', 'nilah', 'vex', 'ashe', 'varus', 'lux']);
 const BOT_SAFE_RECOVER_PCT = 0.7; // 후퇴 뒤 이만큼 회복하면 다시 라인으로
 // 직선·지점 스킬의 대략적인 탄속(LoL 단위/초) - 예측 사격용. 스킬 데이터에 speed가 있으면 그것을 쓴다.
 const BOT_DEFAULT_SKILL_SPEED_LOL = 1600;
@@ -59357,7 +59983,7 @@ function botPlanSkill(bot, slot, target, opts = {}) {
 //  원거리·마법사: 일찍 물러난다(+5%p). 원거리 거리 유지(_kiteStep)는 평타 사거리로 따로 정해진다.
 const BOT_ROLE = {
   nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank', blitzcrank: 'tank', // 175차
-  yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin',
+  yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin', diana: 'assassin', // 260차
   ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage', lissandra: 'mage', // 181차
 };
 const BOT_ROLE_TUNING = {
@@ -60570,7 +61196,7 @@ function _netHiddenFromGuest(u) { return _netHiddenFrom(u, 'RED'); }
 // 100차: 챔피언 내부 상태(재시전 창·충전·중첩·표식·아이템 재사용 대기 등) - 참가자 화면의 조준·스킬 칸·표식이 방장과 같게.
 // 110차: subStates(스킬 하위 상태 - 끝나는 시각)도 보낸다. 참가자 예측이 대기·걷기 동작을 고를 때 쓰는데(_idleClips·_moveClips), 예전엔 오지 않아
 // 아트록스 R 변신 중에도 참가자 화면의 내 챔피언이 평소 대기·달리기 동작을 했다(요네 Q·가렌 Q 등 하위 상태 이동 동작도 같다).
-const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|olaf|wukong|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
+const NET_CHAMP_STATE_KEY = /^(?:_(ahri|ashe|chogath|darius|ezreal|garen\w*|leesin|lux|masteryi|morde|nautilus|nilah|rammus\w*|renekton|sett|shen|gwen|aatrox|ornn|blitz|liss|olaf|wukong|diana|varus|vex|yasuo\w*|yone|summonerMark|itemActiveCooldownUntil|rune)|subStates)$/;
 function _netChampState(st, c) {
   const out = {}; let any = false;
   if (!st.csSent) st.csSent = new Map();

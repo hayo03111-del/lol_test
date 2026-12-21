@@ -145,6 +145,12 @@ const SKILL_AIM = {
     E: { type: 'unit', range: (c, d) => d.range },
     R: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' },
   },
+  diana: { // 260차 - Q 지점(900, 곡선으로 날아가 목표 지점 폭발), W 즉시(자기 보호막·구체), E 적 대상(825), R 즉시(자기 주변 475)
+    Q: { type: 'circleAt', range: (c, d) => d.range, radius: (c, d) => d.explosionRadius, path: true },
+    W: { type: 'instant' },
+    E: { type: 'unit', range: (c, d) => d.range },
+    R: { type: 'selfCircle', radius: (c, d) => d.radius, tex: 'circularrangeindicator.png' },
+  },
   blitzcrank: { // 175차 - Q 로켓 손 1079×140 직선, W·E 즉시 자기 강화, R 반경 600 자기 주변
     Q: { type: 'line', range: (c, d) => d.range, width: (c, d) => d.width },
     W: { type: 'instant' }, E: { type: 'instant' },

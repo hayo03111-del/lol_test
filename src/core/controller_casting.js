@@ -64,6 +64,10 @@ const CHAMPION_DIRECT_CASTS = {
     Q: (c, m, f) => c._wukongCastQ(m, f), W: (c, m, f) => c._wukongCastW(m, f),
     E: (c, m, f) => c._wukongCastE(m, f), R: (c, m, f) => c._wukongCastR(m, f),
   },
+  diana: { // 260차
+    Q: (c, m, f) => c._dianaCastQ(m, f), W: (c, m, f) => c._dianaCastW(m, f),
+    E: (c, m, f) => c._dianaCastE(m, f), R: (c, m, f) => c._dianaCastR(m, f),
+  },
   blitzcrank: { // 175차
     Q: (c, m, f) => c._blitzCastQ(m, f), W: (c, m, f) => c._blitzCastW(m, f),
     E: (c, m, f) => c._blitzCastE(m, f), R: (c, m, f) => c._blitzCastR(m, f),
@@ -323,6 +327,8 @@ const CHAMPION_CAST_RULES = {
   // 186차: 오공 Q(다음 평타 강화)·R(회전격)은 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
   // 192차: W 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Warrior Trickster).
   wukong: { bypassGate: { Q: true, R: true, W: (c) => c.currentActionKey === 'wukongW', E: (c) => c.currentActionKey === 'wukongW' } },
+  // 260차: 다이애나 W(은빛 가호)는 시전 시간 없는 자기 보호막 - 평타를 끊지 않고 바로. E 돌진 중에는 모든 스킬을 쓸 수 있다(위키 Lunar Rush).
+  diana: { bypassGate: { W: true, Q: (c) => c.currentActionKey === 'dianaE', R: (c) => c.currentActionKey === 'dianaE' } },
   // 175차: 블리츠크랭크 W(폭주)·E(강철 주먹)는 시전 시간 없는 자기 강화 - 평타를 끊지 않고 바로.
   blitzcrank: { bypassGate: { W: true, E: true } },
   // 47차: 럭스 E 재사용(특이점 터뜨리기)은 비용·시전 모션 없이 바로 - 재사용 대기시간·행동 게이트에 막히지 않게.
@@ -1634,6 +1640,7 @@ CharacterController.prototype._isMovementAbility = function(slot) {
       return false;
     case 'lissandra': return slot === 'E' && !!(this._liss && this._liss.claw); // 181차: E 재사용(갈퀴 자리로 순간이동)
     case 'wukong': return slot === 'W' || slot === 'E'; // 186차: W 돌진(분신)·E 근두운 급습
+    case 'diana': return slot === 'E'; // 260차: E 월광 쇄도(돌진)
     case 'vex': return slot === 'R' && !!(this._vex && this._vex.recastTarget && now < this._vex.recastReadyUntil); // 재시전 돌진
     default: return false;
   }

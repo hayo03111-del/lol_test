@@ -134,8 +134,8 @@ assert(near(computeSkillAim(champ('chogath', { _chogath: { predationStacks: 4 } 
 
 // 229차: 지점 지정 스킬은 시전 방식과 상관없이 누르는 동안 사거리 원 + 범위, 떼면 시전. 직선 스킬샷·즉시 스킬은 아니다.
 {
-  const holds = [['mordekaiser', 'E'], ['lux', 'E'], ['gwen', 'E'], ['aatrox', 'E'], ['rammus', 'R'], ['olaf', 'Q'], ['chogath', 'Q'], ['vex', 'E'], ['ezreal', 'E'], ['ahri', 'R'], ['varus', 'E'], ['ashe', 'E']];
-  assert(holds.every(([id, s]) => skillAimHolds(SKILL_AIM[id][s], 'quick')), '지점 지정 스킬 12개는 빠른 시전에서도 누르는 동안 조준(떼면 시전)');
+  const holds = [['mordekaiser', 'E'], ['lux', 'E'], ['gwen', 'E'], ['aatrox', 'E'], ['rammus', 'R'], ['olaf', 'Q'], ['chogath', 'Q'], ['vex', 'E'], ['ezreal', 'E'], ['ahri', 'R'], ['varus', 'E'], ['ashe', 'E'], ['diana', 'Q']];
+  assert(holds.every(([id, s]) => skillAimHolds(SKILL_AIM[id][s], 'quick')), '지점 지정 스킬 13개(260차 다이애나 Q 포함)는 빠른 시전에서도 누르는 동안 조준(떼면 시전)');
   const all = []; for (const id in SKILL_AIM) for (const s in SKILL_AIM[id]) if (skillAimHolds(SKILL_AIM[id][s], 'quick')) all.push(id + s);
   assert(all.length === holds.length, `빠른 시전에서 누르는 동안 조준 스킬 목록(${all.join(',')})`);
   // 230차: 일반·표시기 방식에서는 원작에 조준 표시가 있는 스킬 전부(즉시·충전형 제외)

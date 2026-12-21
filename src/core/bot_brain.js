@@ -26,7 +26,7 @@ const BOT_DIFFICULTY = {
 const BOT_SKILL_ORDER = ['Q', 'E', 'W'];
 const BOT_LEVEL_ORDER = ['R', 'Q', 'E', 'W'];
 // 215차: 싸움을 여는 궁극기 - 교전이 시작되면 바로 쓴다(마무리용 궁극기는 상대 체력이 깎인 뒤).
-const BOT_ENGAGE_ULTS = new Set(['mordekaiser', 'nautilus', 'ornn', 'sett', 'rammus', 'lissandra', 'blitzcrank', 'leesin', 'olaf', 'renekton', 'shen', 'masteryi', 'wukong', 'yone', 'gwen', 'aatrox', 'nilah', 'vex', 'ashe', 'varus', 'lux']);
+const BOT_ENGAGE_ULTS = new Set(['mordekaiser', 'nautilus', 'ornn', 'sett', 'rammus', 'lissandra', 'blitzcrank', 'leesin', 'olaf', 'renekton', 'shen', 'masteryi', 'wukong', 'diana', 'yone', 'gwen', 'aatrox', 'nilah', 'vex', 'ashe', 'varus', 'lux']);
 const BOT_SAFE_RECOVER_PCT = 0.7; // 후퇴 뒤 이만큼 회복하면 다시 라인으로
 // 직선·지점 스킬의 대략적인 탄속(LoL 단위/초) - 예측 사격용. 스킬 데이터에 speed가 있으면 그것을 쓴다.
 const BOT_DEFAULT_SKILL_SPEED_LOL = 1600;
@@ -156,7 +156,7 @@ function botPlanSkill(bot, slot, target, opts = {}) {
 //  원거리·마법사: 일찍 물러난다(+5%p). 원거리 거리 유지(_kiteStep)는 평타 사거리로 따로 정해진다.
 const BOT_ROLE = {
   nautilus: 'tank', rammus: 'tank', shen: 'tank', chogath: 'tank', blitzcrank: 'tank', // 175차
-  yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin',
+  yasuo: 'assassin', yone: 'assassin', masteryi: 'assassin', leesin: 'assassin', nilah: 'assassin', diana: 'assassin', // 260차
   ezreal: 'marksman', ashe: 'marksman', varus: 'marksman', ahri: 'mage', lux: 'mage', vex: 'mage', lissandra: 'mage', // 181차
 };
 const BOT_ROLE_TUNING = {

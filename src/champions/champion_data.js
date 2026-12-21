@@ -1259,6 +1259,63 @@ const CHAMPION_DATA = {
       recastWindowSec: 8, recastLockSec: 1, endRecastAfterSec: 0.5, abilityLockSec: 0.3,
     },
   },
+  diana: {
+    displayName: '다이애나',
+    // 260차. 수치 출처: CommunityDragon 게임 데이터(latest, characters/diana/diana.bin - 기본 능력치·스킬 DataValues·계산식·재사용 대기시간·
+    // 마나·사거리·투사체 경로·시전 시간)와 Data Dragon ko_KR(이름·설명), 위키(wiki.leagueoflegends.com Template:Data Diana/* - 동작 설명·반경).
+    // 게임 데이터 배열은 0번이 0랭크라 1~5번(궁극기 1~3번)을 옮겼다(마나는 0번이 1랭크). 게임 데이터·위키에 없는 값만 "[추정]"으로 표시했다.
+    stats: {
+      hp: 640, hpGrowth: 109, hpRegen: 6.5, hpRegenGrowth: 0.85, // 게임 데이터 초당 1.3·0.17 = 5초당 6.5·0.85
+      ad: 57, adGrowth: 3, attackSpeed: 0.625, attackSpeedRatio: 0.694, attackSpeedGrowthPercent: 2, // 공격력 성장 3은 게임 데이터·위키(Data Dragon은 0)
+      armor: 31, armorGrowth: 4.3, mr: 32, mrGrowth: 2.05,
+      range: 150, moveSpeed: 345, mana: 375, manaGrowth: 25, manaRegen: 8, manaRegenGrowth: 0.8, // 마나 재생 초당 1.6·0.16
+      windupPercent: 0.2083, // 게임 데이터 mAttackDelayCastOffsetPercent -0.0917 → 0.3 - 0.0917(위키 Windup 20.833%)
+    },
+    passive: {
+      name: '서늘한 달빛 검',
+      desc: '추가 공격 속도를 얻고, 스킬을 쓴 뒤 5초 동안 3배가 된다. 3번째 평타마다 주변 적을 베어 추가 마법 피해를 준다.',
+      bonusAsLevel1: 15, bonusAsLevel18: 35, empoweredAsMultiplier: 3, empoweredSec: 5, // 계산식 BonusAS(레벨 1~18 보간)·EmpoweredAS(×3)·BuffDuration 5
+      // 베기 피해(계산식 CleaveDamage): 레벨 1에 20, 레벨당 +5 → 7레벨부터 +10 → 12레벨부터 +15 → 17레벨부터 +25 (+ 주문력 50%)
+      cleaveLevel1: 20, cleaveInitialPerLevel: 5, cleaveBreakpoints: [{ level: 7, perLevel: 10 }, { level: 12, perLevel: 15 }, { level: 17, perLevel: 25 }],
+      apRatio: 0.5, radius: 175, monsterMultiplier: 2.7, damageType: 'MAGICAL', // APRatio·MonsterMod 2.7, 반경 175(위키)
+      attackCount: 3, stackSec: 5, // AttackCount 3 - 평타 적중마다 중첩(5초, 새로 고침), 2중첩이면 다음 평타가 소모하며 벤다(위키)
+    },
+    Q: {
+      name: '초승달 검기', cooldown: [8, 7.5, 7, 6.5, 6], mana: 50, range: 900, castTimeSec: 0.25,
+      damageByLevel: [70, 105, 140, 175, 210], apRatio: 0.7, damageType: 'MAGICAL', moonlightSec: 3, // BaseDamage·APRatio·MoonlightDuration
+      // 두 갈래 투사체(DianaQOuterMissile·DianaQInnerMissile): 시작점(시전자 기준 오른쪽 20.9·앞 81.8)에서 목표 지점까지 Hermite 곡선으로
+      // 반시계 방향 호를 그린다. 접선 = 계수 × (시작→목표 거리), x = 오른쪽·z = 앞(게임 데이터 mSplineInfo). 속도는 곡선 길이 기준 mSpeed.
+      startOffset: [20.888782501220703, 81.77568817138672],
+      outer: { speed: 2100, cp1: [1.8616324663162231, -0.003753664204850793], cp2: [-1.3954554796218872, 0.012537208385765553] },
+      inner: { speed: 1900, cp1: [1.1648650169372559, 0.01497435662895441], cp2: [-0.886760413646698, -0.04764879122376442] },
+      missileRadius: 70, // mMissileWidth 70(리산드라 240차와 같이 반지름으로 읽었다)
+      explosionRadius: 185, // [추정] 목표 지점 폭발 반경 - 게임 데이터·위키에 값이 없다
+      sightSec: 0.5, // 폭발 자리 시야 0.5초(위키)
+    },
+    W: {
+      name: '은빛 가호', cooldown: [15, 13.5, 12, 10.5, 9], mana: [40, 45, 50, 55, 60],
+      shieldByLevel: [45, 60, 75, 90, 105], shieldApRatio: 0.3, shieldBonusHpRatio: 0.14, shieldSec: 5, // ShieldBase·ShieldAPRatio·ShieldBHPRatio(추가 체력)·ShieldDuration
+      orbDamageByLevel: [20, 32, 44, 56, 68], orbApRatio: 0.18, damageType: 'MAGICAL', orbs: 3, // OrbDamage·OrbAPRatio, 구체 3개(위키)
+      orbitRadius: 200, explosionRadius: 200, orbitRadPerSec: 5.2, orbSec: 5, // 반경 200(위키 "Orbit and explosion"), 각속도 5.2(DianaOrbsMissile CircleMovement)·수명 5
+      orbContactLol: 30, // [추정] 구체가 적에 닿았다고 보는 여유(적 충돌 반경에 더한다) - 구체 크기 값이 없다
+      // 세 구체가 모두 터지면 같은 보호막을 한 번 더 얹고 지속시간을 새로 고친다. 재사용 대기시간은 구체가 다 터지거나 사라진 뒤 시작(위키 cdstart).
+    },
+    E: {
+      name: '월광 쇄도', cooldown: [22, 20, 18, 16, 14], mana: [40, 45, 50, 55, 60], range: 825,
+      damageByLevel: [50, 70, 90, 110, 130], apRatio: 0.6, damageType: 'MAGICAL', moonlightResetSec: 0.25, // BaseDamage·APRatio·CDResetTime
+      throughRange: 400, // 대상이 400 안이면 대상 자리를 지나간다(위키)
+      dashSpeed: 2500, // [추정] 돌진 속도 - 게임 데이터(스크립트 값)·위키에 없다
+      throughLol: 100, // [추정] 가까운 대상을 지나가는 거리
+    },
+    R: {
+      name: '달빛 낙하', cooldown: [100, 90, 80], mana: 100, castTimeSec: 0.25, radius: 475, // castRadius 475
+      pullMaxLol: 225, pullSec: 0.5, // 최대 끌어당김 거리 225, 끌려가는 시간 약 0.5초(위키)
+      slowPercentByLevel: [40, 50, 60], slowSec: 2, // SlowPotency·SlowDuration
+      delaySec: 1, damageByLevel: [200, 300, 400], apRatio: 0.6, damageType: 'MAGICAL', // Delay·Damage·RExplosionDamage 계수 0.6
+      perExtraChampByLevel: [35, 60, 85], perExtraChampApRatio: 0.15, // MultihitAmp + 주문력 15% - 끌어당긴 챔피언 2명째부터 한 명마다
+      // 적 챔피언을 하나도 끌어당기지 못하면 달빛이 떨어지지 않는다(위키).
+    },
+  },
   leesin: {
     displayName: '리 신',
     stats: {
