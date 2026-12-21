@@ -288,7 +288,7 @@ class LolVfxEmitter {
   get emitDef() { return { lifetime: this.endTime, period: this.def.period, timeActiveDuringPeriod: this.def.timeActiveDuringPeriod, timeBeforeFirstEmission: this.def.timeBeforeFirstEmission }; }
   flex(f) { if (!f) return 0; const id = f.mFlexID || 0; return id >= 0 && id <= 2 ? (this.system.opts.flex || [0, 0, 0])[id] || 0 : 0; }
 
-  step(dt, sysT, prevSysPos) {
+  step(dt, sysT, prevSysPos, prevSysRot) {
     const e = this.def, sys = this.system, ed = this.emitDef;
     // 1) 방출
     const ended = ed.lifetime != null && ed.lifetime >= 0 && sysT > ed.lifetime;
@@ -317,7 +317,11 @@ class LolVfxEmitter {
           const f = n > 1 ? (k + 1) / n : 1; // 한 단계 안에 고르게 - 먼저 난 입자는 조금 더 늙고 시스템 이동 경로상 앞 위치
           // 183차: 단계 안의 입자마다 자기 태어난 시각의 단계값(phase)을 쓴다 - 예전엔 한 단계에 난 입자들이 같은 값을 받아
           //   시간에 따라 도는 생성 각도(리산드라 W 결정 고리: 0.1초 동안 0 → 360°)가 단계 수(3개)만큼만 나뉘어 겹쳤다.
-          const p = this.spawn(sysT - dt * (1 - f), n > 1 ? Math.max(0, lolVfxEmitterPhase(ed, sysT - dt * (1 - f))) : phase, prevSysPos ? lolV.add(prevSysPos, lolV.mul(lolV.sub(sys.pos, prevSysPos), f)) : sys.pos);
+          // 262차: opts.subStepRot - 한 단계 안의 입자는 방향도 위치처럼 지난 단계 → 이번 단계 사이로 나눈다(휘어 나는 투사체의 꼬리가 1/30초마다 꺾여 부채꼴로 갈라지지 않게)
+          const rotF = sys.opts.subStepRot && prevSysRot && f < 1 ? lolVfxMat3Slerp(prevSysRot, sys.rot, f) : null;
+          // 262차: opts.subStepPos(f) - 붙은 대상이 곡선을 따라 움직이면, 단계 안의 입자 위치를 직선 대신 그 곡선 위(월드 좌표)에서 받는다
+          const sp = sys.opts.subStepPos && prevSysPos && f < 1 ? sys.opts.subStepPos(f) : null;
+          const p = this.spawn(sysT - dt * (1 - f), n > 1 ? Math.max(0, lolVfxEmitterPhase(ed, sysT - dt * (1 - f))) : phase, sp ? sys.manager.toLol(sp) : prevSysPos ? lolV.add(prevSysPos, lolV.mul(lolV.sub(sys.pos, prevSysPos), f)) : sys.pos, rotF);
           if (p) { this.simulate(p, dt * (1 - f), sysT); p.bornStep = true; this.particles.push(p); }
         }
       }
@@ -346,7 +350,7 @@ class LolVfxEmitter {
   onFinish(sysT) { this.lingerStart = sysT; }
   kill(p) { if (p.child) p.child.stop(false); const c = this.def.childParticleSetDefinition; if (c && c.childEmitOnDeath) this.system.spawnChild(this, p, true); }
 
-  spawn(birthT, phase, sysPos) {
+  spawn(birthT, phase, sysPos, rotAt) {
     const e = this.def, sys = this.system;
     const rnd = (n) => lolVfxRandArr(n);
     const r3 = rnd(3), r4 = rnd(4);
@@ -389,7 +393,7 @@ class LolVfxEmitter {
       if (fsd.scaleBirthScaleByBoundObjectHeight) bscale = lolV.mul(bscale, bo.height * fsd.scaleBirthScaleByBoundObjectHeight);
     }
     // 생성 좌표계: 태어날 때의 시스템 위치(+ isLocalOrientation이면 붙은 대상의 방향)
-    const frameRot = e.isLocalOrientation ? sys.rot.slice() : LOL_VFX_I3;
+    const frameRot = e.isLocalOrientation ? (rotAt || sys.rot).slice() : LOL_VFX_I3;
     const p = {
       age: 0, life: life < 0 ? -1 : life, birthT, local, vel, acc, shared,
       spawnPos: sysPos.slice(), spawnRot: frameRot, bind: [0, 0, 0],
@@ -710,8 +714,9 @@ class LolVfxEmitter {
     }
     for (let i = 0; i < n - 1; i++) {
       const A = pts[i], B = pts[i + 1];
-      const wa = A.scale[0], wb = B.scale[0];
-      const ua = this.trailU(A, ds[i]), ub = this.trailU(B, ds[i + 1]);
+      // 262차: opts.trailFullWidth - birthScale.x를 꼬리 전체 폭으로 본다(빔·광선과 같은 해석, 반폭 = 크기 / 2). 기본은 예전처럼 반폭 = 크기.
+      const wk = this.system.opts.trailFullWidth ? 0.5 : 1, wa = A.scale[0] * wk, wb = B.scale[0] * wk;
+      const ua = this.trailU(A, ds[i], ds[n - 1]), ub = this.trailU(B, ds[i + 1], ds[n - 1]);
       const va = this.trailV(A, wa), vb = this.trailV(B, wb);
       const corners = [lolV.add(A.world, lolV.mul(side[i], wa)), lolV.sub(A.world, lolV.mul(side[i], wa)), lolV.sub(B.world, lolV.mul(side[i + 1], wb)), lolV.add(B.world, lolV.mul(side[i + 1], wb))];
       const uvs = [this.uvTransform(A, [ua, va[0]], sysT), this.uvTransform(A, [ua, va[1]], sysT), this.uvTransform(B, [ub, vb[1]], sysT), this.uvTransform(B, [ub, vb[0]], sysT)];
@@ -720,7 +725,8 @@ class LolVfxEmitter {
       b.quad(corners, uvs, [A.color, A.color, B.color, B.color], [this.cellOf(A), this.cellOf(A), this.cellOf(B), this.cellOf(B)], [this.lookupOf(A), this.lookupOf(A), this.lookupOf(B), this.lookupOf(B)], uv2, [xa, xa, xb, xb]);
     }
   }
-  trailU(p, distAlong) { const tx = (p.tiling || [0])[0]; if (!(tx > 0)) return 0; return ((this.trail.mMode || 0) !== 0 ? (this.trailTravel - p.trailU) : distAlong) / tx; }
+  // 262차: opts.trailStretchU - 반복 길이(mBirthTilingSize.x)가 없으면 텍스처 한 장을 꼬리 길이 전체(머리 0 → 끝 1)에 늘인다. 기본은 예전처럼 u = 0.
+  trailU(p, distAlong, total) { const tx = (p.tiling || [0])[0]; if (!(tx > 0)) return this.system.opts.trailStretchU && total > 0 ? distAlong / total : 0; return ((this.trail.mMode || 0) !== 0 ? (this.trailTravel - p.trailU) : distAlong) / tx; }
   trailV(p, halfWidth) { const ty = (p.tiling || [0, 0])[1]; if (!ty) return [0, 1]; const span = ty > 0 ? halfWidth / ty : -ty; return [0.5 - span / 2, 0.5 + span / 2]; }
   dispose() { if (this.attached) this.attached.dispose(); if (this.matOverride) this.matOverride.dispose(); this.system.group.remove(this.batch.mesh); this.batch.dispose(); this.material.dispose(); for (const p of this.particles) if (p.child) p.child.stop(true); this.particles = []; }
 }
@@ -796,11 +802,11 @@ class LolVfxSystem {
     else if (this.flags & 0x40 && this.acc > 0) { stepDt.push(this.acc); this.acc = 0; } // SimulateEveryFrame
     if (this.flags & 0x8) { stepDt.length = 0; stepDt.push(dt); this.acc = 0; } // SimulateOncePerFrame
     for (const sdt of stepDt) {
-      const prev = this.pos.slice();
+      const prev = this.pos.slice(), prevRot = this.rot;
       this.readAttachment();
       this.speed = lolV.len(lolV.sub(this.pos, prev)) / sdt;
       this.time += sdt;
-      for (const em of this.emitters) em.step(sdt, this.time, prev);
+      for (const em of this.emitters) em.step(sdt, this.time, prev, prevRot);
     }
     if (this.emitters.every((em) => em.finished && em.particles.length === 0)) this.done = true;
   }

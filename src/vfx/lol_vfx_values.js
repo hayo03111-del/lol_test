@@ -153,6 +153,28 @@ function lolVfxMat3Mul(a, b) {
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
   return o;
 }
+// 262차: 회전 행렬 두 개 사이를 f(0 → 1)만큼 구면 보간(사원수로 바꿔 slerp). 행렬은 행 우선(lolVfxMat3Apply와 같다).
+function lolVfxMat3ToQuat(m) {
+  const t = m[0] + m[4] + m[8];
+  let w, x, y, z;
+  if (t > 0) { const s = 0.5 / Math.sqrt(t + 1); w = 0.25 / s; x = (m[7] - m[5]) * s; y = (m[2] - m[6]) * s; z = (m[3] - m[1]) * s; }
+  else if (m[0] > m[4] && m[0] > m[8]) { const s = 2 * Math.sqrt(1 + m[0] - m[4] - m[8]); w = (m[7] - m[5]) / s; x = 0.25 * s; y = (m[1] + m[3]) / s; z = (m[2] + m[6]) / s; }
+  else if (m[4] > m[8]) { const s = 2 * Math.sqrt(1 + m[4] - m[0] - m[8]); w = (m[2] - m[6]) / s; x = (m[1] + m[3]) / s; y = 0.25 * s; z = (m[5] + m[7]) / s; }
+  else { const s = 2 * Math.sqrt(1 + m[8] - m[0] - m[4]); w = (m[3] - m[1]) / s; x = (m[2] + m[6]) / s; y = (m[5] + m[7]) / s; z = 0.25 * s; }
+  return [x, y, z, w];
+}
+function lolVfxMat3Slerp(a, b, f) {
+  const qa = lolVfxMat3ToQuat(a); let qb = lolVfxMat3ToQuat(b);
+  let d = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+  if (d < 0) { qb = qb.map((v) => -v); d = -d; }
+  if (d > 0.99999) return b.slice();
+  const th = Math.acos(Math.min(1, d)), sn = Math.sin(th), ka = Math.sin((1 - f) * th) / sn, kb = Math.sin(f * th) / sn;
+  let [x, y, z, w] = [0, 1, 2, 3].map((i) => qa[i] * ka + qb[i] * kb);
+  const l = Math.hypot(x, y, z, w) || 1; x /= l; y /= l; z /= l; w /= l;
+  return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+    2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+    2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+}
 function lolVfxMat3Apply(m, v) { return [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]]; }
 function lolVfxAxisAngle(axis, deg) {
   const l = Math.hypot(axis[0], axis[1], axis[2]) || 1, x = axis[0] / l, y = axis[1] / l, z = axis[2] / l, a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), t = 1 - c;

@@ -56,5 +56,17 @@ const net = read('src/net/net_session.js');
 assert(/\['dianaLolFxNet', 'play'\]/.test(net) && /\['dianaLolFxNet', 'stop'\]/.test(net) && /dianaLolFxNet: typeof dianaLolFxNet/.test(net), '온라인 복제: NET_FX_METHODS에 dianaLolFxNet.play/stop');
 // 데이터를 못 읽으면 단순 도형(260차) - 모든 단순 도형 생성은 원작 이펙트 실패 쪽에만
 const ds = read('src/champions/diana.js');
-assert(/if \(!_dianaLolLocal\(this, 'Diana_Base_Q_Trail'[\s\S]{0,120}_dianaMakeOrb/.test(ds) && /if \(!_dianaLolLocal\(this, 'Diana_Base_W_Orb'[\s\S]{0,120}_dianaMakeOrb/.test(ds), '검기·구체: 원작 이펙트가 없을 때만 단순 구');
+assert(/if \(!_dianaLolLocal\(this, 'Diana_Base_Q_Trail'[\s\S]{0,300}_dianaMakeOrb/.test(ds) && /if \(!_dianaLolLocal\(this, 'Diana_Base_W_Orb'[\s\S]{0,120}_dianaMakeOrb/.test(ds), '검기·구체: 원작 이펙트가 없을 때만 단순 구');
+// 262차: Q 검기 꼬리를 공식 Q1 영상처럼 가늘게 - 꼬리 해석 3가지(다이애나 Q 꼬리만 켠다, 다른 챔피언은 그대로)
+assert(/DIANA_Q_TRAIL_RULES = \{ trailFullWidth: true, subStepRot: true, trailStretchU: true \}/.test(ds)
+  && /'Diana_Base_Q_Trail', 'track', \{[^}]*trackDist: \(\) => a\.traveled, trackPathAt: \(d\) => _dianaPathAt\(a\.path, d\), spawnOpts: DIANA_Q_TRAIL_RULES/.test(ds), 'Q 꼬리: 전체 폭 해석·단계 안 방향 보간·텍스처 늘이기·경로 위 입자');
+const eng = read('src/vfx/lol_vfx_engine.js');
+assert(/const wk = this\.system\.opts\.trailFullWidth \? 0\.5 : 1, wa = A\.scale\[0\] \* wk/.test(eng), '엔진: trailFullWidth면 반폭 = 크기 / 2(기본은 예전 그대로)');
+assert(/sys\.opts\.subStepRot && prevSysRot && f < 1 \? lolVfxMat3Slerp\(prevSysRot, sys\.rot, f\)/.test(eng) && /sys\.opts\.subStepPos && prevSysPos && f < 1 \? sys\.opts\.subStepPos\(f\)/.test(eng), '엔진: subStepRot·subStepPos는 켠 시스템에만');
+assert(/this\.system\.opts\.trailStretchU && total > 0 \? distAlong \/ total : 0/.test(eng), '엔진: trailStretchU면 반복 길이 없는 꼬리 텍스처를 길이에 늘인다');
+const vctx = vm.createContext({});
+vm.runInContext(read('src/vfx/lol_vfx_values.js').replace(/^const /gm, 'var ') + ';this.slerp = lolVfxMat3Slerp;', vctx);
+const ry = (t) => [Math.cos(t), 0, Math.sin(t), 0, 1, 0, -Math.sin(t), 0, Math.cos(t)];
+const mid = vctx.slerp(ry(0.2), ry(1.4), 0.25), want = ry(0.5);
+assert(mid.every((x, i) => Math.abs(x - want[i]) < 1e-9) && vctx.slerp(ry(0.3), ry(0.3), 0.5).every((x, i) => Math.abs(x - ry(0.3)[i]) < 1e-12), '회전 보간: 0.2 → 1.4 라디안의 1/4 = 0.5 라디안');
 console.log(`\n${pass}개 통과`);

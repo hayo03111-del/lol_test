@@ -255,12 +255,17 @@ CharacterController.prototype._dianaCastQ = function(mouseWorldPoint, free = fal
       const path = dianaHermitePoints(p0, end, arm.cp1, arm.cp2);
       const a = { path, traveled: 0, speed: lolRangeToWorld(arm.speed), prev: p0.clone(), cur: p0.clone(), done: false, mesh: null };
       // 원작: 두 갈래 모두 Diana_Base_Q_Trail(게임 데이터 mMissileEffectKey - 바깥 Diana_Q_Trail_Outer, 안 {063a7720}이 같은 정의)
-      if (!_dianaLolLocal(this, 'Diana_Base_Q_Trail', 'track', { dir: f, track: () => (a.done ? null : a.cur) })) a.mesh = _dianaMakeOrb(arm === q.outer ? 34 : 26, arm === q.outer ? DIANA_MOON : DIANA_PALE);
+      if (!_dianaLolLocal(this, 'Diana_Base_Q_Trail', 'track', { dir: f, track: () => (a.done ? null : a.cur), trackDist: () => a.traveled, trackPathAt: (d) => _dianaPathAt(a.path, d), spawnOpts: DIANA_Q_TRAIL_RULES })) a.mesh = _dianaMakeOrb(arm === q.outer ? 34 : 26, arm === q.outer ? DIANA_MOON : DIANA_PALE);
       bolt.arms.push(a);
     }
     this._diana.bolts.push(bolt);
   });
 };
+// 262차: Q 검기 꼬리의 꼬리 해석(공식 Q1 영상과 맞춘 것 - docs/KNOWN_LIMITATIONS.md 262차)
+//   trailFullWidth: birthScale.x = 꼬리 전체 폭(빔·광선과 같은 해석). 예전 반폭 해석은 영상보다 2배 넓었다.
+//   subStepRot: 휘어 나는 동안 한 단계(1/30초) 안의 입자 방향을 나눈다. 예전엔 단계마다 꺾여 꼬리가 부채꼴 조각으로 갈라졌다.
+//   trailStretchU: 반복 길이가 없는 꼬리(Trail_Alpha, 둥근 빛 텍스처)는 텍스처를 꼬리 길이에 늘인다. 예전엔 가장자리 한 줄(검정)만 읽어 보이지 않았다.
+const DIANA_Q_TRAIL_RULES = { trailFullWidth: true, subStepRot: true, trailStretchU: true };
 CharacterController.prototype._dianaQHit = function(bolt, u) {
   const q = this._champData().Q;
   const raw = skillVal(q.damageByLevel, bolt.lvl) + q.apRatio * bolt.ap;

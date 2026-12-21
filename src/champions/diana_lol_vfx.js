@@ -66,8 +66,11 @@ function dianaLolFx(c, name, at = 'unit', opts = {}) {
       visible = () => c.root.visible !== false;
     } else if (at === 'track') {
       const q = _dianaLolDirQuat(opts.dir, c.root.quaternion), last = new THREE.Vector3(), prev = new THREE.Vector3();
-      let seen = false;
+      let seen = false, dPrev = 0, dCur = 0;
+      // 곡선 경로를 아는 투사체(opts.trackDist·trackPathAt - Q 검기)는 한 단계(1/30초) 안의 입자를 경로 위에 놓는다(엔진 subStepPos)
+      if (opts.trackDist && opts.trackPathAt) opts.spawnOpts = Object.assign({}, opts.spawnOpts, { subStepPos: (f) => opts.trackPathAt(dPrev + (dCur - dPrev) * f) });
       attach = () => {
+        if (opts.trackDist) { dPrev = seen ? dCur : opts.trackDist(); dCur = opts.trackDist(); }
         const p = opts.track();
         if (p) {
           if (seen) { const dx = p.x - prev.x, dz = p.z - prev.z; if (dx * dx + dz * dz > 1e-10) q.copy(_dianaLolDirQuat({ x: dx, z: dz })); }
@@ -81,7 +84,7 @@ function dianaLolFx(c, name, at = 'unit', opts = {}) {
     }
     let boundObject = opts.boundObject || null;
     if (!boundObject && (at === 'unit' || at === 'model') && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
-    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    const s = sys = lolVfx.spawn(name, Object.assign({ attach, position, quaternion, visible, attachModel, groundY: c.root.position.y, scale: opts.scale, boundObject }, opts.spawnOpts || {}));
     if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(!!opts.stopHard), opts.stopAfter * 1000);
     if (s && opts.key) { const m = c._dianaLolKeyed || (c._dianaLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
     return s;
