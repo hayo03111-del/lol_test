@@ -6053,3 +6053,30 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - 새 `tests/diana_test.js`(54): 수치, 패시브 공격 속도·베기 피해·중첩·동작 순서·구조물, Q 곡선 방향·적중·달빛·최대 사거리, W 보호막·구체·다시 얹기·재사용 대기시간, E 돌진·달빛 거두기·0.25초 초기화·지나가기·사거리, R 끌어당김·둔화·달빛 피해·챔피언 조건, 사망 정리.
   - `skill_aim_test.js`의 "누르는 동안 조준" 목록에 다이애나 Q를 넣었다. 전체 106개 파일, 5,290 assert 통과.
   - 새 `tools/e2e_glb/diana_check.js`: 실제 화면에서 평타 3번째 베기, Q 적중·달빛, 달빛 대상 E → 재사용 대기시간 0, W 구체 폭발·보호막 다시 얹기·재사용 대기시간 멈춤, R 225 끌어당김·둔화·달빛 피해를 확인했다. 다이애나 봇은 Q·E·R·W를 모두 쓴다. 새 콘솔 오류는 없다(`/status` 404는 원래 있던 것).
+
+## 261차: 다이애나 원작 형식 이펙트
+
+- 데이터와 자원:
+  - CommunityDragon의 다이애나 skin0.bin에서 원작 정의 31개를 뽑아 `assets/lolvfx/data/diana_skin0.json`에 넣었다. 정의는 32개이고, 그중 죽음 몸 메시 1개는 뺐다.
+  - 텍스처 92장을 원작 경로 그대로 내려받았다.
+  - R 시전 몸 모양 메시(R_Cas_Mesh)는 원작 .skn에서 뽑아 `lol_vfx_mesh_data.js`에 넣었다.
+  - 공개되지 않은 .scb 메시는 원작 정의의 크기·텍스처를 따라 띠·구·고리·타원 벽으로 근사했다(`lol_vfx_meshes.js`).
+  - 새 `tools/diana_vfx_authored.py`가 뽑기, 정리, 아군용 R 표시 만들기, 텍스처 받기를 한 번에 한다.
+- 스킬과 이펙트 연결:
+  - 게임 데이터는 스킬 순서를 바꾸기 전의 이름을 쓴다. 그래서 E(월광 쇄도)는 `R_Dash_Start`·`R_Tar`·`R_End`를 쓰고, R(달빛 낙하)은 `E_Precas`·`E_Cas`·`E_Tar`(끌어당김)와 `R_Cas`·`R_Indicator`·`R_explosion`을 쓴다.
+  - 패시브: 스킬을 쓰면 칼과 몸이 빛나고(P_Buf·P_Buf_Body), 평타는 BA_Tar를 낸다. 3번째 베기 이펙트는 애니메이션 이벤트로 낸다.
+  - Q: 검기 두 갈래에 Q_Trail이 따라붙는다. 폭발은 Q_End이고, 달빛 표시는 Q_Moonlight(내 챔피언에게는 _Self)다.
+  - W: W_Cas·W_Shield, 돌아가는 구체 W_Orb, 터질 때 W_Orb_End·W_Tar, 보호막을 다시 얹을 때 W_Refreshed.
+  - E: 출발 R_Dash_Start, 도착 R_Tar·R_End, 달빛 초기화 R_Teleport_Success.
+  - R: 시전 E_Precas, 끌어당김 E_Cas·E_Tar, 달빛 대기 R_Cas와 범위 표시, 낙하 R_explosion.
+  - 범위 표시는 적 화면에는 R_Indicator_Red(빨간 원 있음)를, 내 팀 화면에는 빨간 원을 뺀 사본을 보여 준다.
+  - 온라인에서는 `dianaLolFxNet`으로 이펙트를 다른 사람 화면에도 낸다. 원작 이펙트를 못 읽으면 260차의 단순 도형을 쓴다.
+- 공식 스킬 영상(ability_0131 P·Q·W·E·R)과 비교:
+  - 같다: Q 달빛 빛줄기와 폭발, W 보호막 구, R 끌어당기는 고리와 폭발, E 도착 빛.
+  - 다르다: Q 검기 꼬리가 영상보다 넓고 푸르다(공용 엔진의 꼬리 너비 규칙).
+- 근사·추정한 부분은 `docs/KNOWN_LIMITATIONS.md` 261차에 적었다.
+- 테스트와 점검:
+  - 새 `tests/diana_lol_vfx_test.js`(16): 정의 개수, 스킬 코드가 부르는 이름이 모두 데이터에 있는지, 옛 이름 연결, 아군용 표시, 텍스처, 메시, 애니메이션 이벤트, 빌드 순서, 온라인 복제, 단순 도형 대체.
+  - 전체 107개 파일, 5,306 assert 통과.
+  - `diana_check.js`로 전투 로직이 그대로인지 확인했다. 새 콘솔 오류는 없다.
+  - 새 `tools/e2e_glb/diana_vfx_shots.js`: 게임을 멈추고 이펙트만 조금씩 돌려 장면을 찍는다.

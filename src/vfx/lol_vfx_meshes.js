@@ -878,3 +878,28 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   yasuo_base_e_dash_afterimage: () => _yasuoStandPlane(50, 150), // E 잔상 판(회전 X −60 → 비스듬히 선다)
   yasuo_base_q_ground_rock: () => lolMeshSphere(25, 8, 5, 0), // Q3 회오리가 튀기는 돌
 });
+// 261차: 다이애나(원작 정의 31개). R_Cas_Mesh.skn(다이애나 몸 모양)은 원작 OBJ(lol_vfx_mesh_data.js), .scb는 공개되지 않아 근사 모양.
+//   크기는 원작 정의의 birthScale0과 스킬 수치(베기 175, R 475)로 정했다. 휘두름 메시는 세트(177차)처럼 한 바퀴 띠로 두고 방향은 텍스처 흐름이 맡는다
+//   (같은 칼 궤적 메시를 Attack1·2(회전 Y 180)와 Attack3(회전 0)이 함께 쓰므로 한쪽으로 치우친 모양은 어느 한쪽에서 뒤로 간다).
+// 타원 원뿔대: 원작 배율이 x·z에서 달라(R 달빛 벽 (2.8, 2.226, 2.226)) 두 방향 모두 R 반경이 되게 반지름을 나눠 준다.
+const _dianaEllipseWall = (rx, rz, h, segs = 48) => _lolMeshGrid(1, segs, (a, b) => {
+  const ang = a * Math.PI * 2;
+  return { p: [Math.sin(ang) * rx, h * (1 - b), Math.cos(ang) * rz], uv: [a, b] };
+});
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  diana_base_r_cas_mesh: () => lolMeshFromData('diana_base_r_cas_mesh'), // 원작: 다이애나 몸(키 169 × 배율 1.1~1.2)
+  diana_base_ba_weapontrail: () => lolMeshBand(40, 125, 0, 360, 48, 0), // 칼 궤적: 배율 1.2~1.35 → 반경 50~170(사거리 150)
+  diana_ba_swipe_01: () => lolMeshBand(60, 160, 0, 360, 48, 0), // 평타 1 휘두름 판(가운데 뼈 높이)
+  diana_ba_swipe_02: () => lolMeshBand(60, 160, 0, 360, 48, 90), // 평타 2·3: 바닥 뼈에서 내므로 몸 높이 90을 넣는다
+  diana_ba_swipe_03: () => lolMeshBand(60, 160, 0, 360, 48, 90),
+  diana_base_ba3_floor_swipe: () => lolMeshBand(20, 100, 0, 360, 48, 2), // 베기 바닥 쓸림: 배율 1.8 → 반경 180(베기 175)
+  diana_base_ba3_floor_swipe_2: () => lolMeshBand(20, 100, 0, 360, 48, 3),
+  diana_base_ba3_floor_swipe_cylinder: () => lolMeshFrustum(97, 97, 30, 48), // 베기 둘레 낮은 벽: 배율 1.8 → 반경 175
+  diana_base_w_shield: () => lolMeshSphere(11, 32, 16, 9), // W 보호막 구: 배율 9~11 → 반지름 약 115, 가운데 높이 약 100
+  diana_base_w_sheen: () => lolMeshSphere(8, 32, 16, 6.5), // W 보호막 빛 껍질: 배율 15 → 반지름 120
+  diana_base_w_orb: () => lolMeshSphere(15, 16, 8, 0), // W 구체: 배율 2 → 반지름 30
+  zilean_skin05_q_indicator_teamcircle: () => lolMeshRing(35, 37.7, 64), // R 범위 고리: 배율 12.6 → 반지름 440~475
+  diana_base_r_ult_praxis_fire: () => _dianaEllipseWall(170, 213, 40), // R 달빛 벽: 475 ÷ 2.8 · 475 ÷ 2.226, 높이 2.226 × 40 ≈ 90
+  diana_base_r_aoe_2: () => _dianaEllipseWall(170, 213, 20),
+  diana_base_r_expo_cylinder: () => lolMeshFrustum(100, 100, 100, 48), // R 솟는 빛 기둥: 배율 4.5 → 반경 450, 높이 3 → 300
+});
