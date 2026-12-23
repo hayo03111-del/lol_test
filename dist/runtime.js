@@ -10051,6 +10051,17 @@ function lolVfxMeshShape(path) {
   _lolMeshCache.set(key, shape);
   return shape;
 }
+// 267차: 레넥톤 분노 Q 불꽃(원작 텍스처 Renekton_Base_Q_cas_rage_Renekton_Runewars_Swipe - 가로로 흐르는 꼬리 띠, 왼쪽이 밝은 머리).
+//   평평한 판에 붙이면 네모 테두리가 보였다 → 한 바퀴 띠(반지름 150~360, u = 둘레 방향)에 둘러 회전 베기 불꽃 고리로 근사(원작 .scb 미공개).
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  renekton_base_q_rage_band: () => lolMeshBand(150, 360, 0, 360, 48, 0),
+  // Q 회전 베기 소용돌이(원작 텍스처 Renekton_Base_Q_Erode_01): 텍스처 가장자리가 완전히 검지 않아(최대 13/255) 더하기로 그리면
+  //   네모 테두리가 비쳤다 → 같은 텍스처를 평면 좌표 그대로 입힌 원판(반지름 100, 가장자리 15%에서 알파 0으로)에 그린다.
+  renekton_base_q_swirl_disc: () => _lolMeshGrid(8, 48, (a, b) => {
+    const ang = a * Math.PI * 2, R = 100, x = Math.sin(ang) * R * b, z = Math.cos(ang) * R * b;
+    return { p: [x, 0, z], uv: [0.5 + x / (2 * R), 0.5 - z / (2 * R)], a: Math.max(0, Math.min(1, (1 - b) / 0.15)) };
+  }),
+});
 // 177차: 세트(원작 정의 40개). .scb는 공개되지 않아 근사 모양 - 크기는 원작 정의의 birthScale0·scale0와 공식 스킬 영상으로 정했다.
 //   휘두름 메시는 한 바퀴 띠로 두고(원작 uvScale 0.5 → 텍스처가 반 바퀴만 덮는다) 방향은 텍스처 흐름이 맡는다.
 const _settSaucer = (R, h) => _lolMeshGrid(4, 32, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * R * b, h * b, Math.cos(t) * R * b], uv: [a, b], a: Math.sin(Math.min(1, b * 1.15) * Math.PI * 0.5) }; });
@@ -43212,7 +43223,8 @@ function mordeWGauge(ch) {
 function _champOverheadBarState(ch) {
   let resourcePct = 0, resourceMode = 'hidden';
   if (ch.championId === 'renekton') {
-    resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = 'rage';
+    // 267차: 원작처럼 분노 50 미만은 흰 바, 50 이상(다음 스킬 강화)은 붉은 바(원작 분노 칸 arIncrements 50·arMaxSegments 2)
+    resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = resourcePct >= 50 ? 'rage' : 'furyLow';
   } else if (ch.championId === 'sett') {
     const cd = ch._champData ? ch._champData() : null;
     const maxFlow = cd ? ch.maxHp * (settWStats(cd.W).gritMaxHpPercent / 100) : 0;
@@ -43275,8 +43287,12 @@ function updateBars(ch) {
   // 마나 대신 투지(FLOW) 게이지를 표시한다 - 새 UI를 따로 만들지 않고
   // 기존 mp 바 자리를 재사용한다(요청 1 "기존 마나바 자리에 표시").
   const { mpFill, mpText, resourceLabel } = _hudEls;
+  // 267차: 레넥톤 분노 바 - 50 미만 흰색(fury), 50 이상 붉은색(fury furyHigh). 다른 챔피언이면 두 클래스를 뗀다.
+  const furyHigh = ch.championId === 'renekton' && (ch._renekton?.rage || 0) >= 50;
+  if (_hudLast.fury !== (ch.championId === 'renekton')) { mpFill.classList.toggle('fury', ch.championId === 'renekton'); _hudLast.fury = ch.championId === 'renekton'; }
+  if (_hudLast.furyHigh !== furyHigh) { mpFill.classList.toggle('furyHigh', furyHigh); _hudLast.furyHigh = furyHigh; }
   if (ch.championId === 'renekton') {
-    if (_hudLast.mpFlow !== true) { mpFill.classList.add('flow'); _hudLast.mpFlow = true; }
+    if (_hudLast.mpFlow !== false) { mpFill.classList.remove('flow'); _hudLast.mpFlow = false; }
     const rage = Math.max(0, Math.min(100, ch._renekton?.rage || 0));
     const mpWidth = `${rage}%`;
     if (_hudLast.mpWidth !== mpWidth) { mpFill.style.width = mpWidth; _hudLast.mpWidth = mpWidth; }

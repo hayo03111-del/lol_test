@@ -141,7 +141,8 @@ def make_css(L):
     out.append(".champBar{position:relative;width:%gpx;height:%gpx;display:block;}" % (B['w'], B['h']))
     pb = c['ChampPAR_BarTextureBlue']
     out.append(f".champBar .cb-res{{position:absolute;{box(pb)}background:none;overflow:hidden;z-index:1;}}")
-    for mode, key in [('mana', 'Blue'), ('rage', 'Red'), ('energy', 'Yellow'), ('flow', 'White'), ('fury', 'Red'), ('heat', 'Grey')]:
+    # 267차: furyLow = 레넥톤 분노 50 미만(원작 흰 바). 50 이상은 rage(붉은 바)
+    for mode, key in [('mana', 'Blue'), ('rage', 'Red'), ('energy', 'Yellow'), ('flow', 'White'), ('fury', 'Red'), ('heat', 'Grey'), ('furyLow', 'White')]:
         out.append(f".champBar .cb-resfill.{mode}{{{spr(c['ChampPAR_BarTexture' + key])}}}")
     # 미니언(소: 근거리·원거리, 중: 대포, 대: 슈퍼) - 회색 바 × 팀 색
     for key, sel in [('minionS', '.lolBar.minionBar'), ('minionM', '.lolBar.minionBar.siege'), ('minionL', '.lolBar.minionBar.super')]:
