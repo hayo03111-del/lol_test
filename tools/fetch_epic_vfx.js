@@ -6,12 +6,17 @@
 //   - animations/skin0.bin.json(CommunityDragon): 동작 클립의 이펙트 이벤트
 //   - 텍스처: 정의에 적힌 경로의 CommunityDragon .png → assets/lolvfx/<경로>
 // 출력: assets/lolvfx/data/<id>_skin0.json (tools/extract_lol_vfx.py 형식: { vfx, animEvents })
-// 사용법: NODE_USE_ENV_PROXY=1 node tools/fetch_epic_vfx.js <해시 폴더(CommunityDragon/Data hashes/lol)> <캐시 폴더>
+// 사용법: NODE_USE_ENV_PROXY=1 node tools/fetch_epic_vfx.js <해시 폴더(CommunityDragon/Data hashes/lol)> <캐시 폴더> [몬스터,…]
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const cdn = require('./riot_cdn.js');
 const { parseBin, loadHashes } = require('./ritobin.js');
 
-const IDS = ['sru_baron', 'sru_riftherald', 'sru_horde', 'sru_horde_mini', 'sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_water', 'sru_dragon_air', 'sru_dragon_hextech', 'sru_dragon_chemtech', 'sru_dragon_elder'];
+const ALL_IDS = ['sru_baron', 'sru_riftherald', 'sru_horde', 'sru_horde_mini', 'sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_water', 'sru_dragon_air', 'sru_dragon_hextech', 'sru_dragon_chemtech', 'sru_dragon_elder',
+  // 269차: 나머지 정글 몬스터·식물(동작 이벤트 이펙트용)
+  'sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini', 'sru_crab',
+  'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
+// 세 번째 인자(쉼표 목록)로 일부만 뽑을 수 있다
+const IDS = process.argv[4] ? process.argv[4].split(',') : ALL_IDS;
 const CD = 'https://raw.communitydragon.org/latest/game/';
 const ROOT = path.join(__dirname, '..');
 const [hashDir, CACHE] = process.argv.slice(2);

@@ -12,12 +12,18 @@ Object.assign(global, L);
 assert(L.lolElfHash('Root') === L.parseLolSkl(fs.readFileSync(path.join(D, 'sru_dragon_air.skl'))).joints[0].hash, 'ELF 해시 = .skl 관절 해시(Root)');
 
 const kinds = EA.EPIC_ANIM_KINDS;
-assert(kinds.length === 11 && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder') && ['sru_riftherald', 'sru_horde', 'sru_horde_mini'].every((k) => kinds.includes(k)), '원작 동작 대상: 드래곤 7종 + 내셔 남작 + 전령·유충·진드기');
+const NORMAL = ['sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini', 'sru_crab'];
+const PLANTS = ['sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
+assert(kinds.length === 25 && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder') && ['sru_riftherald', 'sru_horde', 'sru_horde_mini', ...NORMAL, ...PLANTS].every((k) => kinds.includes(k)), '원작 동작 대상: 드래곤 7종 + 내셔 남작 + 전령·유충·진드기 + 269차 정글 몬스터 11종·식물 3종');
+// 269차: 정글 데이터의 모든 몬스터·식물 종류가 원작 동작을 쓴다
+const JD = /const JUNGLE_UNIT_DATA = \{([\s\S]*?)\n\};/.exec(read('src/world/jungle_system.js'))[1];
+const jkinds = [...JD.matchAll(/^\s+(sru_[a-z_]+):/gm)].map((m) => m[1]);
+assert(jkinds.length >= 25 && jkinds.every((k) => kinds.includes(k)), `정글 몬스터·식물 ${jkinds.length}종이 모두 원작 동작 대상`);
 const graphs = {};
 for (const k of kinds) {
   const g = JSON.parse(fs.readFileSync(path.join(D, k + '.json'), 'utf8')); graphs[k] = g;
   const skn = L.parseLolSkn(fs.readFileSync(path.join(D, g.skn))), skl = L.parseLolSkl(fs.readFileSync(path.join(D, g.skl)));
-  assert(skn.major === 4 && skn.vertexCount > 1000 && skn.index.length % 3 === 0, `${k}: 원작 .skn ${g.skn}(꼭짓점 ${skn.vertexCount})`);
+  assert(skn.major === 4 && skn.vertexCount > (PLANTS.includes(k) ? 400 : 1000) && skn.index.length % 3 === 0, `${k}: 원작 .skn ${g.skn}(꼭짓점 ${skn.vertexCount})`);
   let maxInf = 0; for (const b of skn.influence) maxInf = Math.max(maxInf, b);
   assert(maxInf < skl.influences.length && skl.influences.every((j) => j < skl.joints.length), `${k}: 뼈 번호 → 영향 목록 → 관절이 모두 범위 안`);
   // 묶인 자세: 로컬 TRS를 쌓은 월드 행렬 × 역바인드 = 단위 행렬
@@ -30,7 +36,8 @@ for (const k of kinds) {
   // 동작 관절 중 뼈대에 있는 관절 수(268차: 유충 파일에는 뼈대에 없는 관절 트랙도 있어 '맞는 관절 수'로 본다. 진드기 Idle1은 원작도 13관절만 움직인다)
   let worst = Infinity;
   for (const a of anms) { const A = L.parseLolAnm(fs.readFileSync(path.join(D, a))); let hit = 0; for (const h of A.tracks.keys()) if (hs.has(h)) hit++; worst = Math.min(worst, hit); }
-  assert(anms.length >= 8 && worst >= 13, `${k}: 동작 ${anms.length}개, 모든 동작이 뼈대 관절을 움직인다(가장 적은 동작 ${worst}개 관절)`);
+  // 269차: 식물(관절 5~10개, 동작 5개)·바위게(이 게임이 부르는 동작 6개)는 적다
+  assert(anms.length >= (PLANTS.includes(k) || k === 'sru_crab' ? 5 : 8) && worst >= Math.min(13, skl.joints.length), `${k}: 동작 ${anms.length}개, 모든 동작이 뼈대 관절을 움직인다(가장 적은 동작 ${worst}개 관절)`);
   for (const m of Object.values(g.masks)) assert(m.length === skl.joints.length, `${k}: 마스크 가중치 수 = 관절 수(${m.length})`);
   for (const [n, c] of Object.entries(g.clips)) for (const x of [...(c.list || []), ...(c.pairs || []).map((p) => p[0])]) if (!g.clips[x]) assert(false, `${k}: ${n}의 하위 클립 ${x}가 없다`);
 }
@@ -120,4 +127,53 @@ assert(eye.length === 1 && eye[0].add && eye[0].track === 'Eye', '전령 눈 Eye
 assert(EA.EPIC_ANIM_SPAWN.sru_horde_mini === 'Hatch' && EA.EPIC_ANIM_CAST_FRAME.sru_riftherald === 12, '진드기 등장 = Hatch, 전령 평타 시전 프레임 12(원작 SRU_RiftHeraldBasicAttack)');
 const vf = read('src/world/epic_vfx.js');
 assert(/opts\.bone/.test(vf) && /heraldSwipe': if \(!u\._ska\)/.test(vf) && /grubSpawnMinis': if \(!u\._ska\)/.test(vf), '이펙트: 뼈에 붙이기, 동작 이벤트가 내는 이펙트는 두 번 내지 않는다');
+
+// ---- 269차: 나머지 정글 몬스터·식물 ----
+for (const k of NORMAL) {
+  const g = graphs[k], has = (n) => !!(g.clips[n] || (g.alias || {})[n]);
+  const dl = EA.EPIC_ANIM_DEATH[k] || ['Death'];
+  assert(has('Idle1') && has('Run') && dl.every(has), `${k}: Idle1·Run·${dl.join('→')} 클립`);
+  for (const sp of EA.EPIC_ANIM_SPAWN_SET[k] || [EA.EPIC_ANIM_SPAWN[k] || 'Spawn']) assert(has(sp), `${k}: 등장 클립 ${sp}`);
+  if (k !== 'sru_crab') {
+    const at = g.attacks || [];
+    let sum = 0; for (const a of at) { sum += a.p; assert(has(a.clip) && a.castFrame > 0, `${k}: 원작 평타 ${a.clip}(확률 ${a.p}, 시전 프레임 ${a.castFrame})`); }
+    assert(at.length >= 1 && Math.abs(sum - (at.length > 1 ? 1 : at[0].p)) < 0.01, `${k}: 평타 확률 합 ${sum.toFixed(2)}`);
+  }
+}
+for (const k of PLANTS) { const g = graphs[k]; assert(['Idle1', 'Grow_Idle', 'Trigger'].every((n) => g.clips[n]), `${k}: 씨앗 Idle1·다 자람 Grow_Idle·터짐 Trigger`); assert(EA.EPIC_ANIM_DEATH[k].join() === 'Trigger,Death' && g.clips.Death, `${k}: 죽음 = 터짐 Trigger → 땅속 Death`); }
+// 원작 캐릭터 정의 값(평타 슬롯 확률, 평타 주문 mAnimationName·castFrame)
+const atk = (k) => graphs[k].attacks.map((a) => `${a.clip}:${a.p}:${Math.round(a.castFrame * 100) / 100}`).join(' ');
+assert(atk('sru_red') === 'Attack1:1:16' && atk('sru_blue') === 'attack1:1:17', '파수꾼·덩굴정령: 평타 슬롯 하나(Attack1, 시전 17·16프레임)');
+assert(atk('sru_krug') === 'Attack1:0.4:18 Attack2:0.4:18 Attack3:0.2:18', '고대 돌거북: Attack1·2·3 = 0.4·0.4·0.2, 18프레임');
+assert(atk('sru_razorbeak') === 'Attack1:0.7:9 Attack2:0.3:9' && atk('sru_murkwolf') === 'Attack1_base:0.5:15 Attack2_base:0.5:15', '칼날부리 0.7·0.3, 늑대 0.5·0.5');
+assert(graphs.sru_krugmini.attacks.length === 5 && atk('sru_gromp') === 'Attack_ranged:1:12', '돌거북 평타 5가지, 두꺼비 Attack_ranged 12프레임');
+const rnd = Math.random; Math.random = () => 0.75; const pi = EA._epicPickIndex([0.4, 0.4, 0.2]); Math.random = () => 0.05; const p0 = EA._epicPickIndex([0.4, 0.4, 0.2]); Math.random = rnd;
+assert(pi === 1 && p0 === 0, '평타 고르기: 확률 구간(0.75 → 두 번째, 0.05 → 첫 번째)');
+// 서브메시: 두꺼비는 처음 숨긴 작은 두꺼비를 Spawn에서 보이게 하고, 그 텍스처는 materialOverride
+const gp = graphs.sru_gromp;
+assert(gp.hide.includes('SRU_Gromp_Mini_Mat') && gp.clips.Spawn.type === 'Sequencer' && gp.clips.Spawn.events.some((e) => e.type === 'hide' && e.show.includes('SRU_Gromp_mini_mat')), '두꺼비: 처음 숨김 → Spawn 이벤트로 보이기(원작)');
+assert(gp.mats.sru_gromp_mini_mat === 'sru_gromp_mini_tx_cm' && fs.existsSync(path.join(root, 'assets/jungle/sru_gromp_mini_tx_cm.webp')), '두꺼비: 작은 두꺼비 원작 텍스처');
+assert(graphs.sru_red.clips.Death.events.some((e) => e.type === 'hide') && EA.EPIC_ANIM_SKIP_HIDE.sru_red.includes('Death'), '덩굴정령 Death 몸 숨기기는 내지 않는다(대신 보일 옛 파티클이 없다)');
+// 이벤트 이펙트(원작 정의가 있는 것): 바위게 발 물보라·등장, 돌거북 죽음
+for (const k of ['sru_crab', 'sru_krugmini']) {
+  const V = vfxNames(k); let n = 0;
+  for (const c of Object.values(graphs[k].clips)) for (const e of c.events || []) if (e.type === 'fx' && e.fx) { n++; assert(V.has(e.fx), `${k}: 동작 이벤트 이펙트 ${e.fx}가 원작 정의에 있다`); }
+  assert(n > 0, `${k}: 원작 정의가 있는 동작 이벤트 ${n}개`);
+}
+assert(vfxNames('sru_crab').has('Sru_Crab_Skin05_Z_Crab_Death_Pop') && /Sru_Crab_Skin05_Z_Crab_Death_Pop/.test(ea), '바위게 죽음 터짐(원작 resourceMap Crab_Death_Pop)');
+// 시전 프레임 → 속도: 고대 돌거북 18프레임 / mAttackCastTime 0.6초 = 원래 속도
+assert(Math.abs((18 / 30) / 0.6 - 1) < 1e-6, '고대 돌거북: castFrame 18 = mAttackCastTime 0.6초(속도 1)');
+// 작은 칼날부리 등장 클립 고르기: 캠프 안 순서
+const fakeU = (k, i) => { const camp = { alive: [] }; for (let j = 0; j < i; j++) camp.alive.push({ kind: k }); return { kind: k, camp }; };
+assert(/function _epicSpawnClip/.test(ea) && EA.EPIC_ANIM_SPAWN_SET.sru_razorbeakmini.join() === 'Spawn2,Spawn3,Spawn4' && graphs.sru_murkwolfmini.clips['{99fc01f8}'].anm === 'sru_murkwolfmini_spawn_left.anm', '작은 칼날부리 Spawn2·3·4, 작은 늑대 왼쪽·오른쪽 등장');
+assert([0, 1, 2, 3].map((i) => EA._epicSpawnClip(fakeU('sru_razorbeakmini', i))).join() === 'Spawn2,Spawn3,Spawn4,Spawn2', '작은 칼날부리: 캠프에서 생긴 순서대로 Spawn2·3·4');
+global.srLolToWorld = (p) => ({ x: p[0], z: p[1] });
+const rcamp = { def: { units: [['sru_razorbeak', [0, 0]], ['sru_razorbeakmini', [10, 0]], ['sru_razorbeakmini', [20, 0]], ['sru_razorbeakmini', [30, 0]], ['sru_razorbeakmini', [40, 0]], ['sru_razorbeakmini', [50, 0]]] }, alive: [] };
+assert([10, 20, 30, 41, 49].map((x) => EA._epicSpawnClip({ kind: 'sru_razorbeakmini', camp: rcamp, home: { x, z: 0.5 } })).join() === 'Spawn2,Spawn3,Spawn4,Spawn2,Spawn3', '작은 칼날부리: 캠프 정의에서 가장 가까운 자리 순서(벽 밖으로 옮겨진 자리도)');
+delete global.srLolToWorld;
+assert(EA._epicSpawnClip({ kind: 'sru_crab' }) === 'Crab_Spawn' && EA._epicSpawnClip({ kind: 'sru_krug' }) === 'Spawn' && EA._epicSpawnClip({ kind: 'sru_plant_health', isJunglePlant: true, _bud: true }) === 'Idle1' && EA._epicIdleClip({ isJunglePlant: true }) === 'Grow_Idle', '등장: 바위게 Crab_Spawn, 돌거북 Spawn, 식물 봉오리 Idle1(씨앗)·다 자람 Grow_Idle');
+// 식물: 터지면 Trigger를 보여 주고 치운다
+const jp = read('src/world/jungle_plants.js');
+assert(/_plantRemove\(u, true\)/.test(jp) && /animate && u\._ska/.test(jp), '식물: 원작 동작이 있으면 터지는 동작 뒤 치운다');
+assert(/EPIC_ANIM_PRELOAD\) epicAnimLoad\(k\)/.test(js), '캠프가 생기기 전에 원작 동작을 받아 둔다');
 console.log(`epic_anim_test: ${pass} passed`);

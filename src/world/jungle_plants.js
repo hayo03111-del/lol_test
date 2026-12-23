@@ -109,11 +109,15 @@ function _plantSpawnBud(slot, type, lol, extra = {}) {
   Object.assign(bud, extra);
   return bud;
 }
-function _plantRemove(u) {
+// animate: 원작 동작이 붙어 있으면 터지는 동작(Trigger)을 끝까지 보여 준 뒤 치운다(269차 - jungle_system의 죽음 목록)
+function _plantRemove(u, animate) {
   if (!u) return;
   u.isDead = true; u.destroyed = true; u.hp = 0;
   junglePlants = junglePlants.filter((m) => m !== u);
-  if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh);
+  if (animate && u._ska && typeof _jungleDying !== 'undefined') {
+    if (u.healthBar && u.healthBar.sprite) u.healthBar.sprite.visible = false;
+    u._dieAt = _jungleSimTime; _jungleDying.push(u);
+  } else if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh);
   if (typeof controller !== 'undefined' && controller && controller.currentTarget === u) { controller.currentTarget = null; if (typeof targetRing !== 'undefined' && targetRing) targetRing.clear(); }
   if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.currentTarget === u) { b.currentTarget = null; b.attackOrderActive = false; }
 }
@@ -171,7 +175,7 @@ function junglePlantHit(u, attacker) {
   if (!u || u.isDead || u._bud || !u.isJunglePlant) return false;
   if (u._netGuest) return false; // 참가자 화면: 방장이 판정한다
   const slot = u._plantSlot;
-  _plantRemove(u);
+  _plantRemove(u, true);
   const gt = _plantGameTime();
   if (slot && slot.type !== 'honey') {
     slot.plant = null;
