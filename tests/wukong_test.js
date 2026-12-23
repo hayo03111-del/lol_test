@@ -425,6 +425,8 @@ const cloneOf = (c) => c._wukong.clone && c._wukong.clone.unit;
   const sysOf = (n) => Object.values(data).find((v) => v && v.particleName === n);
   const emsOf = (n) => (sysOf(n).complexEmitterDefinitionData || []).map((e) => e.emitterName);
   assert(sysOf('MonkeyKing_Base_Q_Swing') && /'Q_Swing', 'bone'/.test(src) && /onAttackSwingStart\(c, info\) \{ if \(info && info\.overrideId === 'wukongQ'\)/.test(src), '264차: Q 내려치기 금빛 자국(여의봉 양 끝)');
+  const sm = sysOf('MonkeyKing_Base_Q_Swing').complexEmitterDefinitionData.find((e) => e.emitterName === 'Smear');
+  assert(sm && JSON.stringify(sm.birthScale0 || sm).includes('26') && emsOf('MonkeyKing_Base_Q_Swing').includes('Sparks'), '266차: Q 자국은 가는 선(폭 26)과 불티');
   assert(/onAttackSwingStart\(this, \{ attackHand, key, overrideId, windup \}\)/.test(read('src/core/controller_combat.js')), '264차: 스윙 시작 훅에 선딜 전달');
   assert(emsOf('MonkeyKing_Base_Q_Buf_A').includes('CastStar') && emsOf('MonkeyKing_Base_Q_Buf_B').includes('CastStar'), '264차: Q 켤 때 여의봉 끝 별빛');
   assert(emsOf('MonkeyKing_Base_E_tar_01').includes('Ink') && emsOf('MonkeyKing_Base_E_Mis_self_01').includes('Puffs'), '264차: E 검붉은 연기 가닥·근두운 구름 뭉치');

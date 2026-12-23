@@ -251,9 +251,13 @@ def hand():
     # 264차: Q 강화 평타 휘두름(공식 Q1 영상 4.85~4.95초): 머리 위에서 내려치는 여의봉 끝에 금빛 호가 남는다. 녹화에는 아무것도 없었다.
     #   여의봉 양 끝 뼈에 하나씩(wukong.js가 내려치기 직전에 낸다)
     add('MonkeyKing_Base_Q_Swing', [
-        em('Smear', 'Wukong_Base_Trail', single=False, rate=90, life=0.2, size=[60, 60, 60], prim='trail', rot=[90, 0, 0], local=True,
-           cutoff=600, tile=600, linger=0.2, color=COL([(0, GOLD_W + [1]), (0.35, GOLD + [0.9]), (1, ORANGE + [0])])),
-        em('Head', 'Wukong_Base_Glow', life=0.2, size=[55, 55, 55], bind=1, color=fade(GOLD_W, 0.9, 0.2, 0.5)),
+        # 266차: 공식 Q1 영상 1.6초(내려치기) - 자국은 여의봉 길이만큼 긴 가는 금빛 초승달 선이다. 녹화에서는 굵고 짧은 쐐기였다(폭 60 → 26, 0.2 → 0.3초).
+        em('Smear', 'Wukong_Base_Trail', single=False, rate=120, life=0.3, size=[26, 26, 26], prim='trail', rot=[90, 0, 0], local=True,
+           cutoff=900, tile=900, linger=0.3, color=COL([(0, GOLD_W + [1]), (0.4, GOLD + [0.95]), (1, ORANGE + [0])])),
+        em('Head', 'Wukong_Base_Glow', life=0.2, size=[38, 38, 38], bind=1, color=fade(GOLD_W, 0.9, 0.2, 0.5)),
+        # 같은 순간 여의봉 끝에서 금빛 불티가 흩어진다
+        em('Sparks', 'Wukong_Base_Glow', single=False, rate=40, life=0.35, life_rnd=[0.6, 1.2], size=[7, 7, 7], sphere=20, vel=[0, 60, 0],
+           vel_rnd=[[-2, 2], [0, 2], [-2, 2]], color=fade(GOLD_W, 1, 0.1, 0.5)),
     ])
     # Q 적중(공식 Q1 영상 4.3초): 대상 몸에 큰 금빛·주황 폭발과 불티
     add('MonkeyKing_Base_Q_tar_01', [

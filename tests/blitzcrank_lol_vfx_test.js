@@ -30,7 +30,9 @@ const noFile = [...tex].map((t) => 'assets/lolvfx/' + t.slice(1, -1).toLowerCase
 assert(tex.size >= 20 && noFile.length === 0, `텍스처 ${tex.size}개가 모두 있다${noFile.length ? ' - 없음: ' + noFile.join(',') : ''}`);
 // 패시브 보호막 구 근사 메시
 const meshes = read('src/vfx/lol_vfx_meshes.js');
-assert(/blitzcrank_base_p_shield:/.test(meshes) && /blitzcrank_base_p_shield_lat:/.test(meshes), '패시브 보호막 근사 구 메시 2개');
+// 266차: 경선·위선 격자 구 둘 → 기운 대원 20개를 엮은 메시 하나(공식 P1 영상의 털실 공 모양)
+assert(/blitzcrank_base_p_shield_rings: \(\) => _blitzShieldRings\(20,/.test(meshes) && !/blitzcrank_base_p_shield_lat:/.test(meshes), '266차: 패시브 보호막은 기운 원 20개를 엮은 근사 메시');
+assert(em('Blitzcrank_Base_P_Shield_01').includes('Rings') && !em('Blitzcrank_Base_P_Shield_01').includes('GridV'), '266차: 보호막 정의가 원 메시를 쓴다');
 // Q 기절·묶임
 const data = read('src/champions/champion_data.js');
 assert(/stunSec: 0\.65,/.test(data) && /selfLockAfterHitSec: 0\.25,/.test(data), 'Q 기절 0.65초[추정]·맞힌 뒤 묶임 0.25초');
@@ -50,4 +52,9 @@ assert(/setScalar\(lolRangeToWorld\(95\)\)/.test(bz) && /const thick = lolRangeT
 assert(em('Blitzcrank_Base_E_pfist_01').includes('Bolts') && em('Blitzcrank_Base_E_pfist_01').includes('Halo'), '264차: E 주먹 번개·남보라 빛');
 const rWeb = byName.Blitzcrank_Base_R_cas.complexEmitterDefinitionData.filter((e) => /^Web/.test(e.emitterName));
 assert(rWeb.length === 4 && rWeb.some((e) => e.timeBeforeFirstEmission > 0.2), '264차: R 번개 그물 넷(뒤에 보라 줄)');
+// 266차: W 빛줄기는 등 뒤 상자에서만, Q 기절 소용돌이는 눕힌 판
+const wl = byName.Blitzcrank_Base_W_buf.complexEmitterDefinitionData.filter((e) => /^Lines/.test(e.emitterName));
+assert(wl.length === 4 && wl.every((e) => e.SpawnShape.__type === 'VfxShapeBox' && e.EmitterPosition.constantValue[2] < 0), '266차: W 빛줄기는 몸 뒤 상자에서 나온다');
+const sp = byName.Blitzcrank_Base_Q_tar_stun.complexEmitterDefinitionData.find((e) => e.emitterName === 'Spiral');
+assert(sp.primitive && sp.primitive.__type === 'VfxPrimitiveArbitraryQuad' && sp.birthRotation0.constantValue[0] === 90, '266차: Q 기절 소용돌이는 머리 위에 눕혀 수평으로 돈다');
 console.log(`\n${pass} passed`);

@@ -11776,18 +11776,32 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   sett_base_r_cas_shockwave: () => lolMeshRing(60, 100, 48), // R 바닥 충격파: 배율 4 × 0.24~1.2 → 반경 96~480
   sett_base_r_cylinder: () => lolMeshFrustum(5, 5, 20, 24), // R 돌진 바람 원통: 배율 15 → 반경 75
 });
-// 178차: 블리츠크랭크 패시브 보호막 - 원작 메시 이름(이름표 P_Shield_01)은 공개되지 않아 구 둘로 근사한다.
-//   공식 영상: 몸을 감싸는 금빛 격자 구(반지름 약 150). 격자 텍스처(Z_ShieldGrid)는 세로줄이라 한 구는 u = 둘레(세로줄 → 경선),
-//   다른 구는 u = 위아래(세로줄 → 위선)로 입혀 격자를 만든다. 텍스처를 둘레에 3번 되풀이(줄 간격을 영상과 맞춤).
+// 265차: 공식 P1 영상의 보호막은 경선·위선 격자가 아니라 여러 방향으로 기운 원(대원) 여러 개가 엮인 털실 공 모양이다.
+//   원작 메시는 공개되지 않아, 반지름 150 구 위에 기울기가 다른 대원 20개를 가는 띠로 놓아 근사한다.
+//   띠의 가로(u)는 격자 텍스처(Z_ShieldGrid, 32px마다 3px 흰 줄)의 줄 하나(24~40px)만 덮어 가는 선이 된다.
+//   띠 사이를 잇는 면은 알파 0 꼭짓점을 겹쳐 두어 보이지 않는다. 기울기는 황금각 나선으로 고르게 흩었다(결정적).
+function _blitzShieldRings(n, R, w, segs) {
+  const axes = [];
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n, r = Math.sqrt(1 - y * y), t = i * 2.39996323;
+    axes.push([Math.cos(t) * r, y, Math.sin(t) * r]);
+  }
+  const basis = (nx) => { // 축에 수직인 두 단위 벡터
+    const ref = Math.abs(nx[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const nz = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return v.map((x) => x / l); };
+    const e1 = nz(cr(nx, ref)); return [e1, cr(nx, e1)];
+  };
+  const B = axes.map(basis);
+  return _lolMeshGrid(n * 4 - 1, segs, (a, b) => {
+    const row = Math.round(b * (n * 4 - 1)), ring = Math.floor(row / 4), k = row % 4, ax = axes[ring], [e1, e2] = B[ring];
+    const th = a * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th), side = k < 2 ? -1 : 1, off = side * w / R;
+    const p = [0, 1, 2].map((j) => (e1[j] * c + e2[j] * sn + ax[j] * off) * R);
+    return { p, uv: [k < 2 ? 24 / 256 : 40 / 256, a * 4], a: k === 0 || k === 3 ? 0 : 1 };
+  });
+}
 Object.assign(LOL_VFX_MESH_SHAPES, {
-  blitzcrank_base_p_shield: () => _lolMeshGrid(12, 32, (a, b) => {
-    const th = a * Math.PI * 2, ph = b * Math.PI, R = 150;
-    return { p: [Math.sin(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R], uv: [a * 3, b] };
-  }),
-  blitzcrank_base_p_shield_lat: () => _lolMeshGrid(12, 32, (a, b) => {
-    const th = a * Math.PI * 2, ph = b * Math.PI, R = 148;
-    return { p: [Math.sin(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R], uv: [b * 1.5, a] };
-  }),
+  blitzcrank_base_p_shield_rings: () => _blitzShieldRings(20, 150, 5.5, 48),
 });
 // 183차: 리산드라(원작 정의 36개). .skn 셋(E 손·R 얼음 첨탑·R 바닥 조각)은 원작 OBJ(lol_vfx_mesh_data.js), .scb는 공개되지 않아 근사 모양.
 //   크기는 원작 정의의 birthScale0·scale0와 공식 스킬 영상(ability_0127_*)으로 정했다. 방향은 엔진의 회전 순서(Z → X → Y)로 원작 birthRotation0을

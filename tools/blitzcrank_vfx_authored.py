@@ -141,11 +141,10 @@ def build():
     # 보호막(공식 P1 영상): 금빛 격자 구가 몸을 감싸고 보호막이 있는 동안 남는다(수명 60초 - 보호막이 사라지면 끈다).
     #   원작 격자 텍스처(Z_ShieldGrid - 세로 줄)를 구 메시 둘(세로줄·가로줄 - src/vfx/lol_vfx_meshes.js 근사 구)에 입혔다.
     add('Blitzcrank_Base_P_Shield_01', [
-        em('GridV', 'Blitzcrank_Base_Z_ShieldGrid', mesh='Blitzcrank_Base_P_Shield', blend=4, life=60, size=[1, 1, 1], pos=[0, 115, 0], bind=1, linger=0.25,
-           # 264차: 공식 P1 영상 3.0~5.0초 - 처음엔 흰 줄이었다가 1.5초쯤에 걸쳐 금빛으로 바뀐다(수명 60초의 1/40). 구는 몸을 넉넉히 감싼다(×1.12).
-           spin=[0, 25, 0], scale=[(0, [0.65] * 3), (0.004, [1.12] * 3), (1, [1.12] * 3)], color=SHIELD_COL(0.9)),
-        em('GridH', 'Blitzcrank_Base_Z_ShieldGrid', mesh='Blitzcrank_Base_P_Shield_Lat', blend=4, life=60, size=[1, 1, 1], pos=[0, 115, 0], bind=1, linger=0.25,
-           scale=[(0, [0.65] * 3), (0.004, [1.12] * 3), (1, [1.12] * 3)], color=SHIELD_COL(0.75)),
+        # 266차: 공식 P1 영상은 기운 원 여러 개가 엮인 털실 공 모양이다 - 경선·위선 격자 구 둘을 대원 20개 메시(근사) 하나로 바꿨다.
+        #   처음엔 흰 줄이었다가 1.5초쯤에 걸쳐 금빛으로 바뀐다(264차 색 그대로). 구는 몸을 넉넉히 감싼다(×1.12), 천천히 돈다.
+        em('Rings', 'Blitzcrank_Base_Z_ShieldGrid', mesh='Blitzcrank_Base_P_Shield_Rings', blend=4, life=60, size=[1, 1, 1], pos=[0, 115, 0], bind=1, linger=0.25,
+           spin=[0, 25, 0], scale=[(0, [0.65] * 3), (0.004, [1.12] * 3), (1, [1.12] * 3)], color=SHIELD_COL(1.0)),
         # 264차: 녹화에서 안쪽 채움 빛이 몸을 주황으로 물들였다 - 공식은 몸 색이 그대로다(0.18 → 0.07)
         em('Fill', 'Blitzcrank_Base_P_cas_shield_glow', life=60, size=[185, 185, 185], pos=[0, 115, 0], bind=1, linger=0.25, color=hold(GOLD_W, 0.07)),
     ])
@@ -168,8 +167,10 @@ def build():
     # 264차: 끌려온 대상(공식 Q1 영상 0.4~0.9초 - 맞힌 순간부터 기절이 끝날 때까지): 머리 위에 보라 소용돌이가 돌고, 몸에 분홍빛이 감돈다.
     #   원작 소용돌이 텍스처는 공개되지 않아 손으로 그린 것(tools/blitzcrank_spiral_tex.py)을 쓴다. blitzcrank.js가 기절 시간만큼 켠다.
     add('Blitzcrank_Base_Q_tar_stun', [
-        em('Spiral', 'Blitzcrank_Hand_Q_Spiral', blend=1, life=60, size=[42, 42, 42], pos=[0, 235, 0], bind=1, linger=0.15, spin=[-420, 0, 0],
-           color=hold(VIOLET_D, 0.95)),
+        # 266차: 공식 Q1 영상의 소용돌이는 머리 위에 바닥과 나란히 눕혀 있어(위에서 비스듬히 보면 납작한 타원) 수평으로 돈다 - 화면을 보는 판에서
+        #   눕힌 판으로 바꿨다. 색은 밝은 연보라(텍스처 가운데) → 짙은 보라(텍스처 테두리).
+        em('Spiral', 'Blitzcrank_Hand_Q_Spiral', blend=1, prim='quad', nonuniform=True, local=True, life=60, size=[48, 48, 48], pos=[0, 235, 0], bind=1,
+           linger=0.15, rot=[90, 0, 0], spin=[0, -420, 0], color=hold([0.78, 0.5, 1.0], 1.0)),
         em('SpiralGlow', 'Blitzcrank_Base_Q_Glow_01', life=60, size=[55, 55, 55], pos=[0, 235, 0], bind=1, linger=0.15, color=hold(VIOLET, 0.35)),
         em('Body', 'Blitzcrank_Base_Q_Glow_01', life=60, size=[90, 90, 90], pos=[0, 110, 0], bind=1, linger=0.15, color=hold(PINK, 0.4)),
     ])
@@ -192,6 +193,10 @@ def build():
                         size=[20, 200, 20], size_rnd=[None, [0.6, 1.4], None], nonuniform=True, cyl=[85, 200], pos=[0, 20, 10], local=True,
                         vel=[0, 0, -420], vel_rnd=[None, None, [0.7, 1.3]], dir=True,
                         color=fade(rgb, a, 0.1, 0.5)))
+        # 266차: 공식 W1 영상은 줄이 몸 등 뒤에서 시작해 뒤로만 나란히 흐른다. 원기둥(반지름 85)에서 나오면 몸 앞·옆에도 줄이 보였다
+        #   → 등 뒤 상자(좌우 ±70, 높이 ±90, 앞뒤 ±25, 중심 몸 뒤 60)에서 나온다.
+        lines[-1]['SpawnShape'] = {'Size': [70.0, 90.0, 25.0], 'flags': 1, '__type': 'VfxShapeBox'}
+        lines[-1]['EmitterPosition'] = ez.V3([0, 120, -60])
     add('Blitzcrank_Base_W_buf', lines + [
         em('Glints', 'Blitzcrank_Base_E_Sparkles_01', single=False, rate=10, life=0.4, life_rnd=[0.6, 1.2], size=[12, 12, 12], size_rnd=[[0.6, 1.3], None, None],
            sphere=110, pos=[0, 110, 0], vel=[0, 0, -200], local=True, color=fade(WHITE, 0.9, 0.1, 0.5)),

@@ -28,12 +28,16 @@ def px(x, y):
             continue
         best = min(best, abs(r - rr))
     t = min(1.0, r / R_MAX)
-    half = 0.012 + 0.022 * t  # 바깥으로 갈수록 굵게
-    if best > half + 0.01:
+    # 266차: 공식 Q1 영상의 소용돌이는 줄이 굵고, 가운데는 밝은 연보라·가장자리는 짙은 보라 두 겹이다.
+    #   색(RGB)은 줄 가운데 흰색 → 가장자리 어두운 회색으로 두어, 이펙트 정의가 입힌 색이 가운데는 밝게·테두리는 짙게 된다.
+    half = 0.022 + 0.026 * t  # 바깥으로 갈수록 굵게
+    if best > half + 0.008:
         return (255, 255, 255, 0)
-    edge = max(0.0, min(1.0, (half + 0.01 - best) / 0.01))
-    alpha = edge * (0.35 + 0.65 * t)
-    return (255, 255, 255, int(255 * alpha))
+    edge = max(0.0, min(1.0, (half + 0.008 - best) / 0.008))
+    core = max(0.0, 1.0 - best / half)  # 줄 가운데 1 → 가장자리 0
+    v = int(255 * (0.3 + 0.7 * min(1.0, core * 1.6)))
+    alpha = edge * (0.55 + 0.45 * t)
+    return (v, v, v, int(255 * alpha))
 
 
 def main(out):
