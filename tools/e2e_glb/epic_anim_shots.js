@@ -1,5 +1,6 @@
 // 265차: 드래곤·내셔 남작 원작 동작 점검 - 등장(Spawn)·대기(Idle1)·싸움(Attack1·Spell)·죽음(Death)을 찍고, 재생한 원작 클립 이름을 모은다.
-// 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/epic_anim_shots.js [출력 폴더] [dragon,baron] [드래곤 종류=sru_dragon_fire]
+// 267차: herald(협곡의 전령 - 돌진·휘두르기·눈), grub(공허 유충 - 진드기 낳기, 진드기 등장·죽음)
+// 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/epic_anim_shots.js [출력 폴더] [dragon,baron,gallery,herald,grub] [드래곤 종류=sru_dragon_fire]
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const startServer = require('./server.js');
@@ -34,7 +35,8 @@ const DRAKE = process.argv[4] || 'sru_dragon_fire';
     E.cameraRig.minimapFocus = u.mesh.position; // 카메라는 몬스터를 본다
     return { kind: u.kind, ska: !!u._ska, playing: ev('epicAnimPlaying')(u) };
   }, [pred, distLol, camDist]);
-  const status = (pred) => page.evaluate((pred) => { const ev = window.__e2eEval; const u = [...ev('jungleMonsters'), ...ev('_jungleDying')].find((m) => new Function('m', 'return ' + pred)(m)); return u && u._ska ? { base: u._ska.base && u._ska.base.req, overlay: u._ska.overlay && u._ska.overlay.req, flying: u._ska.flying, dead: u.isDead } : null; }, pred);
+  const status = (pred) => page.evaluate((pred) => { const ev = window.__e2eEval; const u = [...ev('jungleMonsters'), ...ev('_jungleDying')].find((m) => new Function('m', 'return ' + pred)(m)); return u && u._ska ? { base: u._ska.base && u._ska.base.req, overlay: u._ska.overlay && u._ska.overlay.req, flying: u._ska.flying, dead: u.isDead,
+    cast: u._epic && u._epic.cast ? u._epic.cast.kind : null, hp: Math.round(u.hp / u.maxHp * 100), mites: ev('jungleMonsters').filter((m) => m.kind === 'sru_horde_mini').map((m) => m._ska ? m._ska.base && m._ska.base.req : 'static') } : null; }, pred);
   const r = { log: [] };
   const run = async (tag, pred, spawnSec, distLol, camDist, fightSec) => {
     await page.evaluate((t) => window.__e2e.setGameTimeSec(t), spawnSec);
@@ -45,10 +47,19 @@ const DRAKE = process.argv[4] || 'sru_dragon_fire';
     r.log.push([tag, 'idle', await status(pred)]); await shot(`${tag}_idle`);
     // 싸움: 한 대 치고 체력을 채우며 기다린다
     await page.evaluate((pred) => { const ev = window.__e2eEval, c = window.controller; const u = ev('jungleMonsters').find((m) => new Function('m', 'return ' + pred)(m)); ev('applyDamage')(u, { rawDamage: 1, damageType: 'PHYSICAL', source: c, isBasicAttack: true }); }, pred);
+    const every = tag === 'herald' || tag === 'grub' ? 1 : 2;
     for (let i = 0; i < fightSec; i++) {
       await page.evaluate(() => { const c = window.controller; c.hp = c.maxHp; });
-      if (i % 2 === 0) { r.log.push([tag, 'fight', i, await status(pred)]); await shot(`${tag}_fight_${String(i).padStart(2, '0')}`); }
+      // 전령: 체력 60%·30%로 깎아 휘두르기(SpinAttack), 눈을 맞힌 것처럼 닫아 본다
+      if (tag === 'herald' && (i === 10 || i === 16)) await page.evaluate(([pred, k]) => { const ev = window.__e2eEval; const u = ev('jungleMonsters').find((m) => new Function('m', 'return ' + pred)(m)); if (u) u.hp = u.maxHp * k; }, [pred, i === 10 ? 0.6 : 0.3]);
+      if (tag === 'herald' && i === 20) await page.evaluate((pred) => { const ev = window.__e2eEval; const u = ev('jungleMonsters').find((m) => new Function('m', 'return ' + pred)(m)); if (u && u._epic) u._epic.eyeClosedUntil = ev('_jungleSimTime') + 6; }, pred);
+      if (i % every === 0) { r.log.push([tag, 'fight', i, await status(pred)]); await shot(`${tag}_fight_${String(i).padStart(2, '0')}`); }
       await page.waitForTimeout(1000);
+    }
+    if (tag === 'grub') {
+      // 진드기를 죽여 본다(원작 Death 선택 + 12프레임 메시 숨기기·HEAD 뼈 죽음 이펙트)
+      await page.evaluate(() => { const ev = window.__e2eEval; for (const m of ev('jungleMonsters').filter((m) => m.kind === 'sru_horde_mini')) ev('killJungleMonster')(m); });
+      for (let i = 0; i < 3; i++) { r.log.push([tag, 'miteDeath', i, await page.evaluate(() => window.__e2eEval('_jungleDying').filter((m) => m.kind === 'sru_horde_mini').map((m) => m._ska && m._ska.base && m._ska.base.req))]); await shot(`${tag}_mitedeath_${i}`); await page.waitForTimeout(250); }
     }
     if (tag === 'dragon') {
       // 쫓아오게(사거리 500 밖 1000에 서기) → 날기(Run), 멈춰 공격하면 착지(Landing)
@@ -86,6 +97,8 @@ const DRAKE = process.argv[4] || 'sru_dragon_fire';
       await shot('gallery_' + k);
     }
   }
+  if (WHO.includes('grub')) await run('grub', "m.kind === 'sru_horde'", 480, 600, 12, 26);
+  if (WHO.includes('herald')) await run('herald', "m.kind === 'sru_riftherald'", 900, 600, 13, 26);
   if (WHO.includes('baron')) await run('baron', "m.kind === 'sru_baron'", 1200, 750, 18, 24);
   r.errors = errors.slice(0, 10);
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(r, null, 1));

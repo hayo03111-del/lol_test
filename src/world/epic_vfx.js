@@ -39,6 +39,7 @@ function _epicVfxUnitPos(t) { return t ? (typeof getWorldPosition === 'function'
 // 이펙트 하나를 낸다. u = 이펙트 주인 몬스터(정의 파일), name = 원작 이름(마지막 경로 조각).
 //   opts.at: 'unit'(opts.unit 또는 u를 따라감, 방향은 몸 방향) | 'fixed'(opts.position·opts.dir) | 'proj'(opts.from → opts.to를 opts.sec초에 날아감)
 //   opts.target: 빔 끝(위치 또는 위치 함수), opts.stopAfter(초), opts.key(같은 키 이펙트는 바꿔 낀다)
+//   opts.bone: 267차 - 원작 동작 이벤트의 뼈(THREE.Bone). 'unit'일 때 위치를 그 뼈를 따라가게 한다(방향은 몸 방향).
 function epicFx(u, name, opts = {}) {
   if (!u || typeof THREE === 'undefined') return null;
   if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return null; }
@@ -47,7 +48,8 @@ function epicFx(u, name, opts = {}) {
     let attach = null, position, quaternion, visible = null;
     if (at === 'unit') {
       const yawObj = unit.body || unit.root || unit.mesh;
-      attach = () => ({ position: _epicVfxUnitPos(unit) || u.mesh.position, quaternion: yawObj ? yawObj.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion() });
+      const bone = opts.bone || null;
+      attach = () => ({ position: bone ? bone.getWorldPosition(new THREE.Vector3()) : _epicVfxUnitPos(unit) || u.mesh.position, quaternion: yawObj ? yawObj.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion() });
       visible = () => !(unit.mesh && unit.mesh.visible === false) && !(unit.root && unit.root.visible === false);
     } else if (at === 'proj') {
       const from = opts.from.clone(), sec = Math.max(0.05, opts.sec || 0.3), t0 = performance.now();
@@ -177,10 +179,10 @@ function epicVfxAbility(u, ev, a = {}) {
     }
     case 'heraldChargeWind': epicFx(u, 'SRU_RiftHerald_Base_SRU_RiftHerald_Dash', { key: 'dash', stopAfter: a.sec }); break;
     case 'heraldChargeHit': epicFx(u, 'SRU_RiftHerald_Base_Dash_Impact', { unit: a.unit }); break;
-    case 'heraldSwipe': epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Swipe'); break;
+    case 'heraldSwipe': if (!u._ska) epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Swipe'); break; // 267차: 원작 동작(SpinAttack) 이벤트가 낸다
     case 'heraldSwipeHit': epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Tar', { unit: a.unit }); break;
     case 'heraldEyeHit': epicFx(u, 'SRU_RiftHerald_Base_BloodSpurt'); break;
-    case 'grubSpawnMinis': epicFx(u, 'SRU_Horde_Base_SpawnMinis_Cas'); break;
+    case 'grubSpawnMinis': if (!u._ska) epicFx(u, 'SRU_Horde_Base_SpawnMinis_Cas'); break; // 267차: 원작 동작(Hatch) 이벤트가 낸다
     case 'grubShield': epicFx(u, 'SRU_Horde_Base_Shield', { stopAfter: EPIC_GRUB.selfDamageSec }); break;
     case 'chemEnrage': epicFx(u, 'sru_dragon_chemtech_Base_Passive_Enrage_Start'); epicFx(u, 'sru_dragon_chemtech_Base_Passive_Enrage_Persistent', { key: 'enrage' }); break;
     default: break;
@@ -203,6 +205,8 @@ function epicVfxDeath(u) {
   if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; }
   const names = { sru_baron: 'SRU_Baron_Base_Death', sru_riftherald: 'SRU_RiftHerald_Base_Death', sru_horde: 'SRU_Horde_Base_Death', sru_horde_mini: 'SRU_Horde_Mini_Base_Death',
     sru_dragon_hextech: 'sru_dragon_hextech_Base_Death', sru_dragon_chemtech: 'sru_dragon_chemtech_Base_Death' };
+  // 267차: 유충·진드기 죽음 이펙트는 원작 동작(Death) 이벤트가 뼈에 붙여 낸다
+  if (u._ska && (u.kind === 'sru_horde' || u.kind === 'sru_horde_mini')) return;
   if (names[u.kind]) epicFx(u, names[u.kind], { at: 'fixed', position: u.mesh.position });
 }
 // 257차: 장로의 위상(버프) 원작 이펙트 - 얻을 때 SRX_Elder_Drake_Activation_Buff, 지속 SRX_Elder_Drake_Flames_Buff, 화상 SRX_Elder_Drake_Burn.

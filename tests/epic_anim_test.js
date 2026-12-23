@@ -1,4 +1,4 @@
-// 265차: 드래곤·내셔 남작 원작 뼈대·동작 - 원작 파일 읽기, 관절 맞춤, 동작 그래프 실행, 게임 연결을 node에서 점검한다.
+// 265차: 드래곤·내셔 남작, 267차: 협곡의 전령·공허 유충·진드기 원작 뼈대·동작 - 원작 파일 읽기, 관절 맞춤, 동작 그래프 실행, 게임 연결을 node에서 점검한다.
 const fs = require('fs'), path = require('path');
 let pass = 0; const assert = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exit(1); } pass++; console.log('ok: ' + m); };
 const root = path.join(__dirname, '..');
@@ -12,7 +12,7 @@ Object.assign(global, L);
 assert(L.lolElfHash('Root') === L.parseLolSkl(fs.readFileSync(path.join(D, 'sru_dragon_air.skl'))).joints[0].hash, 'ELF 해시 = .skl 관절 해시(Root)');
 
 const kinds = EA.EPIC_ANIM_KINDS;
-assert(kinds.length === 8 && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder'), '원작 동작 대상: 드래곤 7종 + 내셔 남작');
+assert(kinds.length === 11 && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder') && ['sru_riftherald', 'sru_horde', 'sru_horde_mini'].every((k) => kinds.includes(k)), '원작 동작 대상: 드래곤 7종 + 내셔 남작 + 전령·유충·진드기');
 const graphs = {};
 for (const k of kinds) {
   const g = JSON.parse(fs.readFileSync(path.join(D, k + '.json'), 'utf8')); graphs[k] = g;
@@ -27,9 +27,10 @@ for (const k of kinds) {
   skl.joints.forEach((j, i) => { W[i] = j.parent >= 0 ? mul(W[j.parent], mat(j.t, j.r, j.s)) : mat(j.t, j.r, j.s); const id = mul(W[i], mat(j.ibT, j.ibR, j.ibS)); for (let q = 0; q < 16; q++) err = Math.max(err, Math.abs(id[q] - (q % 5 === 0 ? 1 : 0))); });
   assert(err < 0.02, `${k}: 묶인 자세 × 역바인드 ≈ 단위(오차 ${err.toFixed(4)})`);
   const hs = new Set(skl.joints.map((j) => j.hash)), anms = [...new Set(Object.values(g.clips).map((c) => c.anm).filter(Boolean))];
-  let worst = 1;
-  for (const a of anms) { const A = L.parseLolAnm(fs.readFileSync(path.join(D, a))); let hit = 0; for (const h of A.tracks.keys()) if (hs.has(h)) hit++; worst = Math.min(worst, hit / A.tracks.size); }
-  assert(anms.length >= 20 && worst >= 0.9, `${k}: 동작 ${anms.length}개, 동작 관절이 뼈대와 맞는다(가장 낮은 비율 ${worst.toFixed(2)})`);
+  // 동작 관절 중 뼈대에 있는 관절 수(267차: 유충 파일에는 뼈대에 없는 관절 트랙도 있어 '맞는 관절 수'로 본다. 진드기 Idle1은 원작도 13관절만 움직인다)
+  let worst = Infinity;
+  for (const a of anms) { const A = L.parseLolAnm(fs.readFileSync(path.join(D, a))); let hit = 0; for (const h of A.tracks.keys()) if (hs.has(h)) hit++; worst = Math.min(worst, hit); }
+  assert(anms.length >= 8 && worst >= 13, `${k}: 동작 ${anms.length}개, 모든 동작이 뼈대 관절을 움직인다(가장 적은 동작 ${worst}개 관절)`);
   for (const m of Object.values(g.masks)) assert(m.length === skl.joints.length, `${k}: 마스크 가중치 수 = 관절 수(${m.length})`);
   for (const [n, c] of Object.entries(g.clips)) for (const x of [...(c.list || []), ...(c.pairs || []).map((p) => p[0])]) if (!g.clips[x]) assert(false, `${k}: ${n}의 하위 클립 ${x}가 없다`);
 }
@@ -75,9 +76,48 @@ assert(lay.length === 1 && lay[0].track === 'Attack' && lay[0].mask === dg.masks
 
 // 게임 연결
 const js = read('src/world/jungle_system.js'), ab = read('src/world/epic_abilities.js'), man = read('src/build_manifest.json'), ea = read('src/world/epic_anim.js');
-assert(/epicAnimAttach\(u\)\) return true;/.test(js) && /epicAnimUpdate\(u, dt\); return;/.test(js) && /epicAnimDying\(u, dt\)/.test(js) && /epicAnimAttack\(u, total\)/.test(js), '정글: 뼈대 메시 붙이기·매 프레임·평타·죽음에 원작 동작');
+assert(/epicAnimAttach\(u\)\) return true;/.test(js) && /epicAnimUpdate\(u, dt\); return;/.test(js) && /epicAnimDying\(u, dt\)/.test(js) && /epicAnimAttack\(u, total, cast\)/.test(js), '정글: 뼈대 메시 붙이기·매 프레임·평타·죽음에 원작 동작');
 assert(/epicAnimFx\(u, ev\)/.test(ab), '에픽 능력 이펙트와 함께 원작 Spell 클립');
 assert(man.includes('src/world/epic_anim.js') && man.includes('src/loader/lol_skin_anim.js'), '빌드 목록에 새 파일');
-for (const [fx, clip] of Object.entries(EA.EPIC_ANIM_FX_CLIP)) assert(bg.clips[clip] || bg.alias[clip], `바론 능력 ${fx} → 원작 클립 ${clip}`);
+for (const [fx, clip] of Object.entries(EA.EPIC_ANIM_FX_CLIP)) { const G = /^grub/.test(fx) ? graphs.sru_horde : bg; assert(G.clips[clip] || G.alias[clip], `능력 ${fx} → 원작 클립 ${clip}`); }
 assert(/EPIC_ANIM_DEFAULT_BLEND = 0\.2/.test(ea), '섞기 표에 없는 섞기 시간(근사) 0.2초');
+
+// ---- 267차 ----
+const hg = graphs.sru_riftherald, gg = graphs.sru_horde, mg = graphs.sru_horde_mini;
+assert(hg.alias.SpinAttack === '{19dac8a1}' && hg.clips['{19dac8a1}'].anm === 'sru_riftherald_spinningpunch.anm', '전령: 해시로만 남은 SpinAttack = {19dac8a1}(spinningpunch)');
+assert(hg.clips.Dash.start === 75 && hg.clips.Dash.anm === hg.clips.Dash_Windup.anm, '전령 돌진: Dash = dash_windup 75프레임(2.5초)부터 반복');
+assert(hg.tracks.Eye.blendMode === 1 && hg.clips.Eye_Open.track === 'Eye' && gg.tracks.LookAt.blendMode === 1 && dg.tracks.Attack.blendMode === 1, '원작 더하기 트랙(blendMode 1): 전령 눈·유충 LookAt·드래곤 공격');
+assert(gg.clips.Attack1a.end === 4 && gg.clips.Attack1B.start === 6 && Math.abs(gg.clips.Attack1B.tick - 0.02) < 1e-6, '유충 평타: 준비(0~4프레임) + 마무리(6프레임부터, 한 프레임 0.02초)');
+assert(mg.clips.Death1.events.some((e) => e.type === 'hide' && e.frame === 12 && e.subs[0] === 'SmallGrubby_Mat'), '진드기 죽음: 12프레임에 SmallGrubby_Mat 숨기기(원작 이벤트)');
+// 이벤트 이펙트 이름은 원작 이펙트 정의 파일에 있다
+const vfxNames = (f) => new Set(Object.keys(JSON.parse(read('assets/lolvfx/data/' + f + '_skin0.json')).vfx).map((n) => n.split('/').pop()));
+for (const [k, G] of [['sru_riftherald', hg], ['sru_horde', gg], ['sru_horde_mini', mg]]) {
+  const V = vfxNames(k); let n = 0;
+  for (const c of Object.values(G.clips)) for (const e of c.events || []) if (e.type === 'fx' && e.fx) { n++; assert(V.has(e.fx), `${k}: 동작 이벤트 이펙트 ${e.fx}가 원작 정의에 있다`); }
+  assert(n > 0, `${k}: 원작 정의가 있는 동작 이벤트 ${n}개`);
+}
+assert(hg.clips['{19dac8a1}'].events.some((e) => e.fx === 'SRU_RiftHerald_Base_SpinAttack_Swipe' && e.bones[0] === 'BUFFBONE_GLB_GROUND_LOC'), '전령 SpinAttack: 휘두르기 이펙트를 땅 뼈에(원작 이벤트)');
+// 프레임 구간·속도
+const mkA = (g, k) => { const sk = L.parseLolSkl(fs.readFileSync(path.join(D, g.skl))), a = { graph: g, skl: sk, anm: {} }; for (const c of Object.values(g.clips)) if (c.anm && !a.anm[c.anm]) a.anm[c.anm] = L.parseLolAnm(fs.readFileSync(path.join(D, c.anm))); return a; };
+const GA = mkA(gg), HA = mkA(hg), MA = mkA(mg);
+const a1 = EA._epicInst(GA, 'Attack1a', {}), b1 = EA._epicInst(GA, 'Attack1B', {});
+assert(Math.abs(a1.dur - 4 / 30) < 1e-6 && Math.abs(b1.t0 - 6 / 30) < 1e-6 && Math.abs(b1.rate - (1 / 30) / 0.02) < 1e-3, '프레임 구간: 준비 4/30초, 마무리는 6프레임부터 ×1.67 속도');
+// 이벤트: 시간이 프레임을 지나면 한 번
+const m1 = EA._epicInst(MA, 'Death1', {}), um = mk(2000);
+EA._epicStep(MA, um, m1, 9 / 30); const f9 = m1.fired.size; EA._epicStep(MA, um, m1, 4 / 30); const f13 = m1.fired.size; EA._epicStep(MA, um, m1, 1);
+assert(f9 === 0 && f13 === 2 && m1.fired.size === 2, '동작 이벤트: 10·12프레임을 지날 때 한 번씩(이펙트·메시 숨기기)');
+// 더하기: 단위 차이면 그대로, 유충 lookat 45°면 머리가 돈다
+const P0 = [{ t: [1, 2, 3], r: [0, 0.3826834, 0, 0.9238795], s: [1, 1, 1] }], ID = [{ t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1] }];
+const add0 = L.addLolPose(P0, ID, 1, null, []);
+assert(add0[0].t[0] === 1 && Math.abs(add0[0].r[1] - 0.3826834) < 1e-6, '더하기: 단위 차이 자세는 아래 자세 그대로');
+const yaw = (q) => Math.atan2(2 * (q[3] * q[1] + q[0] * q[2]), 1 - 2 * (q[1] * q[1] + q[2] * q[2])) * 180 / Math.PI;
+const add1 = L.addLolPose(P0, [{ t: [0, 0, 0], r: [0, 0.3826834, 0, 0.9238795], s: [1, 1, 1] }], 0.5, null, []);
+assert(Math.abs(yaw(add1[0].r) - 67.5) < 0.5, `더하기 가중치 0.5: 45° + 22.5° = ${yaw(add1[0].r).toFixed(1)}°`);
+const lk = EA._epicLayers(GA, mk(100), (() => { const o = EA._epicInst(GA, 'Idle1', { loop: true }); EA._epicStep(GA, mk(100), o, 0.1); return o; })(), []);
+assert(lk.length === 2 && lk.some((x) => x.track === 'LookAt' && x.add) && lk.some((x) => x.track === 'Default' && !x.add), '유충 Idle1(가까움): 몸 동작 + 더하기 LookAt 층');
+const eye = EA._epicLayers(HA, mk(2000), (() => { const o = EA._epicInst(HA, 'Eye_Open', { loop: true }); EA._epicStep(HA, mk(2000), o, 0.2); return o; })(), []);
+assert(eye.length === 1 && eye[0].add && eye[0].track === 'Eye', '전령 눈 Eye_Open: 더하기 한 층(덧씌우기 칸)');
+assert(EA.EPIC_ANIM_SPAWN.sru_horde_mini === 'Hatch' && EA.EPIC_ANIM_CAST_FRAME.sru_riftherald === 12, '진드기 등장 = Hatch, 전령 평타 시전 프레임 12(원작 SRU_RiftHeraldBasicAttack)');
+const vf = read('src/world/epic_vfx.js');
+assert(/opts\.bone/.test(vf) && /heraldSwipe': if \(!u\._ska\)/.test(vf) && /grubSpawnMinis': if \(!u\._ska\)/.test(vf), '이펙트: 뼈에 붙이기, 동작 이벤트가 내는 이펙트는 두 번 내지 않는다');
 console.log(`epic_anim_test: ${pass} passed`);

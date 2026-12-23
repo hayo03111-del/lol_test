@@ -6203,3 +6203,62 @@ PC 위키 Minion 기준이다(검색 요약 대조).
 - **오공 Q 내려치기 자국**: 굵고 짧은 쐐기를 여의봉 길이만큼 긴 가는 금빛 선(폭 60 → 26, 0.3초)으로 바꾸고, 여의봉 끝 금빛 불티를 더했다.
 - **오공 패시브**: 공식 영상(ability_0062_P1)은 여전히 받을 수 없어(403) 비교하지 못했다.
 - **확인**: `tests/blitzcrank_lol_vfx_test.js`(보호막 메시 assert 교체, +3), `tests/wukong_test.js`(+1).
+
+## 267차: 협곡의 전령·공허 유충·공허 진드기 원작 동작과 동작 이펙트
+
+265차의 드래곤·내셔 남작에 이어 협곡의 전령(`sru_riftherald`), 공허 유충(`sru_horde`), 공허 진드기(`sru_horde_mini`)도 원작 뼈대와 동작으로 움직인다.
+원작 동작에 붙은 이펙트(동작 이벤트)도 원작 그대로 뼈에 붙여 낸다.
+
+- **원작 파츠**: `tools/fetch_epic_anim.js`가 셋의 원작 .skn·.skl·.anm과 동작 그래프를 Map11.wad.client와 CommunityDragon에서 받는다.
+  모두 162개 파일, 11.7MB.
+  - 진드기와 유충의 원작 파일 이름이 같은 경우(`sru_horde_idle1.anm`·`sru_horde_death2.anm`)는 캐릭터 폴더 이름을 앞에 붙여 따로 저장한다.
+  - 클립의 프레임 구간(`startFrame`·`EndFrame`)과 한 프레임 시간(`mTickDuration`)을 함께 받는다.
+    예: 유충 평타는 준비 0~4프레임 + 마무리 6프레임부터이고, 마무리는 한 프레임 0.02초(×1.67)로 돈다.
+  - 동작 이벤트를 받는다. 파티클은 이펙트 키(`mEffectKey`)나 옛 .troy 이름을 원작 `ResourceResolver` 표에서 이펙트 정의 이름으로 바꾼다. 메시 숨기기도 받는다.
+- **더하기 트랙(blendMode 1)**: 원작 트랙 blendMode 1(전령 눈, 유충·드래곤·바론 LookAt, 드래곤 공격)은 더하기 층이다.
+  원작 데이터가 차이 자세라서(전령 눈 동작은 관절 76개 중 67개, 드래곤 공격은 106개 중 86개가 단위 값) 지금 자세 뒤에 곱한다(`addLolPose`).
+  곱하는 순서는 유충 lookat 45°·90° 동작으로 확인했다: 머리가 +59°·+93° 돈다. 반대 순서는 −40°·+6°로 어긋난다.
+  - **265차 오류 고침**: 265차는 이 트랙을 마스크 덮어쓰기로 봤다.
+    그래서 드래곤 공격 중에 목·머리 관절 13개가 차이 값으로 덮여 머리가 몸 쪽으로 약 70 들어갔다(목이 줄었다).
+    이제 대기 자세 위에 더해져 머리가 들렸다가 앞으로 내리친다.
+    드래곤 대기의 고개 돌리기(lookat)와 바론 LookAt도 같은 방식으로 바르게 더해진다.
+- **협곡의 전령**:
+  - 등장 Spawn(15프레임에 원작 `SRU_RiftHerald_Base_SpawnPortal`을 땅 뼈에).
+  - 대기 Idle1(관심 대상 750 안이면 화난 대기 Angry_Idle, 원작 전환 클립 포함), 움직이면 Run.
+  - 평타 Attack1: 원작 평타 주문 castFrame 12가 시전 시점에 오도록 속도를 맞춘다.
+  - 돌진: 준비 Dash_Windup(원작 파일 75프레임 = 2.5초 = 원작 준비 시간) → 달리기 Dash(같은 파일 75프레임부터 반복) → 끝 Dash_Hit.
+  - 휘두르기 SpinAttack: 원작 이름은 해시 `{19dac8a1}`로만 남아 FNV1a로 찾았다.
+    원작 이벤트가 `SpinAttack_Buff`를 두 손에, `SpinAttack_Swipe`를 땅 뼈에, 56프레임에 `BA_minion`을 오른손 검지에 낸다.
+  - 등의 눈: 열려 있으면 원작 더하기 동작 Eye_Open(눈 트랙)을 덧씌우고, 맞아서 닫히면 걷는다.
+  - 죽음 Death.
+- **공허 유충**:
+  - 등장 Spawn(SpawnIn → SpawnOut, 원작 `Spawn_In`을 Spine2에, `Spawn_Out`을 Root에).
+  - 대기 Idle1: 501 밖이면 IdleVar1 뒤 원작 확률 4:2:2로 세 대기 중 하나. 가까우면 공격 대기 + 더하기 LookAt(대상 각도 −180~180로 다섯 동작 섞기).
+  - 평타 Attack1: 네 가지 중 원작 확률 25%씩, castFrame 7.
+  - 진드기 낳기 Hatch(원작 `SpawnMinis_Cas`를 LowerSpine에). 죽음 Death1·Death2 반반(각각 원작 죽음 이펙트를 LowerSpine에).
+- **공허 진드기**:
+  - 알에서 깨어나기 Hatch(두 가지, 원작 `Hatch_Trail`을 HEAD에).
+  - 달리기 Run: 세 가지를 3:3:1로 고르고, 한 바퀴마다 다시 고른다.
+  - 평타 Attack1(두 가지, castFrame 14.1).
+  - 죽음 Death(3:33:3): 원작 이벤트대로 HEAD 뼈에 죽음 이펙트를 내고, 11~12프레임에 몸(SmallGrubby_Mat)을 숨긴다.
+- **이펙트 겹침 정리**: 동작 이벤트가 내는 이펙트(전령 휘두르기, 유충 진드기 낳기, 유충·진드기 죽음)는 `epic_vfx.js`가 다시 내지 않는다.
+  `epicFx`는 `opts.bone`으로 뼈를 따라간다.
+- **실제와 비교**(공식 위키 렌더 그림 `Rift_Herald_Render`·`Voidgrub_Render`·`Voidmite_Render`와 원작 데이터):
+  - 네 방향에서 가까이 찍어 비교했다.
+    - 전령: 노란 뿔 두 개, 깃털 갈기, 분홍 눈.
+    - 유충: 분홍 알주머니, 뿔 하나, 노란 이빨.
+    - 진드기: 파란 몸통, 분홍 눈, 노란 이빨.
+    셋 모두 렌더 그림과 같다. 얼굴은 셋 모두 앞(+Z, 게임의 앞 방향)이다.
+  - 위키 글에 맞는 것: 전령 눈은 등에 있고 맞으면 닫힌다. 돌진은 2.5초 준비. 휘두르기는 앞쪽 부채꼴.
+  - 위키에는 움직임 설명이 없어, 움직임은 원작 동작 데이터만 따랐다.
+- **근사**(`docs/KNOWN_LIMITATIONS.md` 267차):
+  - `mTickDuration`을 한 프레임 시간으로 읽었다. castFrame으로 평타 속도를 맞추는 규칙도 추정이다.
+  - 옛 .troy 파티클(전령 등장 섬광·파편, 죽음 땅 먼지)과 소리는 원작 정의가 공개 자료에 없어 내지 않는다.
+  - 전령 Attack2·Attack3, 춤, 포탑 공격, 유충 Dormant는 부르지 않는다(원작 캐릭터 정의의 평타 목록에 없다).
+- **확인**:
+  - `tests/epic_anim_test.js` 121개(+44): 프레임 구간·속도, 이벤트가 한 번씩 나는지, 더하기 층, 이벤트 이펙트 이름이 원작 정의에 있는지. 전체 108개 파일, 5,449 assert 통과.
+  - 브라우저 점검 `tools/e2e_glb/epic_anim_shots.js [폴더] herald,grub`: 오류 없음.
+    - 전령: Spawn → Idle1(+Eye_Open) → Dash_Windup → Dash → Attack1 → SpinAttack(체력 60%·30%) → 눈 닫힘에 Eye_Open 걷힘 → Death.
+    - 유충: Spawn → Idle1 → Attack1 → 진드기 Hatch → Attack1 → 진드기 Death.
+    - 드래곤·바론 다시 점검(더하기 트랙 고침 뒤): 드래곤 Idle1 + Attack1(머리를 들었다 내리친다) → Run → Landing → Spell2 → Landing → Death, 바론 Spawn → Attack1 → Spell3_Windup·Spell3 → Spell9 → Spell2_Windup → Death. 오류 없음.
+  - 기존 `sr_epic_check.js` ALL OK.
