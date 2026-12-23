@@ -32,8 +32,13 @@ DROP = {
     # Temp_GroundGlow1(Q_Shape U자 바닥 빛 500×280, 손 뒤 200): 2차 녹화에서 손을 따라가는 큰 주황 U자 띠로 보였다 - 공식 영상엔 없다
     #   (원작은 둘째 텍스처(textureMult)로 가리는 것으로 보이는데 이 엔진은 바닥 판의 둘째 텍스처를 쓰지 않는다)
     'Blitzcrank_Base_Q_mis': {'cable', 'fist', 'fist_open', 'SwirlMeshTrail', 'Pierce_L', 'Pierce_R', 'Conemesh_CAS_SMOL', 'GoodOne', 'GoodOne1',
-                              'Temp_GroundGlow1'},
-    'Blitzcrank_Base_Q_mis_return': {'cable', 'fist', 'fist_incog'},
+                              'Temp_GroundGlow1',
+                              # 264차: glowOverlay(E_Glow_01 220×200 파란 빛) - 녹화에서 날아가는 손 둘레에 푸른 구름으로 남았다. 공식 Q1 영상 0.4~0.7초의 손에는 없다.
+                              'glowOverlay',
+                              # 264차 2차 녹화: 남은 푸른 전기 조각(statics, 파랑 65)이 손 둘레에 옅은 푸른 안개로 남았다 - 공식 손에는 없다
+                              'statics'},
+    # 264차: GoodOne·GoodOne1(땅 연기 200×150) - 끌려오는 대상 뒤로 갈색 연기 띠가 길게 남았다(공식 영상은 내려앉는 자리에 옅은 먼지뿐). Q_mis와 같은 이유로 뺀다.
+    'Blitzcrank_Base_Q_mis_return': {'cable', 'fist', 'fist_incog', 'GoodOne', 'GoodOne1'},
 }
 # 다른 스킨·다른 챔피언 정의(이 저장소에서 쓰지 않는다)
 SKIP_SYSTEMS = {'Blitzcrank_Base_Q_mis_01', 'Bard_Base_P_Meep_Upgrade_Eyeglow'}
@@ -50,6 +55,9 @@ BLOOD = [0.75, 0.05, 0.05]
 BLUE = [0.45, 0.55, 1.0]
 BLUE_W = [0.8, 0.88, 1.0]
 CYAN = [0.55, 0.85, 1.0]
+VIOLET_D = [0.55, 0.25, 0.95]  # 264차: Q 소용돌이(공식 Q1 영상 - 진한 보라)
+PINK = [1.0, 0.45, 0.85]
+E_BLUE = [0.22, 0.18, 1.0]  # 264차: E 주먹(공식 E1 영상 - 분홍기 없는 짙은 남보라)
 
 
 def em(name, texture, **k):
@@ -76,6 +84,11 @@ def system(name, emitters):
     path = 'Characters/Blitzcrank/Skins/Skin0/Particles/' + name
     return path, {'complexEmitterDefinitionData': emitters, 'visibilityRadius': 50000.0, 'particleName': name, 'particlePath': path,
                   'flags': 197, 'objectPath': path, 'handAuthored': 1, '__type': 'VfxSystemDefinitionData'}
+
+
+def SHIELD_COL(a):
+    """264차: 보호막 격자 - 흰색에서 1.5초(수명 60초의 0.025)에 걸쳐 금빛으로."""
+    return COL([(0, WHITE + [0]), (0.004, WHITE + [a]), (0.025, GOLD + [a]), (1, GOLD + [a])])
 
 
 def steam_puffs(prefix, rate, pos, life=1.1, size=22, up=140, a=0.55, lifetime=None, drift=None):
@@ -129,10 +142,12 @@ def build():
     #   원작 격자 텍스처(Z_ShieldGrid - 세로 줄)를 구 메시 둘(세로줄·가로줄 - src/vfx/lol_vfx_meshes.js 근사 구)에 입혔다.
     add('Blitzcrank_Base_P_Shield_01', [
         em('GridV', 'Blitzcrank_Base_Z_ShieldGrid', mesh='Blitzcrank_Base_P_Shield', blend=4, life=60, size=[1, 1, 1], pos=[0, 115, 0], bind=1, linger=0.25,
-           spin=[0, 25, 0], scale=[(0, [0.6] * 3), (0.004, [1] * 3), (1, [1] * 3)], color=hold(GOLD, 0.9)),
+           # 264차: 공식 P1 영상 3.0~5.0초 - 처음엔 흰 줄이었다가 1.5초쯤에 걸쳐 금빛으로 바뀐다(수명 60초의 1/40). 구는 몸을 넉넉히 감싼다(×1.12).
+           spin=[0, 25, 0], scale=[(0, [0.65] * 3), (0.004, [1.12] * 3), (1, [1.12] * 3)], color=SHIELD_COL(0.9)),
         em('GridH', 'Blitzcrank_Base_Z_ShieldGrid', mesh='Blitzcrank_Base_P_Shield_Lat', blend=4, life=60, size=[1, 1, 1], pos=[0, 115, 0], bind=1, linger=0.25,
-           scale=[(0, [0.6] * 3), (0.004, [1] * 3), (1, [1] * 3)], color=hold(GOLD, 0.75)),
-        em('Fill', 'Blitzcrank_Base_P_cas_shield_glow', life=60, size=[165, 165, 165], pos=[0, 115, 0], bind=1, linger=0.25, color=hold(GOLD_W, 0.18)),
+           scale=[(0, [0.65] * 3), (0.004, [1.12] * 3), (1, [1.12] * 3)], color=SHIELD_COL(0.75)),
+        # 264차: 녹화에서 안쪽 채움 빛이 몸을 주황으로 물들였다 - 공식은 몸 색이 그대로다(0.18 → 0.07)
+        em('Fill', 'Blitzcrank_Base_P_cas_shield_glow', life=60, size=[185, 185, 185], pos=[0, 115, 0], bind=1, linger=0.25, color=hold(GOLD_W, 0.07)),
     ])
     # 보호막이 맞을 때(공식 P1 영상 4.5초): 가슴 앞에 주황 불꽃이 번쩍
     add('Blitzcrank_Base_P_Shield_hit_01', [
@@ -150,6 +165,15 @@ def build():
         steam_puffs('Puff', 14, [0, 0, 0], life=0.6, size=18, up=90, a=0.6, lifetime=0.1),
     ])
 
+    # 264차: 끌려온 대상(공식 Q1 영상 0.4~0.9초 - 맞힌 순간부터 기절이 끝날 때까지): 머리 위에 보라 소용돌이가 돌고, 몸에 분홍빛이 감돈다.
+    #   원작 소용돌이 텍스처는 공개되지 않아 손으로 그린 것(tools/blitzcrank_spiral_tex.py)을 쓴다. blitzcrank.js가 기절 시간만큼 켠다.
+    add('Blitzcrank_Base_Q_tar_stun', [
+        em('Spiral', 'Blitzcrank_Hand_Q_Spiral', blend=1, life=60, size=[42, 42, 42], pos=[0, 235, 0], bind=1, linger=0.15, spin=[-420, 0, 0],
+           color=hold(VIOLET_D, 0.95)),
+        em('SpiralGlow', 'Blitzcrank_Base_Q_Glow_01', life=60, size=[55, 55, 55], pos=[0, 235, 0], bind=1, linger=0.15, color=hold(VIOLET, 0.35)),
+        em('Body', 'Blitzcrank_Base_Q_Glow_01', life=60, size=[90, 90, 90], pos=[0, 110, 0], bind=1, linger=0.15, color=hold(PINK, 0.4)),
+    ])
+
     # ---------- W 폭주 ----------
     # 발동(공식 W1 영상 1.5초): 배기관에서 증기가 세게 뿜어지고 몸 주위에 흰 빛줄기가 번쩍
     add('Blitzcrank_Base_W_cas', [
@@ -162,9 +186,10 @@ def build():
     #   몸을 따라가는 시스템(방향 = 블리츠크랭크가 보는 쪽)에서 입자는 뒤(-Z)로 날아가고 남는다(bind 0) - 달릴 때 뒤에 선이 남는다.
     lines = []
     # 1차 녹화: 폭 10으로는 텍스처(검은 바탕에 가는 줄 몇 개)가 거의 안 보였다 - 폭 36, 더 많이·밝게
-    for i, (rgb, a) in enumerate([(WHITE, 1.0), (BLUE_W, 0.9), ([1.0, 0.85, 0.95], 0.8)]):
-        lines.append(em('Lines%d' % i, 'Blitzcrank_Base_Z_overdrivelines', single=False, rate=18, life=0.4, life_rnd=[0.7, 1.2],
-                        size=[18, 110, 18], size_rnd=[None, [0.6, 1.4], None], nonuniform=True, cyl=[85, 200], pos=[0, 20, 10], local=True,
+    # 264차: 공식 W1 영상 1.5~5.5초 - 줄이 몸 길이만큼 길고 촘촘하며, 흰 줄에 초록·분홍·파랑 무지갯빛이 돈다. 녹화에서는 짧고 옅어 거의 안 보였다.
+    for i, (rgb, a) in enumerate([(WHITE, 1.0), (BLUE_W, 1.0), ([1.0, 0.8, 0.95], 0.9), ([0.8, 1.0, 0.85], 0.9)]):
+        lines.append(em('Lines%d' % i, 'Blitzcrank_Base_Z_overdrivelines', single=False, rate=30, life=0.4, life_rnd=[0.7, 1.2],
+                        size=[20, 200, 20], size_rnd=[None, [0.6, 1.4], None], nonuniform=True, cyl=[85, 200], pos=[0, 20, 10], local=True,
                         vel=[0, 0, -420], vel_rnd=[None, None, [0.7, 1.3]], dir=True,
                         color=fade(rgb, a, 0.1, 0.5)))
     add('Blitzcrank_Base_W_buf', lines + [
@@ -185,10 +210,16 @@ def build():
     # 준비(공식 E1 영상 1.0~4.0초): 두 주먹·팔뚝을 보라 전기가 감싸고 지지직거린다. 손 뼈마다 하나(R_hand·L_hand), 강화가 끝나면 끈다.
     fist = [
         # 2차 녹화: 공식보다 작고 분홍빛이었다 - 더 크고 진한 보라로
-        em('Glow', 'Blitzcrank_Base_E_Glow_01', life=60, size=[105, 105, 105], bind=1, linger=0.15, color=hold(VIOLET, 1.0)),
-        em('Core', 'Blitzcrank_Base_Z_flare-sun_02', life=60, size=[45, 45, 45], bind=1, linger=0.15, spin=[90, 0, 0], color=hold(VIOLET_W, 0.8)),
+        # 264차: 공식 E1 영상 0.3~1.6초 - 주먹과 팔뚝 전체를 짙은 남보라 빛이 감싸고, 흰·파란 번개 줄이 그 위를 기어다닌다.
+        #   녹화에서는 주먹에 분홍빛 도는 흰 공이 붙어 있었다(가운데 별빛이 너무 밝고 빛이 작았다).
+        em('Glow', 'Blitzcrank_Base_E_Glow_01', life=60, size=[150, 150, 150], bind=1, linger=0.15, color=hold(E_BLUE, 1.0)),
+        em('Core', 'Blitzcrank_Base_Z_flare-sun_02', life=60, size=[32, 32, 32], bind=1, linger=0.15, spin=[90, 0, 0], color=hold(BLUE_W, 0.35)),
         em('Arcs', 'Blitzcrank_Base_E_BitsDissolve_01', single=False, rate=30, life=0.18, life_rnd=[0.6, 1.2], size=[62, 62, 62], size_rnd=[[0.6, 1.3], None, None],
-           sphere=45, bind=1, rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(VIOLET_W)),
+           sphere=45, bind=1, rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(BLUE_W, 0.6)),
+        # 2차 녹화: 번개가 겹쳐 주먹이 희게 보였다 - 번개는 옅게, 남보라 빛을 한 겹 더
+        em('Bolts', 'Blitzcrank_Base_W_lightning02', single=False, rate=20, life=0.14, life_rnd=[0.6, 1.2], size=[55, 55, 55], size_rnd=[[0.6, 1.3], None, None],
+           sphere=55, bind=1, rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(BLUE_W, 0.7)),
+        em('Halo', 'Blitzcrank_Base_Q_Glow_01', life=60, size=[120, 120, 120], bind=1, linger=0.15, color=hold(VIOLET_D, 0.6)),
         em('Sparks', 'Blitzcrank_Base_E_Sparkles_01', single=False, rate=12, life=0.3, size=[12, 12, 12], sphere=45, bind=0.6,
            vel=[90, 90, 90], vel_rnd=[[-1, 1], [-1, 1], [-1, 1]], color=fade(VIOLET_W, 1, 0.05, 0.4)),
     ]
@@ -196,13 +227,15 @@ def build():
     add('Blitzcrank_Base_E_pfist_02', fist)
     # 몸(공식 E1 영상): 가슴·어깨에 옅은 보라빛
     add('Blitzcrank_Base_E_buf', [
-        em('Body', 'Blitzcrank_Base_E_Glow_01', life=60, size=[120, 120, 120], pos=[0, 150, 0], bind=1, linger=0.15, color=hold(VIOLET, 0.25)),
+        em('Body', 'Blitzcrank_Base_E_Glow_01', life=60, size=[120, 120, 120], pos=[0, 150, 0], bind=1, linger=0.15, color=hold(E_BLUE, 0.25)),
     ])
     # 적중(공식 E1 영상 4.2초): 대상에 보라 섬광(흰 가운데) + 위로 솟는 전기
+    # 264차: 공식 E1 영상 2.0~2.1초 - 올려 치는 순간 대상 발치에 주황 별빛이 터지고 파란 빛은 잠깐뿐이다. 녹화에서는 큰 보라 빛 덩어리였다.
     add('Blitzcrank_Base_E_tar_1', [
-        em('Flash', 'Blitzcrank_Base_Z_flare-sun_02', life=0.3, size=[150, 150, 150], pos=[0, 100, 0], spin=[200, 0, 0], color=flash(VIOLET_W)),
-        em('Glow', 'Blitzcrank_Base_E_Glow_01', life=0.35, size=[150, 150, 150], pos=[0, 100, 0], color=flash(VIOLET, 1)),
-        em('Ring', 'Blitzcrank_R_Shockwave', life=0.3, size=[90, 90, 90], pos=[0, 100, 0], scale=[(0, [0.3] * 3), (1, [1.3] * 3)], color=flash(VIOLET_W, 0.9)),
+        em('Flash', 'Blitzcrank_Base_Q_Impact_04', life=0.25, size=[120, 120, 120], pos=[0, 50, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None],
+           color=flash([1.0, 0.6, 0.3])),
+        em('Glow', 'Blitzcrank_Base_E_Glow_01', life=0.2, size=[110, 110, 110], pos=[0, 100, 0], color=flash(E_BLUE, 0.7)),
+        em('Ring', 'Blitzcrank_R_Shockwave', life=0.3, size=[90, 90, 90], pos=[0, 100, 0], scale=[(0, [0.3] * 3), (1, [1.3] * 3)], color=flash(BLUE_W, 0.6)),
         em('Arcs', 'Blitzcrank_Base_E_BitsDissolve_01', rate=6, life=0.25, life_rnd=[0.6, 1.2], size=[55, 55, 55], sphere=50, pos=[0, 110, 0],
            rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=flash(VIOLET_W)),
     ])
@@ -212,6 +245,9 @@ def build():
         em('Splat', 'Blitzcrank_Base_Q_Flecks_01', rate=22, life=0.5, life_rnd=[0.6, 1.2], size=[20, 20, 20], size_rnd=[[0.6, 1.3], None, None],
            sphere=20, pos=[0, 70, 0], vel=[260, 220, 260], vel_rnd=[[-1, 1], [0.2, 1], [-1, 1]], accel=[0, -900, 0], color=fade(BLOOD, 1, 0.05, 0.6)),
         em('Mist', 'Blitzcrank_Base_Q_Glow_01', life=0.35, size=[90, 90, 90], pos=[0, 70, 0], color=flash(BLOOD, 0.9)),
+        # 264차: 공식 E1 영상 2.1~2.4초 - 바닥에 튄 핏자국이 잠깐 남는다
+        gquad('Pool', 'Blitzcrank_Base_Q_Flecks_01', 70, 70, blend=1, life=0.9, rot=[90, 0, 0], rot_rnd=[None, None, [0, 360]], pos=[0, 3, 0],
+              color=COL([(0, BLOOD + [0]), (0.1, BLOOD + [0.9]), (0.6, BLOOD + [0.7]), (1, BLOOD + [0])])),
     ])
 
     # ---------- R 정전기장 ----------
@@ -245,21 +281,26 @@ def build():
     # 사용(공식 R1 영상 4.0~4.4초): 반경 600 안에 흰·푸른 번개 그물이 번쩍 퍼지고, 가운데를 가로지르는 가로 섬광, 바닥 충격파 고리
     arcs = []
     # 1차 녹화: 번개 그물이 너무 빽빽해 흰 판처럼 보였다(46장) - 공식은 듬성듬성한 흰 번개 줄이 원을 이룬다
-    for i, (rgb, n, sz) in enumerate([(WHITE, 11, 150), (BLUE_W, 7, 180), ([0.8, 1.0, 0.85], 3, 160)]):
-        arcs.append(em('Web%d' % i, 'Blitzcrank_Base_Z_zapball5', rate=n, life=0.4, life_rnd=[0.6, 1.2], size=[sz, sz, sz], size_rnd=[[0.6, 1.3], None, None],
-                       cyl=[420, 0], pos=[0, 60, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(rgb, 1.0, 0.05, 0.45)))
+    # 264차: 공식 R1 영상 3.4~4.3초 - 번개 줄이 길고 크게 휘며 0.6초쯤 남고, 끝으로 갈수록 보라·파란 줄로 바뀐다. 녹화에서는 작은 번개 뭉치가
+    #   빽빽하게 0.25초만 보여 격자처럼 보였다. 수를 줄이고 크게·길게, 뒤에 보라 줄을 더한다.
+    for i, (rgb, n, sz, dl) in enumerate([(WHITE, 7, 300, 0), (BLUE_W, 5, 340, 0.05), ([0.8, 1.0, 0.85], 2, 280, 0.1), (VIOLET, 4, 320, 0.3)]):
+        arcs.append(em('Web%d' % i, 'Blitzcrank_Base_Z_zapball5', rate=n, life=0.55, life_rnd=[0.7, 1.2], size=[sz, sz, sz], size_rnd=[[0.7, 1.3], None, None],
+                       cyl=[380, 0], pos=[0, 60, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(rgb, 1.0, 0.05, 0.5), **({'delay': dl} if dl else {})))
     add('Blitzcrank_Base_R_cas', arcs + [
         em('Bolts', 'Blitzcrank_Base_R_Elec_01', rate=8, life=0.35, life_rnd=[0.6, 1.2], size=[110, 110, 110], size_rnd=[[0.6, 1.3], None, None],
            cyl=[300, 0], pos=[0, 80, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], color=fade(BLUE_W, 1.0, 0.05, 0.45)),
         em('Flare', 'Blitzcrank_Base_Z_jayce_hit_flash', life=0.3, size=[420, 60, 60], nonuniform=True, pos=[0, 120, 0], color=flash(BLUE_W, 1.0)),
         # 2차 녹화: 가운데 빛 덩이가 블리츠크랭크를 가렸다 - 공식은 가로 섬광 아래 몸이 보인다
-        em('Core', 'Blitzcrank_Base_Z_zapspark', life=0.25, size=[90, 90, 90], pos=[0, 120, 0], color=flash(WHITE, 0.8)),
+        # 264차: 3차 녹화에서도 가운데 흰 빛이 몸을 덮었다(90 → 60, 0.8 → 0.45)
+        em('Core', 'Blitzcrank_Base_Z_zapspark', life=0.25, size=[60, 60, 60], pos=[0, 120, 0], color=flash(WHITE, 0.45)),
         gquad('Shock', 'Blitzcrank_R_Shockwave', 600, 600, life=0.4, scale=[(0, [0.2] * 3), (0.6, [1] * 3), (1, [1.05] * 3)], color=fade(BLUE_W, 0.8, 0.05, 0.4)),
         gquad('Ground', 'Blitzcrank_Base_R_Glow_Blue', 600, 600, life=0.4, color=flash(BLUE, 0.35)),
     ])
     # 맞은 대상(공식 R1 영상 4.4~5.5초): 파란·흰 반짝이가 피어오르며 흩어진다
     add('Blitzcrank_Base_R_tar', [
         em('Flash', 'Blitzcrank_Base_Z_zapspark', life=0.25, size=[90, 90, 90], pos=[0, 100, 0], color=flash(WHITE)),
+        # 264차: 공식 R1 영상 3.4초 - 맞는 순간 대상 몸에 흰 가운데의 큰 파란 빛 공(지름 약 몸만 하다)
+        em('Ball', 'Blitzcrank_Base_R_Glow_Blue', life=0.3, size=[130, 130, 130], pos=[0, 100, 0], color=flash(BLUE, 1.0)),
         # 1차 녹화: 반짝이(크기 9)가 거의 안 보였다 - 크게. 2차: 별 반짝이(E_Sparkles_01)는 텍스처가 청록이라 초록빛이 돌았다.
         #   3차: 흰 점(R_small_mote)은 텍스처 가운데 점이 작아 안 보였다 - 공식처럼 흰·푸른 별(Z_zapspark)로
         em('Motes', 'Blitzcrank_Base_Z_zapspark', single=False, rate=24, lifetime=0.8, life=0.8, life_rnd=[0.6, 1.2], size=[22, 22, 22],

@@ -1,4 +1,4 @@
-// 264차: 드래곤·내셔 남작 원작 동작 점검 - 등장(Spawn)·대기(Idle1)·싸움(Attack1·Spell)·죽음(Death)을 찍고, 재생한 원작 클립 이름을 모은다.
+// 265차: 드래곤·내셔 남작 원작 동작 점검 - 등장(Spawn)·대기(Idle1)·싸움(Attack1·Spell)·죽음(Death)을 찍고, 재생한 원작 클립 이름을 모은다.
 // 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/epic_anim_shots.js [출력 폴더] [dragon,baron] [드래곤 종류=sru_dragon_fire]
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');

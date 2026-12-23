@@ -1,5 +1,5 @@
 /* ============================================================
-   264차: 원작 뼈대 메시(.skn)·뼈대(.skl)·동작(.anm) 읽기와 재생
+   265차: 원작 뼈대 메시(.skn)·뼈대(.skl)·동작(.anm) 읽기와 재생
    ------------------------------------------------------------
    원작 파일을 그대로 읽는다(tools/fetch_epic_anim.js가 Riot 공식 패치 CDN의 Map11.wad.client에서 꺼낸 것).
    형식은 LeagueToolkit(SkinnedMesh·RigResource·CompressedAnimationAsset·UncompressedAnimationAsset)과 같다.

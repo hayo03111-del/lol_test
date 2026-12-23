@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 264차: 드래곤(원소 6종·장로)·내셔 남작의 원작 뼈대 메시·뼈대·동작을 받는다.
+// 265차: 드래곤(원소 6종·장로)·내셔 남작의 원작 뼈대 메시·뼈대·동작을 받는다.
 // 원작 파츠:
 //   - 캐릭터 정의: CommunityDragon latest data/characters/<몬스터>/skins/skin0.bin.json(skeleton·simpleSkin·initialSubmeshToHide)
 //   - 동작 그래프: data/characters/<몬스터>/animations/skin0.bin.json(mClipDataMap·mTrackDataMap·mMaskDataMap·mBlendDataTable)

@@ -1,4 +1,4 @@
-// 264차: 드래곤·내셔 남작 원작 뼈대·동작 - 원작 파일 읽기, 관절 맞춤, 동작 그래프 실행, 게임 연결을 node에서 점검한다.
+// 265차: 드래곤·내셔 남작 원작 뼈대·동작 - 원작 파일 읽기, 관절 맞춤, 동작 그래프 실행, 게임 연결을 node에서 점검한다.
 const fs = require('fs'), path = require('path');
 let pass = 0; const assert = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exit(1); } pass++; console.log('ok: ' + m); };
 const root = path.join(__dirname, '..');
