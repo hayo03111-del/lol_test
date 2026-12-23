@@ -26,7 +26,8 @@ function mordeWGauge(ch) {
 function _champOverheadBarState(ch) {
   let resourcePct = 0, resourceMode = 'hidden';
   if (ch.championId === 'renekton') {
-    resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = 'rage';
+    // 267차: 원작처럼 분노 50 미만은 흰 바, 50 이상(다음 스킬 강화)은 붉은 바(원작 분노 칸 arIncrements 50·arMaxSegments 2)
+    resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = resourcePct >= 50 ? 'rage' : 'furyLow';
   } else if (ch.championId === 'sett') {
     const cd = ch._champData ? ch._champData() : null;
     const maxFlow = cd ? ch.maxHp * (settWStats(cd.W).gritMaxHpPercent / 100) : 0;
@@ -89,8 +90,12 @@ function updateBars(ch) {
   // 마나 대신 투지(FLOW) 게이지를 표시한다 - 새 UI를 따로 만들지 않고
   // 기존 mp 바 자리를 재사용한다(요청 1 "기존 마나바 자리에 표시").
   const { mpFill, mpText, resourceLabel } = _hudEls;
+  // 267차: 레넥톤 분노 바 - 50 미만 흰색(fury), 50 이상 붉은색(fury furyHigh). 다른 챔피언이면 두 클래스를 뗀다.
+  const furyHigh = ch.championId === 'renekton' && (ch._renekton?.rage || 0) >= 50;
+  if (_hudLast.fury !== (ch.championId === 'renekton')) { mpFill.classList.toggle('fury', ch.championId === 'renekton'); _hudLast.fury = ch.championId === 'renekton'; }
+  if (_hudLast.furyHigh !== furyHigh) { mpFill.classList.toggle('furyHigh', furyHigh); _hudLast.furyHigh = furyHigh; }
   if (ch.championId === 'renekton') {
-    if (_hudLast.mpFlow !== true) { mpFill.classList.add('flow'); _hudLast.mpFlow = true; }
+    if (_hudLast.mpFlow !== false) { mpFill.classList.remove('flow'); _hudLast.mpFlow = false; }
     const rage = Math.max(0, Math.min(100, ch._renekton?.rage || 0));
     const mpWidth = `${rage}%`;
     if (_hudLast.mpWidth !== mpWidth) { mpFill.style.width = mpWidth; _hudLast.mpWidth = mpWidth; }

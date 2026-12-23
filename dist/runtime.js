@@ -10051,6 +10051,17 @@ function lolVfxMeshShape(path) {
   _lolMeshCache.set(key, shape);
   return shape;
 }
+// 267차: 레넥톤 분노 Q 불꽃(원작 텍스처 Renekton_Base_Q_cas_rage_Renekton_Runewars_Swipe - 가로로 흐르는 꼬리 띠, 왼쪽이 밝은 머리).
+//   평평한 판에 붙이면 네모 테두리가 보였다 → 한 바퀴 띠(반지름 150~360, u = 둘레 방향)에 둘러 회전 베기 불꽃 고리로 근사(원작 .scb 미공개).
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  renekton_base_q_rage_band: () => lolMeshBand(150, 360, 0, 360, 48, 0),
+  // Q 회전 베기 소용돌이(원작 텍스처 Renekton_Base_Q_Erode_01): 텍스처 가장자리가 완전히 검지 않아(최대 13/255) 더하기로 그리면
+  //   네모 테두리가 비쳤다 → 같은 텍스처를 평면 좌표 그대로 입힌 원판(반지름 100, 가장자리 15%에서 알파 0으로)에 그린다.
+  renekton_base_q_swirl_disc: () => _lolMeshGrid(8, 48, (a, b) => {
+    const ang = a * Math.PI * 2, R = 100, x = Math.sin(ang) * R * b, z = Math.cos(ang) * R * b;
+    return { p: [x, 0, z], uv: [0.5 + x / (2 * R), 0.5 - z / (2 * R)], a: Math.max(0, Math.min(1, (1 - b) / 0.15)) };
+  }),
+});
 // 177차: 세트(원작 정의 40개). .scb는 공개되지 않아 근사 모양 - 크기는 원작 정의의 birthScale0·scale0와 공식 스킬 영상으로 정했다.
 //   휘두름 메시는 한 바퀴 띠로 두고(원작 uvScale 0.5 → 텍스처가 반 바퀴만 덮는다) 방향은 텍스처 흐름이 맡는다.
 const _settSaucer = (R, h) => _lolMeshGrid(4, 32, (a, b) => { const t = a * Math.PI * 2; return { p: [Math.sin(t) * R * b, h * b, Math.cos(t) * R * b], uv: [a, b], a: Math.sin(Math.min(1, b * 1.15) * Math.PI * 0.5) }; });
@@ -43212,7 +43223,8 @@ function mordeWGauge(ch) {
 function _champOverheadBarState(ch) {
   let resourcePct = 0, resourceMode = 'hidden';
   if (ch.championId === 'renekton') {
-    resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = 'rage';
+    // 267차: 원작처럼 분노 50 미만은 흰 바, 50 이상(다음 스킬 강화)은 붉은 바(원작 분노 칸 arIncrements 50·arMaxSegments 2)
+    resourcePct = Math.max(0, Math.min(100, ch._renekton?.rage || 0)); resourceMode = resourcePct >= 50 ? 'rage' : 'furyLow';
   } else if (ch.championId === 'sett') {
     const cd = ch._champData ? ch._champData() : null;
     const maxFlow = cd ? ch.maxHp * (settWStats(cd.W).gritMaxHpPercent / 100) : 0;
@@ -43275,8 +43287,12 @@ function updateBars(ch) {
   // 마나 대신 투지(FLOW) 게이지를 표시한다 - 새 UI를 따로 만들지 않고
   // 기존 mp 바 자리를 재사용한다(요청 1 "기존 마나바 자리에 표시").
   const { mpFill, mpText, resourceLabel } = _hudEls;
+  // 267차: 레넥톤 분노 바 - 50 미만 흰색(fury), 50 이상 붉은색(fury furyHigh). 다른 챔피언이면 두 클래스를 뗀다.
+  const furyHigh = ch.championId === 'renekton' && (ch._renekton?.rage || 0) >= 50;
+  if (_hudLast.fury !== (ch.championId === 'renekton')) { mpFill.classList.toggle('fury', ch.championId === 'renekton'); _hudLast.fury = ch.championId === 'renekton'; }
+  if (_hudLast.furyHigh !== furyHigh) { mpFill.classList.toggle('furyHigh', furyHigh); _hudLast.furyHigh = furyHigh; }
   if (ch.championId === 'renekton') {
-    if (_hudLast.mpFlow !== true) { mpFill.classList.add('flow'); _hudLast.mpFlow = true; }
+    if (_hudLast.mpFlow !== false) { mpFill.classList.remove('flow'); _hudLast.mpFlow = false; }
     const rage = Math.max(0, Math.min(100, ch._renekton?.rage || 0));
     const mpWidth = `${rage}%`;
     if (_hudLast.mpWidth !== mpWidth) { mpFill.style.width = mpWidth; _hudLast.mpWidth = mpWidth; }
@@ -47108,7 +47124,7 @@ let dummyPlaceMode = false;
      지금 패치 구성(파랑·빨강 버프 1마리, 칼날부리 1+5, 돌거북 고대+일반)에 맞춰 옛 캠프의 작은 몬스터는 뺐고, 칼날부리 두 마리는
      같은 캠프 다른 작은 칼날부리 자리를 큰 칼날부리 기준으로 돌려 놓았다[근사 - 원작 자리 공개 자료 없음].
    - 메시·텍스처: tools/fetch_sr_jungle.py가 원작 .skn(CommunityDragon OBJ, 묶인 자세)과 skin0.bin 텍스처를 assets/jungle로 옮긴 것.
-   265차: 드래곤·내셔 남작, 267차: 협곡의 전령·공허 유충·진드기는 원작 뼈대·동작을 쓴다(epic_anim.js). 나머지 몬스터는 근사(뼈대·동작 파일을 아직 받지 않았다): 정적 메시이고, 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽을 때
+   265차: 드래곤·내셔 남작, 268차: 협곡의 전령·공허 유충·진드기는 원작 뼈대·동작을 쓴다(epic_anim.js). 나머지 몬스터는 근사(뼈대·동작 파일을 아직 받지 않았다): 정적 메시이고, 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽을 때
    가라앉기는 게임 쪽에서 몸 전체를 움직여 흉내 낸다. 바위게는 두 둥지 사이 강을 천천히 오간다(원작 경로 공개 자료 없음).
    ============================================================ */
 
@@ -49023,7 +49039,7 @@ function _epicVfxUnitPos(t) { return t ? (typeof getWorldPosition === 'function'
 // 이펙트 하나를 낸다. u = 이펙트 주인 몬스터(정의 파일), name = 원작 이름(마지막 경로 조각).
 //   opts.at: 'unit'(opts.unit 또는 u를 따라감, 방향은 몸 방향) | 'fixed'(opts.position·opts.dir) | 'proj'(opts.from → opts.to를 opts.sec초에 날아감)
 //   opts.target: 빔 끝(위치 또는 위치 함수), opts.stopAfter(초), opts.key(같은 키 이펙트는 바꿔 낀다)
-//   opts.bone: 267차 - 원작 동작 이벤트의 뼈(THREE.Bone). 'unit'일 때 위치를 그 뼈를 따라가게 한다(방향은 몸 방향).
+//   opts.bone: 268차 - 원작 동작 이벤트의 뼈(THREE.Bone). 'unit'일 때 위치를 그 뼈를 따라가게 한다(방향은 몸 방향).
 function epicFx(u, name, opts = {}) {
   if (!u || typeof THREE === 'undefined') return null;
   if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return null; }
@@ -49163,10 +49179,10 @@ function epicVfxAbility(u, ev, a = {}) {
     }
     case 'heraldChargeWind': epicFx(u, 'SRU_RiftHerald_Base_SRU_RiftHerald_Dash', { key: 'dash', stopAfter: a.sec }); break;
     case 'heraldChargeHit': epicFx(u, 'SRU_RiftHerald_Base_Dash_Impact', { unit: a.unit }); break;
-    case 'heraldSwipe': if (!u._ska) epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Swipe'); break; // 267차: 원작 동작(SpinAttack) 이벤트가 낸다
+    case 'heraldSwipe': if (!u._ska) epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Swipe'); break; // 268차: 원작 동작(SpinAttack) 이벤트가 낸다
     case 'heraldSwipeHit': epicFx(u, 'SRU_RiftHerald_Base_SpinAttack_Tar', { unit: a.unit }); break;
     case 'heraldEyeHit': epicFx(u, 'SRU_RiftHerald_Base_BloodSpurt'); break;
-    case 'grubSpawnMinis': if (!u._ska) epicFx(u, 'SRU_Horde_Base_SpawnMinis_Cas'); break; // 267차: 원작 동작(Hatch) 이벤트가 낸다
+    case 'grubSpawnMinis': if (!u._ska) epicFx(u, 'SRU_Horde_Base_SpawnMinis_Cas'); break; // 268차: 원작 동작(Hatch) 이벤트가 낸다
     case 'grubShield': epicFx(u, 'SRU_Horde_Base_Shield', { stopAfter: EPIC_GRUB.selfDamageSec }); break;
     case 'chemEnrage': epicFx(u, 'sru_dragon_chemtech_Base_Passive_Enrage_Start'); epicFx(u, 'sru_dragon_chemtech_Base_Passive_Enrage_Persistent', { key: 'enrage' }); break;
     default: break;
@@ -49189,7 +49205,7 @@ function epicVfxDeath(u) {
   if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; }
   const names = { sru_baron: 'SRU_Baron_Base_Death', sru_riftherald: 'SRU_RiftHerald_Base_Death', sru_horde: 'SRU_Horde_Base_Death', sru_horde_mini: 'SRU_Horde_Mini_Base_Death',
     sru_dragon_hextech: 'sru_dragon_hextech_Base_Death', sru_dragon_chemtech: 'sru_dragon_chemtech_Base_Death' };
-  // 267차: 유충·진드기 죽음 이펙트는 원작 동작(Death) 이벤트가 뼈에 붙여 낸다
+  // 268차: 유충·진드기 죽음 이펙트는 원작 동작(Death) 이벤트가 뼈에 붙여 낸다
   if (u._ska && (u.kind === 'sru_horde' || u.kind === 'sru_horde_mini')) return;
   if (names[u.kind]) epicFx(u, names[u.kind], { at: 'fixed', position: u.mesh.position });
 }
@@ -49213,7 +49229,7 @@ if (typeof window !== 'undefined') { window.epicFx = epicFx; window.epicVfxLoad 
 /* ===== src/world/epic_anim.js ===== */
 /* ============================================================
    265차: 드래곤(원소 6종·장로)·내셔 남작 원작 동작
-   267차: 협곡의 전령·공허 유충·공허 진드기, 더하기 트랙(blendMode 1), 프레임 구간·한 프레임 시간, 원작 동작 이벤트
+   268차: 협곡의 전령·공허 유충·공허 진드기, 더하기 트랙(blendMode 1), 프레임 구간·한 프레임 시간, 원작 동작 이벤트
    ------------------------------------------------------------
    원작 파츠(tools/fetch_epic_anim.js → assets/jungle/anim):
    - 원작 .skn(뼈 가중치 메시)·.skl(뼈대)·.anm(동작) 그대로 - 읽기는 src/loader/lol_skin_anim.js
@@ -49223,14 +49239,14 @@ if (typeof window !== 'undefined') { window.epicFx = epicFx; window.epicVfxLoad 
    [근사] 공개 자료에 없는 것:
    - 섞기 표에 없는 두 클립 사이 섞는 시간(0.2초), 클립 mFlags 뜻(반복은 게임 상태로 정한다)
    - 원작 엔진이 어느 순간 어느 클립을 부르는지(능력 → Spell 번호는 클립의 원작 소리 이름으로 맞췄다)
-   - 267차: 트랙 blendMode 1은 더하기(addLolPose - 원작 데이터가 차이 자세다), mTickDuration은 한 프레임 시간(재생 속도 = (1/fps)/tick)으로 읽었다.
+   - 268차: 트랙 blendMode 1은 더하기(addLolPose - 원작 데이터가 차이 자세다), mTickDuration은 한 프레임 시간(재생 속도 = (1/fps)/tick)으로 읽었다.
      동작 이벤트는 전령·유충·진드기만 재생한다(원작 이펙트 정의가 있는 파티클·메시 숨기기. 소리·옛 .troy 파티클은 없다).
      드래곤·바론은 능력 이펙트를 epic_vfx.js가 그대로 낸다.
    ============================================================ */
 
 const EPIC_ANIM_KINDS = ['sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_water', 'sru_dragon_air', 'sru_dragon_hextech', 'sru_dragon_chemtech', 'sru_dragon_elder', 'sru_baron',
   'sru_riftherald', 'sru_horde', 'sru_horde_mini'];
-// 267차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
+// 268차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
 const EPIC_ANIM_SPAWN = { sru_horde_mini: 'Hatch' };
 const EPIC_ANIM_CAST_FRAME = { sru_riftherald: 12, sru_horde: 7, sru_horde_mini: 14.1 };
 const EPIC_ANIM_DEFAULT_BLEND = 0.2;
@@ -49245,7 +49261,7 @@ const EPIC_ANIM_FX_CLIP = {
   baronPullCast: 'Spell7',
   baronHuntCast: 'Spell9',
   baronRiftCast: 'Spell8',
-  grubSpawnMinis: 'Hatch', // 267차: 유충이 진드기를 낳는 원작 클립(SRU_Horde_SpawnMinis_Cas 이벤트가 붙어 있다)
+  grubSpawnMinis: 'Hatch', // 268차: 유충이 진드기를 낳는 원작 클립(SRU_Horde_SpawnMinis_Cas 이벤트가 붙어 있다)
 };
 const _epicAnimAssets = {};
 const _epicAnimBin = {};
@@ -49277,7 +49293,7 @@ function epicAnimLoad(kind) {
       groups.push({ name: s.name, start: idx.length, count: s.indexCount });
       for (let i = 0; i < s.indexCount; i++) idx.push(skn.index[s.startIndex + i]);
     }
-    // 267차: 메시 숨기기 이벤트(진드기 죽음 SmallGrubby_Mat)가 있으면 서브메시마다 재질을 따로 둔다
+    // 268차: 메시 숨기기 이벤트(진드기 죽음 SmallGrubby_Mat)가 있으면 서브메시마다 재질을 따로 둔다
     const hideEv = Object.values(g.clips).some((c) => (c.events || []).some((e) => e.type === 'hide'));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(skn.position, 3));
@@ -49335,7 +49351,7 @@ function _epicInst(A, name, opt) {
   const o = { name: key, c, loop: !!opt.loop, speed: opt.speed || 1, done: false, wrapped: false };
   switch (c.type) {
     case 'Atomic': {
-      // 267차: 프레임 구간(start·end, 원작 프레임 번호)과 한 프레임 시간(tick → 재생 속도 배수)
+      // 268차: 프레임 구간(start·end, 원작 프레임 번호)과 한 프레임 시간(tick → 재생 속도 배수)
       o.anm = A.anm[c.anm]; o.t = 0;
       const fps = (o.anm && o.anm.fps) || 30, full = o.anm ? o.anm.duration : 0;
       o.fps = fps; o.t0 = c.start != null ? Math.min(full, c.start / fps) : 0;
@@ -49422,7 +49438,7 @@ function _epicStep(A, u, o, dt) {
   }
 }
 
-// 267차: 원작 동작 이벤트 - 클립 시간이 이벤트 프레임을 지나면 한 번 낸다(반복하면 다시).
+// 268차: 원작 동작 이벤트 - 클립 시간이 이벤트 프레임을 지나면 한 번 낸다(반복하면 다시).
 function _epicEvents(A, u, o, upTo) {
   const ev = o.c.events;
   for (let i = 0; i < ev.length; i++) {
@@ -49535,7 +49551,7 @@ function epicAnimUpdate(u, dt) {
       } else if (S.flying) { S.flying = false; epicAnimRequest(u, 'Landing', { loop: false }); }
       else if (S.last !== 'Idle1') epicAnimRequest(u, 'Idle1', { loop: true });
     } else if (u.kind === 'sru_baron') { if (S.last !== 'Idle1') epicAnimRequest(u, 'Idle1', { loop: true }); }
-    else { // 267차: 전령·유충·진드기 - 움직이면 Run, 아니면 Idle1(거리 조건 그래프)
+    else { // 268차: 전령·유충·진드기 - 움직이면 Run, 아니면 Idle1(거리 조건 그래프)
       const want = moving ? 'Run' : 'Idle1';
       if (S.last !== want) epicAnimRequest(u, want, { loop: true });
     }
@@ -49543,7 +49559,7 @@ function epicAnimUpdate(u, dt) {
   _epicAnimApply(u, dt);
   return true;
 }
-// 267차: 전령 능력 동작. 돌진(HeraldLeapAttack, 원작 주문 동작 dash_windup): 준비 Dash_Windup(원작 파일 75프레임 = 2.5초 = 이 게임 준비 시간)
+// 268차: 전령 능력 동작. 돌진(HeraldLeapAttack, 원작 주문 동작 dash_windup): 준비 Dash_Windup(원작 파일 75프레임 = 2.5초 = 이 게임 준비 시간)
 // → 달리기 Dash(같은 파일 75프레임부터 반복) → 끝 Dash_Hit. 휘두르기(HeraldSpinAttack, 동작 SpinAttack). 시전 중이면 true.
 function _epicAnimHerald(u, S) {
   const st = u._epic || null, c = st && st.cast;
@@ -49596,7 +49612,7 @@ function _epicAnimApply(u, dt) {
 }
 
 // 평타 시작: 공격 주기보다 긴 원작 동작은 빠르게 돌린다(시전 시점이 주기 안에 들어오게)
-// 267차: 원작 평타 주문의 castFrame이 있으면 그 프레임이 시전 시점(cast초)에 오도록 속도를 정한다.
+// 268차: 원작 평타 주문의 castFrame이 있으면 그 프레임이 시전 시점(cast초)에 오도록 속도를 정한다.
 function epicAnimAttack(u, period, cast) {
   const S = u._ska; if (!S || u.isDead) return;
   if (u.kind === 'sru_riftherald' && S.castRef) return; // 능력 동작 중
@@ -60721,7 +60737,7 @@ function blendLolPose(a, b, w, mask, out) {
   return out;
 }
 
-// 267차: 더하기 층(원작 트랙 blendMode 1). 원작 더하기 동작(…_additive·lookat·드래곤 공격)은 관절 대부분이 단위 값(회전 0·이동 0)인
+// 268차: 더하기 층(원작 트랙 blendMode 1). 원작 더하기 동작(…_additive·lookat·드래곤 공격)은 관절 대부분이 단위 값(회전 0·이동 0)인
 // 차이 자세다. 지금 자세 뒤에 곱한다: r = a.r × (단위 → b.r을 k만큼), t = a.t + b.t × k, s = a.s × (1 → b.s를 k만큼).
 // 곱하는 순서는 유충 lookat 45°·90° 동작으로 확인했다(이 순서에서 머리가 +59°·+93° 돈다. 반대 순서는 −40°·+6°로 어긋난다).
 function addLolPose(a, b, w, mask, out) {

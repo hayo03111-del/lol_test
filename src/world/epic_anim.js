@@ -1,6 +1,6 @@
 /* ============================================================
    265차: 드래곤(원소 6종·장로)·내셔 남작 원작 동작
-   267차: 협곡의 전령·공허 유충·공허 진드기, 더하기 트랙(blendMode 1), 프레임 구간·한 프레임 시간, 원작 동작 이벤트
+   268차: 협곡의 전령·공허 유충·공허 진드기, 더하기 트랙(blendMode 1), 프레임 구간·한 프레임 시간, 원작 동작 이벤트
    ------------------------------------------------------------
    원작 파츠(tools/fetch_epic_anim.js → assets/jungle/anim):
    - 원작 .skn(뼈 가중치 메시)·.skl(뼈대)·.anm(동작) 그대로 - 읽기는 src/loader/lol_skin_anim.js
@@ -10,14 +10,14 @@
    [근사] 공개 자료에 없는 것:
    - 섞기 표에 없는 두 클립 사이 섞는 시간(0.2초), 클립 mFlags 뜻(반복은 게임 상태로 정한다)
    - 원작 엔진이 어느 순간 어느 클립을 부르는지(능력 → Spell 번호는 클립의 원작 소리 이름으로 맞췄다)
-   - 267차: 트랙 blendMode 1은 더하기(addLolPose - 원작 데이터가 차이 자세다), mTickDuration은 한 프레임 시간(재생 속도 = (1/fps)/tick)으로 읽었다.
+   - 268차: 트랙 blendMode 1은 더하기(addLolPose - 원작 데이터가 차이 자세다), mTickDuration은 한 프레임 시간(재생 속도 = (1/fps)/tick)으로 읽었다.
      동작 이벤트는 전령·유충·진드기만 재생한다(원작 이펙트 정의가 있는 파티클·메시 숨기기. 소리·옛 .troy 파티클은 없다).
      드래곤·바론은 능력 이펙트를 epic_vfx.js가 그대로 낸다.
    ============================================================ */
 
 const EPIC_ANIM_KINDS = ['sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_water', 'sru_dragon_air', 'sru_dragon_hextech', 'sru_dragon_chemtech', 'sru_dragon_elder', 'sru_baron',
   'sru_riftherald', 'sru_horde', 'sru_horde_mini'];
-// 267차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
+// 268차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
 const EPIC_ANIM_SPAWN = { sru_horde_mini: 'Hatch' };
 const EPIC_ANIM_CAST_FRAME = { sru_riftherald: 12, sru_horde: 7, sru_horde_mini: 14.1 };
 const EPIC_ANIM_DEFAULT_BLEND = 0.2;
@@ -32,7 +32,7 @@ const EPIC_ANIM_FX_CLIP = {
   baronPullCast: 'Spell7',
   baronHuntCast: 'Spell9',
   baronRiftCast: 'Spell8',
-  grubSpawnMinis: 'Hatch', // 267차: 유충이 진드기를 낳는 원작 클립(SRU_Horde_SpawnMinis_Cas 이벤트가 붙어 있다)
+  grubSpawnMinis: 'Hatch', // 268차: 유충이 진드기를 낳는 원작 클립(SRU_Horde_SpawnMinis_Cas 이벤트가 붙어 있다)
 };
 const _epicAnimAssets = {};
 const _epicAnimBin = {};
@@ -64,7 +64,7 @@ function epicAnimLoad(kind) {
       groups.push({ name: s.name, start: idx.length, count: s.indexCount });
       for (let i = 0; i < s.indexCount; i++) idx.push(skn.index[s.startIndex + i]);
     }
-    // 267차: 메시 숨기기 이벤트(진드기 죽음 SmallGrubby_Mat)가 있으면 서브메시마다 재질을 따로 둔다
+    // 268차: 메시 숨기기 이벤트(진드기 죽음 SmallGrubby_Mat)가 있으면 서브메시마다 재질을 따로 둔다
     const hideEv = Object.values(g.clips).some((c) => (c.events || []).some((e) => e.type === 'hide'));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(skn.position, 3));
@@ -122,7 +122,7 @@ function _epicInst(A, name, opt) {
   const o = { name: key, c, loop: !!opt.loop, speed: opt.speed || 1, done: false, wrapped: false };
   switch (c.type) {
     case 'Atomic': {
-      // 267차: 프레임 구간(start·end, 원작 프레임 번호)과 한 프레임 시간(tick → 재생 속도 배수)
+      // 268차: 프레임 구간(start·end, 원작 프레임 번호)과 한 프레임 시간(tick → 재생 속도 배수)
       o.anm = A.anm[c.anm]; o.t = 0;
       const fps = (o.anm && o.anm.fps) || 30, full = o.anm ? o.anm.duration : 0;
       o.fps = fps; o.t0 = c.start != null ? Math.min(full, c.start / fps) : 0;
@@ -209,7 +209,7 @@ function _epicStep(A, u, o, dt) {
   }
 }
 
-// 267차: 원작 동작 이벤트 - 클립 시간이 이벤트 프레임을 지나면 한 번 낸다(반복하면 다시).
+// 268차: 원작 동작 이벤트 - 클립 시간이 이벤트 프레임을 지나면 한 번 낸다(반복하면 다시).
 function _epicEvents(A, u, o, upTo) {
   const ev = o.c.events;
   for (let i = 0; i < ev.length; i++) {
@@ -322,7 +322,7 @@ function epicAnimUpdate(u, dt) {
       } else if (S.flying) { S.flying = false; epicAnimRequest(u, 'Landing', { loop: false }); }
       else if (S.last !== 'Idle1') epicAnimRequest(u, 'Idle1', { loop: true });
     } else if (u.kind === 'sru_baron') { if (S.last !== 'Idle1') epicAnimRequest(u, 'Idle1', { loop: true }); }
-    else { // 267차: 전령·유충·진드기 - 움직이면 Run, 아니면 Idle1(거리 조건 그래프)
+    else { // 268차: 전령·유충·진드기 - 움직이면 Run, 아니면 Idle1(거리 조건 그래프)
       const want = moving ? 'Run' : 'Idle1';
       if (S.last !== want) epicAnimRequest(u, want, { loop: true });
     }
@@ -330,7 +330,7 @@ function epicAnimUpdate(u, dt) {
   _epicAnimApply(u, dt);
   return true;
 }
-// 267차: 전령 능력 동작. 돌진(HeraldLeapAttack, 원작 주문 동작 dash_windup): 준비 Dash_Windup(원작 파일 75프레임 = 2.5초 = 이 게임 준비 시간)
+// 268차: 전령 능력 동작. 돌진(HeraldLeapAttack, 원작 주문 동작 dash_windup): 준비 Dash_Windup(원작 파일 75프레임 = 2.5초 = 이 게임 준비 시간)
 // → 달리기 Dash(같은 파일 75프레임부터 반복) → 끝 Dash_Hit. 휘두르기(HeraldSpinAttack, 동작 SpinAttack). 시전 중이면 true.
 function _epicAnimHerald(u, S) {
   const st = u._epic || null, c = st && st.cast;
@@ -383,7 +383,7 @@ function _epicAnimApply(u, dt) {
 }
 
 // 평타 시작: 공격 주기보다 긴 원작 동작은 빠르게 돌린다(시전 시점이 주기 안에 들어오게)
-// 267차: 원작 평타 주문의 castFrame이 있으면 그 프레임이 시전 시점(cast초)에 오도록 속도를 정한다.
+// 268차: 원작 평타 주문의 castFrame이 있으면 그 프레임이 시전 시점(cast초)에 오도록 속도를 정한다.
 function epicAnimAttack(u, period, cast) {
   const S = u._ska; if (!S || u.isDead) return;
   if (u.kind === 'sru_riftherald' && S.castRef) return; // 능력 동작 중

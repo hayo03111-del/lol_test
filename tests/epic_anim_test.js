@@ -1,4 +1,4 @@
-// 265차: 드래곤·내셔 남작, 267차: 협곡의 전령·공허 유충·진드기 원작 뼈대·동작 - 원작 파일 읽기, 관절 맞춤, 동작 그래프 실행, 게임 연결을 node에서 점검한다.
+// 265차: 드래곤·내셔 남작, 268차: 협곡의 전령·공허 유충·진드기 원작 뼈대·동작 - 원작 파일 읽기, 관절 맞춤, 동작 그래프 실행, 게임 연결을 node에서 점검한다.
 const fs = require('fs'), path = require('path');
 let pass = 0; const assert = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exit(1); } pass++; console.log('ok: ' + m); };
 const root = path.join(__dirname, '..');
@@ -27,7 +27,7 @@ for (const k of kinds) {
   skl.joints.forEach((j, i) => { W[i] = j.parent >= 0 ? mul(W[j.parent], mat(j.t, j.r, j.s)) : mat(j.t, j.r, j.s); const id = mul(W[i], mat(j.ibT, j.ibR, j.ibS)); for (let q = 0; q < 16; q++) err = Math.max(err, Math.abs(id[q] - (q % 5 === 0 ? 1 : 0))); });
   assert(err < 0.02, `${k}: 묶인 자세 × 역바인드 ≈ 단위(오차 ${err.toFixed(4)})`);
   const hs = new Set(skl.joints.map((j) => j.hash)), anms = [...new Set(Object.values(g.clips).map((c) => c.anm).filter(Boolean))];
-  // 동작 관절 중 뼈대에 있는 관절 수(267차: 유충 파일에는 뼈대에 없는 관절 트랙도 있어 '맞는 관절 수'로 본다. 진드기 Idle1은 원작도 13관절만 움직인다)
+  // 동작 관절 중 뼈대에 있는 관절 수(268차: 유충 파일에는 뼈대에 없는 관절 트랙도 있어 '맞는 관절 수'로 본다. 진드기 Idle1은 원작도 13관절만 움직인다)
   let worst = Infinity;
   for (const a of anms) { const A = L.parseLolAnm(fs.readFileSync(path.join(D, a))); let hit = 0; for (const h of A.tracks.keys()) if (hs.has(h)) hit++; worst = Math.min(worst, hit); }
   assert(anms.length >= 8 && worst >= 13, `${k}: 동작 ${anms.length}개, 모든 동작이 뼈대 관절을 움직인다(가장 적은 동작 ${worst}개 관절)`);
@@ -82,7 +82,7 @@ assert(man.includes('src/world/epic_anim.js') && man.includes('src/loader/lol_sk
 for (const [fx, clip] of Object.entries(EA.EPIC_ANIM_FX_CLIP)) { const G = /^grub/.test(fx) ? graphs.sru_horde : bg; assert(G.clips[clip] || G.alias[clip], `능력 ${fx} → 원작 클립 ${clip}`); }
 assert(/EPIC_ANIM_DEFAULT_BLEND = 0\.2/.test(ea), '섞기 표에 없는 섞기 시간(근사) 0.2초');
 
-// ---- 267차 ----
+// ---- 268차 ----
 const hg = graphs.sru_riftherald, gg = graphs.sru_horde, mg = graphs.sru_horde_mini;
 assert(hg.alias.SpinAttack === '{19dac8a1}' && hg.clips['{19dac8a1}'].anm === 'sru_riftherald_spinningpunch.anm', '전령: 해시로만 남은 SpinAttack = {19dac8a1}(spinningpunch)');
 assert(hg.clips.Dash.start === 75 && hg.clips.Dash.anm === hg.clips.Dash_Windup.anm, '전령 돌진: Dash = dash_windup 75프레임(2.5초)부터 반복');

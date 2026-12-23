@@ -89,4 +89,21 @@ assert(/spell2u: 'spell2b'/.test(rt), '재생 모듈: GLB 클립 Spell2U를 원�
   const e = mkModel(); new C(e.model, {}, textures).set(true);
   assert(!e.mesh.visible, '덮어쓰기 텍스처가 없으면 숨긴다(세트)');
 }
+// 267차: 공식 영상 재대조(특히 R)와 분노 바 색
+{
+  const by = Object.fromEntries(sys.map((v) => [(v.particleName || '').split('/').pop(), v]));
+  const ems = (n) => by[n].complexEmitterDefinitionData;
+  const meshOf = (e) => (e.primitive && e.primitive.mMesh && e.primitive.mMesh.mSimpleMeshName || '');
+  assert(['Ring', 'Ring2', 'Flash', 'Ripple'].every((n) => ems('Renekton_Base_R_cas').some((e) => e.emitterName === n)), '267차: R 시전 청록 고리 두 겹·섬광·무지개 물결');
+  const sc = ems('Renekton_Base_R_buf').find((e) => e.emitterName === 'Scarab');
+  assert(sc.numFrames === 4 && sc.frameRate > 0, '267차: R 풍뎅이 날갯짓(2×2 낱장을 넘긴다)');
+  assert(ems('Renekton_Base_Q_cas_rage').every((e) => !e.primitive || e.primitive.__type !== 'VfxPrimitiveArbitraryQuad'), '267차: 분노 Q - 네모 판 없음');
+  assert(/Renekton_Base_Q_Rage_Band/.test(meshOf(ems('Renekton_Base_Q_cas_rage').find((e) => e.emitterName === 'Fire'))) && /Q_Swirl_Disc/.test(meshOf(ems('Renekton_Base_Q_cas').find((e) => e.emitterName === 'Swirl'))), '267차: Q 소용돌이 원판·분노 불꽃 띠 메시');
+  const meshes = read('src/vfx/lol_vfx_meshes.js');
+  assert(/renekton_base_q_rage_band:/.test(meshes) && /renekton_base_q_swirl_disc:/.test(meshes), '267차: 근사 메시 둘');
+  const hud = read('src/core/controller_post_class_helpers.js'), html = read('index.html');
+  assert(/resourceMode = resourcePct >= 50 \? 'rage' : 'furyLow'/.test(hud), '267차: 머리 위 분노 바 - 50 미만 흰색, 50 이상 붉은색');
+  assert(/classList\.toggle\('furyHigh', furyHigh\)/.test(hud) && /#mpFill\.fury\.furyHigh\{ background:url\('assets\/ux\/hud\/bar_red\.png'\)/.test(html)
+    && /#mpFill\.fury\{ background:url\('assets\/ux\/hud\/bar_white\.png'\)/.test(html) && /cb-resfill\.furyLow\{background:url\(fhb_atlas\.png\) -3\.0px -131\.0px/.test(read('assets/ux/hpbar/fhb.css')), '267차: 아래 HUD 분노 바 흰색 → 50 이상 붉은색');
+}
 console.log(`\n${pass}개 통과`);

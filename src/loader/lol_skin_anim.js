@@ -202,7 +202,7 @@ function blendLolPose(a, b, w, mask, out) {
   return out;
 }
 
-// 267차: 더하기 층(원작 트랙 blendMode 1). 원작 더하기 동작(…_additive·lookat·드래곤 공격)은 관절 대부분이 단위 값(회전 0·이동 0)인
+// 268차: 더하기 층(원작 트랙 blendMode 1). 원작 더하기 동작(…_additive·lookat·드래곤 공격)은 관절 대부분이 단위 값(회전 0·이동 0)인
 // 차이 자세다. 지금 자세 뒤에 곱한다: r = a.r × (단위 → b.r을 k만큼), t = a.t + b.t × k, s = a.s × (1 → b.s를 k만큼).
 // 곱하는 순서는 유충 lookat 45°·90° 동작으로 확인했다(이 순서에서 머리가 +59°·+93° 돈다. 반대 순서는 −40°·+6°로 어긋난다).
 function addLolPose(a, b, w, mask, out) {

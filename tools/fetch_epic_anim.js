@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 265차: 드래곤(원소 6종·장로)·내셔 남작의 원작 뼈대 메시·뼈대·동작을 받는다. 267차: 협곡의 전령·공허 유충·진드기, 프레임 구간·동작 이벤트.
+// 265차: 드래곤(원소 6종·장로)·내셔 남작의 원작 뼈대 메시·뼈대·동작을 받는다. 268차: 협곡의 전령·공허 유충·진드기, 프레임 구간·동작 이벤트.
 // 원작 파츠:
 //   - 캐릭터 정의: CommunityDragon latest data/characters/<몬스터>/skins/skin0.bin.json(skeleton·simpleSkin·initialSubmeshToHide)
 //   - 동작 그래프: data/characters/<몬스터>/animations/skin0.bin.json(mClipDataMap·mTrackDataMap·mMaskDataMap·mBlendDataTable)
@@ -22,12 +22,12 @@ const KINDS = {
   sru_dragon_hextech: DRAGON, sru_dragon_chemtech: DRAGON, sru_dragon_elder: DRAGON,
   sru_baron: ['Idle1', 'Attack1', 'Attack1_Melee', 'Attack2', 'Spell2_Windup', 'Spell2', 'Spell3_Windup', 'Spell3', 'Spell5_Windup', 'Spell5',
     'Spell6_Windup', 'Spell6', 'Spell7', 'Spell8', 'Spell9', 'Death', 'Spawn'],
-  // 267차: 협곡의 전령·공허 유충·공허 진드기. SpinAttack = {19dac8a1}(FNV1a로 찾음)
+  // 268차: 협곡의 전령·공허 유충·공허 진드기. SpinAttack = {19dac8a1}(FNV1a로 찾음)
   sru_riftherald: ['Idle1', 'Run', 'Attack1', 'Attack2', 'Attack3', 'SpinAttack', 'Dash_Windup', 'Dash', 'Dash_Hit', 'Eye_Open', 'Death', 'Spawn'],
   sru_horde: ['Idle1', 'Run', 'Attack1', 'Hatch', 'Death', 'Spawn'],
   sru_horde_mini: ['Idle1', 'Run', 'Attack1', 'Hatch', 'Death'],
 };
-// 267차: 동작 이벤트(원작 파티클·메시 숨기기)를 그대로 재생하는 몬스터
+// 268차: 동작 이벤트(원작 파티클·메시 숨기기)를 그대로 재생하는 몬스터
 const EVENTS = new Set(['sru_riftherald', 'sru_horde', 'sru_horde_mini']);
 const fnv = (s) => { let h = 0x811c9dc5; for (const c of Buffer.from(s.toLowerCase(), 'utf8')) h = Math.imul(h ^ c, 0x01000193) >>> 0; return h; };
 const hex = (h) => '{' + h.toString(16).padStart(8, '0') + '}';
@@ -71,7 +71,7 @@ async function cached(name, fn) { const f = path.join(CACHE, name); if (fs.exist
       if (c.mParametricPairDataList) o.pairs = c.mParametricPairDataList.map((p) => [p.mClipName, p.mValue || 0]);
       if (c.Updater) o.updater = c.Updater.__type.replace('ParametricUpdater', '');
       if (c.mChangeAnimationMidPlay) o.midPlay = true;
-      // 267차: 프레임 구간(startFrame·EndFrame)과 한 프레임 시간(mTickDuration)
+      // 268차: 프레임 구간(startFrame·EndFrame)과 한 프레임 시간(mTickDuration)
       if (c.startFrame != null) o.start = c.startFrame;
       if (c.EndFrame != null) o.end = c.EndFrame;
       if (c.mTickDuration != null) o.tick = c.mTickDuration;
@@ -99,7 +99,7 @@ async function cached(name, fn) { const f = path.join(CACHE, name); if (fs.exist
     plan[id] = { skn: sp.simpleSkin.toLowerCase(), skl: sp.skeleton.toLowerCase(), hide: (sp.initialSubmeshToHide || '').split(/\s+/).filter(Boolean), anms, out: { alias, clips, tracks, masks, blend } };
     for (const p of [plan[id].skn, plan[id].skl, ...anms]) wadWant.add(p);
   }
-  // 파일 이름만으로 저장한다. 267차: 이름이 같은데 경로가 다르면(진드기 sru_horde_idle1.anm ↔ 유충) 캐릭터 폴더 이름을 앞에 붙인다.
+  // 파일 이름만으로 저장한다. 268차: 이름이 같은데 경로가 다르면(진드기 sru_horde_idle1.anm ↔ 유충) 캐릭터 폴더 이름을 앞에 붙인다.
   const byBase = {}; for (const p of wadWant) (byBase[path.basename(p)] = byBase[path.basename(p)] || new Set()).add(p);
   const fname = (p) => { const b = path.basename(p); if (byBase[b].size < 2) return b; const m = /characters\/([^/]+)\//.exec(p); return (m ? m[1] : 'x') + '__' + b; };
   for (const P of Object.values(plan)) {

@@ -25,6 +25,7 @@
 .champBar .cb-resfill.flow{background:url(fhb_atlas.png) -3.0px -131.0px no-repeat;}
 .champBar .cb-resfill.fury{background:url(fhb_atlas.png) -3.0px -119.0px no-repeat;}
 .champBar .cb-resfill.heat{background:url(fhb_atlas.png) -3.0px -128.0px no-repeat;}
+.champBar .cb-resfill.furyLow{background:url(fhb_atlas.png) -3.0px -131.0px no-repeat;}
 .lolBar.minionBar{width:62px !important;height:6px;border:0;box-shadow:none;background:none;overflow:visible;}
 .lolBar.minionBar::before{content:'';position:absolute;left:0;top:0;width:62px;height:6px;background:url(fhb_atlas.png) -2.0px -503.0px no-repeat;}
 .lolBar.minionBar .fill,.lolBar.minionBar .trail{left:1px;top:1px;bottom:auto;height:4px;max-width:60px;}
