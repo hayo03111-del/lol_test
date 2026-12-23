@@ -6140,6 +6140,56 @@ PC 위키 Minion 기준이다(검색 요약 대조).
   - R: 번개 그물을 크고 듬성하게, 0.6초쯤 남다가 보라 줄로 바뀌게 했다. 가운데 흰 빛을 줄이고, 맞은 대상에 큰 파란 빛 공을 더했다.
   - 패시브: 보호막 격자를 흰색에서 금빛으로 바꾸고 조금 키웠다. 몸을 주황으로 물들이던 채움 빛을 옅게 했다.
 - **확인**: `tests/wukong_test.js` +6, `tests/blitzcrank_lol_vfx_test.js` +7 assert를 더했다.
+## 265차: 드래곤·내셔 남작 원작 동작(뼈대·애니메이션)
+
+사용자 요청: "우리 게임에 드래곤과 바론 만들어줘" → 이미 있는 드래곤·바론(253~257차)에 원작 애니메이션을 입히기로 했다.
+
+- 예전: 원작 메시를 정적으로 그리고, 몸 전체를 흔들어 숨쉬기·공격을 흉내 냈다(뼈대·동작 파일이 CommunityDragon에 없다).
+- 원작 파츠(새 `tools/fetch_epic_anim.js` → `assets/jungle/anim`, 원작 파일 111개, 약 9.9MB):
+  - .skn(뼈 가중치 메시)·.skl(뼈대)·.anm(동작): Riot 공식 패치 CDN의 Map11.wad.client에서 그대로 꺼냈다(16.24).
+  - 동작 그래프: CommunityDragon `animations/skin0.bin` - 게임이 부르는 클립(Idle1·Run·Attack1·Spell·Death·Spawn·Landing)과 그 아래 클립만 남겼다.
+  - 대상: 드래곤 7종(화염·대지·바다·바람·마법공학·화학공학·장로)과 내셔 남작. 마법공학·화학공학·장로·바다는 뼈대·메시가 따로 있다.
+- 새 `src/loader/lol_skin_anim.js`: 원작 형식 읽기(LeagueToolkit과 같은 형식).
+  - .skn 4.1판, .skl 새 형식(관절 로컬 TRS·역바인드·영향 목록), .anm 압축(r3d2canm)·비압축(r3d2anmd 4·5판).
+  - 관절은 이름의 ELF 해시로 맞춘다. 모든 동작의 관절이 뼈대와 맞는다(바론 92% 이상, 드래곤 100%).
+- 새 `src/world/epic_anim.js`: 원작 동작 그래프를 그대로 돌린다.
+  - 클립 종류: Atomic, Selector(원작 확률로 고르기), Sequencer, Parallel(트랙별 층), ConditionFloat, Parametric(각도로 이웃 두 클립 섞기).
+  - 트랙 우선순위와 마스크(관절별 가중치), 섞기 표(앞 클립 → 뒤 클립의 섞는 시간 또는 전환 클립)를 쓴다. 해시로만 남은 이름은 FNV1a로 찾았다(Spell7 = {b8f641da}).
+  - 드래곤:
+    - 등장(12.6초 날아 들어와 내려앉기).
+    - Idle1: 가까운 챔피언 거리로 대기 동작을 고른다(1100 밖 평상, 600~1100 경계, 600 안 공격 대기). 머리는 그 챔피언 쪽 각도로 돌린다.
+    - 평타 Attack1은 목·머리 마스크만 덮는다. 움직이면 날기(Run).
+    - 추적 범위를 벗어나 돌아갈 때 이륙(Spell2)하고, 도착하면 착지(Landing). 죽음(8.5초).
+  - 내셔 남작:
+    - 등장: 기어 나오기 → 등장 → 마무리.
+    - Idle1: 700 안 공격 대기 7종(확률), 밖은 평상. 평타 Attack1은 대상 각도로 왼쪽·오른쪽 변형을 섞는다. 죽음(5초).
+    - 능력(255·256차)마다 원작 클립을 붙였다. 클립 이름은 그 클립에 붙은 원작 소리 이름으로 맞췄다.
+      - 산성탄(BaronAcidBall): Spell3_Windup → Spell3
+      - 죽음의 숨결(BaronDeathBreath): Spell2_Windup → Spell2
+      - 꼬리 가시(BaronTail): Spell5_Windup → Spell5
+      - 뒤쪽 가시(BaronBackSideStun): Spell6
+      - 끌어당기기(BaronPullSpellMissile): Spell7
+      - 사냥 형태 포격(NewSpellLivingArtillery): Spell9
+      - 균열 공격: Spell8(소리 이름이 없어 남은 능력에 붙였다 [근사])
+  - 평타 동작이 공격 주기보다 길면 그만큼 빨리 돌린다.
+- 근사(원작 자료에 없는 부분, `docs/KNOWN_LIMITATIONS.md` 265차):
+  - 원작 평가기의 보간식: 압축 동작의 키 사이를 시간 간격을 반영한 Catmull-Rom으로 잇는다.
+  - 섞기 표에 없는 두 클립 사이 섞는 시간(0.2초).
+  - 트랙 blendMode 1(마스크로 덮어쓰기로 본다), 클립 mFlags의 뜻(반복 여부는 게임 상태로 정한다).
+  - 어느 순간 어느 클립을 부르는지(위 연결).
+  - 바론 등장 앞쪽의 숨은 자세 14초는 건너뛴다. 이 게임은 20:00에 생기자마자 싸울 수 있기 때문이다.
+  - 동작 이벤트(발 먼지·소리)는 재생하지 않는다. 능력 이펙트는 예전처럼 epic_vfx.js가 낸다.
+  - 온라인 참가자 화면: 자리 변화로 날기·대기는 따라가지만, 평타·능력 동작은 방장 화면에만 나온다.
+  - 협곡의 전령·공허 유충·다른 정글 몬스터는 아직 정적 메시다.
+- 원작 동작을 받지 못하면 예전 정적 메시와 몸 흔들기로 그린다.
+- 테스트와 점검:
+  - 새 `tests/epic_anim_test.js` 77개: 원작 파일 읽기, 묶인 자세 × 역바인드 = 단위, 관절 맞춤, 그래프 실행(거리로 대기 고르기, 등장 길이), 게임 연결.
+    전체 108개 파일, 5,401 assert 통과(264차 병합 뒤).
+  - 새 브라우저 점검 `tools/e2e_glb/epic_anim_shots.js [폴더] [dragon,gallery,baron]`(사진을 찍으려고 시야를 끈다): 오류 없음.
+    - 드래곤: Spawn → Idle1 + Attack1(목·머리) → 쫓기 Run → Landing → 돌아가기 Spell2(이륙) → Landing → Idle1 → Death.
+    - 드래곤 7종 대기 자세(뼈대가 다른 장로·마법공학·화학공학·바다 포함).
+    - 바론: Spawn(기어 나오기) → Idle1 → Attack1 → Spell3_Windup·Spell3 → Spell7 → Spell2_Windup → Death.
+  - 기존 `sr_epic_check.js` ALL OK(능력·원작 이펙트 그대로).
 
 ## 266차: 264차에 남은 오공·블리츠크랭크 이펙트 차이를 공식 영상에 맞춤
 
