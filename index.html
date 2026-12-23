@@ -30491,6 +30491,7 @@ CharacterController.prototype._masteryiOnBasicAttackHit = function(target) {
       const dealt2 = applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: willCrit, critMultiplier: this.stats.critMultiplier, isBasicAttack: true }) || 0;
       if (hpB > 0 && hpB <= dealt2) this._masteryiOnKill(target, { type: 'BASIC_ATTACK' }); // 실제 피해 기준
       debugSkillHit('Master Yi passive (2nd strike)', target);
+      if (typeof yiLolPlay === 'function') yiLolPlay(this, 'MasterYi_Base_P_tar', 'unit', { unit: target }); // 271차: 이중 타격 금빛 섬광·피(공식 P1 영상 1.0~1.4초)
       // 2연속 공격의 두 번째 타격도 적중 시 효과가 적용된다(원작) - E 고정 피해가
       // 2타에도 붙는다. 예전엔 1타에만 붙었다.
       this._masteryiApplyWujuTrueDamage(target);
@@ -30570,6 +30571,7 @@ CharacterController.prototype._masteryiOnKill = function(target, context) {
       applyStatus(this, { id: 'masteryiR_ms', type: 'MS_BUFF', duration: remainSec, value: skillVal(r.moveSpeedPercentByLevel, lvl) / 100 });
       this.setSubState('R', remainSec);
       debugSkillHit('Master Yi R (처치 관여 - 지속시간 +7초)', this, { remainSec: remainSec.toFixed(1) });
+      if (typeof yiLolPlay === 'function') yiLolPlay(this, 'MasterYi_Base_R_OnBuffKill', 'unit', {}); // 271차: 지속 시간이 늘 때 금빛 방울
     }
 
 };
@@ -30621,7 +30623,8 @@ CharacterController.prototype._masteryiFindNextAlphaTarget = function(alpha) {
 // Extracted from CharacterController: _masteryiMarkAlphaTarget
 CharacterController.prototype._masteryiMarkAlphaTarget = function(alpha, unit) {
     alpha.markedTargets.push(unit);
-    vfx.spawn('q', getWorldPosition(unit).clone()); // 참격 이펙트(섹션 21) - 기존 q VFX 재사용
+    // 271차: 원작 형식 대상 이펙트(흰·금빛 방울과 엇갈린 칼자국) - 못 읽으면 예전 q 이펙트
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_Tar', 'unit', { unit }))) vfx.spawn('q', getWorldPosition(unit).clone()); // 참격 이펙트(섹션 21)
 
 };
 
@@ -30857,7 +30860,7 @@ CharacterController.prototype._masteryiCastQ = function(free) {
     this._masteryiPauseBuffsDuringAlphaStrike(alpha);
 
     this.playFirstAvailable(this.actionData?.q?.clips || ['Spell1'], { loop: THREE.LoopOnce, fade: 0.08 });
-    vfx.spawn('q', this.root.position.clone());
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_Cas', 'fixed', { position: this.root.position.clone() }))) vfx.spawn('q', this.root.position.clone()); // 271차: 금빛 고리
     debugSkillHit('Master Yi Q (Alpha Strike 시작)', primaryTarget, { primaryTarget: unitLabel(primaryTarget) });
 
 };
@@ -30951,7 +30954,8 @@ CharacterController.prototype._masteryiBeginNextAlphaHit = function(alpha) {
     // (모델 비가시화 문서 섹션 6/19).
     const hopDir = new THREE.Vector3().subVectors(hopPos, p0).setY(0);
     if (hopDir.lengthSq() < 1e-6) hopDir.set(0, 0, 1); else hopDir.normalize();
-    vfx.spawn('basicAttack', p0.clone(), hopDir);
+    // 271차: 앞 자리에서 이번 대상으로 금빛 빛줄기(공식 Q1 영상 1.5~1.7초)
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_Mis', 'path', { position: p0.clone(), to: hopPos.clone(), time: 0.09 }))) vfx.spawn('basicAttack', p0.clone(), hopDir);
     return true;
 
 };
@@ -30968,7 +30972,7 @@ CharacterController.prototype._masteryiFinishAlphaStrike = function(alpha) {
     // 모델 비가시화 문서 섹션 8/13: 위치를 먼저 확정한 다음에야 모델을
     // 다시 보이게 한다.
     if (this.model) this.model.visible = true;
-    vfx.spawn('q', reappearPos.clone());
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_End', 'fixed', { position: reappearPos.clone() }))) vfx.spawn('q', reappearPos.clone()); // 271차
 
     // 지연됐던 표식(마크) 피해를 이제 적용.
     if (alpha.markDamagePending) { alpha.markDamagePending(); alpha.markDamagePending = null; }
@@ -31255,7 +31259,8 @@ CharacterController.prototype._masteryiCastE = function(free) {
     if (!this._payCost('E', free)) return;
     const cd = this._champData(); const e = cd.E;
     applyStatus(this, { id: 'masteryiE', type: 'MASTERYI_E', duration: e.buffDuration, value: 1 });
-    vfx.spawn('e', this.root.position.clone()); // 무기 이펙트 ON - action state/애니메이션은 건드리지 않는다
+    // 271차: 칼날 빛은 yiLolVfxTick이 상태(masteryiE)를 보고 켠다 - 원작 형식을 못 읽으면 예전 이펙트
+    if (!(typeof yiLolVfxActive === 'function' && yiLolVfxActive())) vfx.spawn('e', this.root.position.clone()); // 무기 이펙트 ON - action state/애니메이션은 건드리지 않는다
     debugSkillHit('Master Yi E (활성화, 상태 유지)', this, { state: this.state, actionKey: this.currentActionKey });
 
 };
@@ -31286,7 +31291,7 @@ CharacterController.prototype._masteryiCastR = function(free) {
     // 점유하지 않는다." setSubState는 currentActionKey/currentPhase를 전혀
     // 건드리지 않고 substateLocomotion 조회에서만 R을 활성으로 잡아준다.
     this.setSubState('R', r.duration);
-    vfx.spawn('r', this.root.position.clone());
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_R_Cas', 'unit', {}))) vfx.spawn('r', this.root.position.clone()); // 271차: 금빛 번쩍임·불꽃 고리(지속은 yiLolVfxTick)
     debugSkillHit('Master Yi R', this);
 
 };
@@ -31338,7 +31343,7 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
         : (this.moveDir.lengthSq() > 1e-6 ? this.moveDir.clone() : null);
       if (faceTarget && faceTarget.lengthSq() > 1e-6) this.faceDirectionInstant(faceTarget);
       this._masteryiWOnCast();
-      vfx.spawn('w', this.root.position.clone());
+      if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_W_Cas', 'unit', {}))) vfx.spawn('w', this.root.position.clone()); // 271차: 초록 빛기둥·고리(지속은 yiLolVfxTick)
 
       // 실제 GLB에서만 W 모션을 찾는다. 찾지 못하면 gameplay는 그대로 유지하되
       // 콘솔에 정확한 원인을 남긴다.
@@ -31394,6 +31399,8 @@ CHAMPION_ATTACK_HOOKS.masteryi = {
   onHit(c, target, ctx) {
     // 평타 자체로 챔피언을 처치해도 R 패시브(기본 스킬 쿨감 70%)/R 연장이 발동해야 한다(예전엔 누락).
     if (ctx.wouldKill) c._masteryiOnKill(target, { type: 'BASIC_ATTACK' });
+    // 271차: 평타 적중 하얀 별빛(치명타는 더 크게 - 원작 이름표 BA_Tar_01·Crit_tar). 이중 타격은 _masteryiOnBasicAttackHit이 P_tar를 낸다.
+    if (typeof yiLolPlay === 'function' && target) yiLolPlay(c, ctx.isCritical ? 'MasterYi_Base_Crit_tar' : 'MasterYi_Base_BA_Tar_01', 'unit', { unit: target });
     c._masteryiOnBasicAttackHit(target);
     // 요청 2/3: HIT가 방금 확정됐으니, 그 이전에 눌러뒀던 W 예약이 있으면 지금(가능한 가장 이른 시점 - RECOVERY 시작 전)
     // 즉시 소비한다. 판정이 이미 끝난 뒤이므로 명캔 조건("판정 이후에만 캔슬 가능")을 정확히 만족한다.
@@ -31406,6 +31413,8 @@ CHAMPION_ATTACK_HOOKS.masteryi = {
     }
   },
   // 90차(QA): E(우주류 검술) 고정 피해는 구조물에도.
+  // 271차: 휘두르기 자국(검 끝) - 원작 이름표 BA1·BA2·Crit·P _Trail(E 중에는 _Wuju_Trail)
+  onAttackSwingStart(c, info) { if (typeof yiLolSwingFx === 'function') yiLolSwingFx(c, info); },
   onStructureHit(c, target, applyFn) { if (hasStatus(c, 'MASTERYI_E') && typeof c._masteryiApplyWujuTrueDamage === 'function') c._masteryiApplyWujuTrueDamage(target, applyFn); },
 };
 
@@ -31435,6 +31444,7 @@ CHAMPION_CONTROLLER_HOOKS.masteryi = {
   },
   update(c, dt) {
     c._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
+    if (typeof yiLolVfxTick === 'function') yiLolVfxTick(c); // 271차: W 명상·E 칼날·R 지속 이펙트를 상태에 맞춰 켜고 끈다
     c._masteryiUpdateAlphaStrike(dt); // Q 상태 머신 - setTimeout이 아니라 매 프레임 dt로 진행(요청 문서 1 섹션 5)
   },
   // 197차: 사망 처리(controller_lifecycle.js)에서 옮겨 왔다.
@@ -41923,6 +41933,126 @@ function blitzLolVfxTick(c) {
   want('rIdle', alive && typeof c._blitzRPassiveOn === 'function' && c._blitzRPassiveOn(), 'Blitzcrank_Base_R_idle_ChestGlow');
 }
 if (typeof window !== 'undefined') { window.blitzLolVfxActive = blitzLolVfxActive; window.blitzLolVfxLoad = blitzLolVfxLoad; window.blitzLolFx = blitzLolFx; } // 점검 도구용
+
+/* ===== src/champions/masteryi_lol_vfx.js ===== */
+/* masteryi_lol_vfx.js — 271차: 마스터 이 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(레넥톤·블리츠크랭크와 같은 구조)
+ * 데이터: assets/lolvfx/data/masteryi_skin0.json (tools/masteryi_vfx_authored.py)
+ *   - 원작 정의가 공개되지 않아 23개 모두 원작 이름표·원작 텍스처로 공식 스킬 영상을 보고 손으로 썼다.
+ *   - 평타 휘두르기 자국·적중, 패시브 이중 타격, Q 시전·빛줄기·대상·재등장, W 시전·지속·회복, E 칼날 빛(검 뼈 셋), R 시전·지속·처치.
+ * 켜 두는 이펙트(W 명상·E 칼날·R 지속)는 각 화면이 자기 상태(statusEffects - 온라인에서도 복제된다)를 보고 매 프레임 켜고 끈다.
+ * 한 번 나는 이펙트는 yiLolFxNet.play를 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다.
+ * 데이터를 못 읽으면 예전 단순 이펙트가 그대로 나온다.
+ */
+const YI_LOL_VFX_URL = 'assets/lolvfx/data/masteryi_skin0.json';
+const yiLolVfx = { state: 'idle', promise: null };
+function yiLolVfxActive() { return yiLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function yiLolVfxLoad() {
+  if (yiLolVfx.promise) return yiLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  yiLolVfx.state = 'loading';
+  yiLolVfx.promise = fetch(YI_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    yiLolVfx.state = 'ready';
+    console.log('[Master Yi VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { yiLolVfx.state = 'failed'; console.warn('[Master Yi VFX] 이펙트 정의를 못 읽어 단순 이펙트를 쓴다:', err && err.message); return false; });
+  return yiLolVfx.promise;
+}
+function yiLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._yiLolBones || (c._yiLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k) && (!cache.get(k) || cache.get(k).parent)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _yiLolZ = new THREE.Vector3(0, 0, 1);
+function _yiLolDirQuat(dir, fallback) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  return d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_yiLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+}
+// 이펙트 하나. at: 'unit'(opts.unit 또는 마스터 이를 따라감) | 'bone'(opts.bone 뼈 - 못 찾으면 발밑)
+//   | 'fixed'(opts.position·opts.dir) | 'path'(opts.position → opts.to를 opts.time초에 움직이고 끝에 닿으면 멈춘다 - Q 빛줄기)
+function yiLolFx(c, name, at = 'unit', opts = {}) {
+  if (!yiLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, sys = null;
+    const u = opts.unit || c;
+    if (at === 'unit') {
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+    } else if (at === 'bone') {
+      const b = yiLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => !(c.root && c.root.visible === false) && !(c.model && c.model.visible === false);
+    } else if (at === 'path') {
+      const a = (opts.position || c.root.position).clone(), b = (opts.to || a).clone(), t0 = performance.now(), T = Math.max(0.02, opts.time || 0.08);
+      const q = _yiLolDirQuat({ x: b.x - a.x, z: b.z - a.z }, c.root.quaternion), p = new THREE.Vector3();
+      // 끝에 닿은 뒤 0.08초 더 끝자리에서 내고 멈춘다(프레임이 느리면 끝자리 입자를 내기 전에 멈춰 줄이 앞부분만 남았다 - 4차 녹화)
+      attach = () => { const el = (performance.now() - t0) / 1000, k = Math.min(1, el / T); if (el >= T + 0.08 && sys && !sys._yiEnd) { sys._yiEnd = true; sys.stop(false); } return { position: p.copy(a).lerp(b, k), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _yiLolDirQuat(opts.dir, c.root.quaternion);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && at === 'unit' && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(false), opts.stopAfter * 1000);
+    if (s && opts.key) { const m = c._yiLolKeyed || (c._yiLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Master Yi VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const yiLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!yiLolVfxActive()) { yiLolVfxLoad().then((ok) => { if (ok) yiLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return yiLolFx(c, name, at, opts) ? true : null;
+  },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 이펙트는 건너뛴다). net = false면 이 화면에만 낸다.
+function yiLolPlay(c, name, at, opts, net = true) {
+  yiLolVfxLoad();
+  if (!yiLolVfxActive()) return false;
+  if (net) yiLolFxNet.play(c, name, at, opts || {});
+  else yiLolFx(c, name, at, opts || {});
+  return true;
+}
+const YI_LOL_SWORD_TIP = 'Buffbone_Cstm_Sword4_Loc';
+// 평타 휘두르기 자국: 맞기 직전 0.2초 동안만 검 끝을 따라간다(선딜 내내 내면 칼을 들어 올리는 동작에도 줄이 남는다 - 오공 Q와 같은 방식)
+function yiLolSwingFx(c, info) {
+  if (!c || !info) return;
+  yiLolVfxLoad();
+  if (!yiLolVfxActive()) return;
+  const passive = info.overrideId === 'masteryiPassive', crit = /crit/i.test(String(info.key || ''));
+  const wuju = typeof hasStatus === 'function' && hasStatus(c, 'MASTERYI_E');
+  const base = passive ? 'P_Trail_1' : crit ? 'Crit' : (c._yiLolSwingN = ((c._yiLolSwingN || 0) + 1) % 2) ? 'BA1' : 'BA2';
+  const name = 'MasterYi_Base_' + (passive ? base : base + (wuju ? '_Wuju_Trail' : '_Trail'));
+  const windup = Math.max(0.05, info.windup || 0.2), lead = Math.min(0.2, windup * 0.6);
+  c._champTimeout(() => yiLolPlay(c, name, 'bone', { bone: YI_LOL_SWORD_TIP, stopAfter: lead + 0.06 }), Math.max(0, windup - lead) * 1000);
+}
+// 켜 두는 이펙트: 매 프레임 상태를 보고 켜고 끈다(각 화면이 자기 상태로 정하므로 보내지 않는다)
+function yiLolVfxTick(c) {
+  if (!c || c.championId !== 'masteryi') return;
+  yiLolVfxLoad();
+  if (!yiLolVfxActive()) return;
+  const alive = c.hp > 0 && c.state !== STATE.DEAD && c.state !== STATE.RESPAWN && !(c.root && c.root.visible === false);
+  const shown = alive && !(c.model && c.model.visible === false); // Q 중에는 몸이 사라진다
+  const has = (id) => (c.statusEffects || []).some((e) => e && e.id === id && (!e.expiresAt || e.expiresAt > performance.now()));
+  const m = c._yiLolKeyed || (c._yiLolKeyed = {});
+  const want = (key, on, name, at = 'unit', bone) => {
+    if (on && !m[key]) yiLolFx(c, name, at, { key, bone });
+    else if (!on && m[key]) { m[key].stop(false); m[key] = null; }
+  };
+  want('w', alive && (c.currentActionKey === 'masteryiW' || has('masteryiW_sustain')), 'MasterYi_Base_W_Buf');
+  const e = shown && has('masteryiE');
+  want('e1', e, 'MasterYi_Base_E_Sword1_buf', 'bone', 'Buffbone_Cstm_Sword1_Loc');
+  want('e2', e, 'MasterYi_Base_E_buff', 'bone', 'Buffbone_Cstm_Sword2_Loc');
+  want('e3', e, 'MasterYi_Base_E_buff', 'bone', 'Buffbone_Cstm_Sword3_Loc');
+  want('e4', e, 'MasterYi_Base_E_Sword4_buf', 'bone', 'Buffbone_Cstm_Sword4_Loc');
+  want('r', shown && has('masteryiR_as'), 'MasterYi_Base_R_Buf');
+}
+if (typeof window !== 'undefined') { window.yiLolVfxActive = yiLolVfxActive; window.yiLolVfxLoad = yiLolVfxLoad; window.yiLolFx = yiLolFx; } // 점검 도구용
 
 /* ===== src/champions/lissandra.js ===== */
 /* ============================================================
@@ -63703,8 +63833,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['varusLolFxNet', 'play'], ['varusLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['yasuoLolFxNet', 'play'], ['yasuoLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['dianaLolFxNet', 'play'], ['dianaLolFxNet', 'stop'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, varusLolFxNet: typeof varusLolFxNet !== 'undefined' ? varusLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, yasuoLolFxNet: typeof yasuoLolFxNet !== 'undefined' ? yasuoLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, dianaLolFxNet: typeof dianaLolFxNet !== 'undefined' ? dianaLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['varusLolFxNet', 'play'], ['varusLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['yasuoLolFxNet', 'play'], ['yasuoLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['dianaLolFxNet', 'play'], ['dianaLolFxNet', 'stop'], ['yiLolFxNet', 'play'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, varusLolFxNet: typeof varusLolFxNet !== 'undefined' ? varusLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, yasuoLolFxNet: typeof yasuoLolFxNet !== 'undefined' ? yasuoLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, dianaLolFxNet: typeof dianaLolFxNet !== 'undefined' ? dianaLolFxNet : null, yiLolFxNet: typeof yiLolFxNet !== 'undefined' ? yiLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();

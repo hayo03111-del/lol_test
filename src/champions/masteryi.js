@@ -26,6 +26,7 @@ CharacterController.prototype._masteryiOnBasicAttackHit = function(target) {
       const dealt2 = applyDamage(target, { rawDamage: dmg, damageType: DAMAGE_TYPE.PHYSICAL, isCritical: willCrit, critMultiplier: this.stats.critMultiplier, isBasicAttack: true }) || 0;
       if (hpB > 0 && hpB <= dealt2) this._masteryiOnKill(target, { type: 'BASIC_ATTACK' }); // 실제 피해 기준
       debugSkillHit('Master Yi passive (2nd strike)', target);
+      if (typeof yiLolPlay === 'function') yiLolPlay(this, 'MasterYi_Base_P_tar', 'unit', { unit: target }); // 271차: 이중 타격 금빛 섬광·피(공식 P1 영상 1.0~1.4초)
       // 2연속 공격의 두 번째 타격도 적중 시 효과가 적용된다(원작) - E 고정 피해가
       // 2타에도 붙는다. 예전엔 1타에만 붙었다.
       this._masteryiApplyWujuTrueDamage(target);
@@ -105,6 +106,7 @@ CharacterController.prototype._masteryiOnKill = function(target, context) {
       applyStatus(this, { id: 'masteryiR_ms', type: 'MS_BUFF', duration: remainSec, value: skillVal(r.moveSpeedPercentByLevel, lvl) / 100 });
       this.setSubState('R', remainSec);
       debugSkillHit('Master Yi R (처치 관여 - 지속시간 +7초)', this, { remainSec: remainSec.toFixed(1) });
+      if (typeof yiLolPlay === 'function') yiLolPlay(this, 'MasterYi_Base_R_OnBuffKill', 'unit', {}); // 271차: 지속 시간이 늘 때 금빛 방울
     }
 
 };
@@ -156,7 +158,8 @@ CharacterController.prototype._masteryiFindNextAlphaTarget = function(alpha) {
 // Extracted from CharacterController: _masteryiMarkAlphaTarget
 CharacterController.prototype._masteryiMarkAlphaTarget = function(alpha, unit) {
     alpha.markedTargets.push(unit);
-    vfx.spawn('q', getWorldPosition(unit).clone()); // 참격 이펙트(섹션 21) - 기존 q VFX 재사용
+    // 271차: 원작 형식 대상 이펙트(흰·금빛 방울과 엇갈린 칼자국) - 못 읽으면 예전 q 이펙트
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_Tar', 'unit', { unit }))) vfx.spawn('q', getWorldPosition(unit).clone()); // 참격 이펙트(섹션 21)
 
 };
 
@@ -392,7 +395,7 @@ CharacterController.prototype._masteryiCastQ = function(free) {
     this._masteryiPauseBuffsDuringAlphaStrike(alpha);
 
     this.playFirstAvailable(this.actionData?.q?.clips || ['Spell1'], { loop: THREE.LoopOnce, fade: 0.08 });
-    vfx.spawn('q', this.root.position.clone());
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_Cas', 'fixed', { position: this.root.position.clone() }))) vfx.spawn('q', this.root.position.clone()); // 271차: 금빛 고리
     debugSkillHit('Master Yi Q (Alpha Strike 시작)', primaryTarget, { primaryTarget: unitLabel(primaryTarget) });
 
 };
@@ -486,7 +489,8 @@ CharacterController.prototype._masteryiBeginNextAlphaHit = function(alpha) {
     // (모델 비가시화 문서 섹션 6/19).
     const hopDir = new THREE.Vector3().subVectors(hopPos, p0).setY(0);
     if (hopDir.lengthSq() < 1e-6) hopDir.set(0, 0, 1); else hopDir.normalize();
-    vfx.spawn('basicAttack', p0.clone(), hopDir);
+    // 271차: 앞 자리에서 이번 대상으로 금빛 빛줄기(공식 Q1 영상 1.5~1.7초)
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_Mis', 'path', { position: p0.clone(), to: hopPos.clone(), time: 0.09 }))) vfx.spawn('basicAttack', p0.clone(), hopDir);
     return true;
 
 };
@@ -503,7 +507,7 @@ CharacterController.prototype._masteryiFinishAlphaStrike = function(alpha) {
     // 모델 비가시화 문서 섹션 8/13: 위치를 먼저 확정한 다음에야 모델을
     // 다시 보이게 한다.
     if (this.model) this.model.visible = true;
-    vfx.spawn('q', reappearPos.clone());
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_Q_End', 'fixed', { position: reappearPos.clone() }))) vfx.spawn('q', reappearPos.clone()); // 271차
 
     // 지연됐던 표식(마크) 피해를 이제 적용.
     if (alpha.markDamagePending) { alpha.markDamagePending(); alpha.markDamagePending = null; }
@@ -790,7 +794,8 @@ CharacterController.prototype._masteryiCastE = function(free) {
     if (!this._payCost('E', free)) return;
     const cd = this._champData(); const e = cd.E;
     applyStatus(this, { id: 'masteryiE', type: 'MASTERYI_E', duration: e.buffDuration, value: 1 });
-    vfx.spawn('e', this.root.position.clone()); // 무기 이펙트 ON - action state/애니메이션은 건드리지 않는다
+    // 271차: 칼날 빛은 yiLolVfxTick이 상태(masteryiE)를 보고 켠다 - 원작 형식을 못 읽으면 예전 이펙트
+    if (!(typeof yiLolVfxActive === 'function' && yiLolVfxActive())) vfx.spawn('e', this.root.position.clone()); // 무기 이펙트 ON - action state/애니메이션은 건드리지 않는다
     debugSkillHit('Master Yi E (활성화, 상태 유지)', this, { state: this.state, actionKey: this.currentActionKey });
 
 };
@@ -821,7 +826,7 @@ CharacterController.prototype._masteryiCastR = function(free) {
     // 점유하지 않는다." setSubState는 currentActionKey/currentPhase를 전혀
     // 건드리지 않고 substateLocomotion 조회에서만 R을 활성으로 잡아준다.
     this.setSubState('R', r.duration);
-    vfx.spawn('r', this.root.position.clone());
+    if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_R_Cas', 'unit', {}))) vfx.spawn('r', this.root.position.clone()); // 271차: 금빛 번쩍임·불꽃 고리(지속은 yiLolVfxTick)
     debugSkillHit('Master Yi R', this);
 
 };
@@ -873,7 +878,7 @@ CharacterController.prototype._masteryiCastW = function(free = false) {
         : (this.moveDir.lengthSq() > 1e-6 ? this.moveDir.clone() : null);
       if (faceTarget && faceTarget.lengthSq() > 1e-6) this.faceDirectionInstant(faceTarget);
       this._masteryiWOnCast();
-      vfx.spawn('w', this.root.position.clone());
+      if (!(typeof yiLolPlay === 'function' && yiLolPlay(this, 'MasterYi_Base_W_Cas', 'unit', {}))) vfx.spawn('w', this.root.position.clone()); // 271차: 초록 빛기둥·고리(지속은 yiLolVfxTick)
 
       // 실제 GLB에서만 W 모션을 찾는다. 찾지 못하면 gameplay는 그대로 유지하되
       // 콘솔에 정확한 원인을 남긴다.
@@ -929,6 +934,8 @@ CHAMPION_ATTACK_HOOKS.masteryi = {
   onHit(c, target, ctx) {
     // 평타 자체로 챔피언을 처치해도 R 패시브(기본 스킬 쿨감 70%)/R 연장이 발동해야 한다(예전엔 누락).
     if (ctx.wouldKill) c._masteryiOnKill(target, { type: 'BASIC_ATTACK' });
+    // 271차: 평타 적중 하얀 별빛(치명타는 더 크게 - 원작 이름표 BA_Tar_01·Crit_tar). 이중 타격은 _masteryiOnBasicAttackHit이 P_tar를 낸다.
+    if (typeof yiLolPlay === 'function' && target) yiLolPlay(c, ctx.isCritical ? 'MasterYi_Base_Crit_tar' : 'MasterYi_Base_BA_Tar_01', 'unit', { unit: target });
     c._masteryiOnBasicAttackHit(target);
     // 요청 2/3: HIT가 방금 확정됐으니, 그 이전에 눌러뒀던 W 예약이 있으면 지금(가능한 가장 이른 시점 - RECOVERY 시작 전)
     // 즉시 소비한다. 판정이 이미 끝난 뒤이므로 명캔 조건("판정 이후에만 캔슬 가능")을 정확히 만족한다.
@@ -941,6 +948,8 @@ CHAMPION_ATTACK_HOOKS.masteryi = {
     }
   },
   // 90차(QA): E(우주류 검술) 고정 피해는 구조물에도.
+  // 271차: 휘두르기 자국(검 끝) - 원작 이름표 BA1·BA2·Crit·P _Trail(E 중에는 _Wuju_Trail)
+  onAttackSwingStart(c, info) { if (typeof yiLolSwingFx === 'function') yiLolSwingFx(c, info); },
   onStructureHit(c, target, applyFn) { if (hasStatus(c, 'MASTERYI_E') && typeof c._masteryiApplyWujuTrueDamage === 'function') c._masteryiApplyWujuTrueDamage(target, applyFn); },
 };
 
@@ -970,6 +979,7 @@ CHAMPION_CONTROLLER_HOOKS.masteryi = {
   },
   update(c, dt) {
     c._masteryiWTick(dt); // 버그 수정("W 명상 마나 감소 안 됨") - deltaTime 기반 초당 마나 차감
+    if (typeof yiLolVfxTick === 'function') yiLolVfxTick(c); // 271차: W 명상·E 칼날·R 지속 이펙트를 상태에 맞춰 켜고 끈다
     c._masteryiUpdateAlphaStrike(dt); // Q 상태 머신 - setTimeout이 아니라 매 프레임 dt로 진행(요청 문서 1 섹션 5)
   },
   // 197차: 사망 처리(controller_lifecycle.js)에서 옮겨 왔다.
