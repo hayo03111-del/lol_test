@@ -164,14 +164,10 @@ def build():
         steam_puffs('Puff', 14, [0, 0, 0], life=0.6, size=18, up=90, a=0.6, lifetime=0.1),
     ])
 
-    # 264차: 끌려온 대상(공식 Q1 영상 0.4~0.9초 - 맞힌 순간부터 기절이 끝날 때까지): 머리 위에 보라 소용돌이가 돌고, 몸에 분홍빛이 감돈다.
-    #   원작 소용돌이 텍스처는 공개되지 않아 손으로 그린 것(tools/blitzcrank_spiral_tex.py)을 쓴다. blitzcrank.js가 기절 시간만큼 켠다.
+    # 264차: 끌려온 대상(공식 Q1 영상 0.4~0.9초 - 맞힌 순간부터 기절이 끝날 때까지): 몸에 분홍빛이 감돈다. blitzcrank.js가 기절 시간만큼 켠다.
+    #   269차: 머리 위 보라 소용돌이는 게임 공용 기절 표시(원작 Shared/Particles/LOC_Stun, src/vfx/shared_cc_vfx.js)라 여기서 뺐다
+    #   (예전에는 손으로 그린 소용돌이 텍스처를 블리츠크랭크 Q에만 붙였다).
     add('Blitzcrank_Base_Q_tar_stun', [
-        # 266차: 공식 Q1 영상의 소용돌이는 머리 위에 바닥과 나란히 눕혀 있어(위에서 비스듬히 보면 납작한 타원) 수평으로 돈다 - 화면을 보는 판에서
-        #   눕힌 판으로 바꿨다. 색은 밝은 연보라(텍스처 가운데) → 짙은 보라(텍스처 테두리).
-        em('Spiral', 'Blitzcrank_Hand_Q_Spiral', blend=1, prim='quad', nonuniform=True, local=True, life=60, size=[48, 48, 48], pos=[0, 235, 0], bind=1,
-           linger=0.15, rot=[90, 0, 0], spin=[0, -420, 0], color=hold([0.78, 0.5, 1.0], 1.0)),
-        em('SpiralGlow', 'Blitzcrank_Base_Q_Glow_01', life=60, size=[55, 55, 55], pos=[0, 235, 0], bind=1, linger=0.15, color=hold(VIOLET, 0.35)),
         em('Body', 'Blitzcrank_Base_Q_Glow_01', life=60, size=[90, 90, 90], pos=[0, 110, 0], bind=1, linger=0.15, color=hold(PINK, 0.4)),
     ])
 

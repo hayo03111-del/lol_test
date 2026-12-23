@@ -46,8 +46,8 @@ assert(/\['blitzLolFxNet', 'play'\], \['blitzLolFxNet', 'stop'\]/.test(net) && /
 // 264차: 공식 영상 재대조
 assert(!em('Blitzcrank_Base_Q_mis').includes('glowOverlay') && !em('Blitzcrank_Base_Q_mis').includes('statics'), '264차: Q 손 둘레 푸른 빛·조각 뺌');
 assert(!em('Blitzcrank_Base_Q_mis_return').includes('GoodOne') && !em('Blitzcrank_Base_Q_mis_return').includes('GoodOne1'), '264차: 끌려오는 대상 뒤 갈색 연기 띠 뺌');
-assert(byName.Blitzcrank_Base_Q_tar_stun && em('Blitzcrank_Base_Q_tar_stun').includes('Spiral') && /'Blitzcrank_Base_Q_tar_stun', 'unit', \{ unit: u, stopAfter: q\.stunSec \}/.test(bz), '264차: Q 맞은 대상 머리 위 소용돌이(기절 시간만큼)');
-assert(fs.existsSync(path.join(ROOT, 'assets/lolvfx/assets/characters/blitzcrank/skins/base/particles/blitzcrank_hand_q_spiral.png')) && fs.existsSync(path.join(ROOT, 'tools/blitzcrank_spiral_tex.py')), '264차: 손으로 그린 소용돌이 텍스처와 만드는 도구');
+assert(byName.Blitzcrank_Base_Q_tar_stun && em('Blitzcrank_Base_Q_tar_stun').includes('Body') && /'Blitzcrank_Base_Q_tar_stun', 'unit', \{ unit: u, stopAfter: q\.stunSec \}/.test(bz), '264차: Q 맞은 대상 몸 분홍빛(기절 시간만큼)');
+assert(!em('Blitzcrank_Base_Q_tar_stun').includes('Spiral') && !fs.existsSync(path.join(ROOT, 'tools/blitzcrank_spiral_tex.py')), '269차: 머리 위 소용돌이는 공용 기절 표시(손으로 그린 텍스처 없앰)');
 assert(/setScalar\(lolRangeToWorld\(95\)\)/.test(bz) && /const thick = lolRangeToWorld\(12\)/.test(bz), '264차: 주먹 95·사슬 반지름 12');
 assert(em('Blitzcrank_Base_E_pfist_01').includes('Bolts') && em('Blitzcrank_Base_E_pfist_01').includes('Halo'), '264차: E 주먹 번개·남보라 빛');
 const rWeb = byName.Blitzcrank_Base_R_cas.complexEmitterDefinitionData.filter((e) => /^Web/.test(e.emitterName));
@@ -55,6 +55,4 @@ assert(rWeb.length === 4 && rWeb.some((e) => e.timeBeforeFirstEmission > 0.2), '
 // 266차: W 빛줄기는 등 뒤 상자에서만, Q 기절 소용돌이는 눕힌 판
 const wl = byName.Blitzcrank_Base_W_buf.complexEmitterDefinitionData.filter((e) => /^Lines/.test(e.emitterName));
 assert(wl.length === 4 && wl.every((e) => e.SpawnShape.__type === 'VfxShapeBox' && e.EmitterPosition.constantValue[2] < 0), '266차: W 빛줄기는 몸 뒤 상자에서 나온다');
-const sp = byName.Blitzcrank_Base_Q_tar_stun.complexEmitterDefinitionData.find((e) => e.emitterName === 'Spiral');
-assert(sp.primitive && sp.primitive.__type === 'VfxPrimitiveArbitraryQuad' && sp.birthRotation0.constantValue[0] === 90, '266차: Q 기절 소용돌이는 머리 위에 눕혀 수평으로 돈다');
 console.log(`\n${pass} passed`);

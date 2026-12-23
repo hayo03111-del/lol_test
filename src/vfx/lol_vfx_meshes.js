@@ -650,6 +650,14 @@ function lolVfxMeshShape(path) {
   _lolMeshCache.set(key, shape);
   return shape;
 }
+// 269차: 공용 기절 표시(원작 Shared/Particles/LOC_Stun)의 RadialDiscWarped.scb - 공개되지 않아 근사.
+//   이름(방사형 원판)대로 u = 둘레, v = 중심 → 가장자리로 텍스처(Stun_Radial 줄무늬)를 감아 원작의 u 흐름(초당 0.5)이 소용돌이로 돈다.
+//   반지름 130 × 원작 birthScale 0.3 ≈ 39(공식 레넥톤 W1 영상 3.2초 - 머리 위 소용돌이 지름이 어깨 폭쯤).
+//   "Warped"는 가운데가 살짝 솟은 모양으로 근사하고, 가운데·가장자리는 알파로 부드럽게 사라지게 한다.
+Object.assign(LOL_VFX_MESH_SHAPES, { radialdiscwarped: () => _lolMeshGrid(6, 40, (a, b) => {
+  const ang = a * Math.PI * 2, r = 130 * (0.12 + 0.88 * b);
+  return { p: [Math.sin(ang) * r, 24 * (1 - b) * (1 - b), Math.cos(ang) * r], uv: [a, b], a: Math.min(1, b / 0.25) * Math.min(1, (1 - b) / 0.2) };
+}) });
 // 267차: 레넥톤 분노 Q 불꽃(원작 텍스처 Renekton_Base_Q_cas_rage_Renekton_Runewars_Swipe - 가로로 흐르는 꼬리 띠, 왼쪽이 밝은 머리).
 //   평평한 판에 붙이면 네모 테두리가 보였다 → 한 바퀴 띠(반지름 150~360, u = 둘레 방향)에 둘러 회전 베기 불꽃 고리로 근사(원작 .scb 미공개).
 Object.assign(LOL_VFX_MESH_SHAPES, {
