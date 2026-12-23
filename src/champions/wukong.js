@@ -138,6 +138,13 @@ CharacterController.prototype._wukongCastQ = function(mouseWorldPoint, free = fa
   }
   debugSkillHit('Wukong Q(파쇄격) 준비', this);
 };
+CharacterController.prototype._wukongQSwingFx = function(windup, key) {
+  const w = Math.max(0, Number(windup) || 0), lead = Math.min(0.18, w);
+  this._champTimeout(() => {
+    if (key && this.currentActionKey !== key) return; // 그사이 평타가 끊겼다(스윙 시작 직후 runAction이 이 key로 바꾼다)
+    for (const bone of ['weapon_a_bend4', 'weapon_b_bend4']) _wkFx(this, 'Q_Swing', 'bone', { bone, stopAfter: lead + 0.06 });
+  }, (w - lead) * 1000);
+};
 CharacterController.prototype._wukongConsumeQ = function() {
   if (!this._wukong) return;
   this._wukong.qUntil = 0;
@@ -696,6 +703,8 @@ CHAMPION_ATTACK_HOOKS.wukong = {
   canStartAttackSwing(c) { return typeof c._wukongBeforeAttack !== 'function' || c._wukongBeforeAttack(); },
   onHit(c, target, ctx) { c._wukongOnBasicAttackHit(target, ctx.overrideId, ctx.isCritical); }, // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
   deferOverrideConsume: ['wukongQ'], // 186차: 파쇄격도 실제로 맞힐 때 소모(_wukongConsumeQ)
+  // 264차: 파쇄격 내려치기 금빛 자국(공식 Q1 영상 4.85~4.95초) - 맞기 직전 0.18초 동안만 여의봉 양 끝을 따라간다(선딜 내내 내면 들어 올리는 동작에도 줄이 남는다)
+  onAttackSwingStart(c, info) { if (info && info.overrideId === 'wukongQ') c._wukongQSwingFx(info.windup, info.key); },
   onStructureHit(c, target, applyFn) { if (typeof c._wukongOnStructureHit === 'function') c._wukongOnStructureHit(target, applyFn); }, // 186차: 파쇄격 추가 피해는 구조물에도
 };
 

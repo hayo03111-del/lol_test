@@ -41,4 +41,13 @@ const man = read('src/build_manifest.json');
 assert(man.indexOf('src/champions/blitzcrank_lol_vfx.js') > man.indexOf('src/champions/blitzcrank.js'), '빌드 목록에 blitzcrank_lol_vfx.js(blitzcrank.js 뒤)');
 const net = read('src/net/net_session.js');
 assert(/\['blitzLolFxNet', 'play'\], \['blitzLolFxNet', 'stop'\]/.test(net) && /blitzLolFxNet: typeof blitzLolFxNet/.test(net), '온라인 복제(blitzLolFxNet.play/stop)');
+// 264차: 공식 영상 재대조
+assert(!em('Blitzcrank_Base_Q_mis').includes('glowOverlay') && !em('Blitzcrank_Base_Q_mis').includes('statics'), '264차: Q 손 둘레 푸른 빛·조각 뺌');
+assert(!em('Blitzcrank_Base_Q_mis_return').includes('GoodOne') && !em('Blitzcrank_Base_Q_mis_return').includes('GoodOne1'), '264차: 끌려오는 대상 뒤 갈색 연기 띠 뺌');
+assert(byName.Blitzcrank_Base_Q_tar_stun && em('Blitzcrank_Base_Q_tar_stun').includes('Spiral') && /'Blitzcrank_Base_Q_tar_stun', 'unit', \{ unit: u, stopAfter: q\.stunSec \}/.test(bz), '264차: Q 맞은 대상 머리 위 소용돌이(기절 시간만큼)');
+assert(fs.existsSync(path.join(ROOT, 'assets/lolvfx/assets/characters/blitzcrank/skins/base/particles/blitzcrank_hand_q_spiral.png')) && fs.existsSync(path.join(ROOT, 'tools/blitzcrank_spiral_tex.py')), '264차: 손으로 그린 소용돌이 텍스처와 만드는 도구');
+assert(/setScalar\(lolRangeToWorld\(95\)\)/.test(bz) && /const thick = lolRangeToWorld\(12\)/.test(bz), '264차: 주먹 95·사슬 반지름 12');
+assert(em('Blitzcrank_Base_E_pfist_01').includes('Bolts') && em('Blitzcrank_Base_E_pfist_01').includes('Halo'), '264차: E 주먹 번개·남보라 빛');
+const rWeb = byName.Blitzcrank_Base_R_cas.complexEmitterDefinitionData.filter((e) => /^Web/.test(e.emitterName));
+assert(rWeb.length === 4 && rWeb.some((e) => e.timeBeforeFirstEmission > 0.2), '264차: R 번개 그물 넷(뒤에 보라 줄)');
 console.log(`\n${pass} passed`);

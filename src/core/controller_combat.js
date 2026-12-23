@@ -127,7 +127,7 @@ CharacterController.prototype._payCost = function(slot, free) {
 //  attackHandIndex(c, override)           이번 스윙이 몇 번째 손인가(세트: Q 강화 평타는 왼손 → 오른손, 평소엔 좌우 교대)
 //  comboAttackData(c, key, attackData)    일반 콤보 평타의 동작·시간 바꾸기(닐라: 3단 연속 동작)
 //  attackWindup(c, windup, attackHand)    이번 스윙의 선딜(세트: 오른손은 짧다)
-//  onAttackSwingStart(c, info)            스윙 시작 기록(세트 로그). info = { attackHand, key, overrideId }
+//  onAttackSwingStart(c, info)            스윙 시작 기록(세트 로그). info = { attackHand, key, overrideId, windup(선딜 초) }
 //  onAttackRelease(c, target, willCrit)   선딜이 끝나 공격이 나가는 순간 - { azakana } 를 돌려주면 이번 평타가 아자카나의 검(요네)
 //  replaceAttackRelease(c, target, origin, dir, willCrit)  true면 공용 단일 대상 평타 대신 챔피언이 처리(애쉬 Q 다발)
 //  adjustAttackResult(c, result, willCrit)  평타 피해 정보 고치기(애쉬: 치명타 대신 추가 피해, 야스오: R 뒤 방어력 무시)
@@ -866,7 +866,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     if (ah.attackWindup) windup = ah.attackWindup(this, baseWindup, attackHand); // 세트: 오른손은 선딜만 짧다
     const attackInterval = windup + recovery; // 이번 스윙의 실제 유효 시간(로그/timeScale 계산용)
 
-    if (ah.onAttackSwingStart) ah.onAttackSwingStart(this, { attackHand, key, overrideId }); // 세트: 손·동작 로그
+    if (ah.onAttackSwingStart) ah.onAttackSwingStart(this, { attackHand, key, overrideId, windup }); // 세트: 손·동작 로그, 264차 오공: 선딜(windup초)
 
     // 가능하면 실제 GLB 애니메이션 길이를 windup+recovery(attackInterval)에
     // 맞춰 재생 속도(timeScale)를 보정해서, Release 시점이 시각적으로도

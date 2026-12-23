@@ -18880,7 +18880,7 @@ CharacterController.prototype._payCost = function(slot, free) {
 //  attackHandIndex(c, override)           이번 스윙이 몇 번째 손인가(세트: Q 강화 평타는 왼손 → 오른손, 평소엔 좌우 교대)
 //  comboAttackData(c, key, attackData)    일반 콤보 평타의 동작·시간 바꾸기(닐라: 3단 연속 동작)
 //  attackWindup(c, windup, attackHand)    이번 스윙의 선딜(세트: 오른손은 짧다)
-//  onAttackSwingStart(c, info)            스윙 시작 기록(세트 로그). info = { attackHand, key, overrideId }
+//  onAttackSwingStart(c, info)            스윙 시작 기록(세트 로그). info = { attackHand, key, overrideId, windup(선딜 초) }
 //  onAttackRelease(c, target, willCrit)   선딜이 끝나 공격이 나가는 순간 - { azakana } 를 돌려주면 이번 평타가 아자카나의 검(요네)
 //  replaceAttackRelease(c, target, origin, dir, willCrit)  true면 공용 단일 대상 평타 대신 챔피언이 처리(애쉬 Q 다발)
 //  adjustAttackResult(c, result, willCrit)  평타 피해 정보 고치기(애쉬: 치명타 대신 추가 피해, 야스오: R 뒤 방어력 무시)
@@ -19619,7 +19619,7 @@ CharacterController.prototype._beginAttackSwing = function() {
     if (ah.attackWindup) windup = ah.attackWindup(this, baseWindup, attackHand); // 세트: 오른손은 선딜만 짧다
     const attackInterval = windup + recovery; // 이번 스윙의 실제 유효 시간(로그/timeScale 계산용)
 
-    if (ah.onAttackSwingStart) ah.onAttackSwingStart(this, { attackHand, key, overrideId }); // 세트: 손·동작 로그
+    if (ah.onAttackSwingStart) ah.onAttackSwingStart(this, { attackHand, key, overrideId, windup }); // 세트: 손·동작 로그, 264차 오공: 선딜(windup초)
 
     // 가능하면 실제 GLB 애니메이션 길이를 windup+recovery(attackInterval)에
     // 맞춰 재생 속도(timeScale)를 보정해서, Release 시점이 시각적으로도
@@ -39680,8 +39680,9 @@ CharacterController.prototype._blitzMakeFist = function() {
   //   주먹 텍스처는 여러 부품을 모은 그림이라 둥근 금빛 판 한 칸만 잘라 입힌다(178차 1차 녹화: 통째로 입히니 검은 상자처럼 보였다).
   let plateMap = null;
   if (fistTex) { plateMap = fistTex.clone(); plateMap.needsUpdate = true; plateMap.repeat.set(0.38, 0.38); plateMap.offset.set(0.05, 0.6); }
-  const gold = new THREE.MeshStandardMaterial({ color: plateMap ? 0xffffff : 0xd9a63a, map: plateMap, emissive: 0x3a2508, metalness: 0.45, roughness: 0.5 });
-  const brown = new THREE.MeshStandardMaterial({ color: 0xa8742e, emissive: 0x24160a, metalness: 0.4, roughness: 0.55 });
+  // 264차: 2차 녹화에서 위에서 본 주먹이 어두운 갈색 원판으로 보였다 - 공식 Q1 영상 주먹은 밝은 금빛이다(스스로 빛을 조금 더)
+  const gold = new THREE.MeshStandardMaterial({ color: plateMap ? 0xffe6a8 : 0xe8b440, map: plateMap, emissive: 0x6a440c, metalness: 0.4, roughness: 0.45 });
+  const brown = new THREE.MeshStandardMaterial({ color: 0xc8902e, emissive: 0x3a2408, metalness: 0.4, roughness: 0.5 });
   // 둥근 주먹(손등 판·손가락 마디 넷·엄지) + 손목 고리. 크기는 모델 주먹과 비슷하게(지름 약 70).
   const fist = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), gold);
   fist.scale.set(1.05, 0.85, 1.05);
@@ -39698,7 +39699,7 @@ CharacterController.prototype._blitzMakeFist = function() {
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.38, 14), brown);
   cuff.rotation.x = Math.PI / 2; cuff.position.z = -0.55;
   g.add(thumb, cuff);
-  g.scale.setScalar(lolRangeToWorld(70));
+  g.scale.setScalar(lolRangeToWorld(95)); // 264차: 공식 Q1 영상 - 날아가는 주먹이 블리츠크랭크 팔뚝만 하다(70 → 95)
   const chainGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); chainGeo.rotateX(Math.PI / 2); chainGeo.translate(0, 0, 0.5);
   const chainMap = cableTex ? cableTex.clone() : null;
   if (chainMap) { chainMap.needsUpdate = true; chainMap.wrapS = chainMap.wrapT = THREE.RepeatWrapping; }
@@ -39787,6 +39788,7 @@ CharacterController.prototype._blitzHookHit = function(u) {
   const hitFx = _bzLolPlay(this, 'Blitzcrank_Base_Q_mis_return', 'unit', { unit: u }); // 178차: 원작 끌어올 때 이펙트(섬광·번개 조각·연기)
   if (!(u.hp > 0) || !u.mesh) { h.phase = 'return'; return; }
   applyStatus(u, { id: 'blitzQ_stun', type: 'STUN', duration: q.stunSec, value: 1, source: this }); // 178차: 끌려오며 기절
+  _bzLolPlay(this, 'Blitzcrank_Base_Q_tar_stun', 'unit', { unit: u, stopAfter: q.stunSec }); // 264차: 머리 위 보라 소용돌이(공식 Q1 영상 0.4~0.9초)
   // 블리츠크랭크 바로 앞(두 몸이 맞닿는 거리)까지 끌어온다 - 공용 강제 이동(tickPullEffects)이 끌려가는 동안 공중에 뜸을 건다.
   const from = u.mesh.position.clone();
   const me = this.root.position;
@@ -39816,7 +39818,7 @@ CharacterController.prototype._blitzSyncHookMesh = function() {
   const look = h.phase === 'out' ? h.pos.clone().add(h.dir) : h.pos.clone().add(h.pos.clone().sub(from).setY(0));
   fist.lookAt(look.x, h.pos.y, look.z);
   const len = Math.max(1e-3, from.distanceTo(h.pos));
-  const thick = lolRangeToWorld(8); // 178차: 공식 Q1 영상의 사슬 굵기(지름 약 16)
+  const thick = lolRangeToWorld(12); // 178차: 공식 Q1 영상의 사슬 굵기. 264차: 주먹을 키운 영상 비교에서 사슬이 주먹 폭의 1/4쯤이라 지름 16 → 24
   chain.position.copy(from); chain.scale.set(thick, thick, len); chain.lookAt(h.pos);
   const map = chain.material && chain.material.map;
   if (map) map.repeat.set(1, len / lolRangeToWorld(28)); // 사슬 마디 간격 약 28
@@ -41578,6 +41580,13 @@ CharacterController.prototype._wukongCastQ = function(mouseWorldPoint, free = fa
   }
   debugSkillHit('Wukong Q(파쇄격) 준비', this);
 };
+CharacterController.prototype._wukongQSwingFx = function(windup, key) {
+  const w = Math.max(0, Number(windup) || 0), lead = Math.min(0.18, w);
+  this._champTimeout(() => {
+    if (key && this.currentActionKey !== key) return; // 그사이 평타가 끊겼다(스윙 시작 직후 runAction이 이 key로 바꾼다)
+    for (const bone of ['weapon_a_bend4', 'weapon_b_bend4']) _wkFx(this, 'Q_Swing', 'bone', { bone, stopAfter: lead + 0.06 });
+  }, (w - lead) * 1000);
+};
 CharacterController.prototype._wukongConsumeQ = function() {
   if (!this._wukong) return;
   this._wukong.qUntil = 0;
@@ -42136,6 +42145,8 @@ CHAMPION_ATTACK_HOOKS.wukong = {
   canStartAttackSwing(c) { return typeof c._wukongBeforeAttack !== 'function' || c._wukongBeforeAttack(); },
   onHit(c, target, ctx) { c._wukongOnBasicAttackHit(target, ctx.overrideId, ctx.isCritical); }, // 186차: 파쇄격 강화 평타·바위 피부 중첩·Q 재사용 대기시간 감소
   deferOverrideConsume: ['wukongQ'], // 186차: 파쇄격도 실제로 맞힐 때 소모(_wukongConsumeQ)
+  // 264차: 파쇄격 내려치기 금빛 자국(공식 Q1 영상 4.85~4.95초) - 맞기 직전 0.18초 동안만 여의봉 양 끝을 따라간다(선딜 내내 내면 들어 올리는 동작에도 줄이 남는다)
+  onAttackSwingStart(c, info) { if (info && info.overrideId === 'wukongQ') c._wukongQSwingFx(info.windup, info.key); },
   onStructureHit(c, target, applyFn) { if (typeof c._wukongOnStructureHit === 'function') c._wukongOnStructureHit(target, applyFn); }, // 186차: 파쇄격 추가 피해는 구조물에도
 };
 
