@@ -12,7 +12,7 @@
      지금 패치 구성(파랑·빨강 버프 1마리, 칼날부리 1+5, 돌거북 고대+일반)에 맞춰 옛 캠프의 작은 몬스터는 뺐고, 칼날부리 두 마리는
      같은 캠프 다른 작은 칼날부리 자리를 큰 칼날부리 기준으로 돌려 놓았다[근사 - 원작 자리 공개 자료 없음].
    - 메시·텍스처: tools/fetch_sr_jungle.py가 원작 .skn(CommunityDragon OBJ, 묶인 자세)과 skin0.bin 텍스처를 assets/jungle로 옮긴 것.
-   265차: 드래곤·내셔 남작은 원작 뼈대·동작을 쓴다(epic_anim.js). 나머지 몬스터는 근사(뼈대·동작 파일을 아직 받지 않았다): 정적 메시이고, 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽을 때
+   265차: 드래곤·내셔 남작, 268차: 협곡의 전령·공허 유충·진드기는 원작 뼈대·동작을 쓴다(epic_anim.js). 나머지 몬스터는 근사(뼈대·동작 파일을 아직 받지 않았다): 정적 메시이고, 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽을 때
    가라앉기는 게임 쪽에서 몸 전체를 움직여 흉내 낸다. 바위게는 두 둥지 사이 강을 천천히 오간다(원작 경로 공개 자료 없음).
    ============================================================ */
 
@@ -451,7 +451,7 @@ function updateJungleMonster(u, dt) {
         // 원작 시전 시점: mAttackCastTime, 없으면 공격 주기 × (0.3 + mAttackDelayCastOffsetPercent)
         const cast = d.cast != null ? Math.min(d.cast, total * 0.9) : total * (0.3 + (d.castOffset || 0));
         u._anim.lunge = cast; u._anim.lungeT = 0;
-        if (u._ska && typeof epicAnimAttack === 'function') epicAnimAttack(u, total); // 265차: 원작 Attack1
+        if (u._ska && typeof epicAnimAttack === 'function') epicAnimAttack(u, total, cast); // 265차: 원작 Attack1
         if (u.isEpicMonster && typeof epicVfxAttackStart === 'function') epicVfxAttackStart(u, t, cast); // 256차: 원작 공격 이펙트
         u._pendingHit = { at: _jungleSimTime + cast, fn: () => {
           if (!isJungleTargetValid(u, t)) return;

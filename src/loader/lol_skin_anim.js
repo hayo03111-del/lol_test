@@ -202,4 +202,25 @@ function blendLolPose(a, b, w, mask, out) {
   return out;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { lolElfHash, parseLolSkn, parseLolSkl, parseLolAnm, sampleLolAnm, blendLolPose };
+// 268차: 더하기 층(원작 트랙 blendMode 1). 원작 더하기 동작(…_additive·lookat·드래곤 공격)은 관절 대부분이 단위 값(회전 0·이동 0)인
+// 차이 자세다. 지금 자세 뒤에 곱한다: r = a.r × (단위 → b.r을 k만큼), t = a.t + b.t × k, s = a.s × (1 → b.s를 k만큼).
+// 곱하는 순서는 유충 lookat 45°·90° 동작으로 확인했다(이 순서에서 머리가 +59°·+93° 돈다. 반대 순서는 −40°·+6°로 어긋난다).
+function addLolPose(a, b, w, mask, out) {
+  for (let i = 0; i < a.length; i++) {
+    const k = mask ? w * (mask[i] || 0) : w, A = a[i], B = b[i], O = out[i] || (out[i] = { t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1] });
+    if (k <= 0 || !B) { if (O !== A) { O.t = A.t.slice(); O.r = A.r.slice(); O.s = A.s.slice(); } continue; }
+    // 단위 → b.r 을 k만큼(nlerp)
+    const sg = B.r[3] < 0 ? -1 : 1;
+    let q0 = B.r[0] * sg * k, q1 = B.r[1] * sg * k, q2 = B.r[2] * sg * k, q3 = 1 + (B.r[3] * sg - 1) * k;
+    const l = Math.hypot(q0, q1, q2, q3) || 1; q0 /= l; q1 /= l; q2 /= l; q3 /= l;
+    const a0 = A.r[0], a1 = A.r[1], a2 = A.r[2], a3 = A.r[3];
+    O.r[0] = a3 * q0 + a0 * q3 + a1 * q2 - a2 * q1;
+    O.r[1] = a3 * q1 - a0 * q2 + a1 * q3 + a2 * q0;
+    O.r[2] = a3 * q2 + a0 * q1 - a1 * q0 + a2 * q3;
+    O.r[3] = a3 * q3 - a0 * q0 - a1 * q1 - a2 * q2;
+    for (let c = 0; c < 3; c++) { O.t[c] = A.t[c] + B.t[c] * k; O.s[c] = A.s[c] * (1 + (B.s[c] - 1) * k); }
+  }
+  return out;
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { lolElfHash, parseLolSkn, parseLolSkl, parseLolAnm, sampleLolAnm, blendLolPose, addLolPose };
