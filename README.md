@@ -6278,3 +6278,17 @@ PC 위키 Minion 기준이다(검색 요약 대조).
     - 유충: Spawn → Idle1 → Attack1 → 진드기 Hatch → Attack1 → 진드기 Death.
     - 드래곤·바론 다시 점검(더하기 트랙 고침 뒤): 드래곤 Idle1 + Attack1(머리를 들었다 내리친다) → Run → Landing → Spell2 → Landing → Death, 바론 Spawn → Attack1 → Spell3_Windup·Spell3 → Spell9 → Spell2_Windup → Death. 오류 없음.
   - 기존 `sr_epic_check.js` ALL OK.
+
+## 269차: 게임 공용 기절 표시(원작 LOC_Stun) - 누가 걸든 기절한 대상 머리 위에 보라 소용돌이
+
+공식 블리츠크랭크 Q1·레넥톤 W1 영상에서 기절한 대상 머리 위에 같은 보라 소용돌이가 뜬다. 게임 공용 기절 표시인데, 예전에는 블리츠크랭크 Q에만
+손으로 그린 소용돌이를 붙였고 다른 기절에는 없었다.
+
+- 원작 공용 정의 묶음(CommunityDragon `shared.cdtb.bin`)에서 기절 표시 `Shared/Particles/LOC_Stun`을 찾아 그대로 옮겼다(`tools/extract_shared_cc_vfx.py` → `assets/lolvfx/data/shared_cc.json`).
+  - 이미터: Swirl(원작 텍스처 Stun_Radial을 초당 0.5 흘리며 초당 20도 회전, 색 Stun_RGBA)과 Glow(crossbonesglow).
+- `src/vfx/shared_cc_vfx.js`: 매 프레임 모든 유닛(챔피언·허수아비·미니언·정글 몬스터·오공 분신)을 보고, 기절(STUN) 상태인 동안 머리 위에 띄운다. 풀리면 바로 끈다.
+  - 머리 위 자리는 원작 머리 위 뼈(C_Buffbone_Glb_Overhead_Loc)가 있으면 그 뼈, 없으면 모델 꼭대기다.
+  - 상태는 온라인 대전에서도 각 화면에 복제되므로 각 화면이 스스로 켜고 끈다.
+- 블리츠크랭크 Q 기절의 손으로 그린 소용돌이(텍스처·도구)는 지우고, 몸의 분홍빛만 남겼다.
+- 근사: 원작 메시 RadialDiscWarped.scb는 공개되지 않아 가운데가 살짝 솟은 방사형 원판으로 만들었다. 크기는 공식 레넥톤 W1 영상(3.2초)의 소용돌이 지름에 맞췄다.
+- 확인: 레넥톤 W·블리츠크랭크 Q 녹화에서 기절 동안만 머리 위에 소용돌이가 뜬다. `tests/shared_cc_vfx_test.js` 새로 만듦(12 assert), 블리츠크랭크 테스트를 고쳤다.

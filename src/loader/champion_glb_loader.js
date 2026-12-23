@@ -1795,6 +1795,7 @@ function animate() {
     updateDyingMinions(dt);
     if (typeof tickHudItemCooldowns === 'function') tickHudItemCooldowns(controller); // 63차: HUD 아이템 재사용 대기 표시
     if (typeof tickChampionBars === 'function') tickChampionBars(); // 67차: 허수아비 체력바(회복·보호막·리스폰 즉시 반영)
+    if (typeof tickSharedCcVfx === 'function') tickSharedCcVfx(); // 269차: 기절한 유닛 머리 위 원작 공용 기절 표시(LOC_Stun)
     if (typeof tickAttackRangeRing === 'function') tickAttackRangeRing(); // 117차: 평타 사거리 원
     if (typeof tickGameStartAnnouncements === 'function') tickGameStartAnnouncements(); // 117차: 게임 시작 알림
     if (typeof tickDeathScreen === 'function') tickDeathScreen(); // 117차: 죽으면 흑백 화면·부활 시간·체력 바 숨김
