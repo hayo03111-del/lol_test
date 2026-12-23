@@ -10,6 +10,7 @@
 const EPIC_VFX_FILES = {
   sru_baron: 'sru_baron', sru_riftherald: 'sru_riftherald', sru_horde: 'sru_horde', sru_horde_mini: 'sru_horde_mini',
   sru_dragon_hextech: 'sru_dragon_hextech', sru_dragon_chemtech: 'sru_dragon_chemtech', sru_dragon_earth: 'sru_dragon_earth',
+  sru_crab: 'sru_crab', sru_krugmini: 'sru_krugmini', // 269차: 동작 이벤트 이펙트(바위게 발 물보라·등장, 돌거북 죽음)
   sru_dragon_elder: 'sr_elder', // 257차: 장로 이펙트는 맵 파일 map11.bin에 있다(tools/fetch_elder_vfx.py)
 };
 const _epicVfxState = {}; // 파일 → { state, promise }

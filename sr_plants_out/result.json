@@ -1,0 +1,23 @@
+{
+ "before": 0,
+ "buds": 4,
+ "grown": {
+  "blast": 4,
+  "scryer": 4,
+  "honey": 2
+ },
+ "models": true,
+ "inEnemyList": false,
+ "spellDamage": 0,
+ "blastAliveAfterSpell": true,
+ "indicator": true,
+ "blastHit": true,
+ "blastMovedLol": 750,
+ "honeyHit": true,
+ "fruits": 4,
+ "fruitsAfter": 3,
+ "healed": 31,
+ "scryerHit": true,
+ "scryerNext": 11,
+ "errors": []
+}

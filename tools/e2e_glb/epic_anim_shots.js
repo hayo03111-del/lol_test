@@ -1,6 +1,7 @@
 // 265차: 드래곤·내셔 남작 원작 동작 점검 - 등장(Spawn)·대기(Idle1)·싸움(Attack1·Spell)·죽음(Death)을 찍고, 재생한 원작 클립 이름을 모은다.
 // 268차: herald(협곡의 전령 - 돌진·휘두르기·눈), grub(공허 유충 - 진드기 낳기, 진드기 등장·죽음)
-// 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/epic_anim_shots.js [출력 폴더] [dragon,baron,gallery,herald,grub] [드래곤 종류=sru_dragon_fire]
+// 269차: camps(파랑 팀 일반 캠프·바위게 - 다시 생기게 해 등장·대기·싸움·죽음, 돌거북은 나뉜 작은 돌거북까지), plants(식물 봉오리·다 자람·터짐)
+// 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/epic_anim_shots.js [출력 폴더] [dragon,baron,gallery,herald,grub,camps,plants] [드래곤 종류=sru_dragon_fire | camps면 캠프 id 목록]
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const startServer = require('./server.js');
@@ -96,6 +97,50 @@ const DRAKE = process.argv[4] || 'sru_dragon_fire';
       r.gallery.push([info.kind, await status(`m.kind === '${k}'`)]);
       await shot('gallery_' + k);
     }
+  }
+  if (WHO.includes('camps')) {
+    // 첫 캠프가 생기게 한 뒤, 캠프마다 지우고 다시 생기게 해 원작 등장(Spawn)부터 찍는다
+    await page.evaluate(() => window.__e2e.setGameTimeSec(200));
+    await page.waitForFunction(() => window.__e2eEval('jungleCamps').length && window.__e2eEval('jungleMonsters').filter((m) => m._ska).length >= 10, null, { timeout: 120000 }).catch(() => {});
+    const ids = (WHO.includes('camps') && process.argv[4] ? process.argv[4] : 'blueBlue,blueRed,blueGromp,blueWolves,blueRaptors,blueKrugs,crabBot').split(',');
+    const campStatus = (id) => page.evaluate((id) => { const ev = window.__e2eEval; const camp = ev('jungleCamps').find((c) => c.id === id);
+      const all = [...ev('jungleMonsters'), ...ev('_jungleDying')].filter((m) => m.camp === camp);
+      return all.map((m) => [m.kind.replace('sru_', ''), m._ska ? (m._ska.base && m._ska.base.req) : 'static', m.isDead ? 'dead' : m.state]); }, id);
+    r.camps = {};
+    for (const id of ids) {
+      const info = await page.evaluate((id) => {
+        const ev = window.__e2eEval, E = window.__e2e, c = window.controller;
+        const camp = ev('jungleCamps').find((cp) => cp.id === id);
+        ev('despawnJungleCamp')(camp); camp.despawned = false;
+        ev('spawnJungleCamp')(camp);
+        const u = camp.alive[0], f = { x: Math.sin(u.body.rotation.y), z: Math.cos(u.body.rotation.y) };
+        c.root.position.set(u.mesh.position.x + f.x * E.lolRangeToWorld(350), 0, u.mesh.position.z + f.z * E.lolRangeToWorld(350)); c.targetPos = null; c.currentTarget = null;
+        E.cameraRig.distance = 11; E.cameraRig.minimapFocus = u.mesh.position.clone();
+        return camp.alive.map((m) => [m.kind, !!m._ska]);
+      }, id);
+      const log = r.camps[id] = { info, steps: [] };
+      for (let i = 0; i < 5; i++) { log.steps.push(['spawn', i, await campStatus(id)]); await shot(`camp_${id}_spawn_${i}`); await page.waitForTimeout(900); }
+      await page.waitForTimeout(3000); log.steps.push(['idle', await campStatus(id)]); await shot(`camp_${id}_idle`);
+      await page.evaluate((id) => { const ev = window.__e2eEval, c = window.controller; const camp = ev('jungleCamps').find((cp) => cp.id === id); ev('applyDamage')(camp.alive[0], { rawDamage: 1, damageType: 'PHYSICAL', source: c, isBasicAttack: true }); }, id);
+      for (let i = 0; i < 8; i++) { await page.evaluate(() => { const c = window.controller; c.hp = c.maxHp; }); log.steps.push(['fight', i, await campStatus(id)]); if (i % 2 === 0) await shot(`camp_${id}_fight_${i}`); await page.waitForTimeout(700); }
+      // 돌거북: 큰 것만 먼저 죽여 나뉜 작은 돌거북의 등장을 본다
+      await page.evaluate((id) => { const ev = window.__e2eEval; const camp = ev('jungleCamps').find((cp) => cp.id === id); const ms = ev('jungleMonsters').filter((m) => m.camp === camp); (id.includes('Krug') ? ms.slice(0, 1) : ms).forEach((m) => ev('killJungleMonster')(m)); }, id);
+      for (let i = 0; i < 6; i++) { await page.evaluate(() => { const c = window.controller; c.hp = c.maxHp; }); log.steps.push(['death', i, await campStatus(id)]); await shot(`camp_${id}_death_${i}`); await page.waitForTimeout(700); }
+      await page.evaluate((id) => { const ev = window.__e2eEval; const camp = ev('jungleCamps').find((cp) => cp.id === id); for (const m of ev('jungleMonsters').filter((m) => m.camp === camp)) ev('killJungleMonster')(m); }, id);
+      await page.waitForTimeout(3500);
+    }
+  }
+  if (WHO.includes('plants')) {
+    // 첫 폭발 꽃(1:15~1:25 봉오리, 60초 뒤 다 자람): 봉오리 → 다 자람 → 평타로 터짐
+    await page.evaluate(() => window.__e2e.setGameTimeSec(70));
+    await page.waitForFunction(() => window.__e2eEval('junglePlants').some((p) => p._ska), null, { timeout: 120000 }).catch(() => {});
+    const pst = () => page.evaluate(() => [...window.__e2eEval('junglePlants'), ...window.__e2eEval('_jungleDying').filter((m) => m.isJunglePlant)].slice(0, 6).map((p) => [p.kind.replace('sru_plant_', ''), p._bud ? 'bud' : 'grown', p._ska ? (p._ska.base && p._ska.base.req) : 'static', p.isDead ? 'dead' : 'alive']));
+    const focus = (grown) => page.evaluate((grown) => { const ev = window.__e2eEval, E = window.__e2e, c = window.controller; const p = ev('junglePlants').find((q) => q.kind === 'sru_plant_satchel' && !!q._bud !== !!grown) || ev('junglePlants')[0]; if (!p) return null; c.root.position.set(p.mesh.position.x + E.lolRangeToWorld(350), 0, p.mesh.position.z); c.targetPos = null; E.cameraRig.distance = 6; E.cameraRig.minimapFocus = p.mesh.position.clone(); return p.kind; }, grown);
+    r.plants = [['bud', await focus(), await pst()]]; await page.waitForTimeout(2000); await shot('plant_bud');
+    await page.evaluate(() => window.__e2e.setGameTimeSec(160)); await page.waitForTimeout(3000);
+    r.plants.push(['grown', await focus(true), await pst()]); await page.waitForTimeout(1500); await shot('plant_grown');
+    await page.evaluate(() => { const ev = window.__e2eEval; const p = ev('junglePlants').find((q) => q.kind === 'sru_plant_satchel' && !q._bud); if (p) ev('junglePlantHit')(p, window.controller); });
+    for (let i = 0; i < 4; i++) { r.plants.push(['hit', i, await pst()]); await shot(`plant_hit_${i}`); await page.waitForTimeout(300); }
   }
   if (WHO.includes('grub')) await run('grub', "m.kind === 'sru_horde'", 480, 600, 12, 26);
   if (WHO.includes('herald')) await run('herald', "m.kind === 'sru_riftherald'", 900, 600, 13, 26);
