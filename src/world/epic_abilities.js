@@ -92,7 +92,7 @@ function _epicTelegraph(opts) {
   if (typeof skillTelegraphs === 'undefined' || !skillTelegraphs || typeof skillTelegraphs.spawn !== 'function') return null;
   return skillTelegraphs.spawn({ team: 'NEUTRAL', color: 0x9b4dff, opacity: 0.5, pulse: true, ...opts });
 }
-function _epicFxA(u, ev, a) { if (typeof epicVfxAbility === 'function') epicVfxAbility(u, ev, a); } // 256차: 원작 이펙트(epic_vfx.js)
+function _epicFxA(u, ev, a) { if (typeof epicVfxAbility === 'function') epicVfxAbility(u, ev, a); if (typeof epicAnimFx === 'function') epicAnimFx(u, ev); } // 256차: 원작 이펙트(epic_vfx.js), 264차: 원작 동작
 function _epicV(x, z) { return typeof THREE !== 'undefined' ? new THREE.Vector3(x, 0, z) : { x, y: 0, z, clone() { return _epicV(this.x, this.z); } }; }
 
 // ---------------- 기본 공격(jungle_system의 명중 시점에서 부른다) ----------------

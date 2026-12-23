@@ -12,7 +12,7 @@
      지금 패치 구성(파랑·빨강 버프 1마리, 칼날부리 1+5, 돌거북 고대+일반)에 맞춰 옛 캠프의 작은 몬스터는 뺐고, 칼날부리 두 마리는
      같은 캠프 다른 작은 칼날부리 자리를 큰 칼날부리 기준으로 돌려 놓았다[근사 - 원작 자리 공개 자료 없음].
    - 메시·텍스처: tools/fetch_sr_jungle.py가 원작 .skn(CommunityDragon OBJ, 묶인 자세)과 skin0.bin 텍스처를 assets/jungle로 옮긴 것.
-   근사(원작 자료가 공개되지 않은 부분): 뼈대(.skl)·동작(.anm)이 없어 정적 메시이고, 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽을 때
+   264차: 드래곤·내셔 남작은 원작 뼈대·동작을 쓴다(epic_anim.js). 나머지 몬스터는 근사(뼈대·동작 파일을 아직 받지 않았다): 정적 메시이고, 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽을 때
    가라앉기는 게임 쪽에서 몸 전체를 움직여 흉내 낸다. 바위게는 두 둥지 사이 강을 천천히 오간다(원작 경로 공개 자료 없음).
    ============================================================ */
 
@@ -153,6 +153,7 @@ function loadJungleAsset(meshName) {
   }).catch((err) => { console.warn('[JUNGLE] 메시 로딩 실패', meshName, err && err.message); _jungleAssets[meshName] = 'failed'; });
 }
 function attachJungleModel(u) {
+  if (typeof epicAnimAttach === 'function' && epicAnimSupported(u.kind) && epicAnimAttach(u)) return true; // 264차: 원작 뼈대·동작(드래곤·바론)
   const a = _jungleAssets[jungleMeshName(u.kind)];
   if (!a || typeof a !== 'object') return false;
   if (u._fallback) { u.body.remove(u._fallback); u._fallback = null; }
@@ -244,7 +245,7 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
     radius: lolRangeToWorld(d.col), collisionRadius: lolRangeToWorld(d.col), selectionRadius: lolRangeToWorld(d.sel), selectionHeight: lolRangeToWorld(d.selH),
     modelHeight, home: new THREE.Vector3(pos.x, 0, pos.z), homeYaw: 0, statusEffects: [],
     state: 'idle', aggroTarget: null, attackCooldown: 0, _pendingHit: null, _lastHitBy: null, _lastDamagedAt: -1e9, _lastAttackLandedAt: -1e9,
-    isDead: false, destroyed: false, realmId: 'main', _anim: { t: Math.random() * 10, lunge: 0, moving: 0 },
+    isDead: false, destroyed: false, realmId: 'main', _anim: { t: Math.random() * 10, lunge: 0, moving: 0 }, _epicAnimBorn: _jungleSimTime,
   };
   if (d.plant) { u.isJunglePlant = true; u.plantType = d.plant; u.isMonster = false; if (camp && camp.bud) { u._bud = true; u._budScale = JUNGLE_PLANT_BUD_SCALE; u.isUntargetable = true; } }
   const f = srLolToWorld(lolFace);
@@ -253,6 +254,7 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
   // 메시를 아직 못 받았으면 몸통 크기 원기둥(받으면 곧바로 원작 메시로 바뀐다)
   const meshName = jungleMeshName(kind);
   loadJungleAsset(meshName);
+  if (typeof epicAnimLoad === 'function') epicAnimLoad(kind); // 264차
   if (!attachJungleModel(u)) {
     const r = lolRangeToWorld(d.col) * 0.8, h = lolRangeToWorld(d.selH) * 0.8;
     const fb = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), new THREE.MeshStandardMaterial({ color: 0x5a6b4a, roughness: 0.9 }));
@@ -449,6 +451,7 @@ function updateJungleMonster(u, dt) {
         // 원작 시전 시점: mAttackCastTime, 없으면 공격 주기 × (0.3 + mAttackDelayCastOffsetPercent)
         const cast = d.cast != null ? Math.min(d.cast, total * 0.9) : total * (0.3 + (d.castOffset || 0));
         u._anim.lunge = cast; u._anim.lungeT = 0;
+        if (u._ska && typeof epicAnimAttack === 'function') epicAnimAttack(u, total); // 264차: 원작 Attack1
         if (u.isEpicMonster && typeof epicVfxAttackStart === 'function') epicVfxAttackStart(u, t, cast); // 256차: 원작 공격 이펙트
         u._pendingHit = { at: _jungleSimTime + cast, fn: () => {
           if (!isJungleTargetValid(u, t)) return;
@@ -491,6 +494,7 @@ function updateJungleMonster(u, dt) {
 }
 // [근사] 원작 동작 파일이 없어 몸 전체를 움직인다: 대기 숨쉬기, 걸을 때 흔들림, 공격 시전 동안 앞으로 숙였다 돌아오기.
 function _jungleAnimate(u, dt) {
+  if (u._ska && typeof epicAnimUpdate === 'function') { epicAnimUpdate(u, dt); return; } // 264차: 원작 동작이 있으면 몸 흔들기 대신
   const a = u._anim, m = u.bodyModel;
   if (!m) return;
   a.t += dt;
@@ -508,6 +512,7 @@ function _jungleAnimate(u, dt) {
   m.rotation.x = pitch;
 }
 function _jungleAnimateDying(u, dt) {
+  if (u._ska && typeof epicAnimDying === 'function') return epicAnimDying(u, dt); // 264차: 원작 Death 동작
   const k = (_jungleSimTime - u._dieAt) / 1.2;
   if (u.bodyModel) { u.bodyModel.position.y = -k * (u.modelHeight || 1) * 0.6; u.bodyModel.rotation.z = k * 0.5; }
   return k >= 1;
