@@ -1,6 +1,6 @@
 // 265차: 드래곤·내셔 남작 원작 동작 점검 - 등장(Spawn)·대기(Idle1)·싸움(Attack1·Spell)·죽음(Death)을 찍고, 재생한 원작 클립 이름을 모은다.
 // 268차: herald(협곡의 전령 - 돌진·휘두르기·눈), grub(공허 유충 - 진드기 낳기, 진드기 등장·죽음)
-// 269차: camps(파랑 팀 일반 캠프·바위게 - 다시 생기게 해 등장·대기·싸움·죽음, 돌거북은 나뉜 작은 돌거북까지), plants(식물 봉오리·다 자람·터짐)
+// 270차: camps(파랑 팀 일반 캠프·바위게 - 다시 생기게 해 등장·대기·싸움·죽음, 돌거북은 나뉜 작은 돌거북까지), plants(식물 봉오리·다 자람·터짐)
 // 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/epic_anim_shots.js [출력 폴더] [dragon,baron,gallery,herald,grub,camps,plants] [드래곤 종류=sru_dragon_fire | camps면 캠프 id 목록]
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');

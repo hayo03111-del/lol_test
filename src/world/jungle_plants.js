@@ -109,7 +109,7 @@ function _plantSpawnBud(slot, type, lol, extra = {}) {
   Object.assign(bud, extra);
   return bud;
 }
-// animate: 원작 동작이 붙어 있으면 터지는 동작(Trigger)을 끝까지 보여 준 뒤 치운다(269차 - jungle_system의 죽음 목록)
+// animate: 원작 동작이 붙어 있으면 터지는 동작(Trigger)을 끝까지 보여 준 뒤 치운다(270차 - jungle_system의 죽음 목록)
 function _plantRemove(u, animate) {
   if (!u) return;
   u.isDead = true; u.destroyed = true; u.hp = 0;

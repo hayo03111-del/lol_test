@@ -12,7 +12,7 @@ const cdn = require('./riot_cdn.js');
 const { parseBin, loadHashes } = require('./ritobin.js');
 
 const ALL_IDS = ['sru_baron', 'sru_riftherald', 'sru_horde', 'sru_horde_mini', 'sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_water', 'sru_dragon_air', 'sru_dragon_hextech', 'sru_dragon_chemtech', 'sru_dragon_elder',
-  // 269차: 나머지 정글 몬스터·식물(동작 이벤트 이펙트용)
+  // 270차: 나머지 정글 몬스터·식물(동작 이벤트 이펙트용)
   'sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini', 'sru_crab',
   'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
 // 세 번째 인자(쉼표 목록)로 일부만 뽑을 수 있다

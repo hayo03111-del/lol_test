@@ -13,9 +13,9 @@
    - 268차: 트랙 blendMode 1은 더하기(addLolPose - 원작 데이터가 차이 자세다), mTickDuration은 한 프레임 시간(재생 속도 = (1/fps)/tick)으로 읽었다.
      동작 이벤트는 전령·유충·진드기만 재생한다(원작 이펙트 정의가 있는 파티클·메시 숨기기. 소리·옛 .troy 파티클은 없다).
      드래곤·바론은 능력 이펙트를 epic_vfx.js가 그대로 낸다.
-   269차: 나머지 정글 몬스터(푸른 파수꾼·붉은 덩굴정령·심술 두꺼비·늑대·칼날부리·돌거북·바위게)와 식물 3종.
+   270차: 나머지 정글 몬스터(푸른 파수꾼·붉은 덩굴정령·심술 두꺼비·늑대·칼날부리·돌거북·바위게)와 식물 3종.
    - 평타는 원작 캐릭터 정의의 평타 목록(확률·평타 주문 mAnimationName·castFrame - 그래프 attacks)에서 고른다.
-   - 서브메시별 텍스처(materialOverride: 푸른 파수꾼 새, 작은 두꺼비), 처음 숨김 서브메시를 보이게 하는 원작 이벤트(두꺼비 Spawn).
+   - 서브메시별 텍스처(materialOverride - 작은 두꺼비. 푸른 파수꾼 새 텍스처는 원작 .skn에 그 서브메시가 없어 쓰이지 않는다), 처음 숨김 서브메시를 보이게 하는 원작 이벤트(두꺼비 Spawn).
    [근사] 공개 자료에 없는 것: 작은 칼날부리 등장 Spawn2·3·4와 작은 늑대 왼쪽·오른쪽 등장은 캠프 안 순서로 나눴다.
      바위게는 Death 클립이 없어 Crab_Hide(껍질에 숨기)를 죽음 동작으로, 기절이면 Crab_Stun. 식물: 봉오리 Idle1(씨앗), 다 자라면 Grow_Idle,
      터지면 Trigger. 옛 .troy 이름만 있는 이벤트(대부분의 평타·죽음 파티클)는 원작 정의가 공개 자료에 없어 내지 않는다.
@@ -23,19 +23,19 @@
 
 const EPIC_ANIM_KINDS = ['sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_water', 'sru_dragon_air', 'sru_dragon_hextech', 'sru_dragon_chemtech', 'sru_dragon_elder', 'sru_baron',
   'sru_riftherald', 'sru_horde', 'sru_horde_mini',
-  // 269차
+  // 270차
   'sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini',
   'sru_crab', 'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
-// 269차: 캠프가 처음 생기기 전에 받아 둔다(등장 동작이 처음부터 보이게). 에픽 몬스터는 생길 때 받는다.
+// 270차: 캠프가 처음 생기기 전에 받아 둔다(등장 동작이 처음부터 보이게). 에픽 몬스터는 생길 때 받는다.
 const EPIC_ANIM_PRELOAD = EPIC_ANIM_KINDS.slice(11);
 // 268차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
 const EPIC_ANIM_SPAWN = { sru_horde_mini: 'Hatch', sru_crab: 'Crab_Spawn' };
-// 269차: 등장 클립이 여럿인 작은 몬스터(캠프 안 순서로 돌려 쓴다[근사]) - 작은 늑대는 이름이 해시로만 남았다(왼쪽 {99fc01f8}·오른쪽 {06891e07})
+// 270차: 등장 클립이 여럿인 작은 몬스터(캠프 안 순서로 돌려 쓴다[근사]) - 작은 늑대는 이름이 해시로만 남았다(왼쪽 {99fc01f8}·오른쪽 {06891e07})
 const EPIC_ANIM_SPAWN_SET = { sru_razorbeakmini: ['Spawn2', 'Spawn3', 'Spawn4'], sru_murkwolfmini: ['{99fc01f8}', '{06891e07}'] };
-// 269차: 내지 않는 메시 숨기기 이벤트. 붉은 덩굴정령 Death는 0프레임에 몸 전체(RedBuff_TX)를 숨기고 원작 죽음 파티클(옛 .troy - 공개 자료 없음)이
+// 270차: 내지 않는 메시 숨기기 이벤트. 붉은 덩굴정령 Death는 0프레임에 몸 전체(RedBuff_TX)를 숨기고 원작 죽음 파티클(옛 .troy - 공개 자료 없음)이
 // 대신 보여 준다. 그 파티클을 낼 수 없어 숨기지 않고 죽음 동작을 보여 준다[근사].
 const EPIC_ANIM_SKIP_HIDE = { sru_red: ['Death'] };
-// 269차: 죽음 클립(차례로 한 번씩). 바위게는 원작 그래프에 Death가 없다. 식물은 터지기(Trigger) 뒤 땅속으로(Death - underground.anm).
+// 270차: 죽음 클립(차례로 한 번씩). 바위게는 원작 그래프에 Death가 없다. 식물은 터지기(Trigger) 뒤 땅속으로(Death - underground.anm).
 const EPIC_ANIM_DEATH = { sru_crab: ['Crab_Hide'], sru_plant_satchel: ['Trigger', 'Death'], sru_plant_health: ['Trigger', 'Death'], sru_plant_vision: ['Trigger', 'Death'] };
 const EPIC_ANIM_CAST_FRAME = { sru_riftherald: 12, sru_horde: 7, sru_horde_mini: 14.1 };
 const EPIC_ANIM_DEFAULT_BLEND = 0.2;
@@ -77,7 +77,7 @@ function epicAnimLoad(kind) {
       for (let k = 0; k < 4; k++) { si[v * 4 + k] = skl.influences[skn.influence[v * 4 + k]] || 0; sw[v * 4 + k] = sum > 0 ? skn.weight[v * 4 + k] / sum : (k ? 0 : 1); }
     }
     const idx = [], groups = [];
-    // 269차: 처음 숨긴 서브메시도 원작 이벤트가 보이게 하면(두꺼비 Spawn - 작은 두꺼비) 메시에 넣고 처음엔 숨긴다
+    // 270차: 처음 숨긴 서브메시도 원작 이벤트가 보이게 하면(두꺼비 Spawn - 작은 두꺼비) 메시에 넣고 처음엔 숨긴다
     const shown = new Set(); for (const c of Object.values(g.clips)) for (const e of c.events || []) for (const n of e.show || []) shown.add(n.toLowerCase());
     for (const s of skn.submeshes) {
       const hidden = g.hide.some((h) => h.toLowerCase() === s.name.toLowerCase());
@@ -85,7 +85,7 @@ function epicAnimLoad(kind) {
       groups.push({ name: s.name, start: idx.length, count: s.indexCount, hidden });
       for (let i = 0; i < s.indexCount; i++) idx.push(skn.index[s.startIndex + i]);
     }
-    // 268차: 메시 숨기기 이벤트(진드기 죽음 SmallGrubby_Mat)가 있으면 서브메시마다 재질을 따로 둔다. 269차: 서브메시별 텍스처(mats)도
+    // 268차: 메시 숨기기 이벤트(진드기 죽음 SmallGrubby_Mat)가 있으면 서브메시마다 재질을 따로 둔다. 270차: 서브메시별 텍스처(mats)도
     const hideEv = Object.values(g.clips).some((c) => (c.events || []).some((e) => e.type === 'hide')) || !!g.mats;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(skn.position, 3));
@@ -103,7 +103,7 @@ function epicAnimLoad(kind) {
     _epicAnimAssets[kind] = { graph: g, skl, anm, geometry: geo, material, groups: subs };
     if (typeof epicVfxLoad === 'function' && typeof EPIC_VFX_FILES !== 'undefined' && EPIC_VFX_FILES[kind]) epicVfxLoad(kind); // 동작 이벤트 이펙트를 미리
     if (typeof jungleMonsters !== 'undefined') for (const u of jungleMonsters) if (u.kind === kind && !u._ska) epicAnimAttach(u, true);
-    if (typeof junglePlants !== 'undefined') for (const u of junglePlants) if (u.kind === kind && !u._ska) epicAnimAttach(u, true); // 269차
+    if (typeof junglePlants !== 'undefined') for (const u of junglePlants) if (u.kind === kind && !u._ska) epicAnimAttach(u, true); // 270차
   }).catch((err) => { console.warn('[EPIC ANIM] 원작 동작 로딩 실패', kind, err && err.message); _epicAnimAssets[kind] = 'failed'; });
 }
 
@@ -134,7 +134,7 @@ function epicAnimAttach(u, late) {
   return true;
 }
 
-// 269차: 등장·대기 클립. 식물은 봉오리면 씨앗(Idle1), 다 자라면 Grow_Idle이고 등장 동작이 없다.
+// 270차: 등장·대기 클립. 식물은 봉오리면 씨앗(Idle1), 다 자라면 Grow_Idle이고 등장 동작이 없다.
 function _epicSpawnClip(u) {
   if (u.isJunglePlant) return _epicIdleClip(u);
   const set = EPIC_ANIM_SPAWN_SET[u.kind];
@@ -203,7 +203,7 @@ function _epicStep(A, u, o, dt) {
   if (!o) return;
   o.wrapped = false;
   const c = o.c;
-  // 269차: 묶음 클립(두꺼비 Spawn = Sequencer)에 붙은 이벤트는 시작할 때 한 번
+  // 270차: 묶음 클립(두꺼비 Spawn = Sequencer)에 붙은 이벤트는 시작할 때 한 번
   if (c.events && c.type !== 'Atomic' && !o.firedAll) { o.firedAll = true; if (u && u._ska && u._ska.subMat) for (const e of c.events) _epicAnimEvent(u, e); }
   if (c.type === 'Atomic') {
     o.t += dt * o.speed * o.rate;
@@ -331,8 +331,9 @@ function _epicAnimParams(u) {
   const p = u.mesh.position, yaw = u.body.rotation.y;
   const rel = (q) => { const dx = q.x - p.x, dz = q.z - p.z, c = Math.cos(-yaw), s = Math.sin(-yaw); const lx = dx * c + dz * s, lz = -dx * s + dz * c; return { d: Math.hypot(dx, dz), a: Math.atan2(lx, lz) * 180 / Math.PI }; };
   let best = null, bd = Infinity;
-  const champs = typeof getAllChampionsForTargeting === 'function' ? getAllChampionsForTargeting() : [];
-  for (const c of champs) { if (!c || c.isDead || c.hp <= 0) continue; const q = getWorldPosition(c); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = q; } }
+  // 270차 고침: 예전에는 없는 함수(getAllChampionsForTargeting)를 불러 가까운 챔피언을 못 찾았다(싸울 때만 경계 대기가 나왔다).
+  const champs = typeof listChampionUnits === 'function' ? listChampionUnits() : [];
+  for (const c of champs) { if (!c || c.isTrainingDummy || c.isDead || c.hp <= 0 || (typeof isChampionAlive === 'function' && !isChampionAlive(c))) continue; const q = getWorldPosition(c); if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = q; } }
   const t = u.aggroTarget && !u.aggroTarget.isDead ? getWorldPosition(u.aggroTarget) : null;
   const focus = t || best;
   const R = focus ? rel(focus) : null;
@@ -364,9 +365,9 @@ function epicAnimUpdate(u, dt) {
       } else if (S.flying) { S.flying = false; epicAnimRequest(u, 'Landing', { loop: false }); }
       else if (S.last !== 'Idle1') epicAnimRequest(u, 'Idle1', { loop: true });
     } else if (u.kind === 'sru_baron') { if (S.last !== 'Idle1') epicAnimRequest(u, 'Idle1', { loop: true }); }
-    else if (u.isJunglePlant) { const want = _epicIdleClip(u); if (S.last !== want) epicAnimRequest(u, want, { loop: true }); } // 269차: 식물
-    else if (u.kind === 'sru_crab' && typeof isStunned === 'function' && isStunned(u)) { if (S.last !== 'Crab_Stun') epicAnimRequest(u, 'Crab_Stun', { loop: true }); } // 269차
-    else { // 268차: 전령·유충·진드기, 269차: 나머지 정글 몬스터 - 움직이면 Run, 아니면 Idle1(거리 조건 그래프)
+    else if (u.isJunglePlant) { const want = _epicIdleClip(u); if (S.last !== want) epicAnimRequest(u, want, { loop: true }); } // 270차: 식물
+    else if (u.kind === 'sru_crab' && typeof isStunned === 'function' && isStunned(u)) { if (S.last !== 'Crab_Stun') epicAnimRequest(u, 'Crab_Stun', { loop: true }); } // 270차
+    else { // 268차: 전령·유충·진드기, 270차: 나머지 정글 몬스터 - 움직이면 Run, 아니면 Idle1(거리 조건 그래프)
       const want = moving ? 'Run' : 'Idle1';
       if (S.last !== want) epicAnimRequest(u, want, { loop: true });
     }
@@ -406,6 +407,8 @@ function _epicSlotStep(S, A, u, slot, dt) {
 function _epicAnimApply(u, dt) {
   const S = u._ska, A = S.asset;
   _epicSlotStep(S, A, u, 'base', dt); _epicSlotStep(S, A, u, 'overlay', dt);
+  // 270차(정글 몬스터 30여 마리): 시야 밖이라 숨긴 몸(vision_system이 mesh.visible을 끈다)은 시간만 흘리고 자세 계산은 건너뛴다
+  if (u.mesh && u.mesh.visible === false) return;
   const layers = [];
   for (const slot of ['base', 'overlay']) {
     const s = S[slot]; if (!s) continue;
@@ -432,7 +435,7 @@ function epicAnimAttack(u, period, cast) {
   const S = u._ska; if (!S || u.isDead) return;
   if (u.kind === 'sru_riftherald' && S.castRef) return; // 능력 동작 중
   const A = S.asset;
-  // 269차: 원작 평타 목록(확률)에서 고른다. 없으면 Attack1.
+  // 270차: 원작 평타 목록(확률)에서 고른다. 없으면 Attack1.
   const list = A.graph.attacks, pick = list && list.length ? list[list.length > 1 ? _epicPickIndex(list.map((a) => a.p)) : 0] : null;
   const clip = pick ? pick.clip : 'Attack1', inst = _epicInst(A, clip, {});
   if (!inst) return;
@@ -459,7 +462,7 @@ function epicAnimDying(u, dt) {
   const S = u._ska; if (!S) return null;
   if (!S.dying) {
     S.dying = { sinkAt: null }; S.overlay = null;
-    // 269차: 바위게 원작 죽음 터짐 이펙트(스킨0 resourceMap Sru_Crab_Passive_Crab_Death_Pop) - 원작 스크립트가 내는 시점은 공개되지 않아 쓰러질 때[근사]
+    // 270차: 바위게 원작 죽음 터짐 이펙트(스킨0 resourceMap Sru_Crab_Passive_Crab_Death_Pop) - 원작 스크립트가 내는 시점은 공개되지 않아 쓰러질 때[근사]
     if (u.kind === 'sru_crab' && typeof epicFx === 'function') epicFx(u, 'Sru_Crab_Skin05_Z_Crab_Death_Pop');
     const list = EPIC_ANIM_DEATH[u.kind] || ['Death'];
     const play = (i) => { if (i >= list.length || !epicAnimRequest(u, list[i], { loop: false, onEnd: () => play(i + 1) })) S.dying.sinkAt = _jungleSimTime; };

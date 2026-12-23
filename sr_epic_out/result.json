@@ -22,22 +22,22 @@
  "baron": {
   "kind": "sru_baron",
   "state": "combat",
-  "attacks": 12,
+  "attacks": 13,
   "casts": [
-   "form:allSeeing",
-   "shot"
+   "shot",
+   "tentacle"
   ],
   "mites": 0,
-  "corruption": 37,
+  "corruption": 43,
   "gaze": true
  },
  "dragon": {
-  "kind": "sru_dragon_chemtech",
+  "kind": "sru_dragon_fire",
   "state": "combat",
   "attacks": 3,
   "casts": [],
   "mites": 0,
-  "corruption": 40,
+  "corruption": 43,
   "gaze": false
  },
  "elder": {
@@ -53,19 +53,25 @@
   "SRU_Baron_Base_Attack_Missile",
   "SRU_Baron_Base_Attack_Mouth",
   "SRU_Baron_Base_BA1_tar",
-  "SRU_Baron_Base_BA_Rift_AoE_Cast",
   "SRU_Baron_Base_DeathBreath",
   "SRU_Baron_Base_DeathBreath_Indicator",
   "SRU_Baron_Base_DeathBreath_Warn",
   "SRU_Baron_Base_Debuff",
   "SRU_Baron_Base_Gaze_Debuff",
+  "SRU_Baron_Base_Spike_Animated",
+  "SRU_Baron_Base_Spike_Animated_child",
+  "SRU_Baron_Base_Tail_Target",
+  "SRU_Baron_Base_Terrain_Child",
+  "SRU_Baron_Base_Terrain_Wall_RockChild",
+  "SRU_Baron_Base_Terrain_Walled",
+  "SRU_Baron_Base_Terrain_WalledChild",
   "SRU_Baron_Base_W_DeathBreath_Indicator_Child",
-  "SRU_Baron_Base_W_RiftAttack",
   "SRU_Crab_Base_Z_FootSplashes_02",
   "SRU_Crab_Base_Z_Spawn",
   "SRU_Horde_Base_AA_mis",
   "SRU_Horde_Base_AA_tar",
   "SRU_Horde_Base_Death",
+  "SRU_Horde_Base_Death2",
   "SRU_Horde_Base_Shield",
   "SRU_Horde_Base_SpawnMinis_Cas",
   "SRU_Horde_Base_SpawnMinis_Cas_child",
@@ -83,11 +89,7 @@
   "SRU_Sjungle_ButterFlyGlow_01",
   "SRX_Dragon_Elder_Cast1",
   "SRX_Dragon_Elder_Model_VFX",
-  "SRX_Dragon_Elder_Tar1",
-  "sru_dragon_chemtech_Base_BA_Cas",
-  "sru_dragon_chemtech_Base_BA_Mis",
-  "sru_dragon_chemtech_Base_BA_Tar",
-  "sru_dragon_chemtech_Base_Death"
+  "SRX_Dragon_Elder_Tar1"
  ],
  "errors": []
 }

@@ -12,7 +12,7 @@
      지금 패치 구성(파랑·빨강 버프 1마리, 칼날부리 1+5, 돌거북 고대+일반)에 맞춰 옛 캠프의 작은 몬스터는 뺐고, 칼날부리 두 마리는
      같은 캠프 다른 작은 칼날부리 자리를 큰 칼날부리 기준으로 돌려 놓았다[근사 - 원작 자리 공개 자료 없음].
    - 메시·텍스처: tools/fetch_sr_jungle.py가 원작 .skn(CommunityDragon OBJ, 묶인 자세)과 skin0.bin 텍스처를 assets/jungle로 옮긴 것.
-   265차: 드래곤·내셔 남작, 268차: 협곡의 전령·공허 유충·진드기, 269차: 나머지 정글 몬스터와 식물은 원작 뼈대·동작을 쓴다(epic_anim.js).
+   265차: 드래곤·내셔 남작, 268차: 협곡의 전령·공허 유충·진드기, 270차: 나머지 정글 몬스터와 식물은 원작 뼈대·동작을 쓴다(epic_anim.js).
    원작 동작 파일을 못 받으면 정적 메시로 그리고 대기 숨쉬기·걷기 흔들림·공격 몸 숙임·죽음 가라앉기를 몸 전체로 흉내 낸다(_jungleAnimate).
    바위게는 두 둥지 사이 강을 천천히 오간다(원작 경로 공개 자료 없음).
    ============================================================ */
@@ -282,7 +282,7 @@ function createJungleMonster(kind, lolPos, lolFace, camp, level) {
 function initJungleCamps() {
   jungleCamps = SR_JUNGLE_CAMPS.map((c) => ({ def: c, id: c.id, alive: [], nextSpawnAt: c.spawn, everSpawned: false }));
   if (typeof document !== 'undefined') for (const k of Object.keys(JUNGLE_TEXTURE)) loadJungleAsset(k); // 첫 생성 전에 미리 받는다
-  if (typeof document !== 'undefined' && typeof EPIC_ANIM_PRELOAD !== 'undefined') for (const k of EPIC_ANIM_PRELOAD) epicAnimLoad(k); // 269차: 원작 동작도
+  if (typeof document !== 'undefined' && typeof EPIC_ANIM_PRELOAD !== 'undefined') for (const k of EPIC_ANIM_PRELOAD) epicAnimLoad(k); // 270차: 원작 동작도
 }
 function spawnJungleCamp(camp) {
   const lv = jungleMonsterLevel();
