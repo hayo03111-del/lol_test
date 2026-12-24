@@ -88,7 +88,11 @@ CharacterController.prototype._aatroxOnBasicAttackHit = function(target, overrid
   if (!s || !target || target.isWard) return;
   if (target.isChampion) this._aatroxPassiveReduce(false);
   const empowered = overrideId === 'aatroxP' || (s.passiveNoClip && this._aatroxPassiveReady());
-  if (!empowered) return;
+  if (!empowered) { // 275차: 평타 적중(원작 spell 데이터의 mHitEffectKey - 평타 2·R 평타 1은 Hit_Tar02, 나머지는 Hit_Tar01)
+    const ck = String(this.currentClipKey || '').toLowerCase();
+    _aatLolPlay(this, ck === 'crit' ? 'Aatrox_Base_AA_Crit_Hit_Tar' : ck === 'attack2' || ck === 'attack1_ult' ? 'Aatrox_Base_AA_Hit_Tar02' : 'Aatrox_Base_AA_Hit_Tar01', 'unit', { unit: target });
+    return;
+  }
   if (target.isStructure) { this.clearAttackOverride('aatroxP'); return; } // 구조물에는 터지지 않는다 - 다음 평타에 다시 준비
   const p = this._champData().passive;
   if (target.hp > 0) {
@@ -175,7 +179,6 @@ CharacterController.prototype._aatroxCastQ = function(mouseWorldPoint, free = fa
   const cast = { stage, dirX: dir.x, dirZ: dir.z, lvl };
   s.qCast = cast;
   _aatLolPlay(this, 'Aatrox_Base_Q_Indicator_0' + stage, 'follow', { dir, key: 'qind' }); // 120차: 시전 동안 땅의 붉은 예고(아트록스를 따라간다)
-  if (stage === 3) _aatLolPlay(this, 'Aatrox_Base_Q_Indicator_03_fill', 'follow', { dir });
   this.faceDirectionInstant(dir);
   this._clearActionTimers();
   this.targetPos = null; this.isChasing = false;
@@ -212,8 +215,8 @@ CharacterController.prototype._aatroxResolveQ = function(cast) {
   const base = (skillVal(q.damageByLevel, cast.lvl) + skillVal(q.adRatioByLevel, cast.lvl) * ad) * (1 + q.castDamageStep * (cast.stage - 1));
   const minionPct = valueByBreakpoints(q.minionDamagePercent, this.champLevel || 1) / 100;
   let champHit = false, champSweet = false;
-  const lolFx = _aatLolPlay(this, 'Aatrox_Base_Q_Trail_0' + cast.stage, 'fixed', { position: this.root.position, dir }); // 120차: 휘두르기 호 + 땅 불꽃
-  if (lolFx) _aatLolPlay(this, 'Aatrox_Base_Q_cas' + cast.stage, 'fixed', { position: this.root.position, dir });
+  // 275차: 휘두름 자국(원작 Q_Trail_0N)은 애니메이션 이벤트로 나온다(aatrox_lol_vfx.js aatroxLolVfxTick). 여기서는 땅을 찍는 원작 Q_casN
+  const lolFx = _aatLolPlay(this, 'Aatrox_Base_Q_cas' + cast.stage, 'fixed', { position: this.root.position, dir });
   for (const { unit: u, sweet } of this._aatroxQHits(cast.stage, this.root.position, dir)) {
     if (lolFx) _aatLolPlay(this, sweet ? 'Aatrox_Base_Q_Sweet_hit_tar' : 'Aatrox_Base_Q_Hit_Tar', 'unit', { unit: u });
     const raw = base * (sweet ? q.sweetspotMultiplier : 1) * (u.isMinion ? minionPct : 1);
@@ -277,8 +280,10 @@ CharacterController.prototype._aatroxChainHit = function(u, lvl) {
   this._aatrox.w = { x: p.x - ux * back, z: p.z - uz * back, ux, uz, lvl, untilAt: performance.now() + w.tetherSec * 1000 };
   this._aatroxFx.wTarget = u;
   { // 120차: 영역(아트록스 쪽이 좁은 붉은 오각형) + 대상 몸의 불꽃 + 가운데→대상 사슬
-    const zw = this._aatrox.w, anchor = new THREE.Vector3(zw.x, this.root.position.y, zw.z), toMe = new THREE.Vector3(-zw.ux, 0, -zw.uz); // 124차: 판정 사다리꼴(친구 112차)과 같은 가운데·방향
-    if (_aatLolPlay(this, 'Aatrox_Base_W_Core_Area', 'fixed', { position: anchor, dir: toMe, key: 'warea' })) {
+    // 124차: 판정 사다리꼴(친구 112차)과 같은 가운데. 275차: 원작 W_Core_Area의 사다리꼴 그림(W_indicator 판)은 +Z 쪽이 넓다 -
+    //   공식 W1 영상처럼 좁은 변이 아트록스 쪽이 되게 아트록스 → 대상 방향(away)으로 돌린다
+    const zw = this._aatrox.w, anchor = new THREE.Vector3(zw.x, this.root.position.y, zw.z), away = new THREE.Vector3(zw.ux, 0, zw.uz);
+    if (_aatLolPlay(this, 'Aatrox_Base_W_Core_Area', 'fixed', { position: anchor, dir: away, key: 'warea' })) {
       _aatLolPlay(this, 'Aatrox_Base_W_Core', 'unit', { unit: u, key: 'wcore', stopAfter: w.tetherSec });
       _aatLolPlay(this, 'Aatrox_Base_W_Beam_Tar', 'fixed', { position: anchor, target: u, key: 'wbeam', stopAfter: w.tetherSec });
     }
@@ -297,7 +302,7 @@ CharacterController.prototype._aatroxTickChain = function() {
   s.w = null; fx.wTarget = null; this._aatroxSetChainMesh(null);
   this._aatroxStopChainFx();
   if (!aatroxWZoneContains(w, zone, p)) { _aatLolPlay(this, 'Aatrox_Base_W_Beam_Tar_Break', 'unit', { unit: t }); debugSkillMiss('Aatrox W(지옥사슬)', '사슬을 끊고 빠져나감'); return; }
-  _aatLolPlay(this, 'Aatrox_Base_W_Beam_Tar_Pull', 'fixed', { position: anchor, dir: new THREE.Vector3(-(zone.ux || 0), 0, -(zone.uz != null ? zone.uz : 1)) }); // 120차: 끌어오는 순간 영역이 안으로 조여든다
+  _aatLolPlay(this, 'Aatrox_Base_W_Beam_Tar_Pull', 'fixed', { position: anchor, dir: new THREE.Vector3(zone.ux || 0, 0, zone.uz != null ? zone.uz : 1) }); // 120차: 끌어오는 순간 영역이 안으로 조여든다(275차: 영역과 같은 방향)
   this._aatroxWDamage(t, lvl);
   if (!(t.hp > 0) || !t.mesh) return;
   // 영역 가운데로 끌어온다(가운데는 사슬이 맞은 자리보다 아트록스 쪽으로 50 - 위키 "조금 더 아트록스 쪽", 50은 추정)
@@ -396,7 +401,6 @@ CharacterController.prototype._aatroxCastR = function(mouseWorldPoint, free = fa
     if (this.championId !== 'aatrox' || !this._aatroxIsAlive()) return;
     const s = this._aatrox, now = performance.now();
     s.rLvl = lvl; s.rUntil = now + r.durationSec * 1000;
-    _aatLolPlay(this, 'Aatrox_Base_R_Cas', 'fixed', { position: this.root.position }); // 120차: 발밑 붉은 연기 원 + 주황 불꽃
     _aatLolPlay(this, 'Aatrox_Base_R_SpeedBuff', 'unit', { key: 'rspeed' });
     this._aatroxUnleash();
     this.setSubState('R', r.durationSec);
@@ -413,9 +417,9 @@ CharacterController.prototype._aatroxUnleash = function() {
   const s = this._aatrox, r = this._champData().R, now = performance.now();
   s.rMsAt = now;
   const start = now, me = this;
+  _aatLolPlay(this, 'Aatrox_Base_R_Fear', 'fixed', { position: this.root.position }); // 275차: 원작 R_Fear는 아트록스 발밑의 해방 파동(어두운 원 400·충격파 420 - 공식 R1 영상)
   for (const u of getAllEnemyUnits()) {
     if (!u || !u.isMinion || !(u.hp > 0) || !isInCircle(u, this.root.position, lolRangeToWorld(r.fearRadius))) continue;
-    _aatLolPlay(this, 'Aatrox_Base_R_Fear', 'unit', { unit: u });
     applyStatus(u, { id: 'aatroxR_fear', type: 'FEAR', duration: r.fearSec, value: 1, source: me,
       fearSlowAt: () => Math.min(r.fearMaxSlow, r.fearMaxSlow * (performance.now() - start) / (r.fearSec * 1000)) });
   }
@@ -473,6 +477,7 @@ CharacterController.prototype._aatroxUpdate = function(dt) {
   this._aatroxSyncPassiveOverride();
   this._aatroxTickChain();
   this._aatroxTickR();
+  if (typeof aatroxLolVfxTick === 'function') aatroxLolVfxTick(this); // 275차: 원작 애니메이션 이벤트(휘두름 자국)
 };
 CharacterController.prototype._aatroxOnDeath = function() {
   if (!this._aatrox) return;

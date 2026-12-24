@@ -1,13 +1,13 @@
 /* aatrox_lol_vfx.js — 120차: 아트록스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(쉔·초가스와 같은 방식)
- * 데이터: assets/lolvfx/data/aatrox_skin0.json (tools/aatrox_vfx_authored.py)
- *   - 원작 정의 3개(CommunityDragon): E 돌진 몸 빛 Aatrox_Base_E_Dash, E 지속 몸 빛 Aatrox_Base_E_Active_buff, 패시브 준비 Aatrox_Base_P_Ready
- *   - 직접 쓴 정의("authored": 1): 나머지(Q 예고·휘두르기·땅 불꽃, W 사슬·영역, E 불꽃·자국·회복, R, 패시브 적중). 원작 이름·원작 텍스처로,
- *     모양·크기·시간·색은 공식 스킬 영상(ability_0266_*)을 보고 정했다. 바닥·휘두르기 모양(aatrox_*)은 lol_vfx_meshes.js.
+ * 데이터: assets/lolvfx/data/aatrox_skin0.json (tools/aatrox_vfx_original.py)
+ *   - 275차: 원작 정의 56개 그대로(120차의 손으로 쓴 정의는 지웠다). skin0.bin의 연결 파일(*_Multi_Skins_*.bin)을 Riot 게임 파일에서 꺼냈다.
+ *     메시(.scb 미공개)의 근사 모양은 lol_vfx_meshes.js 275차 절 - 휘두름 자국은 원작 애니메이션의 검 자취로 만들었다.
+ *   - 애니메이션 이벤트(원작 애니메이션 bin): 평타 1~3·치명타·강화 평타·R 평타의 휘두름 자국, Q 1~3타 휘두름 자국 - aatroxLolVfxTick
  * 온라인: aatroxLolFxNet.play/stop을 연출 함수 복제(net_session.js NET_FX_METHODS)로 보내 참가자 화면에서도 같은 이펙트를 낸다.
  * 원작 데이터를 못 읽으면(파일로 열기·네트워크 오류) 예전 단순 이펙트가 그대로 나온다.
  */
 const AATROX_LOL_VFX_URL = 'assets/lolvfx/data/aatrox_skin0.json';
-const aatroxLolVfx = { state: 'idle', promise: null };
+const aatroxLolVfx = { state: 'idle', promise: null, events: {} };
 function aatroxLolVfxActive() { return aatroxLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
 function aatroxLolVfxLoad() {
   if (aatroxLolVfx.promise) return aatroxLolVfx.promise;
@@ -15,6 +15,9 @@ function aatroxLolVfxLoad() {
   aatroxLolVfx.state = 'loading';
   aatroxLolVfx.promise = fetch(AATROX_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
     lolVfx.register(JSON.stringify(d.vfx));
+    const ev = {};
+    for (const [clip, list] of Object.entries(d.animEvents || {})) ev[clip.toLowerCase()] = list;
+    aatroxLolVfx.events = ev;
     if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx)); // 처음 쓸 때 텍스처를 받느라 늦게 보이지 않게
     aatroxLolVfx.state = 'ready';
     console.log('[Aatrox VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
@@ -72,5 +75,20 @@ function aatroxLolPlay(c, name, at, opts) {
   aatroxLolFxNet.play(c, name, at, opts || {}); // 인자를 비워 두면 연출 복제가 보내지 않는다
   return true;
 }
+// 275차: 애니메이션 이벤트(원작 애니메이션 bin의 ParticleEventData) - 지금 클립의 시각이 이벤트 프레임(30fps)을 지나면 낸다.
+//   클립 시각(action.time)으로 재므로 공격 속도·Q 시전 시간에 맞춰 빨라진 클립에서도 원작과 같은 자세에서 나온다.
+//   이벤트 뼈는 모두 발밑 뼈(C_Buffbone_GLB_Layout_Loc)라 아트록스를 따라가게(unit) 낸다. 춤·도발·죽음 이벤트는 내지 않는다.
+function aatroxLolVfxTick(c) {
+  if (!aatroxLolVfxActive() || !c || !c.root) return;
+  const clip = String(c.currentClipKey || ''), act = c.currentAction || null, t = act && typeof act.time === 'number' ? act.time : 0;
+  if (clip !== c._aatLolClip || act !== c._aatLolAct || t + 1e-4 < (c._aatLolT ?? 0)) { c._aatLolClip = clip; c._aatLolAct = act; c._aatLolT = -1e-6; }
+  const t0 = c._aatLolT; c._aatLolT = t;
+  const list = aatroxLolVfx.events[clip.toLowerCase()];
+  if (!list || t <= t0) return;
+  for (const [name, frame] of list) {
+    const ft = (frame || 0) / 30;
+    if (ft > t0 && ft <= t && !/death|dance|taunt/i.test(name)) aatroxLolFx(c, name, 'unit', {});
+  }
+}
 function aatroxLolStop(c, key, hard) { if (aatroxLolVfxActive()) aatroxLolFxNet.stop(c, key, !!hard); }
-if (typeof window !== 'undefined') { window.aatroxLolVfxActive = aatroxLolVfxActive; window.aatroxLolVfxLoad = aatroxLolVfxLoad; window.aatroxLolFx = aatroxLolFx; } // 점검 도구용
+if (typeof window !== 'undefined') { window.aatroxLolVfxActive = aatroxLolVfxActive; window.aatroxLolVfxLoad = aatroxLolVfxLoad; window.aatroxLolFx = aatroxLolFx; window.aatroxLolVfxTick = aatroxLolVfxTick; } // 점검 도구용

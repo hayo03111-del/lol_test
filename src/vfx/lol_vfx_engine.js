@@ -153,7 +153,9 @@ function lolVfxMakeMaterial(em, map, colorMap, extra = {}) {
   switch (em.blendMode) {
     case 0: case 4: mat.blending = THREE.AdditiveBlending; break; // Add(색에 알파를 미리 곱함)·AlphaAdd: 원본×알파 + 대상
     case 1: mat.blending = THREE.NormalBlending; break; // Alpha
-    case 2: mat.blending = THREE.CustomBlending; mat.blendEquation = THREE.AddEquation; mat.blendSrc = THREE.ZeroFactor; mat.blendDst = THREE.OneMinusSrcColorFactor; break; // Subtract: 대상 × (1 - 색×알파)
+    case 2: mat.blending = THREE.CustomBlending; mat.blendEquation = THREE.AddEquation; mat.blendSrc = THREE.ZeroFactor; mat.blendDst = THREE.OneMinusSrcColorFactor; // Subtract: 대상 × (1 - 색×알파)
+      // 275차: 알파는 그대로 둔다 - 따로 정하지 않으면 알파에도 같은 식(1 - 알파 1 = 0)이 걸려 캔버스가 투명해지고 뒤 페이지가 네모로 비쳤다(아트록스 R_Fear의 Nova)
+      mat.blendEquationAlpha = THREE.AddEquation; mat.blendSrcAlpha = THREE.ZeroFactor; mat.blendDstAlpha = THREE.OneFactor; break;
     case 3: mat.blending = THREE.NoBlending; break; // None
     case 5: mat.blending = THREE.CustomBlending; mat.blendEquation = THREE.AddEquation; mat.blendSrc = THREE.OneFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor; break; // PremultipliedAlpha
     case 6: mat.blending = THREE.CustomBlending; mat.blendEquation = THREE.MinEquation; break;

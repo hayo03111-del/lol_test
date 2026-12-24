@@ -197,8 +197,6 @@ function lolMeshFromData(name, k = [1, 1, 1], rotY = 0, rotX = 0, rotZ = 0, maxY
 }
 
 
-// 120차: 아트록스 바닥 판(z0 → z1, 폭 ±hx). farBottom: 텍스처 아래쪽이 먼 끝
-function _aatroxPlane(hx, z0, z1, farBottom) { return _lolMeshGrid(1, 1, (a, b) => ({ p: [-hx + 2 * hx * a, 0, z0 + (z1 - z0) * b], uv: [a, farBottom ? b : 1 - b] })); }
 
 
 // 127차: 오른 메시 근사. 원작 .scb는 공개되지 않았다(숫양 정령 .skn만 OBJ로 공개 - lol_vfx_mesh_data.js).
@@ -333,36 +331,6 @@ const LOL_VFX_MESH_SHAPES = {
   // 114차: 공식 영상의 가시는 우리 것보다 굵다(뼈 애니메이션이 가시를 벌려 세우는 것으로 보인다) - 폭 2배·길이 1.3배로 근사
   chogath_base_e_mis_spikesingle_mesh: () => lolMeshFromData('chogath_base_e_mis_spikesingle_mesh', [3.2, 1.3, 3.2], 0, 55), // E 가시 하나
   chogath_base_e_mis_spiketripple_mesh: () => lolMeshFromData('chogath_base_e_mis_spiketripple_mesh', [1.5, 1.3, 2], 0, 55), // E 가시 세 개
-  // 120차: 아트록스(직접 쓴 정의용 - 원작 메시 이름이 아님). 로컬 +Z = 아트록스가 보는 방향.
-  aatrox_q_ind1: () => _aatroxPlane(110, -20, 660, true), // Q 1타 625×180(위키) - 텍스처 여백 포함. 텍스처 아래쪽(강타 막대)이 먼 끝
-  aatrox_q_ind2: () => _aatroxPlane(270, -110, 500, true), // 2타 뒤 100 ~ 앞 475, 폭 300 → 500
-  aatrox_q_ind3: () => _aatroxPlane(330, 200 - 330, 200 + 330, true), // 3타 앞 200 중심 반지름 300
-  aatrox_ground_sq: () => _aatroxPlane(100, -100, 100, false), // 바닥 자국(크기는 birthScale로)
-  // W 사슬 영역: 판정 사다리꼴(champion_data.js W.zoneNearWidth·zoneFarWidth·zoneLength, aatrox.js aatroxWZoneContains)과 같은 크기로.
-  //   원작 텍스처(aatrox_base_w_indicator, 512²) 안의 사다리꼴은 위 53 ~ 아래 508줄, 넓은 변 410px - 그 자리가 판정 모양에 겹치게 판을 키운다.
-  //   가운데 = 영역 가운데, +Z = 아트록스 쪽(좁은 변).
-  aatrox_w_zone: () => {
-    const w = typeof CHAMPION_DATA !== 'undefined' && CHAMPION_DATA.aatrox && CHAMPION_DATA.aatrox.W, L = (w && w.zoneLength) || 635, far = (w && w.zoneFarWidth) || 600;
-    const z1 = L / 2 + 53 * L / 455;
-    return _aatroxPlane(far / 2 * 512 / 410, z1 - 512 * L / 455, z1, false);
-  },
-  // Q 휘두르기 호: 어깨 높이(150)에서 등 뒤 위(160°) → 앞 땅(400, birthScale z로 사거리에 맞춘다)까지 내려치는 타원 띠(위로는 220까지).
-  //   오른쪽 위에서 비스듬히 내려온다(옆 220 → 0). 옆 방향 띠와 반지름 방향 띠 두 장 - 한 장이면 휘두르는 방향이 카메라와 같을 때 옆면만 보였다
-  aatrox_q_arc: () => {
-    const t0 = 160 * Math.PI / 180, t1 = -Math.asin(150 / 220);
-    const at = (a, side, rad) => { const t = t0 + (t1 - t0) * a, k = 1 + rad; return [220 * (1 - a) + side, 150 + 220 * k * Math.sin(t), 400 * k * Math.cos(t) / Math.cos(t1)]; };
-    return { parts: [
-      _lolMeshGrid(3, 28, (a, b) => ({ p: at(a, (b - 0.5) * 150, 0), uv: [a, b], a: Math.pow(a, 1.2) })),
-      _lolMeshGrid(3, 28, (a, b) => ({ p: at(a, 0, (b - 0.5) * 0.35), uv: [a, b], a: Math.pow(a, 1.2) })),
-    ] };
-  },
-  // R 해방: 발밑에서 사방으로 뻗는 검은 줄(공식 영상) - 길이·각도가 조금씩 다른 가는 띠 16개(안 60 → 밖 400·끝으로 가늘어짐)
-  aatrox_r_rays: () => ({ parts: Array.from({ length: 16 }, (_, i) => {
-    const ang = (i / 16 + 0.37 * Math.sin(i * 7.1) / 16) * Math.PI * 2, len = 400 * (0.75 + 0.25 * Math.abs(Math.sin(i * 3.3))), c = Math.cos(ang), sn = Math.sin(ang);
-    return _lolMeshGrid(1, 1, (a, b) => { const r = 60 + (len - 60) * b, w = (22 * (1 - b) + 3) * (a * 2 - 1); return { p: [sn * r + c * w, 0, c * r - sn * w], uv: [a, b], a: 1 - b * 0.7 }; });
-  }) }),
-  // E 돌진 자국: 아트록스 뒤로 길게 남는 붉은 번짐(공식 영상) - 몸 겹그림(원작 E_Dash)은 몸을 따라가 뒤에 남지 않는다
-  aatrox_e_smear: () => _lolMeshGrid(2, 1, (a, b) => ({ p: [(a - 0.5) * 110, 80, -320 * (1 - b) + 30], uv: [b, a], a: b })),
   // 113차: 초가스 W 부채꼴 판(직접 쓴 정의용 - 원작 메시 이름이 아님): 초가스 발밑(z 0)에서 앞으로 700, 폭 ±400(사거리 650·60°를 덮는다)
   chogath_w_cone: () => lolMeshPlane(400, 700, 0),
   // W 부채꼴 안을 채우는 판: 60°·반지름 650(위키), 가장자리로 갈수록 흐려진다(꼭짓점 알파). u = 각도 방향, v = 초가스 → 끝
@@ -646,6 +614,44 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   nautilus_ha_swing_l: () => lolMeshBand(50, 220, -100, 100, 24, 110),
   nautilus_ha_swing_r: () => lolMeshBand(50, 220, 100, -100, 24, 110),
   nautilus_ha_swing_down: () => lolMeshBand(40, 240, -40, 40, 16, 60), // 패시브·R 내려찍기: 앞쪽 좁은 부채꼴
+});
+// 275차: 아트록스 원작 정의(연결 파일 *_Multi_Skins_*.bin에서 꺼낸 56개)의 메시 - .scb는 공개되지 않아 근사한다.
+// 휘두름 자국(BA_Trail_01·Q_Trail_01~03): 원작 애니메이션(아트록스 GLB의 같은 클립)에서 검(Weapon → Weapon_Tip) 자취를 30fps×4로 뽑아
+//   날 끝(v 0)과 날의 1/4 지점(v 1) 사이를 잇는 띠로 만들었다(열 17개 = 날 끝 자취 길이로 고르게, u = 휘두르는 방향).
+//   뽑은 구간: BA_Trail_01 = Attack3 0.17~0.37초(원작 정의에 회전·배율이 없는 평타 3), Q_Trail_01 = Q1_Ult 0.40~0.735초,
+//   Q_Trail_02 = Q2_Ult 0.467~0.77초, Q_Trail_03 = Q3_Ult 0.233~0.70초(각 클립의 원작 이벤트 프레임 → 검이 땅에 닿을 때).
+//   원작 에미터가 메시를 돌리고(birthRotation0)·늘이므로(birthScale0) 그 역을 미리 걸어 둔다 - 그려지면 애니메이션의 검 자취와 겹친다.
+//   평타 1·2(회전 -20°·40°, 좌우 뒤집기)와 R 평타(-30°X)는 원작처럼 같은 메시를 돌려 쓴다.
+const _AATROX_SWING = { // 열마다 [날 끝 x, y, z, 안쪽 x, y, z] (LoL 단위, 아트록스 발밑 기준, +Z 앞)
+  ba_trail_01: [[19,269,-186,101,296,-62],[67,289,-167,101,287,-20],[111,277,-136,96,270,14],[145,250,-94,86,247,44],[168,223,-44,71,225,71],[184,205,11,53,197,86],[181,189,71,34,171,97],[161,173,128,14,145,106],[119,171,178,-10,137,110],[64,167,215,-36,130,110],[2,155,235,-60,123,104],[-63,140,237,-83,116,92],[-125,123,222,-103,109,73],[-174,108,182,-116,106,42],[-213,98,131,-125,107,9],[-236,86,73,-120,107,-22],[-234,70,11,-101,108,-50]],
+  q_trail_01: [[-14,317,-161,-15,457,-127],[-13,367,-178,-15,470,-83],[-11,423,-186,-13,480,-60],[-24,444,-140,-15,467,-8],[-15,470,-101,-15,443,43],[-11,487,-50,-13,417,91],[-11,479,7,-13,379,117],[-11,468,63,-13,339,140],[-11,442,116,-14,301,161],[-12,407,167,-14,265,180],[-12,372,218,-15,229,199],[-12,323,250,-15,191,200],[-12,264,267,-15,153,187],[-11,205,283,-14,116,174],[-11,142,276,-14,81,158],[-10,79,268,-13,45,142],[-9,16,261,-13,10,126]],
+  q_trail_02: [[6,571,-42,-103,502,-78],[-23,581,-97,-115,490,-58],[-86,563,-120,-131,475,-28],[-152,524,-141,-148,461,-23],[-204,486,-117,-158,441,1],[-233,459,-59,-151,414,36],[-239,436,9,-130,389,70],[-223,410,72,-101,359,94],[-182,390,124,-70,329,106],[-122,386,165,-41,303,106],[-52,374,173,-12,278,99],[22,358,171,18,254,90],[76,307,166,36,223,81],[124,247,159,51,189,72],[161,186,137,63,156,59],[185,124,97,72,123,42],[208,61,58,81,89,25]],
+  q_trail_03: [[-69,540,-204,-60,639,-113],[-55,595,-211,-45,664,-96],[-42,637,-194,-32,675,-65],[-28,653,-157,-23,645,-22],[-22,611,-117,-18,576,13],[-41,552,-135,-31,499,19],[-29,565,-88,-18,463,67],[-8,588,-20,-2,440,116],[1,560,51,-2,393,129],[9,528,120,-2,346,142],[14,467,172,-2,299,151],[20,406,224,-2,252,161],[16,333,255,-2,204,164],[9,256,280,-2,156,166],[4,177,293,-1,108,164],[1,95,291,0,60,159],[-1,14,288,1,11,154]],
+};
+function _aatroxSwing(key, rot, sc) {
+  const cols = _AATROX_SWING[key], n = cols.length - 1;
+  const g = _lolMeshGrid(2, n, (a, b) => { const c = cols[Math.round(a * n)]; return { p: [c[0] + (c[3] - c[0]) * b, c[1] + (c[4] - c[1]) * b, c[2] + (c[5] - c[2]) * b], uv: [a, b] }; });
+  const s = _vexPre(g, rot);
+  return Object.assign({}, s, { pos: s.pos.map((p) => [p[0] / sc[0], p[1] / sc[1], p[2] / sc[2]]) });
+}
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  aatrox_base_ba_trail_01: () => _aatroxSwing('ba_trail_01', [0, 0, 0], [1, 1, 1]),
+  aatrox_base_q_trail_01: () => _aatroxSwing('q_trail_01', [0, 180, 0], [1.2, 1, 1.2]),
+  aatrox_base_q_trail_02: () => _aatroxSwing('q_trail_02', [0, 150, 0], [1.2, 0.9, 1.2]),
+  aatrox_base_q_trail_03: () => _aatroxSwing('q_trail_03', [0, 180, 0], [1.2, 1, 1.2]),
+  // 반구들(u = 둘레, v = 꼭대기 0 → 가장자리 1): 크기는 원작 birthScale0을 곱한 뒤 공식 영상(ability_0266_*)의 크기가 되게
+  aatrox_base_q_cone_blast: () => _ornnMeshDome(165, 0.35), // Q3·R 공포 폭발 돔: ×1.8 → 반지름 약 300(공식 Q1 영상의 3타 원과 같은 크기), 높이 배율이 1 → 2 → -0.3으로 솟았다 꺼진다
+  aatrox_base_aa_crit_dome: () => _ornnMeshDome(60, 0.7), // 치명타 적중 붉은 돔(×1.5 → 90)
+  aatrox_base_e_dash_half_sphere: () => _ornnMeshDome(50, 1), // E 출발·강화 평타 불꽃 반구(×2.8~3 → 150, 원작 회전 90°X로 앞을 본다)
+  aatrox_base_w_blackhole_geo: () => _ornnMeshDome(200, 1), // W 사슬 대상의 붉은 공(×0.35·0.5 → 반지름 70·높이 100 - 공식 W1 영상)
+  aatrox_base_w_suckin_cone: () => lolMeshFrustum(60, 15, 50, 32), // W 빨려 드는 불씨 원뿔(×2·1.5 → 반지름 120)
+  aatrox_base_w_ground_ring: () => lolMeshBand(50, 110, 0, 360, 48, 1), // W 영역 고리(×2.5 → 125~275): 바깥(v 0)이 밝은 선, 안으로 흘러내림
+  aatrox_base_w_core_sphere: () => lolMeshSphere(50, 24, 12, 0), // 패시브 발동·귀환 빛 공(×1~1.5)
+  aatrox_base_r_swirl: () => lolMeshFrustum(10, 16, 28, 24), // R 공포 소용돌이(×6 → 반지름 60~96, 높이 170)
+  aatrox_base_death_revivenoodles: () => lolMeshBand(30, 160, 0, 360, 48, 2), // 부활·귀환 바닥 핏줄 고리
+  aatrox_base_w_down_move_crack: () => _lolMeshGrid(1, 1, (a, b) => ({ p: [-15 + 30 * a, 0, 15 - 30 * b], uv: [a, b] })), // W 불덩이가 지나간 갈라짐(작은 판)
+  global_debuff_ampen_shield_glow: () => _lolMeshGrid(4, 8, (a, b) => { const t = (a - 0.5) * 1.6; return { p: [Math.sin(t) * 45, 90 * (1 - b), Math.cos(t) * 45 - 45], uv: [a, b] }; }), // 패시브 표식(휘어진 방패 면)
+  illaoi_base_q_impactcard: () => _lolMeshGrid(1, 1, (a, b) => ({ p: [0, 2 * (1 - b), -1 + 2 * a], uv: [a, b] })), // Q1 땅을 찍는 세운 판(×50·60 → 높이 100·길이 120)
 });
 const _lolMeshCache = new Map();
 function lolVfxMeshShape(path) {
