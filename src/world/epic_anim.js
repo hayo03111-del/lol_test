@@ -26,7 +26,7 @@ const EPIC_ANIM_KINDS = ['sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_wate
   // 270차
   'sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini',
   'sru_crab', 'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision',
-  'sru_crabward']; // 272차: 신속의 성소(바위게를 잡으면 생기는 원작 Sru_CrabWard)
+  'sru_crabward']; // 273차: 신속의 성소(바위게를 잡으면 생기는 원작 Sru_CrabWard)
 // 270차: 캠프가 처음 생기기 전에 받아 둔다(등장 동작이 처음부터 보이게). 에픽 몬스터는 생길 때 받는다.
 const EPIC_ANIM_PRELOAD = EPIC_ANIM_KINDS.slice(11);
 // 268차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
@@ -269,7 +269,7 @@ function _epicAnimEvent(u, e) {
   if (e.type === 'hide') { for (const n of e.subs || []) { const m = S.subMat[n.toLowerCase()]; if (m) m.visible = false; } for (const n of e.show || []) { const m = S.subMat[n.toLowerCase()]; if (m) m.visible = true; } return; }
   if (e.type !== 'fx' || !e.fx || typeof epicFx !== 'function') return; // 옛 .troy만 있는 이벤트는 원작 정의가 없어 내지 않는다
   const list = e.bones && e.bones.length ? e.bones : [null];
-  // 272차: 성소 그림자(원작 Ward_Shadow - 입자 하나가 90초 산다)는 대기 클립이 돌 때마다 다시 나와, 앞의 것을 바로 지운다(겹치지 않게)[근사]
+  // 273차: 성소 그림자(원작 Ward_Shadow - 입자 하나가 90초 산다)는 대기 클립이 돌 때마다 다시 나와, 앞의 것을 바로 지운다(겹치지 않게)[근사]
   const key = EPIC_ANIM_FX_REPLACE[u.kind] && !e.detach ? 'ev:' + e.fx : null;
   if (key) epicFxStop(u, key, true);
   for (const bn of list) epicFx(u, e.fx, { bone: bn ? S.boneByName[bn.toLowerCase()] || null : null, key });
@@ -480,7 +480,7 @@ function epicAnimDying(u, dt) {
   return k >= 1;
 }
 
-// ---------------- 272차: 신속의 성소(원작 Sru_CrabWard) ----------------
+// ---------------- 273차: 신속의 성소(원작 Sru_CrabWard) ----------------
 // 원작 캐릭터 정의 Characters/Sru_CrabWard: 바위게 .skn·.skl·텍스처를 skinScale 0.75로, 자기 동작 그래프로 움직인다.
 // 생기면 등장({57fa74ad}: 그림자·더듬이 물결·소리 이벤트) → 대기({6bc66d7e}: 그림자) → 끝나면 Crab_Burrow(땅속으로, Ward_DeSpawn 이벤트).
 const EPIC_SHRINE_IDLE = '{6bc66d7e}', EPIC_SHRINE_END = 'Crab_Burrow';

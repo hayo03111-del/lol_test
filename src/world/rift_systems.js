@@ -350,7 +350,7 @@ function riftSpawnShrine(u, killer) {
   if (!pos) return;
   const team = killer ? riftTeamOf(killer) : null;
   const sh = { pos, team, until: riftNow() + B.durationSec, mesh: null, ward: null, ring: null };
-  // 272차: 원작 성소(Sru_CrabWard - 원작 동작)와 원작 시야 고리 이펙트. 이펙트 정의를 못 읽으면 단순한 고리로 대신한다.
+  // 273차: 원작 성소(Sru_CrabWard - 원작 동작)와 원작 시야 고리 이펙트. 이펙트 정의를 못 읽으면 단순한 고리로 대신한다.
   if (typeof document !== 'undefined' && typeof epicShrineCreate === 'function') sh.ward = epicShrineCreate(pos, u.body ? u.body.rotation.y : 0);
   _riftShrineRing(sh);
   if (team && typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.grantVision === 'function') visionSystem.grantVision(pos, B.sight, B.durationSec, team);
@@ -411,7 +411,7 @@ function riftTick(dt) {
   if (riftState.shrines.length) {
     const B = RIFT_BUFF_DATA.shrine, rW = lolRangeToWorld(B.radius);
     riftState.shrines = riftState.shrines.filter((s) => {
-      // 272차: 끝난 성소는 원작 땅속으로 들어가기(Crab_Burrow)가 끝날 때까지 동작만 돌린다
+      // 273차: 끝난 성소는 원작 땅속으로 들어가기(Crab_Burrow)가 끝날 때까지 동작만 돌린다
       if (s.ended) return !!s.ward && typeof epicShrineTick === 'function' && !epicShrineTick(s.ward, dt);
       if (now >= s.until) { s.ended = true; _riftShrineEnd(s); return !!s.ward; }
       if (s.ward && typeof epicShrineTick === 'function') epicShrineTick(s.ward, dt);
@@ -422,7 +422,7 @@ function riftTick(dt) {
         if (!p || Math.hypot(p.x - s.pos.x, p.z - s.pos.z) > rW) continue;
         if ((nowMs - (c._riftLastDealtAt || -1e12)) / 1000 < B.damageQuietSec) continue;
         if (typeof applyStatus === 'function') applyStatus(c, { id: 'riftSpeedShrine', type: 'MS_BUFF', duration: B.msSec, value: B.msPct, source: c });
-        if (s.ward && typeof epicVfxShrineSpeed === 'function') epicVfxShrineSpeed(s.ward, c, B.msSec); // 272차: 원작 속도 버프 이펙트
+        if (s.ward && typeof epicVfxShrineSpeed === 'function') epicVfxShrineSpeed(s.ward, c, B.msSec); // 273차: 원작 속도 버프 이펙트
       }
       return true;
     });
@@ -432,7 +432,7 @@ function riftTick(dt) {
   const doTick = riftState.tickAcc >= 0.5;
   if (doTick) riftState.tickAcc -= 0.5;
   for (const c of _riftChampions()) {
-    if (typeof epicVfxShrineSpeedTick === 'function') epicVfxShrineSpeedTick(c); // 272차
+    if (typeof epicVfxShrineSpeedTick === 'function') epicVfxShrineSpeedTick(c); // 273차
     const h = c._rift, t = riftState.teams[riftTeamOf(c)];
     if (h) {
       let changed = false;

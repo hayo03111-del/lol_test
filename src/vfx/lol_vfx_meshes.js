@@ -445,6 +445,12 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   vex_base_mis_eye: () => _vexPre(_vexEllipsoid(10, 10, 10, 12), [180, 270, -90]),
   vex_base_q_coreshadow_lead: () => _vexPre(_vexEllipsoid(9, 7, 16, 10), [-90, 0, -180]), // 가속한 빠른 탄(×5·5·6)
   rammus_skin17_particles_2_75: () => lolMeshShell(60, 16), // 반구 덮개(×1.3)
+  // 272차: 람머스 W 껍질(공식 W1 영상 - 몸을 넉넉히 감싸는 구, 지름이 람머스 몸의 약 1.3배). 원작 메시 이름은 공개되지 않아 지은 이름
+  rammus_base_w_shell: () => lolMeshSphere(92, 24, 12),
+  rammus_base_w_shell_in: () => lolMeshSphere(86, 24, 12),
+  rammus_base_w_shell_x: () => { const m = lolMeshSphere(89, 24, 12); m.pos = m.pos.map(([x, y, z]) => [x, -z, y]); return m; }, // 옆으로 누인 구(줄무늬가 엇갈리게)
+  // R 착지 물결: 원작 R_Ring_Shockwave는 띠 텍스처(가로 = 둘레, 세로 = 안팎)라 고리 판에 감는다
+  rammus_base_r_shockwave_ring: () => lolMeshRing(300, 420, 48),
   vex_base_q_tar_swirlmesh: () => lolMeshFrustum(50, 60, 25), // 맞은 자리 소용돌이(×0.7·0.7·4)
   // W: 충격파(×1·3·1 - 원 둘레 벽), 회오리(×32·3·32), 고리 무늬(×4·1.5·1.3 - 넓적한 고리)
   vex_base_w_shockwave_sm: () => lolMeshFrustum(290, 320, 25), // 공식 W1 영상: 바깥 고리가 보호막의 약 4.5배 [추정]
@@ -936,13 +942,13 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   diana_base_r_aoe_2: () => _dianaEllipseWall(170, 213, 20),
   diana_base_r_expo_cylinder: () => lolMeshFrustum(100, 100, 100, 48), // R 솟는 빛 기둥: 배율 4.5 → 반경 450, 높이 3 → 300
 });
-// 272차: 돌거북 나뉘기 투사체(원작 SRU_Krug_Spawn_Mis의 krugMesh - SRU_Krugs_Mis_Mesh.scb, 텍스처 SRU_KrugMini_base_TX_CM) - 공개되지 않아 근사.
+// 273차: 돌거북 나뉘기 투사체(원작 SRU_Krug_Spawn_Mis의 krugMesh - SRU_Krugs_Mis_Mesh.scb, 텍스처 SRU_KrugMini_base_TX_CM) - 공개되지 않아 근사.
 //   던진 돌거북이 몸을 웅크린 바위 덩어리로 날아가는 것을 공(반지름 30 × 원작 birthScale 1.25 ≈ 작은 돌거북 몸 반지름)으로, 텍스처는 위도·경도로 감는다.
 Object.assign(LOL_VFX_MESH_SHAPES, { sru_krugs_mis_mesh: () => _lolMeshGrid(10, 20, (a, b) => {
   const th = a * Math.PI * 2, ph = b * Math.PI, R = 30;
   return { p: [Math.sin(ph) * Math.sin(th) * R, Math.cos(ph) * R, Math.sin(ph) * Math.cos(th) * R], uv: [a, b] };
 }) });
-// 272차: 신속의 성소 시야 고리(원작 SRU_Crab_Base_Z_VisionRing_Green·Red)의 .scb 두 개 - 공개되지 않아 근사.
+// 273차: 신속의 성소 시야 고리(원작 SRU_Crab_Base_Z_VisionRing_Green·Red)의 .scb 두 개 - 공개되지 않아 근사.
 //   성소 범위(반지름 500) 가장자리에 두른 띠로 본다. u = 둘레(텍스처를 여러 번 되풀이 - 원작 u 흐름이 둘레를 따라 돈다), v = 바깥 0 → 안 1.
 //   - speed_edge_indicator_01: 가운데에 밝은 빛줄기가 있는 가로 줄 텍스처 → 가는 띠(480~520), 둘레에 4번.
 //   - speed_water_edge_01: 위쪽이 물거품인 물가 텍스처(SRU_River_Shore_01) → 넓은 띠(440~520), 둘레에 8번.

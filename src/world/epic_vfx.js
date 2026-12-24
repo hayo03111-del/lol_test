@@ -11,7 +11,7 @@ const EPIC_VFX_FILES = {
   sru_baron: 'sru_baron', sru_riftherald: 'sru_riftherald', sru_horde: 'sru_horde', sru_horde_mini: 'sru_horde_mini',
   sru_dragon_hextech: 'sru_dragon_hextech', sru_dragon_chemtech: 'sru_dragon_chemtech', sru_dragon_earth: 'sru_dragon_earth',
   sru_crab: 'sru_crab', sru_krugmini: 'sru_krugmini', // 270차: 동작 이벤트 이펙트(바위게 발 물보라·등장, 돌거북 죽음)
-  sru_crabward: 'sru_crab', sru_krug: 'sru_krug', // 272차: 신속의 성소(바위게 정의 파일에 있다), 고대 돌거북 나뉘기
+  sru_crabward: 'sru_crab', sru_krug: 'sru_krug', // 273차: 신속의 성소(바위게 정의 파일에 있다), 고대 돌거북 나뉘기
   sru_dragon_elder: 'sr_elder', // 257차: 장로 이펙트는 맵 파일 map11.bin에 있다(tools/fetch_elder_vfx.py)
 };
 const _epicVfxState = {}; // 파일 → { state, promise }
@@ -56,7 +56,7 @@ function epicFx(u, name, opts = {}) {
     } else if (at === 'proj') {
       const from = opts.from.clone(), sec = Math.max(0.05, opts.sec || 0.3), t0 = performance.now();
       const toOf = () => (typeof opts.to === 'function' ? opts.to() : opts.to) || from;
-      // 272차: opts.gravity(LoL 단위/초²) - 원작 GravityHeightSolver. 정해진 시간(FixedTimeMovement)에 닿도록 포물선으로 날고,
+      // 273차: opts.gravity(LoL 단위/초²) - 원작 GravityHeightSolver. 정해진 시간(FixedTimeMovement)에 닿도록 포물선으로 날고,
       //   방향은 속도를 따른다(VeritcalFacingMatchVelocity). 높이 = 직선 + g·t·(T − t)/2
       const g = opts.gravity ? lolRangeToWorld(opts.gravity) : 0;
       let sys = null, ended = false;
@@ -230,7 +230,7 @@ function epicVfxElderBurn(target) {
   if (!epicVfxReady('sru_dragon_elder')) { epicVfxLoad('sru_dragon_elder'); return; }
   epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Burn', { unit: target });
 }
-// 272차: 신속의 성소 원작 이펙트(바위게 스킨0 resourceMap). 시야 고리는 우리 팀 성소면 SRU_Crab_Z_VisionRing_Green, 적이면 _Red.
+// 273차: 신속의 성소 원작 이펙트(바위게 스킨0 resourceMap). 시야 고리는 우리 팀 성소면 SRU_Crab_Z_VisionRing_Green, 적이면 _Red.
 //   성소 안에서 이동 속도를 받는 챔피언에게 SRU_Crab_Z_Speed_buff(속도 버프가 끝나면 끈다).
 function epicVfxShrineRing(w, pos, ally) {
   if (!w) return null;
@@ -249,7 +249,7 @@ function epicVfxShrineSpeedTick(c) {
   const f = c && c._shrineSpeedFx;
   if (f && (performance.now() / 1000 >= f.until || c.isDead)) { if (f.s) f.s.stop(false); c._shrineSpeedFx = null; }
 }
-// 272차: 돌거북 나뉘기 - 원작 주문 SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis: 오른손(R_HAND)에서 던져 1.25초 동안(FixedTimeMovement)
+// 273차: 돌거북 나뉘기 - 원작 주문 SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis: 오른손(R_HAND)에서 던져 1.25초 동안(FixedTimeMovement)
 //   중력 2200으로 날아간다(이펙트 SRU_Krug_Spawn_Mis·SRU_KrugMini_Spawn_Mis). 떨어진 곳에 SRU_Krug_Spawn_Impact·SRU_KrugMini_Spawn_Impact.
 const EPIC_KRUG_THROW = { sru_krug: { mis: 'SRU_Krug_Spawn_Mis', impact: 'SRU_Krug_Spawn_Impact' }, sru_krugmini: { mis: 'SRU_KrugMini_Spawn_Mis', impact: 'SRU_KrugMini_Spawn_Impact' },
   travelSec: 1.25, gravity: 2200 };

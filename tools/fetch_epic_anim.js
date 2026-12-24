@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 265차: 드래곤(원소 6종·장로)·내셔 남작의 원작 뼈대 메시·뼈대·동작을 받는다. 268차: 협곡의 전령·공허 유충·진드기, 프레임 구간·동작 이벤트.
 // 270차: 나머지 정글 몬스터(파수꾼·덩굴정령·두꺼비·늑대·칼날부리·돌거북·바위게)와 식물, 원작 평타 목록·서브메시 텍스처.
-// 272차: 신속의 성소(Sru_CrabWard).
+// 273차: 신속의 성소(Sru_CrabWard).
 // 원작 파츠:
 //   - 캐릭터 정의: CommunityDragon latest data/characters/<몬스터>/skins/skin0.bin.json(skeleton·simpleSkin·initialSubmeshToHide)
 //   - 동작 그래프: data/characters/<몬스터>/animations/skin0.bin.json(mClipDataMap·mTrackDataMap·mMaskDataMap·mBlendDataTable)
@@ -43,11 +43,11 @@ const KINDS = {
   sru_plant_satchel: ['Idle1', 'Grow_Idle', 'Trigger', 'Death_Idle', 'Death'],
   sru_plant_health: ['Idle1', 'Grow_Idle', 'Trigger', 'Death_Idle', 'Death'],
   sru_plant_vision: ['Idle1', 'Grow_Idle', 'Trigger', 'Death_Idle', 'Death'],
-  // 272차: 신속의 성소(원작 Sru_CrabWard - 바위게 메시·뼈대, 자기 동작 그래프). 등장 {57fa74ad}(sru_crab_ward_spawn.anm),
+  // 273차: 신속의 성소(원작 Sru_CrabWard - 바위게 메시·뼈대, 자기 동작 그래프). 등장 {57fa74ad}(sru_crab_ward_spawn.anm),
   //   대기 {6bc66d7e}(sru_crab_ward_idle.anm + 그림자 이벤트), 끝 Crab_Burrow(땅속으로 - 원작 Ward_DeSpawn 이벤트)
   sru_crabward: ['{57fa74ad}', '{6bc66d7e}', 'Crab_Burrow'],
 };
-// 272차: 스킨 정의에 이펙트 표(ResourceResolver)가 없는 캐릭터는 원작 대체 캐릭터(mFallbackCharacterName)의 표를 쓴다
+// 273차: 스킨 정의에 이펙트 표(ResourceResolver)가 없는 캐릭터는 원작 대체 캐릭터(mFallbackCharacterName)의 표를 쓴다
 const FX_RR = { sru_crabward: 'sru_crab' };
 // 268차: 동작 이벤트(원작 파티클·메시 숨기기)를 그대로 재생하는 몬스터
 const EVENTS = new Set(['sru_riftherald', 'sru_horde', 'sru_horde_mini', ...Object.keys(KINDS).filter((k) => !/^sru_(dragon_|baron)/.test(k))]);

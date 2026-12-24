@@ -1,4 +1,4 @@
-// 272차: 정글 원작 이펙트 점검 - 신속의 성소(원작 Sru_CrabWard 동작·시야 고리·속도 버프·땅속으로)와 돌거북 나뉘기(던지기·떨어짐)를 찍는다.
+// 273차: 정글 원작 이펙트 점검 - 신속의 성소(원작 Sru_CrabWard 동작·시야 고리·속도 버프·땅속으로)와 돌거북 나뉘기(던지기·떨어짐)를 찍는다.
 // 사용법: THREE_DIR=<three package> E2E_HIDE_MAP=1 node tools/e2e_glb/jungle_fx_shots.js [출력 폴더]
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');

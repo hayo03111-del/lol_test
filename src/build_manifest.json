@@ -107,6 +107,7 @@
     "src/champions/blitzcrank.js",
     "src/champions/blitzcrank_lol_vfx.js",
     "src/champions/masteryi_lol_vfx.js",
+    "src/champions/rammus_lol_vfx.js",
     "src/champions/lissandra.js",
     "src/champions/olaf.js",
     "src/champions/olaf_lol_vfx.js",

@@ -109,8 +109,8 @@ let junglePlants = []; // 254차: 정글 식물(jungle_plants.js) - 스킬·포�
 const JUNGLE_PLANT_BUD_SCALE = 0.4; // [근사] 봉오리 크기(원작 봉오리 모델 공개 자료 없음 - 같은 메시를 작게)
 let jungleCamps = [];
 let _jungleDying = [];
-let _jungleSplits = []; // 272차: 던져서 날아가는 작은 돌거북(떨어지면 생긴다)
-// 272차: 떨어진 작은 돌거북을 만든다. 캠프가 그 사이 사라졌으면 만들지 않는다.
+let _jungleSplits = []; // 273차: 던져서 날아가는 작은 돌거북(떨어지면 생긴다)
+// 273차: 떨어진 작은 돌거북을 만든다. 캠프가 그 사이 사라졌으면 만들지 않는다.
 function _jungleLandSplit(p) {
   const camp = p.camp;
   camp._splitPending = Math.max(0, (camp._splitPending || 0) - 1);
@@ -384,7 +384,7 @@ function killJungleMonster(u) {
   if (u.kind === 'sru_horde_mini' && typeof epicVfxDeath === 'function') epicVfxDeath(u); // 256차: 진드기 원작 죽음 이펙트
   if (u.isEpicMonster && typeof epicOnDeath === 'function') epicOnDeath(u); // 255차: 유충 방어 수단 // 253차: 문장·드래곤·바론·유충·성소
   // 돌거북: 죽으면 작은 돌거북으로 나뉜다(위키 - 고대 돌거북 4, 돌거북 2). 나뉜 몬스터는 같은 캠프·같은 대상.
-  // 272차: 원작 주문(SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis)대로 던져서 1.25초 뒤(FixedTimeMovement) 떨어진 곳에 생긴다(CastOnMovementComplete).
+  // 273차: 원작 주문(SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis)대로 던져서 1.25초 뒤(FixedTimeMovement) 떨어진 곳에 생긴다(CastOnMovementComplete).
   const d = JUNGLE_UNIT_DATA[u.kind];
   if (d.split && u.camp) {
     const T = typeof EPIC_KRUG_THROW !== 'undefined' ? EPIC_KRUG_THROW.travelSec : 1.25;

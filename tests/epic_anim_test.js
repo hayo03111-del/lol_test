@@ -14,7 +14,7 @@ assert(L.lolElfHash('Root') === L.parseLolSkl(fs.readFileSync(path.join(D, 'sru_
 const kinds = EA.EPIC_ANIM_KINDS;
 const NORMAL = ['sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini', 'sru_crab'];
 const PLANTS = ['sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
-assert(kinds.length === 26 && kinds.includes('sru_crabward') && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder') && ['sru_riftherald', 'sru_horde', 'sru_horde_mini', ...NORMAL, ...PLANTS].every((k) => kinds.includes(k)), '원작 동작 대상: 드래곤 7종 + 내셔 남작 + 전령·유충·진드기 + 270차 정글 몬스터 11종·식물 3종 + 272차 성소(Sru_CrabWard)');
+assert(kinds.length === 26 && kinds.includes('sru_crabward') && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder') && ['sru_riftherald', 'sru_horde', 'sru_horde_mini', ...NORMAL, ...PLANTS].every((k) => kinds.includes(k)), '원작 동작 대상: 드래곤 7종 + 내셔 남작 + 전령·유충·진드기 + 270차 정글 몬스터 11종·식물 3종 + 273차 성소(Sru_CrabWard)');
 // 270차: 정글 데이터의 모든 몬스터·식물 종류가 원작 동작을 쓴다
 const JD = /const JUNGLE_UNIT_DATA = \{([\s\S]*?)\n\};/.exec(read('src/world/jungle_system.js'))[1];
 const jkinds = [...JD.matchAll(/^\s+(sru_[a-z_]+):/gm)].map((m) => m[1]);
@@ -36,7 +36,7 @@ for (const k of kinds) {
   // 동작 관절 중 뼈대에 있는 관절 수(268차: 유충 파일에는 뼈대에 없는 관절 트랙도 있어 '맞는 관절 수'로 본다. 진드기 Idle1은 원작도 13관절만 움직인다)
   let worst = Infinity;
   for (const a of anms) { const A = L.parseLolAnm(fs.readFileSync(path.join(D, a))); let hit = 0; for (const h of A.tracks.keys()) if (hs.has(h)) hit++; worst = Math.min(worst, hit); }
-  // 270차: 식물(관절 5~10개, 동작 5개)·바위게(이 게임이 부르는 동작 6개)는 적다 272차: 성소는 동작 3개(등장·대기·끝)
+  // 270차: 식물(관절 5~10개, 동작 5개)·바위게(이 게임이 부르는 동작 6개)는 적다 273차: 성소는 동작 3개(등장·대기·끝)
   assert(anms.length >= (PLANTS.includes(k) || k === 'sru_crab' ? 5 : k === 'sru_crabward' ? 3 : 8) && worst >= Math.min(13, skl.joints.length), `${k}: 동작 ${anms.length}개, 모든 동작이 뼈대 관절을 움직인다(가장 적은 동작 ${worst}개 관절)`);
   for (const m of Object.values(g.masks)) assert(m.length === skl.joints.length, `${k}: 마스크 가중치 수 = 관절 수(${m.length})`);
   for (const [n, c] of Object.entries(g.clips)) for (const x of [...(c.list || []), ...(c.pairs || []).map((p) => p[0])]) if (!g.clips[x]) assert(false, `${k}: ${n}의 하위 클립 ${x}가 없다`);
@@ -178,7 +178,7 @@ assert(/_plantRemove\(u, true\)/.test(jp) && /animate && u\._ska/.test(jp), '식
 assert(/EPIC_ANIM_PRELOAD\) epicAnimLoad\(k\)/.test(js), '캠프가 생기기 전에 원작 동작을 받아 둔다');
 assert(/listChampionUnits\(\)/.test(ea) && !/getAllChampionsForTargeting\(\)/.test(ea) && /function listChampionUnits\(/.test(read('src/core/00_global_constants.js')), '관심 대상: 게임의 챔피언 목록(listChampionUnits)에서 가장 가까운 챔피언');
 assert(/u\.mesh && u\.mesh\.visible === false\) return;/.test(ea), '시야 밖에 숨긴 몸은 자세 계산을 건너뛴다');
-// ---- 272차: 신속의 성소(원작 Sru_CrabWard)·돌거북 나뉘기 원작 이펙트 ----
+// ---- 273차: 신속의 성소(원작 Sru_CrabWard)·돌거북 나뉘기 원작 이펙트 ----
 {
   const W = JSON.parse(read('assets/jungle/anim/sru_crabward.json'));
   assert(W.skn === 'sru_crab.skn' && W.skl === 'sru_crab.skl' && W.tex === 'sru_crab_tx_cm', '성소: 원작 Sru_CrabWard 스킨 = 바위게 .skn·.skl·텍스처');
