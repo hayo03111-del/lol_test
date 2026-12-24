@@ -107,9 +107,10 @@ def build():
     # ---------- Q 대회전 ----------
     # 구르는 동안(공식 Q1 1~6초): 공 뒤로 금빛 반짝이가 흩날리며 남는다(바닥에 붙지 않고 공중에서 떠오르다 사라진다)
     add('Rammus_Base_PB_buff', [
-        # 2차 녹화: 반짝이가 작아 보이지 않았다(14 → 24)
-        em('Sparkle', 'Rammus_Base_Spark_Round_Bloom', single=False, rate=60, life=0.7, life_rnd=[0.6, 1.2], size=[24, 24, 24],
-           size_rnd=[[0.5, 1.3], None, None], sphere=45, pos=[0, 55, 0], vel=[0, 50, 0], vel_rnd=[[-0.5, 0.5], [0.2, 1], [-0.5, 0.5]],
+        # 2차 녹화: 반짝이가 작아 보이지 않았다(14 → 24). 8차 녹화: 텍스처가 큰 검은 판 가운데 작은 점이라 그래도 안 보였다 -
+        #   공식 Q1 4.4~6초는 공 뒤로 금빛 점이 촘촘히 줄지어 남는다(24 → 70, 더 많이, 공 아래쪽에서)
+        em('Sparkle', 'Rammus_Base_Spark_Round_Bloom', single=False, rate=90, life=0.8, life_rnd=[0.6, 1.2], size=[70, 70, 70],
+           size_rnd=[[0.5, 1.3], None, None], sphere=40, pos=[0, 35, 0], vel=[0, 50, 0], vel_rnd=[[-0.5, 0.5], [0.2, 1], [-0.5, 0.5]],
            color=fade(GOLD, 1, 0.05, 0.4)),
         em('Dust', 'Common_DustCloud', single=False, rate=6, life=0.6, size=[40, 40, 40], size_rnd=[[0.7, 1.2], None, None], cyl=[30, 5],
            pos=[0, 15, 0], rot=[0, 0, 0], rot_rnd=[[0, 360], None, None], blend=1, scale=[(0, [0.6] * 3), (1, [1.4] * 3)],
@@ -198,7 +199,8 @@ def build():
     add('Rammus_Base_R_LandPositionIndicator', [
         ground('Ring', 'Rammus_Base_W_DeflectionRipples', 400, life=60, linger=0.15, scale=[(0, [0.5] * 3), (0.004, [1.0] * 3), (1, [1.0] * 3)],
                color=hold(RED, 0.7)),
-        ground('Symbol', 'Rammus_Base_R_Symbol', 75, life=60, linger=0.15, color=hold(RED, 0.95), pos=[0, 8, 0]),
+        # 8차 녹화: 표식이 작았다 - 공식 R1 5.0초는 반경의 약 1/4(75 → 110)
+        ground('Symbol', 'Rammus_Base_R_Symbol', 110, life=60, linger=0.15, color=hold(RED, 0.95), pos=[0, 8, 0]),
     ])
     # 도약 중(공식 R1 5.5~5.8초): 공 뒤로 모래빛 꼬리와 금빛 반짝이
     add('Rammus_Base_R_Jump', [
@@ -206,7 +208,7 @@ def build():
         em('Trail', 'Rammus_Base_R_Dash_Trail_Trail', single=False, rate=150, life=0.35, size=[75, 75, 75], prim='trail', cutoff=700, tile=700,
            pos=[0, 60, 0], linger=0.35, color=COL([(0, GOLD_W + [1]), (0.4, SAND + [0.9]), (1, SAND + [0])])),
         em('Glow', 'Rammus_Base_Glow', life=60, size=[130, 130, 130], pos=[0, 60, 0], bind=1, linger=0.15, color=hold(GOLD_W, 0.85)),
-        em('Sparkle', 'Rammus_Base_Spark_Round_Bloom', single=False, rate=60, life=0.5, size=[24, 24, 24], sphere=45, pos=[0, 60, 0],
+        em('Sparkle', 'Rammus_Base_Spark_Round_Bloom', single=False, rate=70, life=0.5, size=[60, 60, 60], sphere=45, pos=[0, 60, 0],
            color=fade(GOLD, 1, 0.05, 0.4)),
     ])
     add('Rammus_Base_R_PB_glow', [
