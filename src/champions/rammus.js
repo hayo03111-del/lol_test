@@ -100,6 +100,7 @@ CharacterController.prototype._rammusQImpact = function() {
     if (unit.hp <= 0) continue;
     applyStatus(unit, { id: 'rammusQ_stun', type: 'STUN', duration: q.stunSec, value: 1, source: this });
     applyStatus(unit, { id: 'rammusQ_slow', type: 'SLOW', duration: q.slowDurationSec, value: skillVal(q.slowPercentByLevel, lvl) / 100, source: this });
+    if (typeof rmLolPlay === 'function') rmLolPlay(this, 'Rammus_Base_Q_tar_01', 'unit', { unit }); // 272차
     const up = getWorldPosition(unit);
     if (unit.mesh && up) {
       const away = new THREE.Vector3(up.x - center.x, 0, up.z - center.z);
@@ -109,7 +110,10 @@ CharacterController.prototype._rammusQImpact = function() {
       unit._pullState = { from: unit.mesh.position.clone(), to, duration: q.knockbackSec, elapsed: 0 };
     }
   }
-  if (typeof vfx !== 'undefined') vfx.groundShockwave(center, lolRangeToWorld(q.impactRadius), 0xd9a45a, 0.45);
+  // 272차: 원작 형식 충돌 이펙트(금빛 가시 빛살 + 흙먼지) - 못 읽으면 예전 바닥 물결
+  const lolQ = typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_Q_hit_01', 'fixed', { position: center });
+  if (lolQ) rmLolPlay(this, 'Rammus_Base_Q_AOE', 'fixed', { position: center });
+  else if (typeof vfx !== 'undefined') vfx.groundShockwave(center, lolRangeToWorld(q.impactRadius), 0xd9a45a, 0.45);
   debugSkillHit('Rammus Q(대회전) 충돌', this, { hits: hits.length, dmg: raw.toFixed(1) });
   // 원작: 충돌하면 그 자리에서 멈춘다.
   this.targetPos = null; this.isChasing = false;
@@ -119,6 +123,7 @@ CharacterController.prototype._rammusEndRoll = function(reason) {
   const roll = this._rammus.roll;
   if (!roll) return;
   this._rammus.roll = null;
+  if ((reason === 'timeout' || reason === 'recast') && typeof rmLolPlay === 'function') rmLolPlay(this, 'Rammus_Base_Q_stop_01', 'fixed', { position: this.root.position.clone() }); // 272차
   clearStatus(this, 'rammusQ_ms');
   this._endTransientMoveClip(this._rammusRollClip());
   this._rammusEndBallSpin();
@@ -327,8 +332,11 @@ CharacterController.prototype._rammusCastW = function(free = false) {
       else this._returnToLocomotion();
     }, Math.max(0.1, this.findAnimation('Spell2').duration - 0.08) * 1000);
   }
-  if (typeof vfx !== 'undefined') vfx.groundShockwave(this.root.position.clone(), BASE_UNIT * 0.8, 0xc9b27a, 0.4);
-  this._rammusShowWRing(true);
+  // 272차: 원작 형식 껍질(rammus_lol_vfx.js가 W 동안 켠다)이 있으면 예전 바닥 물결·고리는 쓰지 않는다
+  if (!(typeof rmLolVfxActive === 'function' && (rmLolVfxLoad(), rmLolVfxActive()))) {
+    if (typeof vfx !== 'undefined') vfx.groundShockwave(this.root.position.clone(), BASE_UNIT * 0.8, 0xc9b27a, 0.4);
+    this._rammusShowWRing(true);
+  }
   debugSkillHit('Rammus W(몸 말아 웅크리기)', this, { armor: r.wArmor.toFixed(1), mr: r.wMr.toFixed(1) });
 };
 CharacterController.prototype._rammusEndW = function() {
@@ -358,6 +366,7 @@ CharacterController.prototype._rammusOnTakeDamage = function(source, meta) {
   // 91차: 15 + 총 방어력 10% + 총 마법 저항력 10%(위키 현행). 예전엔 15~55 + 추가 방어력 10%(옛 수치).
   const raw = w.returnDamage + w.returnArmorRatio * (this.stats.armor || 0) + w.returnMrRatio * (this.stats.magicResist || 0);
   applyDamage(source, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
+  if (typeof rmLolPlay === 'function') rmLolPlay(this, 'Rammus_Base_W_RAA_tar_01', 'unit', { unit: source }); // 272차
 };
 
 /* ---------------- E - 광란의 도발 ---------------- */
@@ -372,9 +381,12 @@ CharacterController.prototype._rammusCastE = function(free = false) {
   const lvl = Math.max(1, this.skillLevels.E || 1);
   const dir = new THREE.Vector3().subVectors(getWorldPosition(target), this.root.position).setY(0);
   if (dir.lengthSq() > 1e-6) this.faceDirectionInstant(dir.normalize());
-  applyStatus(target, { id: 'rammusE_taunt', type: 'TAUNT', duration: skillVal(e.tauntDurationByLevel, lvl), value: 1, source: this });
+  const taunt = skillVal(e.tauntDurationByLevel, lvl);
+  applyStatus(target, { id: 'rammusE_taunt', type: 'TAUNT', duration: taunt, value: 1, source: this });
   if (!this._rammusRolling() && !this.currentActionKey) this.playFirstAvailable(['Spell3'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
-  vfx.spawn('hit', getWorldPosition(target).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xff6a3a });
+  // 272차: 원작 형식(대상에 붉은 X 빛살·금빛 고리, 도발 동안 머리 둘레 붉은 고리) - 못 읽으면 예전 섬광
+  if (typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_E_Beam', 'unit', { unit: target })) rmLolPlay(this, 'Rammus_Base_E_Buf', 'unit', { unit: target, stopAfter: taunt });
+  else vfx.spawn('hit', getWorldPosition(target).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xff6a3a });
   debugSkillHit('Rammus E(광란의 도발)', target);
 };
 
@@ -449,7 +461,10 @@ CharacterController.prototype._rammusLand = function(j) {
       if (u.hp > 0) applyStatus(u, { id: 'rammusR_knockup', type: 'KNOCKUP', duration: rd.powerballKnockupSec, value: 1, source: this });
     }
   }
-  if (typeof vfx !== 'undefined') {
+  // 272차: 원작 형식 착지(폭발·모래 먼지·돌 조각, 대회전 중이면 금빛 가시) - 못 읽으면 예전 바닥 물결
+  if (typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_R_AOE_1', 'fixed', { position: center })) {
+    if (j.powerball) rmLolPlay(this, 'Rammus_Base_R_AOE_2', 'fixed', { position: center });
+  } else if (typeof vfx !== 'undefined') {
     vfx.groundShockwave(center, lolRangeToWorld(rd.radius), 0xe0a050, 0.55);
     if (j.powerball) vfx.groundShockwave(center, lolRangeToWorld(rd.centerRadius), 0xfff0b0, 0.4);
   }
@@ -468,7 +483,7 @@ CharacterController.prototype._rammusTickAftershocks = function(dt) {
       if (!u || u.hp <= 0 || u.isStructure || u.isWard || !isInCircle(u, a.center, lolRangeToWorld(rd.radius))) continue;
       applyStatus(u, { id: 'rammusR_slow', type: 'SLOW', duration: rd.slowDurationSec, value: skillVal(rd.slowPercentByLevel, a.lvl) / 100, source: this });
     }
-    if (typeof vfx !== 'undefined') vfx.groundShockwave(a.center.clone(), lolRangeToWorld(rd.radius), 0xb8864a, 0.4);
+    if (!(typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_R_Tremors_Hit', 'fixed', { position: a.center.clone() })) && typeof vfx !== 'undefined') vfx.groundShockwave(a.center.clone(), lolRangeToWorld(rd.radius), 0xb8864a, 0.4);
   }
   if (a.remaining <= 0) this._rammus.aftershocks = null;
 };
@@ -494,7 +509,12 @@ CharacterController.prototype._rammusReset = function() {
 
 // 196차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.rammus = {
-  update(c, dt) { c._rammusUpdate(dt); },
+  update(c, dt) { c._rammusUpdate(dt); if (typeof rmLolVfxTick === 'function') rmLolVfxTick(c); }, // 272차: 구르기·껍질·도약·여진 이펙트
   onTakeDamage(c, actualHpLoss, source, damageMeta) { c._rammusOnTakeDamage(source, damageMeta); }, // 38차: W 반사 피해(197차에 옮김)
   onDeath(c) { if (typeof c._rammusReset === 'function') c._rammusReset(); }, // 197차에 옮김
+};
+
+// 272차: 평타 적중 이펙트(원작 형식 BA_tar·BA_tar_crit_01)
+CHAMPION_ATTACK_HOOKS.rammus = {
+  onHit(c, target, ctx) { if (typeof rmLolPlay === 'function' && target) rmLolPlay(c, ctx && ctx.isCritical ? 'Rammus_Base_BA_tar_crit_01' : 'Rammus_Base_BA_tar', 'unit', { unit: target }); },
 };

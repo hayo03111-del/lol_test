@@ -9846,6 +9846,12 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   vex_base_mis_eye: () => _vexPre(_vexEllipsoid(10, 10, 10, 12), [180, 270, -90]),
   vex_base_q_coreshadow_lead: () => _vexPre(_vexEllipsoid(9, 7, 16, 10), [-90, 0, -180]), // 가속한 빠른 탄(×5·5·6)
   rammus_skin17_particles_2_75: () => lolMeshShell(60, 16), // 반구 덮개(×1.3)
+  // 272차: 람머스 W 껍질(공식 W1 영상 - 몸을 넉넉히 감싸는 구, 지름이 람머스 몸의 약 1.3배). 원작 메시 이름은 공개되지 않아 지은 이름
+  rammus_base_w_shell: () => lolMeshSphere(92, 24, 12),
+  rammus_base_w_shell_in: () => lolMeshSphere(86, 24, 12),
+  rammus_base_w_shell_x: () => { const m = lolMeshSphere(89, 24, 12); m.pos = m.pos.map(([x, y, z]) => [x, -z, y]); return m; }, // 옆으로 누인 구(줄무늬가 엇갈리게)
+  // R 착지 물결: 원작 R_Ring_Shockwave는 띠 텍스처(가로 = 둘레, 세로 = 안팎)라 고리 판에 감는다
+  rammus_base_r_shockwave_ring: () => lolMeshRing(300, 420, 48),
   vex_base_q_tar_swirlmesh: () => lolMeshFrustum(50, 60, 25), // 맞은 자리 소용돌이(×0.7·0.7·4)
   // W: 충격파(×1·3·1 - 원 둘레 벽), 회오리(×32·3·32), 고리 무늬(×4·1.5·1.3 - 넓적한 고리)
   vex_base_w_shockwave_sm: () => lolMeshFrustum(290, 320, 25), // 공식 W1 영상: 바깥 고리가 보호막의 약 4.5배 [추정]
@@ -36081,6 +36087,7 @@ CharacterController.prototype._rammusQImpact = function() {
     if (unit.hp <= 0) continue;
     applyStatus(unit, { id: 'rammusQ_stun', type: 'STUN', duration: q.stunSec, value: 1, source: this });
     applyStatus(unit, { id: 'rammusQ_slow', type: 'SLOW', duration: q.slowDurationSec, value: skillVal(q.slowPercentByLevel, lvl) / 100, source: this });
+    if (typeof rmLolPlay === 'function') rmLolPlay(this, 'Rammus_Base_Q_tar_01', 'unit', { unit }); // 272차
     const up = getWorldPosition(unit);
     if (unit.mesh && up) {
       const away = new THREE.Vector3(up.x - center.x, 0, up.z - center.z);
@@ -36090,7 +36097,10 @@ CharacterController.prototype._rammusQImpact = function() {
       unit._pullState = { from: unit.mesh.position.clone(), to, duration: q.knockbackSec, elapsed: 0 };
     }
   }
-  if (typeof vfx !== 'undefined') vfx.groundShockwave(center, lolRangeToWorld(q.impactRadius), 0xd9a45a, 0.45);
+  // 272차: 원작 형식 충돌 이펙트(금빛 가시 빛살 + 흙먼지) - 못 읽으면 예전 바닥 물결
+  const lolQ = typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_Q_hit_01', 'fixed', { position: center });
+  if (lolQ) rmLolPlay(this, 'Rammus_Base_Q_AOE', 'fixed', { position: center });
+  else if (typeof vfx !== 'undefined') vfx.groundShockwave(center, lolRangeToWorld(q.impactRadius), 0xd9a45a, 0.45);
   debugSkillHit('Rammus Q(대회전) 충돌', this, { hits: hits.length, dmg: raw.toFixed(1) });
   // 원작: 충돌하면 그 자리에서 멈춘다.
   this.targetPos = null; this.isChasing = false;
@@ -36100,6 +36110,7 @@ CharacterController.prototype._rammusEndRoll = function(reason) {
   const roll = this._rammus.roll;
   if (!roll) return;
   this._rammus.roll = null;
+  if ((reason === 'timeout' || reason === 'recast') && typeof rmLolPlay === 'function') rmLolPlay(this, 'Rammus_Base_Q_stop_01', 'fixed', { position: this.root.position.clone() }); // 272차
   clearStatus(this, 'rammusQ_ms');
   this._endTransientMoveClip(this._rammusRollClip());
   this._rammusEndBallSpin();
@@ -36308,8 +36319,11 @@ CharacterController.prototype._rammusCastW = function(free = false) {
       else this._returnToLocomotion();
     }, Math.max(0.1, this.findAnimation('Spell2').duration - 0.08) * 1000);
   }
-  if (typeof vfx !== 'undefined') vfx.groundShockwave(this.root.position.clone(), BASE_UNIT * 0.8, 0xc9b27a, 0.4);
-  this._rammusShowWRing(true);
+  // 272차: 원작 형식 껍질(rammus_lol_vfx.js가 W 동안 켠다)이 있으면 예전 바닥 물결·고리는 쓰지 않는다
+  if (!(typeof rmLolVfxActive === 'function' && (rmLolVfxLoad(), rmLolVfxActive()))) {
+    if (typeof vfx !== 'undefined') vfx.groundShockwave(this.root.position.clone(), BASE_UNIT * 0.8, 0xc9b27a, 0.4);
+    this._rammusShowWRing(true);
+  }
   debugSkillHit('Rammus W(몸 말아 웅크리기)', this, { armor: r.wArmor.toFixed(1), mr: r.wMr.toFixed(1) });
 };
 CharacterController.prototype._rammusEndW = function() {
@@ -36339,6 +36353,7 @@ CharacterController.prototype._rammusOnTakeDamage = function(source, meta) {
   // 91차: 15 + 총 방어력 10% + 총 마법 저항력 10%(위키 현행). 예전엔 15~55 + 추가 방어력 10%(옛 수치).
   const raw = w.returnDamage + w.returnArmorRatio * (this.stats.armor || 0) + w.returnMrRatio * (this.stats.magicResist || 0);
   applyDamage(source, { rawDamage: raw, damageType: DAMAGE_TYPE.MAGICAL, isCritical: false, critMultiplier: 1, source: this });
+  if (typeof rmLolPlay === 'function') rmLolPlay(this, 'Rammus_Base_W_RAA_tar_01', 'unit', { unit: source }); // 272차
 };
 
 /* ---------------- E - 광란의 도발 ---------------- */
@@ -36353,9 +36368,12 @@ CharacterController.prototype._rammusCastE = function(free = false) {
   const lvl = Math.max(1, this.skillLevels.E || 1);
   const dir = new THREE.Vector3().subVectors(getWorldPosition(target), this.root.position).setY(0);
   if (dir.lengthSq() > 1e-6) this.faceDirectionInstant(dir.normalize());
-  applyStatus(target, { id: 'rammusE_taunt', type: 'TAUNT', duration: skillVal(e.tauntDurationByLevel, lvl), value: 1, source: this });
+  const taunt = skillVal(e.tauntDurationByLevel, lvl);
+  applyStatus(target, { id: 'rammusE_taunt', type: 'TAUNT', duration: taunt, value: 1, source: this });
   if (!this._rammusRolling() && !this.currentActionKey) this.playFirstAvailable(['Spell3'], { loop: THREE.LoopOnce, fade: 0.06, clampWhenFinished: false });
-  vfx.spawn('hit', getWorldPosition(target).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xff6a3a });
+  // 272차: 원작 형식(대상에 붉은 X 빛살·금빛 고리, 도발 동안 머리 둘레 붉은 고리) - 못 읽으면 예전 섬광
+  if (typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_E_Beam', 'unit', { unit: target })) rmLolPlay(this, 'Rammus_Base_E_Buf', 'unit', { unit: target, stopAfter: taunt });
+  else vfx.spawn('hit', getWorldPosition(target).clone().add(new THREE.Vector3(0, BASE_UNIT * 0.9, 0)), undefined, { color: 0xff6a3a });
   debugSkillHit('Rammus E(광란의 도발)', target);
 };
 
@@ -36430,7 +36448,10 @@ CharacterController.prototype._rammusLand = function(j) {
       if (u.hp > 0) applyStatus(u, { id: 'rammusR_knockup', type: 'KNOCKUP', duration: rd.powerballKnockupSec, value: 1, source: this });
     }
   }
-  if (typeof vfx !== 'undefined') {
+  // 272차: 원작 형식 착지(폭발·모래 먼지·돌 조각, 대회전 중이면 금빛 가시) - 못 읽으면 예전 바닥 물결
+  if (typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_R_AOE_1', 'fixed', { position: center })) {
+    if (j.powerball) rmLolPlay(this, 'Rammus_Base_R_AOE_2', 'fixed', { position: center });
+  } else if (typeof vfx !== 'undefined') {
     vfx.groundShockwave(center, lolRangeToWorld(rd.radius), 0xe0a050, 0.55);
     if (j.powerball) vfx.groundShockwave(center, lolRangeToWorld(rd.centerRadius), 0xfff0b0, 0.4);
   }
@@ -36449,7 +36470,7 @@ CharacterController.prototype._rammusTickAftershocks = function(dt) {
       if (!u || u.hp <= 0 || u.isStructure || u.isWard || !isInCircle(u, a.center, lolRangeToWorld(rd.radius))) continue;
       applyStatus(u, { id: 'rammusR_slow', type: 'SLOW', duration: rd.slowDurationSec, value: skillVal(rd.slowPercentByLevel, a.lvl) / 100, source: this });
     }
-    if (typeof vfx !== 'undefined') vfx.groundShockwave(a.center.clone(), lolRangeToWorld(rd.radius), 0xb8864a, 0.4);
+    if (!(typeof rmLolPlay === 'function' && rmLolPlay(this, 'Rammus_Base_R_Tremors_Hit', 'fixed', { position: a.center.clone() })) && typeof vfx !== 'undefined') vfx.groundShockwave(a.center.clone(), lolRangeToWorld(rd.radius), 0xb8864a, 0.4);
   }
   if (a.remaining <= 0) this._rammus.aftershocks = null;
 };
@@ -36475,9 +36496,14 @@ CharacterController.prototype._rammusReset = function() {
 
 // 196차: 캐릭터 본체(character_controller.js) 안의 람머스 동작(CHAMPION_CONTROLLER_HOOKS 설명 참고).
 CHAMPION_CONTROLLER_HOOKS.rammus = {
-  update(c, dt) { c._rammusUpdate(dt); },
+  update(c, dt) { c._rammusUpdate(dt); if (typeof rmLolVfxTick === 'function') rmLolVfxTick(c); }, // 272차: 구르기·껍질·도약·여진 이펙트
   onTakeDamage(c, actualHpLoss, source, damageMeta) { c._rammusOnTakeDamage(source, damageMeta); }, // 38차: W 반사 피해(197차에 옮김)
   onDeath(c) { if (typeof c._rammusReset === 'function') c._rammusReset(); }, // 197차에 옮김
+};
+
+// 272차: 평타 적중 이펙트(원작 형식 BA_tar·BA_tar_crit_01)
+CHAMPION_ATTACK_HOOKS.rammus = {
+  onHit(c, target, ctx) { if (typeof rmLolPlay === 'function' && target) rmLolPlay(c, ctx && ctx.isCritical ? 'Rammus_Base_BA_tar_crit_01' : 'Rammus_Base_BA_tar', 'unit', { unit: target }); },
 };
 
 /* ===== src/champions/shen.js ===== */
@@ -40347,6 +40373,121 @@ function yiLolVfxTick(c) {
   want('r', shown && has('masteryiR_as'), 'MasterYi_Base_R_Buf');
 }
 if (typeof window !== 'undefined') { window.yiLolVfxActive = yiLolVfxActive; window.yiLolVfxLoad = yiLolVfxLoad; window.yiLolFx = yiLolFx; } // 점검 도구용
+
+/* ===== src/champions/rammus_lol_vfx.js ===== */
+/* rammus_lol_vfx.js — 272차: 람머스 스킬 이펙트를 원작 형식(VfxSystemDefinitionData)으로 재생한다(마스터 이·레넥톤과 같은 구조)
+ * 데이터: assets/lolvfx/data/rammus_skin0.json (tools/rammus_vfx_authored.py)
+ *   - 원작 정의가 공개되지 않아 19개 모두 원작 이름표·원작 텍스처로 공식 스킬 영상을 보고 손으로 썼다.
+ *   - 평타 적중, Q 구르기·충돌·맞은 적·멈춤, W 껍질·끝·반사, E 도발 빛살·도발 표식, R 착지 예고·도약·착지·여진.
+ * 켜 두는 이펙트(Q 구르기·W 껍질·R 도약)는 각 화면이 자기 상태를 보고 매 프레임 켜고 끈다(Q·W·R 상태는 온라인에서 _rammus로 복제된다).
+ * 한 번 나는 이펙트는 rmLolFxNet.play를 연출 함수 복제(net_session.js NET_FX_METHODS)로 보낸다.
+ * 데이터를 못 읽으면 예전 단순 이펙트가 그대로 나온다.
+ */
+const RAMMUS_LOL_VFX_URL = 'assets/lolvfx/data/rammus_skin0.json';
+const rmLolVfx = { state: 'idle', promise: null };
+function rmLolVfxActive() { return rmLolVfx.state === 'ready' && typeof lolVfx !== 'undefined' && !!lolVfx; }
+function rmLolVfxLoad() {
+  if (rmLolVfx.promise) return rmLolVfx.promise;
+  if (typeof fetch !== 'function' || typeof lolVfx === 'undefined' || !lolVfx) return Promise.resolve(false);
+  rmLolVfx.state = 'loading';
+  rmLolVfx.promise = fetch(RAMMUS_LOL_VFX_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => {
+    lolVfx.register(JSON.stringify(d.vfx));
+    if (typeof lolVfx.preloadTextures === 'function') lolVfx.preloadTextures(Object.keys(d.vfx));
+    rmLolVfx.state = 'ready';
+    console.log('[Rammus VFX] 원작 형식 이펙트 정의를 읽었다:', Object.keys(d.vfx).length);
+    return true;
+  }).catch((err) => { rmLolVfx.state = 'failed'; console.warn('[Rammus VFX] 이펙트 정의를 못 읽어 단순 이펙트를 쓴다:', err && err.message); return false; });
+  return rmLolVfx.promise;
+}
+function rmLolBone(c, name) {
+  if (!c || !c.model || !name) return null;
+  const cache = c._rmLolBones || (c._rmLolBones = new Map()), k = String(name).toLowerCase();
+  if (cache.has(k) && (!cache.get(k) || cache.get(k).parent)) return cache.get(k);
+  let hit = null; c.model.traverse((o) => { if (!hit && o.name && o.name.toLowerCase() === k) hit = o; });
+  cache.set(k, hit);
+  return hit;
+}
+const _rmLolZ = new THREE.Vector3(0, 0, 1);
+function _rmLolDirQuat(dir, fallback) {
+  const d = dir ? new THREE.Vector3(dir.x, 0, dir.z) : null;
+  return d && d.lengthSq() > 1e-8 ? new THREE.Quaternion().setFromUnitVectors(_rmLolZ, d.normalize()) : (fallback ? fallback.clone() : new THREE.Quaternion());
+}
+// 이펙트 하나. at: 'unit'(opts.unit 또는 람머스를 따라감) | 'bone'(opts.bone 뼈 - 못 찾으면 발밑)
+//   | 'fixed'(opts.position·opts.dir) | 'path'(opts.position → opts.to를 opts.time초에 움직이고 끝에 닿으면 멈춘다 - R 도약)
+function rmLolFx(c, name, at = 'unit', opts = {}) {
+  if (!rmLolVfxActive() || !c || !c.root) return null;
+  try {
+    let attach = null, position, quaternion, visible = null, sys = null;
+    const u = opts.unit || c;
+    if (at === 'unit') {
+      attach = () => { const p = getWorldPosition(u) || (u.root || u.mesh).position; return { position: p, quaternion: (u.root || u.mesh || c.root).quaternion }; };
+      visible = () => !(u.root && u.root.visible === false) && !(u.mesh && u.mesh.visible === false);
+    } else if (at === 'bone') {
+      const b = rmLolBone(c, opts.bone);
+      attach = b || (() => ({ position: c.root.position, quaternion: c.root.quaternion }));
+      visible = () => !(c.root && c.root.visible === false) && !(c.model && c.model.visible === false);
+    } else if (at === 'path') {
+      const a = (opts.position || c.root.position).clone(), b = (opts.to || a).clone(), t0 = performance.now(), T = Math.max(0.02, opts.time || 0.08);
+      const q = _rmLolDirQuat({ x: b.x - a.x, z: b.z - a.z }, c.root.quaternion), p = new THREE.Vector3();
+      // 끝에 닿은 뒤 0.08초 더 끝자리에서 내고 멈춘다(프레임이 느리면 끝자리 입자를 내기 전에 멈춰 줄이 앞부분만 남았다 - 4차 녹화)
+      attach = () => { const el = (performance.now() - t0) / 1000, k = Math.min(1, el / T); if (el >= T + 0.08 && sys && !sys._rmEnd) { sys._rmEnd = true; sys.stop(false); } return { position: p.copy(a).lerp(b, k), quaternion: q }; };
+    } else {
+      position = (opts.position || c.root.position).clone();
+      quaternion = _rmLolDirQuat(opts.dir, c.root.quaternion);
+    }
+    let boundObject = opts.boundObject || null;
+    if (!boundObject && at === 'unit' && !u._meshEntry) boundObject = u.isMinion ? { size: 90, height: 90 } : { size: 130, height: 130 };
+    const s = sys = lolVfx.spawn(name, { attach, position, quaternion, visible, groundY: c.root.position.y, scale: opts.scale, boundObject });
+    if (s && opts.stopAfter > 0) c._champTimeout(() => s.stop(false), opts.stopAfter * 1000);
+    if (s && opts.key) { const m = c._rmLolKeyed || (c._rmLolKeyed = {}); if (m[opts.key] && m[opts.key] !== s) m[opts.key].stop(false); m[opts.key] = s; }
+    return s;
+  } catch (err) { console.error('[Rammus VFX] 이펙트 오류(무시):', name, err); return null; }
+}
+const rmLolFxNet = {
+  play(c, name, at, opts = {}) {
+    if (!c) return null;
+    if (!rmLolVfxActive()) { rmLolVfxLoad().then((ok) => { if (ok) rmLolFx(c, name, at, opts); }); return null; } // 참가자 쪽은 처음 받을 때 읽는다
+    return rmLolFx(c, name, at, opts) ? true : null;
+  },
+};
+// 원작 형식 이펙트를 냈으면 true(단순 이펙트는 건너뛴다). net = false면 이 화면에만 낸다.
+function rmLolPlay(c, name, at, opts, net = true) {
+  rmLolVfxLoad();
+  if (!rmLolVfxActive()) return false;
+  if (net) rmLolFxNet.play(c, name, at, opts || {});
+  else rmLolFx(c, name, at, opts || {});
+  return true;
+}
+// 켜 두는 이펙트: 매 프레임 상태를 보고 켜고 끈다(각 화면이 자기 상태로 정하므로 보내지 않는다)
+function rmLolVfxTick(c) {
+  if (!c || c.championId !== 'rammus') return;
+  rmLolVfxLoad();
+  if (!rmLolVfxActive()) return;
+  const r = c._rammus || {};
+  const alive = c.hp > 0 && c.state !== STATE.DEAD && c.state !== STATE.RESPAWN && !(c.root && c.root.visible === false);
+  const m = c._rmLolKeyed || (c._rmLolKeyed = {});
+  const v3 = (p) => (p && Number.isFinite(p.x) ? new THREE.Vector3(p.x, p.y || 0, p.z) : null); // 온라인으로 받은 상태는 평범한 객체다
+  const want = (key, on, name, at = 'unit', opts = {}) => {
+    if (on && !m[key]) rmLolFx(c, name, at, Object.assign({ key }, opts));
+    else if (!on && m[key]) { m[key].stop(false); m[key] = null; }
+    return on;
+  };
+  want('q', alive && !!r.roll, 'Rammus_Base_PB_buff');
+  const w = alive && !!(r.wUntil && performance.now() < r.wUntil);
+  if (!want('w', w, 'Rammus_Base_W_buf_01') && c._rmLolWWas && alive) rmLolFx(c, 'Rammus_Base_W_out_01'); // 끝날 때 한 번 번쩍(각 화면이 낸다)
+  c._rmLolWWas = w;
+  const j = alive && r.jump;
+  want('rj', !!j, 'Rammus_Base_R_Jump');
+  want('rpb', !!(j && j.powerball), 'Rammus_Base_R_PB_glow');
+  // 착지 예고: 도약하는 동안 내려앉을 자리에
+  if (j && v3(j.to) && !m.rind) rmLolFx(c, 'Rammus_Base_R_LandPositionIndicator', 'fixed', { key: 'rind', position: v3(j.to) });
+  else if (!j && m.rind) { m.rind.stop(false); m.rind = null; }
+  // 여진 동안: 착지 자리에 테두리·흙먼지
+  const a = r.aftershocks;
+  if (a && v3(a.center) && !m.raft) rmLolFx(c, 'Rammus_Base_R_TremorAftershocks', 'fixed', { key: 'raft', position: v3(a.center) });
+  else if (!a && m.raft) { m.raft.stop(false); m.raft = null; }
+}
+if (typeof window !== 'undefined') { window.rmLolVfxActive = rmLolVfxActive; window.rmLolVfxLoad = rmLolVfxLoad; window.rmLolFx = rmLolFx; } // 점검 도구용
 
 /* ===== src/champions/lissandra.js ===== */
 /* ============================================================
@@ -62127,8 +62268,8 @@ function _netDeser(v) {
 // 복제하는 연출 함수(객체 이름, 메서드 이름). 반환값(나중에 지울 손잡이)은 참가자 쪽에서는 쓰지 않는다 - 수명대로 사라진다.
 const NET_FX_METHODS = [['vfx', 'spawn'], ['vfx', 'groundShockwave'], ['vfx', 'groundShapeFlash'], ['skillTelegraphs', 'spawn'], ['skillTelegraphs', 'clearOwner'],
   ['nilahVfx2', 'playQ'], ['nilahVfx2', 'playW'], ['nilahVfx2', 'playE'], ['nilahVfx2', 'playR'], ['nilahVfx2', 'playWLoL'], ['nilahVfx2', 'playELoL'], ['nilahVfx2', 'playRLoL'],
-  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['varusLolFxNet', 'play'], ['varusLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['yasuoLolFxNet', 'play'], ['yasuoLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['dianaLolFxNet', 'play'], ['dianaLolFxNet', 'stop'], ['yiLolFxNet', 'play'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
-function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, varusLolFxNet: typeof varusLolFxNet !== 'undefined' ? varusLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, yasuoLolFxNet: typeof yasuoLolFxNet !== 'undefined' ? yasuoLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, dianaLolFxNet: typeof dianaLolFxNet !== 'undefined' ? dianaLolFxNet : null, yiLolFxNet: typeof yiLolFxNet !== 'undefined' ? yiLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
+  ['shenLolFxNet', 'play'], ['shenLolFxNet', 'stop'], ['chogathLolFxNet', 'play'], ['chogathLolFxNet', 'stop'], ['aatroxLolFxNet', 'play'], ['aatroxLolFxNet', 'stop'], ['ornnLolFxNet', 'play'], ['ornnLolFxNet', 'stop'], ['vexLolFxNet', 'play'], ['vexLolFxNet', 'stop'], ['gwenLolFxNet', 'play'], ['gwenLolFxNet', 'stop'], ['ezrealLolFxNet', 'play'], ['ezrealLolFxNet', 'stop'], ['mordekaiserLolFxNet', 'play'], ['mordekaiserLolFxNet', 'stop'], ['ahriLolFxNet', 'play'], ['ahriLolFxNet', 'stop'], ['luxLolFxNet', 'play'], ['luxLolFxNet', 'stop'], ['blitzLolFxNet', 'play'], ['blitzLolFxNet', 'stop'], ['nautilusLolFxNet', 'play'], ['nautilusLolFxNet', 'stop'], ['nautilusLolFxNet', 'anchor'], ['asheLolFxNet', 'play'], ['asheLolFxNet', 'stop'], ['varusLolFxNet', 'play'], ['varusLolFxNet', 'stop'], ['leeLolFxNet', 'play'], ['leeLolFxNet', 'stop'], ['settLolFxNet', 'play'], ['settLolFxNet', 'stop'], ['lissLolFxNet', 'play'], ['lissLolFxNet', 'stop'], ['olafLolFxNet', 'play'], ['olafLolFxNet', 'stop'], ['yasuoLolFxNet', 'play'], ['yasuoLolFxNet', 'stop'], ['renektonLolFxNet', 'play'], ['renektonLolFxNet', 'stop'], ['wukongLolFxNet', 'play'], ['wukongLolFxNet', 'stop'], ['dariusLolFxNet', 'play'], ['dariusLolFxNet', 'stop'], ['garenLolFxNet', 'play'], ['dianaLolFxNet', 'play'], ['dianaLolFxNet', 'stop'], ['yiLolFxNet', 'play'], ['rmLolFxNet', 'play'], ['wukongCloneNet', 'anim'], ['wukongCloneNet', 'hp'], ['summonerFxNet', 'play']]; // 158차: 소환사 주문 이펙트 // 111차: 쉔, 113차: 초가스, 120차: 아트록스 원작 형식 이펙트
+function _netFxTargets() { return { vfx: typeof vfx !== 'undefined' ? vfx : null, skillTelegraphs: typeof skillTelegraphs !== 'undefined' ? skillTelegraphs : null, nilahVfx2: typeof nilahVfx2 !== 'undefined' ? nilahVfx2 : null, shenLolFxNet: typeof shenLolFxNet !== 'undefined' ? shenLolFxNet : null, chogathLolFxNet: typeof chogathLolFxNet !== 'undefined' ? chogathLolFxNet : null, aatroxLolFxNet: typeof aatroxLolFxNet !== 'undefined' ? aatroxLolFxNet : null, ornnLolFxNet: typeof ornnLolFxNet !== 'undefined' ? ornnLolFxNet : null, vexLolFxNet: typeof vexLolFxNet !== 'undefined' ? vexLolFxNet : null, gwenLolFxNet: typeof gwenLolFxNet !== 'undefined' ? gwenLolFxNet : null, ezrealLolFxNet: typeof ezrealLolFxNet !== 'undefined' ? ezrealLolFxNet : null, mordekaiserLolFxNet: typeof mordekaiserLolFxNet !== 'undefined' ? mordekaiserLolFxNet : null, ahriLolFxNet: typeof ahriLolFxNet !== 'undefined' ? ahriLolFxNet : null, luxLolFxNet: typeof luxLolFxNet !== 'undefined' ? luxLolFxNet : null, blitzLolFxNet: typeof blitzLolFxNet !== 'undefined' ? blitzLolFxNet : null, nautilusLolFxNet: typeof nautilusLolFxNet !== 'undefined' ? nautilusLolFxNet : null, asheLolFxNet: typeof asheLolFxNet !== 'undefined' ? asheLolFxNet : null, varusLolFxNet: typeof varusLolFxNet !== 'undefined' ? varusLolFxNet : null, leeLolFxNet: typeof leeLolFxNet !== 'undefined' ? leeLolFxNet : null, settLolFxNet: typeof settLolFxNet !== 'undefined' ? settLolFxNet : null, lissLolFxNet: typeof lissLolFxNet !== 'undefined' ? lissLolFxNet : null, olafLolFxNet: typeof olafLolFxNet !== 'undefined' ? olafLolFxNet : null, yasuoLolFxNet: typeof yasuoLolFxNet !== 'undefined' ? yasuoLolFxNet : null, renektonLolFxNet: typeof renektonLolFxNet !== 'undefined' ? renektonLolFxNet : null, wukongLolFxNet: typeof wukongLolFxNet !== 'undefined' ? wukongLolFxNet : null, dariusLolFxNet: typeof dariusLolFxNet !== 'undefined' ? dariusLolFxNet : null, garenLolFxNet: typeof garenLolFxNet !== 'undefined' ? garenLolFxNet : null, dianaLolFxNet: typeof dianaLolFxNet !== 'undefined' ? dianaLolFxNet : null, yiLolFxNet: typeof yiLolFxNet !== 'undefined' ? yiLolFxNet : null, rmLolFxNet: typeof rmLolFxNet !== 'undefined' ? rmLolFxNet : null, wukongCloneNet: typeof wukongCloneNet !== 'undefined' ? wukongCloneNet : null, summonerFxNet: typeof summonerFxNet !== 'undefined' ? summonerFxNet : null }; }
 function _netFxInstall(st) {
   if (st.fxRestore) return;
   const objs = _netFxTargets();

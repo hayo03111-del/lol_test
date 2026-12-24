@@ -445,6 +445,12 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   vex_base_mis_eye: () => _vexPre(_vexEllipsoid(10, 10, 10, 12), [180, 270, -90]),
   vex_base_q_coreshadow_lead: () => _vexPre(_vexEllipsoid(9, 7, 16, 10), [-90, 0, -180]), // 가속한 빠른 탄(×5·5·6)
   rammus_skin17_particles_2_75: () => lolMeshShell(60, 16), // 반구 덮개(×1.3)
+  // 272차: 람머스 W 껍질(공식 W1 영상 - 몸을 넉넉히 감싸는 구, 지름이 람머스 몸의 약 1.3배). 원작 메시 이름은 공개되지 않아 지은 이름
+  rammus_base_w_shell: () => lolMeshSphere(92, 24, 12),
+  rammus_base_w_shell_in: () => lolMeshSphere(86, 24, 12),
+  rammus_base_w_shell_x: () => { const m = lolMeshSphere(89, 24, 12); m.pos = m.pos.map(([x, y, z]) => [x, -z, y]); return m; }, // 옆으로 누인 구(줄무늬가 엇갈리게)
+  // R 착지 물결: 원작 R_Ring_Shockwave는 띠 텍스처(가로 = 둘레, 세로 = 안팎)라 고리 판에 감는다
+  rammus_base_r_shockwave_ring: () => lolMeshRing(300, 420, 48),
   vex_base_q_tar_swirlmesh: () => lolMeshFrustum(50, 60, 25), // 맞은 자리 소용돌이(×0.7·0.7·4)
   // W: 충격파(×1·3·1 - 원 둘레 벽), 회오리(×32·3·32), 고리 무늬(×4·1.5·1.3 - 넓적한 고리)
   vex_base_w_shockwave_sm: () => lolMeshFrustum(290, 320, 25), // 공식 W1 영상: 바깥 고리가 보호막의 약 4.5배 [추정]
