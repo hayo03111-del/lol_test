@@ -61,6 +61,7 @@ const OUT = process.argv[2] || path.join(process.cwd(), 'sr_jungle_out');
     // 돌거북 분열: 고대 돌거북 처치 → 작은 돌거북 4
     const ak = J().find((u) => u.kind === 'sru_krug' && u.camp.id === 'blueKrugs');
     ak.hp = 1; ev('applyDamage')(ak, { rawDamage: 999, damageType: 'PHYSICAL', source: c });
+    await E.realWait(2000); // 272차: 원작처럼 던져서 1.25초 뒤에 떨어진다
     out.krugSplit = J().filter((u) => u.kind === 'sru_krugminimini' && u.camp.id === 'blueKrugs').length;
     // 바위게(2:55)
     E.setGameTimeSec(174.5); await E.realWait(1500);

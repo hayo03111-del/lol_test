@@ -11,6 +11,7 @@ const EPIC_VFX_FILES = {
   sru_baron: 'sru_baron', sru_riftherald: 'sru_riftherald', sru_horde: 'sru_horde', sru_horde_mini: 'sru_horde_mini',
   sru_dragon_hextech: 'sru_dragon_hextech', sru_dragon_chemtech: 'sru_dragon_chemtech', sru_dragon_earth: 'sru_dragon_earth',
   sru_crab: 'sru_crab', sru_krugmini: 'sru_krugmini', // 270차: 동작 이벤트 이펙트(바위게 발 물보라·등장, 돌거북 죽음)
+  sru_crabward: 'sru_crab', sru_krug: 'sru_krug', // 272차: 신속의 성소(바위게 정의 파일에 있다), 고대 돌거북 나뉘기
   sru_dragon_elder: 'sr_elder', // 257차: 장로 이펙트는 맵 파일 map11.bin에 있다(tools/fetch_elder_vfx.py)
 };
 const _epicVfxState = {}; // 파일 → { state, promise }
@@ -55,12 +56,18 @@ function epicFx(u, name, opts = {}) {
     } else if (at === 'proj') {
       const from = opts.from.clone(), sec = Math.max(0.05, opts.sec || 0.3), t0 = performance.now();
       const toOf = () => (typeof opts.to === 'function' ? opts.to() : opts.to) || from;
+      // 272차: opts.gravity(LoL 단위/초²) - 원작 GravityHeightSolver. 정해진 시간(FixedTimeMovement)에 닿도록 포물선으로 날고,
+      //   방향은 속도를 따른다(VeritcalFacingMatchVelocity). 높이 = 직선 + g·t·(T − t)/2
+      const g = opts.gravity ? lolRangeToWorld(opts.gravity) : 0;
       let sys = null, ended = false;
       attach = () => {
-        const k = Math.min(1, (performance.now() - t0) / 1000 / sec), to = toOf();
+        const t = Math.min(sec, (performance.now() - t0) / 1000), k = t / sec, to = toOf();
         const p = from.clone().lerp(to, k);
         if (k >= 1 && sys && !ended) { ended = true; sys.stop(false); }
-        return { position: p, quaternion: _epicVfxQuat({ x: to.x - from.x, z: to.z - from.z }) };
+        if (!g) return { position: p, quaternion: _epicVfxQuat({ x: to.x - from.x, z: to.z - from.z }) };
+        p.y += g * t * (sec - t) / 2;
+        const v = new THREE.Vector3((to.x - from.x) / sec, (to.y - from.y) / sec + g * (sec / 2 - t), (to.z - from.z) / sec);
+        return { position: p, quaternion: v.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(_epicVfxUp, v.normalize()) : new THREE.Quaternion() };
       };
       const s = lolVfx.spawn(name, { attach, groundY: 0, scale: opts.scale });
       sys = s;
@@ -222,6 +229,43 @@ function epicVfxElderBuffEnd(c) { if (c && c._elderFlamesFx) { c._elderFlamesFx.
 function epicVfxElderBurn(target) {
   if (!epicVfxReady('sru_dragon_elder')) { epicVfxLoad('sru_dragon_elder'); return; }
   epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Burn', { unit: target });
+}
+// 272차: 신속의 성소 원작 이펙트(바위게 스킨0 resourceMap). 시야 고리는 우리 팀 성소면 SRU_Crab_Z_VisionRing_Green, 적이면 _Red.
+//   성소 안에서 이동 속도를 받는 챔피언에게 SRU_Crab_Z_Speed_buff(속도 버프가 끝나면 끈다).
+function epicVfxShrineRing(w, pos, ally) {
+  if (!w) return null;
+  if (!epicVfxReady(w.kind)) { epicVfxLoad(w.kind); return null; }
+  return epicFx(w, ally ? 'SRU_Crab_Base_Z_VisionRing_Green' : 'SRU_Crab_Base_Z_VisionRing_Red', { at: 'fixed', position: pos, key: 'ring' });
+}
+function epicVfxShrineSpeed(w, c, sec) {
+  if (!w || !c || !epicVfxReady(w.kind)) return;
+  const now = performance.now() / 1000, f = c._shrineSpeedFx;
+  if (f && f.s && now < f.until) { f.until = now + sec; return; }
+  if (f && f.s) f.s.stop(false);
+  const s = epicFx(w, 'SRU_Crab_Base_Z_Speed_buff', { unit: c });
+  c._shrineSpeedFx = s ? { s, until: now + sec } : null;
+}
+function epicVfxShrineSpeedTick(c) {
+  const f = c && c._shrineSpeedFx;
+  if (f && (performance.now() / 1000 >= f.until || c.isDead)) { if (f.s) f.s.stop(false); c._shrineSpeedFx = null; }
+}
+// 272차: 돌거북 나뉘기 - 원작 주문 SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis: 오른손(R_HAND)에서 던져 1.25초 동안(FixedTimeMovement)
+//   중력 2200으로 날아간다(이펙트 SRU_Krug_Spawn_Mis·SRU_KrugMini_Spawn_Mis). 떨어진 곳에 SRU_Krug_Spawn_Impact·SRU_KrugMini_Spawn_Impact.
+const EPIC_KRUG_THROW = { sru_krug: { mis: 'SRU_Krug_Spawn_Mis', impact: 'SRU_Krug_Spawn_Impact' }, sru_krugmini: { mis: 'SRU_KrugMini_Spawn_Mis', impact: 'SRU_KrugMini_Spawn_Impact' },
+  travelSec: 1.25, gravity: 2200 };
+function _epicKrugOwner(kind, pos) { return { kind, mesh: { position: pos, visible: true } }; }
+function epicVfxKrugThrow(u, to) {
+  const T = EPIC_KRUG_THROW[u && u.kind];
+  if (!T || typeof THREE === 'undefined') return;
+  if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return; }
+  const hand = u._ska && u._ska.boneByName && u._ska.boneByName.r_hand;
+  const from = hand ? hand.getWorldPosition(new THREE.Vector3()) : u.mesh.position.clone().add(new THREE.Vector3(0, (u.modelHeight || 1) * 0.5, 0));
+  epicFx(_epicKrugOwner(u.kind, from), T.mis, { at: 'proj', from, to: new THREE.Vector3(to.x, 0, to.z), sec: EPIC_KRUG_THROW.travelSec, gravity: EPIC_KRUG_THROW.gravity });
+}
+function epicVfxKrugLand(kind, at) {
+  const T = EPIC_KRUG_THROW[kind];
+  if (!T || typeof THREE === 'undefined' || !epicVfxReady(kind)) return;
+  epicFx(_epicKrugOwner(kind, at), T.impact, { at: 'fixed', position: new THREE.Vector3(at.x, 0, at.z) });
 }
 // 초기화(리셋) - 켜 둔 이펙트·형태 지형을 끈다.
 function epicVfxReset(u) { const m = u && u._epicFxKeyed; if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; } }

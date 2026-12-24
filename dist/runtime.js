@@ -10337,6 +10337,24 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   diana_base_r_aoe_2: () => _dianaEllipseWall(170, 213, 20),
   diana_base_r_expo_cylinder: () => lolMeshFrustum(100, 100, 100, 48), // R 솟는 빛 기둥: 배율 4.5 → 반경 450, 높이 3 → 300
 });
+// 272차: 돌거북 나뉘기 투사체(원작 SRU_Krug_Spawn_Mis의 krugMesh - SRU_Krugs_Mis_Mesh.scb, 텍스처 SRU_KrugMini_base_TX_CM) - 공개되지 않아 근사.
+//   던진 돌거북이 몸을 웅크린 바위 덩어리로 날아가는 것을 공(반지름 30 × 원작 birthScale 1.25 ≈ 작은 돌거북 몸 반지름)으로, 텍스처는 위도·경도로 감는다.
+Object.assign(LOL_VFX_MESH_SHAPES, { sru_krugs_mis_mesh: () => _lolMeshGrid(10, 20, (a, b) => {
+  const th = a * Math.PI * 2, ph = b * Math.PI, R = 30;
+  return { p: [Math.sin(ph) * Math.sin(th) * R, Math.cos(ph) * R, Math.sin(ph) * Math.cos(th) * R], uv: [a, b] };
+}) });
+// 272차: 신속의 성소 시야 고리(원작 SRU_Crab_Base_Z_VisionRing_Green·Red)의 .scb 두 개 - 공개되지 않아 근사.
+//   성소 범위(반지름 500) 가장자리에 두른 띠로 본다. u = 둘레(텍스처를 여러 번 되풀이 - 원작 u 흐름이 둘레를 따라 돈다), v = 바깥 0 → 안 1.
+//   - speed_edge_indicator_01: 가운데에 밝은 빛줄기가 있는 가로 줄 텍스처 → 가는 띠(480~520), 둘레에 4번.
+//   - speed_water_edge_01: 위쪽이 물거품인 물가 텍스처(SRU_River_Shore_01) → 넓은 띠(440~520), 둘레에 8번.
+const _lolShrineBand = (rIn, rOut, rep) => _lolMeshGrid(1, 96, (a, b) => {
+  const ang = a * Math.PI * 2, r = rOut + (rIn - rOut) * b;
+  return { p: [Math.sin(ang) * r, 0, Math.cos(ang) * r], uv: [a * rep, b] };
+});
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  common_sru_sigil_speed_edge_indicator_01: () => _lolShrineBand(480, 520, 4),
+  common_sru_sigil_speed_water_edge_01: () => _lolShrineBand(440, 520, 8),
+});
 
 /* ===== src/vfx/lol_vfx_engine.js ===== */
 /* lol_vfx_engine.js — 89차: 원작 파티클 엔진(three.js 런타임)
@@ -47390,7 +47408,7 @@ const JUNGLE_UNIT_DATA = {
 };
 // skin0.bin skinScale(사용 메시 기준) - 작은 돌거북은 돌거북 메시를 0.475로 쓴다
 const JUNGLE_SKIN_SCALE = { sru_blue: 1.37, sru_red: 2.075, sru_gromp: 1.0, sru_murkwolf: 1.2, sru_murkwolfmini: 0.95, sru_razorbeak: 1.4, sru_razorbeakmini: 0.8,
-  sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75,
+  sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75, sru_crabward: 0.75,
   sru_dragon_fire: 1.25, sru_dragon_earth: 1.25, sru_dragon_water: 1.25, sru_dragon_air: 1.25, sru_dragon_hextech: 1.25, sru_dragon_chemtech: 1.25, sru_dragon_elder: 1.75,
   sru_baron: 0.9, sru_riftherald: 0.8, sru_horde: 1.0,
   sru_plant_satchel: 0.7, sru_plant_health: 0.7, sru_plant_vision: 0.5, sru_horde_mini: 0.4 }; // 254차: 식물 skin0 skinScale
@@ -47446,6 +47464,18 @@ let junglePlants = []; // 254차: 정글 식물(jungle_plants.js) - 스킬·포�
 const JUNGLE_PLANT_BUD_SCALE = 0.4; // [근사] 봉오리 크기(원작 봉오리 모델 공개 자료 없음 - 같은 메시를 작게)
 let jungleCamps = [];
 let _jungleDying = [];
+let _jungleSplits = []; // 272차: 던져서 날아가는 작은 돌거북(떨어지면 생긴다)
+// 272차: 떨어진 작은 돌거북을 만든다. 캠프가 그 사이 사라졌으면 만들지 않는다.
+function _jungleLandSplit(p) {
+  const camp = p.camp;
+  camp._splitPending = Math.max(0, (camp._splitPending || 0) - 1);
+  if (!jungleCamps.includes(camp) || camp.despawned) return;
+  const s = createJungleMonster(p.kind, p.lol, p.face, camp, p.level);
+  s.home.copy(p.home);
+  camp.alive.push(s);
+  if (p.killer && isJungleTargetValid(s, p.killer)) { s.aggroTarget = p.killer; s.state = 'combat'; s._combatStartAt = _jungleSimTime; }
+  if (typeof epicVfxKrugLand === 'function') epicVfxKrugLand(p.from, s.mesh.position);
+}
 let _jungleSimTime = 0;
 const _jungleAssets = {}; // 메시 이름 → { geometry, material } | 'loading' | 'failed'
 
@@ -47709,16 +47739,18 @@ function killJungleMonster(u) {
   if (u.kind === 'sru_horde_mini' && typeof epicVfxDeath === 'function') epicVfxDeath(u); // 256차: 진드기 원작 죽음 이펙트
   if (u.isEpicMonster && typeof epicOnDeath === 'function') epicOnDeath(u); // 255차: 유충 방어 수단 // 253차: 문장·드래곤·바론·유충·성소
   // 돌거북: 죽으면 작은 돌거북으로 나뉜다(위키 - 고대 돌거북 4, 돌거북 2). 나뉜 몬스터는 같은 캠프·같은 대상.
+  // 272차: 원작 주문(SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis)대로 던져서 1.25초 뒤(FixedTimeMovement) 떨어진 곳에 생긴다(CastOnMovementComplete).
   const d = JUNGLE_UNIT_DATA[u.kind];
   if (d.split && u.camp) {
+    const T = typeof EPIC_KRUG_THROW !== 'undefined' ? EPIC_KRUG_THROW.travelSec : 1.25;
     for (let i = 0; i < d.split.count; i++) {
       const a = (i / d.split.count) * Math.PI * 2 + 0.4, r = lolRangeToWorld(70);
-      const lol = srWorldToLol({ x: u.mesh.position.x + Math.cos(a) * r, z: u.mesh.position.z + Math.sin(a) * r });
+      const to = { x: u.mesh.position.x + Math.cos(a) * r, z: u.mesh.position.z + Math.sin(a) * r };
+      const lol = srWorldToLol(to);
       const face = srWorldToLol({ x: u.mesh.position.x + Math.cos(a) * r * 2, z: u.mesh.position.z + Math.sin(a) * r * 2 });
-      const s = createJungleMonster(d.split.kind, lol, face, u.camp, u.level);
-      s.home.copy(u.home);
-      u.camp.alive.push(s);
-      if (killer) { s.aggroTarget = killer; s.state = 'combat'; s._combatStartAt = _jungleSimTime; }
+      _jungleSplits.push({ at: _jungleSimTime + T, from: u.kind, kind: d.split.kind, lol, face, to, camp: u.camp, level: u.level, home: u.home.clone(), killer });
+      u.camp._splitPending = (u.camp._splitPending || 0) + 1;
+      if (typeof epicVfxKrugThrow === 'function') epicVfxKrugThrow(u, to);
     }
   }
   jungleMonsters = jungleMonsters.filter((m) => m !== u);
@@ -47729,7 +47761,7 @@ function killJungleMonster(u) {
   if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.currentTarget === u) { b.currentTarget = null; b.attackOrderActive = false; }
   u._dieAt = _jungleSimTime;
   _jungleDying.push(u);
-  if (u.camp && !jungleUnitsOf(u.camp).length) u.camp.nextSpawnAt = (typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0) + (typeof riftCampRespawnSec === 'function' ? riftCampRespawnSec(u.camp) : u.camp.def.respawn);
+  if (u.camp && !jungleUnitsOf(u.camp).length && !(u.camp._splitPending > 0)) u.camp.nextSpawnAt = (typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0) + (typeof riftCampRespawnSec === 'function' ? riftCampRespawnSec(u.camp) : u.camp.def.respawn);
 }
 
 function _jungleMoveToward(u, tx, tz, dt, speedWorld, stopDist = 0) {
@@ -47864,7 +47896,7 @@ function updateJungle(dt) {
   const gt = typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0;
   if (!(typeof gameEnded !== 'undefined' && gameEnded)) for (const c of jungleCamps) {
     const alive = jungleUnitsOf(c);
-    if (!alive.length && gt >= c.nextSpawnAt) {
+    if (!alive.length && !(c._splitPending > 0) && gt >= c.nextSpawnAt) {
       if (c.def.despawnAt != null && gt >= c.def.despawnAt) { c.nextSpawnAt = Infinity; continue; } // 사라짐 시각이 지난 캠프는 다시 안 나온다
       spawnJungleCamp(c);
     } else if (alive.length && c.def.despawnAt != null && gt >= c.def.despawnAt) {
@@ -47872,6 +47904,7 @@ function updateJungle(dt) {
       if (!fighting || gt >= (c.def.despawnCombatAt || c.def.despawnAt)) despawnJungleCamp(c);
     }
   }
+  if (_jungleSplits.length) { const due = _jungleSplits.filter((p) => _jungleSimTime >= p.at); if (due.length) { _jungleSplits = _jungleSplits.filter((p) => _jungleSimTime < p.at); for (const p of due) _jungleLandSplit(p); } }
   for (const u of [...jungleMonsters]) updateJungleMonster(u, dt);
   if (typeof riftTick === 'function') riftTick(dt); // 253차
   if (typeof junglePlantsTick === 'function') junglePlantsTick(dt, gt); // 254차
@@ -47890,7 +47923,7 @@ function resetJungle() {
     if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh);
     u.isDead = true; u.destroyed = true;
   }
-  jungleMonsters = []; _jungleDying = []; jungleCamps = []; _jungleSimTime = 0;
+  jungleMonsters = []; _jungleDying = []; jungleCamps = []; _jungleSimTime = 0; _jungleSplits = [];
   if (typeof riftClear === 'function') riftClear(); // 253차
   if (typeof junglePlantsClear === 'function') junglePlantsClear(); // 254차
 }
@@ -48276,7 +48309,22 @@ function riftSpawnShrine(u, killer) {
   const pos = u.mesh ? u.mesh.position.clone() : null;
   if (!pos) return;
   const team = killer ? riftTeamOf(killer) : null;
-  const sh = { pos, team, until: riftNow() + B.durationSec, mesh: null };
+  const sh = { pos, team, until: riftNow() + B.durationSec, mesh: null, ward: null, ring: null };
+  // 272차: 원작 성소(Sru_CrabWard - 원작 동작)와 원작 시야 고리 이펙트. 이펙트 정의를 못 읽으면 단순한 고리로 대신한다.
+  if (typeof document !== 'undefined' && typeof epicShrineCreate === 'function') sh.ward = epicShrineCreate(pos, u.body ? u.body.rotation.y : 0);
+  _riftShrineRing(sh);
+  if (team && typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.grantVision === 'function') visionSystem.grantVision(pos, B.sight, B.durationSec, team);
+  riftState.shrines.push(sh);
+}
+function _riftShrineAlly(sh) { const me = typeof controller !== 'undefined' ? controller : null; return !sh.team || !me || sh.team === riftTeamOf(me); }
+function _riftShrineRing(sh) {
+  if (sh.ring || sh.mesh) return;
+  if (sh.ward && typeof epicVfxShrineRing === 'function') { sh.ring = epicVfxShrineRing(sh.ward, sh.pos, _riftShrineAlly(sh)); if (sh.ring) return; }
+  const failed = typeof _epicVfxState === 'undefined' || !_epicVfxState.sru_crab || _epicVfxState.sru_crab.state === 'failed';
+  if (!sh.ward || failed) _riftShrineFallbackRing(sh);
+}
+function _riftShrineFallbackRing(sh) {
+  const B = RIFT_BUFF_DATA.shrine, pos = sh.pos;
   if (typeof THREE !== 'undefined' && typeof scene !== 'undefined' && scene && typeof document !== 'undefined') {
     const r = lolRangeToWorld(B.radius);
     const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.96, r, 64), new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
@@ -48284,8 +48332,11 @@ function riftSpawnShrine(u, killer) {
     ring.renderOrder = 2;
     scene.add(ring); sh.mesh = ring;
   }
-  if (team && typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.grantVision === 'function') visionSystem.grantVision(pos, B.sight, B.durationSec, team);
-  riftState.shrines.push(sh);
+}
+function _riftShrineEnd(sh) {
+  if (sh.mesh && sh.mesh.parent) sh.mesh.parent.remove(sh.mesh);
+  if (sh.ring) { sh.ring.stop(false); sh.ring = null; }
+  if (sh.ward && typeof epicShrineEnd === 'function') epicShrineEnd(sh.ward);
 }
 
 // ---------------- 매 프레임 ----------------
@@ -48320,13 +48371,18 @@ function riftTick(dt) {
   if (riftState.shrines.length) {
     const B = RIFT_BUFF_DATA.shrine, rW = lolRangeToWorld(B.radius);
     riftState.shrines = riftState.shrines.filter((s) => {
-      if (now >= s.until) { if (s.mesh && s.mesh.parent) s.mesh.parent.remove(s.mesh); return false; }
+      // 272차: 끝난 성소는 원작 땅속으로 들어가기(Crab_Burrow)가 끝날 때까지 동작만 돌린다
+      if (s.ended) return !!s.ward && typeof epicShrineTick === 'function' && !epicShrineTick(s.ward, dt);
+      if (now >= s.until) { s.ended = true; _riftShrineEnd(s); return !!s.ward; }
+      if (s.ward && typeof epicShrineTick === 'function') epicShrineTick(s.ward, dt);
+      _riftShrineRing(s);
       for (const c of _riftChampions()) {
         if (!_riftAlive(c) || (s.team && riftTeamOf(c) !== s.team)) continue;
         const p = typeof getWorldPosition === 'function' ? getWorldPosition(c) : (c.root && c.root.position);
         if (!p || Math.hypot(p.x - s.pos.x, p.z - s.pos.z) > rW) continue;
         if ((nowMs - (c._riftLastDealtAt || -1e12)) / 1000 < B.damageQuietSec) continue;
         if (typeof applyStatus === 'function') applyStatus(c, { id: 'riftSpeedShrine', type: 'MS_BUFF', duration: B.msSec, value: B.msPct, source: c });
+        if (s.ward && typeof epicVfxShrineSpeed === 'function') epicVfxShrineSpeed(s.ward, c, B.msSec); // 272차: 원작 속도 버프 이펙트
       }
       return true;
     });
@@ -48336,6 +48392,7 @@ function riftTick(dt) {
   const doTick = riftState.tickAcc >= 0.5;
   if (doTick) riftState.tickAcc -= 0.5;
   for (const c of _riftChampions()) {
+    if (typeof epicVfxShrineSpeedTick === 'function') epicVfxShrineSpeedTick(c); // 272차
     const h = c._rift, t = riftState.teams[riftTeamOf(c)];
     if (h) {
       let changed = false;
@@ -48429,7 +48486,7 @@ function updateRiftObjectivesUI() {
   if (sig !== _riftUiSig) { el.innerHTML = sig; _riftUiSig = sig; }
 }
 function riftClear() {
-  if (riftState) for (const s of riftState.shrines) if (s.mesh && s.mesh.parent) s.mesh.parent.remove(s.mesh);
+  if (riftState) for (const s of riftState.shrines) { _riftShrineEnd(s); if (s.ward && typeof _epicShrineRemove === 'function') _epicShrineRemove(s.ward); }
   riftReset();
   if (typeof document !== 'undefined') { const el = document.getElementById('riftObjectives'); if (el) el.remove(); _riftUiSig = ''; }
 }
@@ -49242,6 +49299,7 @@ const EPIC_VFX_FILES = {
   sru_baron: 'sru_baron', sru_riftherald: 'sru_riftherald', sru_horde: 'sru_horde', sru_horde_mini: 'sru_horde_mini',
   sru_dragon_hextech: 'sru_dragon_hextech', sru_dragon_chemtech: 'sru_dragon_chemtech', sru_dragon_earth: 'sru_dragon_earth',
   sru_crab: 'sru_crab', sru_krugmini: 'sru_krugmini', // 270차: 동작 이벤트 이펙트(바위게 발 물보라·등장, 돌거북 죽음)
+  sru_crabward: 'sru_crab', sru_krug: 'sru_krug', // 272차: 신속의 성소(바위게 정의 파일에 있다), 고대 돌거북 나뉘기
   sru_dragon_elder: 'sr_elder', // 257차: 장로 이펙트는 맵 파일 map11.bin에 있다(tools/fetch_elder_vfx.py)
 };
 const _epicVfxState = {}; // 파일 → { state, promise }
@@ -49286,12 +49344,18 @@ function epicFx(u, name, opts = {}) {
     } else if (at === 'proj') {
       const from = opts.from.clone(), sec = Math.max(0.05, opts.sec || 0.3), t0 = performance.now();
       const toOf = () => (typeof opts.to === 'function' ? opts.to() : opts.to) || from;
+      // 272차: opts.gravity(LoL 단위/초²) - 원작 GravityHeightSolver. 정해진 시간(FixedTimeMovement)에 닿도록 포물선으로 날고,
+      //   방향은 속도를 따른다(VeritcalFacingMatchVelocity). 높이 = 직선 + g·t·(T − t)/2
+      const g = opts.gravity ? lolRangeToWorld(opts.gravity) : 0;
       let sys = null, ended = false;
       attach = () => {
-        const k = Math.min(1, (performance.now() - t0) / 1000 / sec), to = toOf();
+        const t = Math.min(sec, (performance.now() - t0) / 1000), k = t / sec, to = toOf();
         const p = from.clone().lerp(to, k);
         if (k >= 1 && sys && !ended) { ended = true; sys.stop(false); }
-        return { position: p, quaternion: _epicVfxQuat({ x: to.x - from.x, z: to.z - from.z }) };
+        if (!g) return { position: p, quaternion: _epicVfxQuat({ x: to.x - from.x, z: to.z - from.z }) };
+        p.y += g * t * (sec - t) / 2;
+        const v = new THREE.Vector3((to.x - from.x) / sec, (to.y - from.y) / sec + g * (sec / 2 - t), (to.z - from.z) / sec);
+        return { position: p, quaternion: v.lengthSq() > 1e-10 ? new THREE.Quaternion().setFromUnitVectors(_epicVfxUp, v.normalize()) : new THREE.Quaternion() };
       };
       const s = lolVfx.spawn(name, { attach, groundY: 0, scale: opts.scale });
       sys = s;
@@ -49454,6 +49518,43 @@ function epicVfxElderBurn(target) {
   if (!epicVfxReady('sru_dragon_elder')) { epicVfxLoad('sru_dragon_elder'); return; }
   epicFx(_epicElderFxOwner, 'SRX_Elder_Drake_Burn', { unit: target });
 }
+// 272차: 신속의 성소 원작 이펙트(바위게 스킨0 resourceMap). 시야 고리는 우리 팀 성소면 SRU_Crab_Z_VisionRing_Green, 적이면 _Red.
+//   성소 안에서 이동 속도를 받는 챔피언에게 SRU_Crab_Z_Speed_buff(속도 버프가 끝나면 끈다).
+function epicVfxShrineRing(w, pos, ally) {
+  if (!w) return null;
+  if (!epicVfxReady(w.kind)) { epicVfxLoad(w.kind); return null; }
+  return epicFx(w, ally ? 'SRU_Crab_Base_Z_VisionRing_Green' : 'SRU_Crab_Base_Z_VisionRing_Red', { at: 'fixed', position: pos, key: 'ring' });
+}
+function epicVfxShrineSpeed(w, c, sec) {
+  if (!w || !c || !epicVfxReady(w.kind)) return;
+  const now = performance.now() / 1000, f = c._shrineSpeedFx;
+  if (f && f.s && now < f.until) { f.until = now + sec; return; }
+  if (f && f.s) f.s.stop(false);
+  const s = epicFx(w, 'SRU_Crab_Base_Z_Speed_buff', { unit: c });
+  c._shrineSpeedFx = s ? { s, until: now + sec } : null;
+}
+function epicVfxShrineSpeedTick(c) {
+  const f = c && c._shrineSpeedFx;
+  if (f && (performance.now() / 1000 >= f.until || c.isDead)) { if (f.s) f.s.stop(false); c._shrineSpeedFx = null; }
+}
+// 272차: 돌거북 나뉘기 - 원작 주문 SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis: 오른손(R_HAND)에서 던져 1.25초 동안(FixedTimeMovement)
+//   중력 2200으로 날아간다(이펙트 SRU_Krug_Spawn_Mis·SRU_KrugMini_Spawn_Mis). 떨어진 곳에 SRU_Krug_Spawn_Impact·SRU_KrugMini_Spawn_Impact.
+const EPIC_KRUG_THROW = { sru_krug: { mis: 'SRU_Krug_Spawn_Mis', impact: 'SRU_Krug_Spawn_Impact' }, sru_krugmini: { mis: 'SRU_KrugMini_Spawn_Mis', impact: 'SRU_KrugMini_Spawn_Impact' },
+  travelSec: 1.25, gravity: 2200 };
+function _epicKrugOwner(kind, pos) { return { kind, mesh: { position: pos, visible: true } }; }
+function epicVfxKrugThrow(u, to) {
+  const T = EPIC_KRUG_THROW[u && u.kind];
+  if (!T || typeof THREE === 'undefined') return;
+  if (!epicVfxReady(u.kind)) { epicVfxLoad(u.kind); return; }
+  const hand = u._ska && u._ska.boneByName && u._ska.boneByName.r_hand;
+  const from = hand ? hand.getWorldPosition(new THREE.Vector3()) : u.mesh.position.clone().add(new THREE.Vector3(0, (u.modelHeight || 1) * 0.5, 0));
+  epicFx(_epicKrugOwner(u.kind, from), T.mis, { at: 'proj', from, to: new THREE.Vector3(to.x, 0, to.z), sec: EPIC_KRUG_THROW.travelSec, gravity: EPIC_KRUG_THROW.gravity });
+}
+function epicVfxKrugLand(kind, at) {
+  const T = EPIC_KRUG_THROW[kind];
+  if (!T || typeof THREE === 'undefined' || !epicVfxReady(kind)) return;
+  epicFx(_epicKrugOwner(kind, at), T.impact, { at: 'fixed', position: new THREE.Vector3(at.x, 0, at.z) });
+}
 // 초기화(리셋) - 켜 둔 이펙트·형태 지형을 끈다.
 function epicVfxReset(u) { const m = u && u._epicFxKeyed; if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(false); m[k] = null; } }
 if (typeof window !== 'undefined') { window.epicFx = epicFx; window.epicVfxLoad = epicVfxLoad; window.epicVfxReady = epicVfxReady; }
@@ -49486,11 +49587,12 @@ const EPIC_ANIM_KINDS = ['sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_wate
   'sru_riftherald', 'sru_horde', 'sru_horde_mini',
   // 270차
   'sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini',
-  'sru_crab', 'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
+  'sru_crab', 'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision',
+  'sru_crabward']; // 272차: 신속의 성소(바위게를 잡으면 생기는 원작 Sru_CrabWard)
 // 270차: 캠프가 처음 생기기 전에 받아 둔다(등장 동작이 처음부터 보이게). 에픽 몬스터는 생길 때 받는다.
 const EPIC_ANIM_PRELOAD = EPIC_ANIM_KINDS.slice(11);
 // 268차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
-const EPIC_ANIM_SPAWN = { sru_horde_mini: 'Hatch', sru_crab: 'Crab_Spawn' };
+const EPIC_ANIM_SPAWN = { sru_horde_mini: 'Hatch', sru_crab: 'Crab_Spawn', sru_crabward: '{57fa74ad}' };
 // 270차: 등장 클립이 여럿인 작은 몬스터(캠프 안 순서로 돌려 쓴다[근사]) - 작은 늑대는 이름이 해시로만 남았다(왼쪽 {99fc01f8}·오른쪽 {06891e07})
 const EPIC_ANIM_SPAWN_SET = { sru_razorbeakmini: ['Spawn2', 'Spawn3', 'Spawn4'], sru_murkwolfmini: ['{99fc01f8}', '{06891e07}'] };
 // 270차: 내지 않는 메시 숨기기 이벤트. 붉은 덩굴정령 Death는 0프레임에 몸 전체(RedBuff_TX)를 숨기고 원작 죽음 파티클(옛 .troy - 공개 자료 없음)이
@@ -49500,6 +49602,7 @@ const EPIC_ANIM_SKIP_HIDE = { sru_red: ['Death'] };
 const EPIC_ANIM_DEATH = { sru_crab: ['Crab_Hide'], sru_plant_satchel: ['Trigger', 'Death'], sru_plant_health: ['Trigger', 'Death'], sru_plant_vision: ['Trigger', 'Death'] };
 const EPIC_ANIM_CAST_FRAME = { sru_riftherald: 12, sru_horde: 7, sru_horde_mini: 14.1 };
 const EPIC_ANIM_DEFAULT_BLEND = 0.2;
+const EPIC_ANIM_FX_REPLACE = { sru_crabward: true };
 // 255·256차 능력(_epicFxA 이름) → 원작 클립. 클립 이름은 그 클립에 붙은 원작 소리로 정했다:
 // Spell2 BaronDeathBreath, Spell3_Channel BaronAcidBall, Spell5 BaronTail, Spell6 BaronBackSideStun, Spell7 BaronPullSpellMissile,
 // Spell9 NewSpellLivingArtillery. Spell8은 소리가 없어 남은 능력(균열 공격)에 붙였다[근사].
@@ -49728,7 +49831,10 @@ function _epicAnimEvent(u, e) {
   if (e.type === 'hide') { for (const n of e.subs || []) { const m = S.subMat[n.toLowerCase()]; if (m) m.visible = false; } for (const n of e.show || []) { const m = S.subMat[n.toLowerCase()]; if (m) m.visible = true; } return; }
   if (e.type !== 'fx' || !e.fx || typeof epicFx !== 'function') return; // 옛 .troy만 있는 이벤트는 원작 정의가 없어 내지 않는다
   const list = e.bones && e.bones.length ? e.bones : [null];
-  for (const bn of list) epicFx(u, e.fx, { bone: bn ? S.boneByName[bn.toLowerCase()] || null : null });
+  // 272차: 성소 그림자(원작 Ward_Shadow - 입자 하나가 90초 산다)는 대기 클립이 돌 때마다 다시 나와, 앞의 것을 바로 지운다(겹치지 않게)[근사]
+  const key = EPIC_ANIM_FX_REPLACE[u.kind] && !e.detach ? 'ev:' + e.fx : null;
+  if (key) epicFxStop(u, key, true);
+  for (const bn of list) epicFx(u, e.fx, { bone: bn ? S.boneByName[bn.toLowerCase()] || null : null, key });
 }
 
 // 층 목록 [{ track, pose, mask, w, add }]. 매개변수 클립은 두 이웃 클립을 섞는다. add = 더하기 트랙(blendMode 1).
@@ -49936,7 +50042,50 @@ function epicAnimDying(u, dt) {
   return k >= 1;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { EPIC_ANIM_KINDS, EPIC_ANIM_FX_CLIP, EPIC_ANIM_SPAWN, EPIC_ANIM_CAST_FRAME, EPIC_ANIM_SPAWN_SET, EPIC_ANIM_DEATH, EPIC_ANIM_PRELOAD, EPIC_ANIM_SKIP_HIDE, epicAnimSupported, _epicSpawnClip, _epicIdleClip, epicAnimAttack, _epicPickIndex, _epicInst, _epicStep, _epicLayers, _epicCondIndex };
+// ---------------- 272차: 신속의 성소(원작 Sru_CrabWard) ----------------
+// 원작 캐릭터 정의 Characters/Sru_CrabWard: 바위게 .skn·.skl·텍스처를 skinScale 0.75로, 자기 동작 그래프로 움직인다.
+// 생기면 등장({57fa74ad}: 그림자·더듬이 물결·소리 이벤트) → 대기({6bc66d7e}: 그림자) → 끝나면 Crab_Burrow(땅속으로, Ward_DeSpawn 이벤트).
+const EPIC_SHRINE_IDLE = '{6bc66d7e}', EPIC_SHRINE_END = 'Crab_Burrow';
+function epicShrineCreate(pos, yaw) {
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined' || !scene || !pos) return null;
+  epicAnimLoad('sru_crabward');
+  const mesh = new THREE.Group(); mesh.position.set(pos.x, 0, pos.z);
+  const body = new THREE.Group(); body.rotation.y = yaw || 0; mesh.add(body);
+  const bodyModel = new THREE.Group(); body.add(bodyModel);
+  scene.add(mesh);
+  return { kind: 'sru_crabward', isShrineWard: true, mesh, body, bodyModel, isDead: false, modelHeight: 1, _epicAnimBorn: _jungleSimTime };
+}
+function _epicShrineRemove(w) {
+  if (!w || w.gone) return;
+  w.gone = true;
+  const m = w._epicFxKeyed; if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(true); m[k] = null; }
+  if (w.mesh && w.mesh.parent) w.mesh.parent.remove(w.mesh);
+}
+// 매 프레임. 끝났으면(땅속으로 다 들어갔거나 동작을 못 받았으면) true
+function epicShrineTick(w, dt) {
+  if (!w || w.gone) return true;
+  if (!w._ska) {
+    const A = _epicAnimAssets[w.kind];
+    if (A === 'failed') { if (w.ending) _epicShrineRemove(w); return !!w.gone; }
+    if (!A || typeof A !== 'object' || !epicAnimAttach(w, true)) return false;
+  }
+  const S = w._ska;
+  if (w.ending && !w.burrowing) {
+    w.burrowing = true;
+    if (!epicAnimRequest(w, EPIC_SHRINE_END, { loop: false, onEnd: () => _epicShrineRemove(w) })) _epicShrineRemove(w);
+  } else if (!w.ending && S.base && S.base.inst.done && S.last !== EPIC_SHRINE_IDLE) epicAnimRequest(w, EPIC_SHRINE_IDLE, { loop: true });
+  if (!w.gone) _epicAnimApply(w, dt);
+  return !!w.gone;
+}
+// 성소가 끝날 때: 그림자를 지우고 땅속으로
+function epicShrineEnd(w) {
+  if (!w || w.ending) return;
+  w.ending = true;
+  epicFxStop(w, 'ev:SRU_Crab_Base_Ward_Shadow', false);
+  if (!w._ska) _epicShrineRemove(w);
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { EPIC_SHRINE_IDLE, EPIC_SHRINE_END, epicShrineCreate, epicShrineTick, epicShrineEnd, EPIC_ANIM_FX_REPLACE, EPIC_ANIM_KINDS, EPIC_ANIM_FX_CLIP, EPIC_ANIM_SPAWN, EPIC_ANIM_CAST_FRAME, EPIC_ANIM_SPAWN_SET, EPIC_ANIM_DEATH, EPIC_ANIM_PRELOAD, EPIC_ANIM_SKIP_HIDE, epicAnimSupported, _epicSpawnClip, _epicIdleClip, epicAnimAttack, _epicPickIndex, _epicInst, _epicStep, _epicLayers, _epicCondIndex };
 
 /* ===== src/world/sr_map_vfx.js ===== */
 /* sr_map_vfx.js — 252차: 소환사의 협곡 맵에 배치된 원작 이펙트(MapParticle)를 원작 파티클 엔진(lolVfx)으로 재생한다.

@@ -14,7 +14,7 @@ assert(L.lolElfHash('Root') === L.parseLolSkl(fs.readFileSync(path.join(D, 'sru_
 const kinds = EA.EPIC_ANIM_KINDS;
 const NORMAL = ['sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini', 'sru_crab'];
 const PLANTS = ['sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
-assert(kinds.length === 25 && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder') && ['sru_riftherald', 'sru_horde', 'sru_horde_mini', ...NORMAL, ...PLANTS].every((k) => kinds.includes(k)), '원작 동작 대상: 드래곤 7종 + 내셔 남작 + 전령·유충·진드기 + 270차 정글 몬스터 11종·식물 3종');
+assert(kinds.length === 26 && kinds.includes('sru_crabward') && kinds.includes('sru_baron') && kinds.includes('sru_dragon_elder') && ['sru_riftherald', 'sru_horde', 'sru_horde_mini', ...NORMAL, ...PLANTS].every((k) => kinds.includes(k)), '원작 동작 대상: 드래곤 7종 + 내셔 남작 + 전령·유충·진드기 + 270차 정글 몬스터 11종·식물 3종 + 272차 성소(Sru_CrabWard)');
 // 270차: 정글 데이터의 모든 몬스터·식물 종류가 원작 동작을 쓴다
 const JD = /const JUNGLE_UNIT_DATA = \{([\s\S]*?)\n\};/.exec(read('src/world/jungle_system.js'))[1];
 const jkinds = [...JD.matchAll(/^\s+(sru_[a-z_]+):/gm)].map((m) => m[1]);
@@ -36,8 +36,8 @@ for (const k of kinds) {
   // 동작 관절 중 뼈대에 있는 관절 수(268차: 유충 파일에는 뼈대에 없는 관절 트랙도 있어 '맞는 관절 수'로 본다. 진드기 Idle1은 원작도 13관절만 움직인다)
   let worst = Infinity;
   for (const a of anms) { const A = L.parseLolAnm(fs.readFileSync(path.join(D, a))); let hit = 0; for (const h of A.tracks.keys()) if (hs.has(h)) hit++; worst = Math.min(worst, hit); }
-  // 270차: 식물(관절 5~10개, 동작 5개)·바위게(이 게임이 부르는 동작 6개)는 적다
-  assert(anms.length >= (PLANTS.includes(k) || k === 'sru_crab' ? 5 : 8) && worst >= Math.min(13, skl.joints.length), `${k}: 동작 ${anms.length}개, 모든 동작이 뼈대 관절을 움직인다(가장 적은 동작 ${worst}개 관절)`);
+  // 270차: 식물(관절 5~10개, 동작 5개)·바위게(이 게임이 부르는 동작 6개)는 적다 272차: 성소는 동작 3개(등장·대기·끝)
+  assert(anms.length >= (PLANTS.includes(k) || k === 'sru_crab' ? 5 : k === 'sru_crabward' ? 3 : 8) && worst >= Math.min(13, skl.joints.length), `${k}: 동작 ${anms.length}개, 모든 동작이 뼈대 관절을 움직인다(가장 적은 동작 ${worst}개 관절)`);
   for (const m of Object.values(g.masks)) assert(m.length === skl.joints.length, `${k}: 마스크 가중치 수 = 관절 수(${m.length})`);
   for (const [n, c] of Object.entries(g.clips)) for (const x of [...(c.list || []), ...(c.pairs || []).map((p) => p[0])]) if (!g.clips[x]) assert(false, `${k}: ${n}의 하위 클립 ${x}가 없다`);
 }
@@ -178,4 +178,26 @@ assert(/_plantRemove\(u, true\)/.test(jp) && /animate && u\._ska/.test(jp), '식
 assert(/EPIC_ANIM_PRELOAD\) epicAnimLoad\(k\)/.test(js), '캠프가 생기기 전에 원작 동작을 받아 둔다');
 assert(/listChampionUnits\(\)/.test(ea) && !/getAllChampionsForTargeting\(\)/.test(ea) && /function listChampionUnits\(/.test(read('src/core/00_global_constants.js')), '관심 대상: 게임의 챔피언 목록(listChampionUnits)에서 가장 가까운 챔피언');
 assert(/u\.mesh && u\.mesh\.visible === false\) return;/.test(ea), '시야 밖에 숨긴 몸은 자세 계산을 건너뛴다');
+// ---- 272차: 신속의 성소(원작 Sru_CrabWard)·돌거북 나뉘기 원작 이펙트 ----
+{
+  const W = JSON.parse(read('assets/jungle/anim/sru_crabward.json'));
+  assert(W.skn === 'sru_crab.skn' && W.skl === 'sru_crab.skl' && W.tex === 'sru_crab_tx_cm', '성소: 원작 Sru_CrabWard 스킨 = 바위게 .skn·.skl·텍스처');
+  assert(/sru_crabward: 0\.75/.test(read('src/world/jungle_system.js')), '성소: 원작 skinScale 0.75');
+  const fx = (c) => (W.clips[c].events || []).filter((e) => e.type === 'fx' && e.fx).map((e) => e.fx);
+  assert(W.clips['{57fa74ad}'].anm === 'sru_crab_ward_spawn.anm' && fx('{57fa74ad}').includes('SRU_Crab_Base_Ward_Shadow') && fx('{57fa74ad}').includes('SRU_Crab_Base_Ward_antenna_wake'), '성소 등장: 원작 ward_spawn + 그림자·더듬이 물결 이벤트');
+  assert(W.clips[EA.EPIC_SHRINE_IDLE].anm === 'sru_crab_ward_idle.anm' && fx(EA.EPIC_SHRINE_IDLE).includes('SRU_Crab_Base_Ward_Shadow'), '성소 대기: 원작 ward_idle + 그림자');
+  assert(W.clips[EA.EPIC_SHRINE_END].anm === 'sru_crab_burrow.anm' && fx(EA.EPIC_SHRINE_END).includes('SRU_Crab_Base_Ward_DeSpawn'), '성소 끝: 원작 Crab_Burrow + Ward_DeSpawn');
+  assert(EA.EPIC_ANIM_SPAWN.sru_crabward === '{57fa74ad}' && EA.EPIC_ANIM_FX_REPLACE.sru_crabward, '성소: 등장 클립, 그림자 이벤트는 겹치지 않게 바꿔 낀다');
+  const crab = JSON.parse(read('assets/lolvfx/data/sru_crab_skin0.json')).vfx, P = 'Characters/Sru_Crab/Skins/Skin0/Particles/';
+  assert(['SRU_Crab_Base_Ward_Shadow', 'SRU_Crab_Base_Ward_DeSpawn', 'SRU_Crab_Base_Z_VisionRing_Green', 'SRU_Crab_Base_Z_VisionRing_Red', 'SRU_Crab_Base_Z_Speed_buff'].every((n) => crab[P + n]), '성소 이펙트 정의가 바위게 원작 정의 파일에 있다');
+  const vf = read('src/world/epic_vfx.js'), rs = read('src/world/rift_systems.js'), js2 = read('src/world/jungle_system.js'), me = read('src/vfx/lol_vfx_meshes.js');
+  assert(/sru_crabward: 'sru_crab'/.test(vf) && /sru_krug: 'sru_krug'/.test(vf), '이펙트 정의 파일: 성소 → 바위게, 고대 돌거북');
+  assert(/epicShrineCreate\(pos/.test(rs) && /epicVfxShrineSpeed\(s\.ward, c, B\.msSec\)/.test(rs) && /_riftShrineFallbackRing/.test(rs), '성소: 원작 성소·속도 버프 이펙트, 정의를 못 읽을 때만 단순한 고리');
+  assert(/common_sru_sigil_speed_edge_indicator_01/.test(me) && /common_sru_sigil_speed_water_edge_01/.test(me) && /sru_krugs_mis_mesh/.test(me), '공개되지 않은 .scb(시야 고리 띠 2개, 던진 돌거북) 근사 모양');
+  // 돌거북: 원작 주문 SpawnMiniKrug_Mis = FixedTimeMovement 1.25초, 중력 2200, 오른손에서
+  const K = JSON.parse(read('assets/lolvfx/data/sru_krug_skin0.json')).vfx, KM = JSON.parse(read('assets/lolvfx/data/sru_krugmini_skin0.json')).vfx;
+  assert(K['Characters/SRU_Krug/Skins/Skin0/Particles/SRU_Krug_Spawn_Mis'] && K['Characters/SRU_Krug/Skins/Skin0/Particles/SRU_Krug_Spawn_Impact'] && KM['Characters/SRU_KrugMini/Skins/Skin0/Particles/SRU_KrugMini_Spawn_Mis'] && KM['Characters/SRU_KrugMini/Skins/Skin0/Particles/SRU_KrugMini_Spawn_Impact'], '돌거북 던지기·떨어짐 원작 정의');
+  assert(/travelSec: 1\.25, gravity: 2200/.test(vf) && /boneByName\.r_hand/.test(vf) && /p\.y \+= g \* t \* \(sec - t\) \/ 2/.test(vf), '던지기: 원작 1.25초·중력 2200 포물선, 오른손(R_HAND)에서');
+  assert(/_jungleSplits\.push\(\{ at: _jungleSimTime \+ T/.test(js2) && /!\(c\._splitPending > 0\) && gt >= c\.nextSpawnAt/.test(js2) && /!\(u\.camp\._splitPending > 0\)\) u\.camp\.nextSpawnAt/.test(js2), '나뉘기: 떨어질 때 생기고, 날아가는 동안은 캠프가 빈 것으로 보지 않는다');
+}
 console.log(`epic_anim_test: ${pass} passed`);

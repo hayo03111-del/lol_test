@@ -349,7 +349,22 @@ function riftSpawnShrine(u, killer) {
   const pos = u.mesh ? u.mesh.position.clone() : null;
   if (!pos) return;
   const team = killer ? riftTeamOf(killer) : null;
-  const sh = { pos, team, until: riftNow() + B.durationSec, mesh: null };
+  const sh = { pos, team, until: riftNow() + B.durationSec, mesh: null, ward: null, ring: null };
+  // 272차: 원작 성소(Sru_CrabWard - 원작 동작)와 원작 시야 고리 이펙트. 이펙트 정의를 못 읽으면 단순한 고리로 대신한다.
+  if (typeof document !== 'undefined' && typeof epicShrineCreate === 'function') sh.ward = epicShrineCreate(pos, u.body ? u.body.rotation.y : 0);
+  _riftShrineRing(sh);
+  if (team && typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.grantVision === 'function') visionSystem.grantVision(pos, B.sight, B.durationSec, team);
+  riftState.shrines.push(sh);
+}
+function _riftShrineAlly(sh) { const me = typeof controller !== 'undefined' ? controller : null; return !sh.team || !me || sh.team === riftTeamOf(me); }
+function _riftShrineRing(sh) {
+  if (sh.ring || sh.mesh) return;
+  if (sh.ward && typeof epicVfxShrineRing === 'function') { sh.ring = epicVfxShrineRing(sh.ward, sh.pos, _riftShrineAlly(sh)); if (sh.ring) return; }
+  const failed = typeof _epicVfxState === 'undefined' || !_epicVfxState.sru_crab || _epicVfxState.sru_crab.state === 'failed';
+  if (!sh.ward || failed) _riftShrineFallbackRing(sh);
+}
+function _riftShrineFallbackRing(sh) {
+  const B = RIFT_BUFF_DATA.shrine, pos = sh.pos;
   if (typeof THREE !== 'undefined' && typeof scene !== 'undefined' && scene && typeof document !== 'undefined') {
     const r = lolRangeToWorld(B.radius);
     const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.96, r, 64), new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
@@ -357,8 +372,11 @@ function riftSpawnShrine(u, killer) {
     ring.renderOrder = 2;
     scene.add(ring); sh.mesh = ring;
   }
-  if (team && typeof visionSystem !== 'undefined' && visionSystem && typeof visionSystem.grantVision === 'function') visionSystem.grantVision(pos, B.sight, B.durationSec, team);
-  riftState.shrines.push(sh);
+}
+function _riftShrineEnd(sh) {
+  if (sh.mesh && sh.mesh.parent) sh.mesh.parent.remove(sh.mesh);
+  if (sh.ring) { sh.ring.stop(false); sh.ring = null; }
+  if (sh.ward && typeof epicShrineEnd === 'function') epicShrineEnd(sh.ward);
 }
 
 // ---------------- 매 프레임 ----------------
@@ -393,13 +411,18 @@ function riftTick(dt) {
   if (riftState.shrines.length) {
     const B = RIFT_BUFF_DATA.shrine, rW = lolRangeToWorld(B.radius);
     riftState.shrines = riftState.shrines.filter((s) => {
-      if (now >= s.until) { if (s.mesh && s.mesh.parent) s.mesh.parent.remove(s.mesh); return false; }
+      // 272차: 끝난 성소는 원작 땅속으로 들어가기(Crab_Burrow)가 끝날 때까지 동작만 돌린다
+      if (s.ended) return !!s.ward && typeof epicShrineTick === 'function' && !epicShrineTick(s.ward, dt);
+      if (now >= s.until) { s.ended = true; _riftShrineEnd(s); return !!s.ward; }
+      if (s.ward && typeof epicShrineTick === 'function') epicShrineTick(s.ward, dt);
+      _riftShrineRing(s);
       for (const c of _riftChampions()) {
         if (!_riftAlive(c) || (s.team && riftTeamOf(c) !== s.team)) continue;
         const p = typeof getWorldPosition === 'function' ? getWorldPosition(c) : (c.root && c.root.position);
         if (!p || Math.hypot(p.x - s.pos.x, p.z - s.pos.z) > rW) continue;
         if ((nowMs - (c._riftLastDealtAt || -1e12)) / 1000 < B.damageQuietSec) continue;
         if (typeof applyStatus === 'function') applyStatus(c, { id: 'riftSpeedShrine', type: 'MS_BUFF', duration: B.msSec, value: B.msPct, source: c });
+        if (s.ward && typeof epicVfxShrineSpeed === 'function') epicVfxShrineSpeed(s.ward, c, B.msSec); // 272차: 원작 속도 버프 이펙트
       }
       return true;
     });
@@ -409,6 +432,7 @@ function riftTick(dt) {
   const doTick = riftState.tickAcc >= 0.5;
   if (doTick) riftState.tickAcc -= 0.5;
   for (const c of _riftChampions()) {
+    if (typeof epicVfxShrineSpeedTick === 'function') epicVfxShrineSpeedTick(c); // 272차
     const h = c._rift, t = riftState.teams[riftTeamOf(c)];
     if (h) {
       let changed = false;
@@ -502,7 +526,7 @@ function updateRiftObjectivesUI() {
   if (sig !== _riftUiSig) { el.innerHTML = sig; _riftUiSig = sig; }
 }
 function riftClear() {
-  if (riftState) for (const s of riftState.shrines) if (s.mesh && s.mesh.parent) s.mesh.parent.remove(s.mesh);
+  if (riftState) for (const s of riftState.shrines) { _riftShrineEnd(s); if (s.ward && typeof _epicShrineRemove === 'function') _epicShrineRemove(s.ward); }
   riftReset();
   if (typeof document !== 'undefined') { const el = document.getElementById('riftObjectives'); if (el) el.remove(); _riftUiSig = ''; }
 }

@@ -53,7 +53,7 @@ const JUNGLE_UNIT_DATA = {
 };
 // skin0.bin skinScale(사용 메시 기준) - 작은 돌거북은 돌거북 메시를 0.475로 쓴다
 const JUNGLE_SKIN_SCALE = { sru_blue: 1.37, sru_red: 2.075, sru_gromp: 1.0, sru_murkwolf: 1.2, sru_murkwolfmini: 0.95, sru_razorbeak: 1.4, sru_razorbeakmini: 0.8,
-  sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75,
+  sru_krug: 1.15, sru_krugmini: 0.75, sru_krugminimini: 0.475, sru_crab: 0.75, sru_crabward: 0.75,
   sru_dragon_fire: 1.25, sru_dragon_earth: 1.25, sru_dragon_water: 1.25, sru_dragon_air: 1.25, sru_dragon_hextech: 1.25, sru_dragon_chemtech: 1.25, sru_dragon_elder: 1.75,
   sru_baron: 0.9, sru_riftherald: 0.8, sru_horde: 1.0,
   sru_plant_satchel: 0.7, sru_plant_health: 0.7, sru_plant_vision: 0.5, sru_horde_mini: 0.4 }; // 254차: 식물 skin0 skinScale
@@ -109,6 +109,18 @@ let junglePlants = []; // 254차: 정글 식물(jungle_plants.js) - 스킬·포�
 const JUNGLE_PLANT_BUD_SCALE = 0.4; // [근사] 봉오리 크기(원작 봉오리 모델 공개 자료 없음 - 같은 메시를 작게)
 let jungleCamps = [];
 let _jungleDying = [];
+let _jungleSplits = []; // 272차: 던져서 날아가는 작은 돌거북(떨어지면 생긴다)
+// 272차: 떨어진 작은 돌거북을 만든다. 캠프가 그 사이 사라졌으면 만들지 않는다.
+function _jungleLandSplit(p) {
+  const camp = p.camp;
+  camp._splitPending = Math.max(0, (camp._splitPending || 0) - 1);
+  if (!jungleCamps.includes(camp) || camp.despawned) return;
+  const s = createJungleMonster(p.kind, p.lol, p.face, camp, p.level);
+  s.home.copy(p.home);
+  camp.alive.push(s);
+  if (p.killer && isJungleTargetValid(s, p.killer)) { s.aggroTarget = p.killer; s.state = 'combat'; s._combatStartAt = _jungleSimTime; }
+  if (typeof epicVfxKrugLand === 'function') epicVfxKrugLand(p.from, s.mesh.position);
+}
 let _jungleSimTime = 0;
 const _jungleAssets = {}; // 메시 이름 → { geometry, material } | 'loading' | 'failed'
 
@@ -372,16 +384,18 @@ function killJungleMonster(u) {
   if (u.kind === 'sru_horde_mini' && typeof epicVfxDeath === 'function') epicVfxDeath(u); // 256차: 진드기 원작 죽음 이펙트
   if (u.isEpicMonster && typeof epicOnDeath === 'function') epicOnDeath(u); // 255차: 유충 방어 수단 // 253차: 문장·드래곤·바론·유충·성소
   // 돌거북: 죽으면 작은 돌거북으로 나뉜다(위키 - 고대 돌거북 4, 돌거북 2). 나뉜 몬스터는 같은 캠프·같은 대상.
+  // 272차: 원작 주문(SpawnMiniKrug_Mis·SpawnMiniMiniKrug_Mis)대로 던져서 1.25초 뒤(FixedTimeMovement) 떨어진 곳에 생긴다(CastOnMovementComplete).
   const d = JUNGLE_UNIT_DATA[u.kind];
   if (d.split && u.camp) {
+    const T = typeof EPIC_KRUG_THROW !== 'undefined' ? EPIC_KRUG_THROW.travelSec : 1.25;
     for (let i = 0; i < d.split.count; i++) {
       const a = (i / d.split.count) * Math.PI * 2 + 0.4, r = lolRangeToWorld(70);
-      const lol = srWorldToLol({ x: u.mesh.position.x + Math.cos(a) * r, z: u.mesh.position.z + Math.sin(a) * r });
+      const to = { x: u.mesh.position.x + Math.cos(a) * r, z: u.mesh.position.z + Math.sin(a) * r };
+      const lol = srWorldToLol(to);
       const face = srWorldToLol({ x: u.mesh.position.x + Math.cos(a) * r * 2, z: u.mesh.position.z + Math.sin(a) * r * 2 });
-      const s = createJungleMonster(d.split.kind, lol, face, u.camp, u.level);
-      s.home.copy(u.home);
-      u.camp.alive.push(s);
-      if (killer) { s.aggroTarget = killer; s.state = 'combat'; s._combatStartAt = _jungleSimTime; }
+      _jungleSplits.push({ at: _jungleSimTime + T, from: u.kind, kind: d.split.kind, lol, face, to, camp: u.camp, level: u.level, home: u.home.clone(), killer });
+      u.camp._splitPending = (u.camp._splitPending || 0) + 1;
+      if (typeof epicVfxKrugThrow === 'function') epicVfxKrugThrow(u, to);
     }
   }
   jungleMonsters = jungleMonsters.filter((m) => m !== u);
@@ -392,7 +406,7 @@ function killJungleMonster(u) {
   if (typeof enemyBots !== 'undefined') for (const b of enemyBots) if (b && b.currentTarget === u) { b.currentTarget = null; b.attackOrderActive = false; }
   u._dieAt = _jungleSimTime;
   _jungleDying.push(u);
-  if (u.camp && !jungleUnitsOf(u.camp).length) u.camp.nextSpawnAt = (typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0) + (typeof riftCampRespawnSec === 'function' ? riftCampRespawnSec(u.camp) : u.camp.def.respawn);
+  if (u.camp && !jungleUnitsOf(u.camp).length && !(u.camp._splitPending > 0)) u.camp.nextSpawnAt = (typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0) + (typeof riftCampRespawnSec === 'function' ? riftCampRespawnSec(u.camp) : u.camp.def.respawn);
 }
 
 function _jungleMoveToward(u, tx, tz, dt, speedWorld, stopDist = 0) {
@@ -527,7 +541,7 @@ function updateJungle(dt) {
   const gt = typeof getTurretGameTimeSec === 'function' ? getTurretGameTimeSec() : 0;
   if (!(typeof gameEnded !== 'undefined' && gameEnded)) for (const c of jungleCamps) {
     const alive = jungleUnitsOf(c);
-    if (!alive.length && gt >= c.nextSpawnAt) {
+    if (!alive.length && !(c._splitPending > 0) && gt >= c.nextSpawnAt) {
       if (c.def.despawnAt != null && gt >= c.def.despawnAt) { c.nextSpawnAt = Infinity; continue; } // 사라짐 시각이 지난 캠프는 다시 안 나온다
       spawnJungleCamp(c);
     } else if (alive.length && c.def.despawnAt != null && gt >= c.def.despawnAt) {
@@ -535,6 +549,7 @@ function updateJungle(dt) {
       if (!fighting || gt >= (c.def.despawnCombatAt || c.def.despawnAt)) despawnJungleCamp(c);
     }
   }
+  if (_jungleSplits.length) { const due = _jungleSplits.filter((p) => _jungleSimTime >= p.at); if (due.length) { _jungleSplits = _jungleSplits.filter((p) => _jungleSimTime < p.at); for (const p of due) _jungleLandSplit(p); } }
   for (const u of [...jungleMonsters]) updateJungleMonster(u, dt);
   if (typeof riftTick === 'function') riftTick(dt); // 253차
   if (typeof junglePlantsTick === 'function') junglePlantsTick(dt, gt); // 254차
@@ -553,7 +568,7 @@ function resetJungle() {
     if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh);
     u.isDead = true; u.destroyed = true;
   }
-  jungleMonsters = []; _jungleDying = []; jungleCamps = []; _jungleSimTime = 0;
+  jungleMonsters = []; _jungleDying = []; jungleCamps = []; _jungleSimTime = 0; _jungleSplits = [];
   if (typeof riftClear === 'function') riftClear(); // 253차
   if (typeof junglePlantsClear === 'function') junglePlantsClear(); // 254차
 }

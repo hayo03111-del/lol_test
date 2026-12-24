@@ -25,11 +25,12 @@ const EPIC_ANIM_KINDS = ['sru_dragon_fire', 'sru_dragon_earth', 'sru_dragon_wate
   'sru_riftherald', 'sru_horde', 'sru_horde_mini',
   // 270차
   'sru_blue', 'sru_red', 'sru_gromp', 'sru_murkwolf', 'sru_murkwolfmini', 'sru_razorbeak', 'sru_razorbeakmini', 'sru_krug', 'sru_krugmini', 'sru_krugminimini',
-  'sru_crab', 'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision'];
+  'sru_crab', 'sru_plant_satchel', 'sru_plant_health', 'sru_plant_vision',
+  'sru_crabward']; // 272차: 신속의 성소(바위게를 잡으면 생기는 원작 Sru_CrabWard)
 // 270차: 캠프가 처음 생기기 전에 받아 둔다(등장 동작이 처음부터 보이게). 에픽 몬스터는 생길 때 받는다.
 const EPIC_ANIM_PRELOAD = EPIC_ANIM_KINDS.slice(11);
 // 268차: 등장 클립(진드기는 알에서 깨어나기 Hatch), 평타 시전 프레임(원작 캐릭터 정의의 평타 주문 castFrame - 시전 시점에 맞춰 재생 속도를 정한다)
-const EPIC_ANIM_SPAWN = { sru_horde_mini: 'Hatch', sru_crab: 'Crab_Spawn' };
+const EPIC_ANIM_SPAWN = { sru_horde_mini: 'Hatch', sru_crab: 'Crab_Spawn', sru_crabward: '{57fa74ad}' };
 // 270차: 등장 클립이 여럿인 작은 몬스터(캠프 안 순서로 돌려 쓴다[근사]) - 작은 늑대는 이름이 해시로만 남았다(왼쪽 {99fc01f8}·오른쪽 {06891e07})
 const EPIC_ANIM_SPAWN_SET = { sru_razorbeakmini: ['Spawn2', 'Spawn3', 'Spawn4'], sru_murkwolfmini: ['{99fc01f8}', '{06891e07}'] };
 // 270차: 내지 않는 메시 숨기기 이벤트. 붉은 덩굴정령 Death는 0프레임에 몸 전체(RedBuff_TX)를 숨기고 원작 죽음 파티클(옛 .troy - 공개 자료 없음)이
@@ -39,6 +40,7 @@ const EPIC_ANIM_SKIP_HIDE = { sru_red: ['Death'] };
 const EPIC_ANIM_DEATH = { sru_crab: ['Crab_Hide'], sru_plant_satchel: ['Trigger', 'Death'], sru_plant_health: ['Trigger', 'Death'], sru_plant_vision: ['Trigger', 'Death'] };
 const EPIC_ANIM_CAST_FRAME = { sru_riftherald: 12, sru_horde: 7, sru_horde_mini: 14.1 };
 const EPIC_ANIM_DEFAULT_BLEND = 0.2;
+const EPIC_ANIM_FX_REPLACE = { sru_crabward: true };
 // 255·256차 능력(_epicFxA 이름) → 원작 클립. 클립 이름은 그 클립에 붙은 원작 소리로 정했다:
 // Spell2 BaronDeathBreath, Spell3_Channel BaronAcidBall, Spell5 BaronTail, Spell6 BaronBackSideStun, Spell7 BaronPullSpellMissile,
 // Spell9 NewSpellLivingArtillery. Spell8은 소리가 없어 남은 능력(균열 공격)에 붙였다[근사].
@@ -267,7 +269,10 @@ function _epicAnimEvent(u, e) {
   if (e.type === 'hide') { for (const n of e.subs || []) { const m = S.subMat[n.toLowerCase()]; if (m) m.visible = false; } for (const n of e.show || []) { const m = S.subMat[n.toLowerCase()]; if (m) m.visible = true; } return; }
   if (e.type !== 'fx' || !e.fx || typeof epicFx !== 'function') return; // 옛 .troy만 있는 이벤트는 원작 정의가 없어 내지 않는다
   const list = e.bones && e.bones.length ? e.bones : [null];
-  for (const bn of list) epicFx(u, e.fx, { bone: bn ? S.boneByName[bn.toLowerCase()] || null : null });
+  // 272차: 성소 그림자(원작 Ward_Shadow - 입자 하나가 90초 산다)는 대기 클립이 돌 때마다 다시 나와, 앞의 것을 바로 지운다(겹치지 않게)[근사]
+  const key = EPIC_ANIM_FX_REPLACE[u.kind] && !e.detach ? 'ev:' + e.fx : null;
+  if (key) epicFxStop(u, key, true);
+  for (const bn of list) epicFx(u, e.fx, { bone: bn ? S.boneByName[bn.toLowerCase()] || null : null, key });
 }
 
 // 층 목록 [{ track, pose, mask, w, add }]. 매개변수 클립은 두 이웃 클립을 섞는다. add = 더하기 트랙(blendMode 1).
@@ -475,4 +480,47 @@ function epicAnimDying(u, dt) {
   return k >= 1;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { EPIC_ANIM_KINDS, EPIC_ANIM_FX_CLIP, EPIC_ANIM_SPAWN, EPIC_ANIM_CAST_FRAME, EPIC_ANIM_SPAWN_SET, EPIC_ANIM_DEATH, EPIC_ANIM_PRELOAD, EPIC_ANIM_SKIP_HIDE, epicAnimSupported, _epicSpawnClip, _epicIdleClip, epicAnimAttack, _epicPickIndex, _epicInst, _epicStep, _epicLayers, _epicCondIndex };
+// ---------------- 272차: 신속의 성소(원작 Sru_CrabWard) ----------------
+// 원작 캐릭터 정의 Characters/Sru_CrabWard: 바위게 .skn·.skl·텍스처를 skinScale 0.75로, 자기 동작 그래프로 움직인다.
+// 생기면 등장({57fa74ad}: 그림자·더듬이 물결·소리 이벤트) → 대기({6bc66d7e}: 그림자) → 끝나면 Crab_Burrow(땅속으로, Ward_DeSpawn 이벤트).
+const EPIC_SHRINE_IDLE = '{6bc66d7e}', EPIC_SHRINE_END = 'Crab_Burrow';
+function epicShrineCreate(pos, yaw) {
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined' || !scene || !pos) return null;
+  epicAnimLoad('sru_crabward');
+  const mesh = new THREE.Group(); mesh.position.set(pos.x, 0, pos.z);
+  const body = new THREE.Group(); body.rotation.y = yaw || 0; mesh.add(body);
+  const bodyModel = new THREE.Group(); body.add(bodyModel);
+  scene.add(mesh);
+  return { kind: 'sru_crabward', isShrineWard: true, mesh, body, bodyModel, isDead: false, modelHeight: 1, _epicAnimBorn: _jungleSimTime };
+}
+function _epicShrineRemove(w) {
+  if (!w || w.gone) return;
+  w.gone = true;
+  const m = w._epicFxKeyed; if (m) for (const k of Object.keys(m)) if (m[k]) { m[k].stop(true); m[k] = null; }
+  if (w.mesh && w.mesh.parent) w.mesh.parent.remove(w.mesh);
+}
+// 매 프레임. 끝났으면(땅속으로 다 들어갔거나 동작을 못 받았으면) true
+function epicShrineTick(w, dt) {
+  if (!w || w.gone) return true;
+  if (!w._ska) {
+    const A = _epicAnimAssets[w.kind];
+    if (A === 'failed') { if (w.ending) _epicShrineRemove(w); return !!w.gone; }
+    if (!A || typeof A !== 'object' || !epicAnimAttach(w, true)) return false;
+  }
+  const S = w._ska;
+  if (w.ending && !w.burrowing) {
+    w.burrowing = true;
+    if (!epicAnimRequest(w, EPIC_SHRINE_END, { loop: false, onEnd: () => _epicShrineRemove(w) })) _epicShrineRemove(w);
+  } else if (!w.ending && S.base && S.base.inst.done && S.last !== EPIC_SHRINE_IDLE) epicAnimRequest(w, EPIC_SHRINE_IDLE, { loop: true });
+  if (!w.gone) _epicAnimApply(w, dt);
+  return !!w.gone;
+}
+// 성소가 끝날 때: 그림자를 지우고 땅속으로
+function epicShrineEnd(w) {
+  if (!w || w.ending) return;
+  w.ending = true;
+  epicFxStop(w, 'ev:SRU_Crab_Base_Ward_Shadow', false);
+  if (!w._ska) _epicShrineRemove(w);
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { EPIC_SHRINE_IDLE, EPIC_SHRINE_END, epicShrineCreate, epicShrineTick, epicShrineEnd, EPIC_ANIM_FX_REPLACE, EPIC_ANIM_KINDS, EPIC_ANIM_FX_CLIP, EPIC_ANIM_SPAWN, EPIC_ANIM_CAST_FRAME, EPIC_ANIM_SPAWN_SET, EPIC_ANIM_DEATH, EPIC_ANIM_PRELOAD, EPIC_ANIM_SKIP_HIDE, epicAnimSupported, _epicSpawnClip, _epicIdleClip, epicAnimAttack, _epicPickIndex, _epicInst, _epicStep, _epicLayers, _epicCondIndex };

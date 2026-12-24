@@ -936,3 +936,21 @@ Object.assign(LOL_VFX_MESH_SHAPES, {
   diana_base_r_aoe_2: () => _dianaEllipseWall(170, 213, 20),
   diana_base_r_expo_cylinder: () => lolMeshFrustum(100, 100, 100, 48), // R 솟는 빛 기둥: 배율 4.5 → 반경 450, 높이 3 → 300
 });
+// 272차: 돌거북 나뉘기 투사체(원작 SRU_Krug_Spawn_Mis의 krugMesh - SRU_Krugs_Mis_Mesh.scb, 텍스처 SRU_KrugMini_base_TX_CM) - 공개되지 않아 근사.
+//   던진 돌거북이 몸을 웅크린 바위 덩어리로 날아가는 것을 공(반지름 30 × 원작 birthScale 1.25 ≈ 작은 돌거북 몸 반지름)으로, 텍스처는 위도·경도로 감는다.
+Object.assign(LOL_VFX_MESH_SHAPES, { sru_krugs_mis_mesh: () => _lolMeshGrid(10, 20, (a, b) => {
+  const th = a * Math.PI * 2, ph = b * Math.PI, R = 30;
+  return { p: [Math.sin(ph) * Math.sin(th) * R, Math.cos(ph) * R, Math.sin(ph) * Math.cos(th) * R], uv: [a, b] };
+}) });
+// 272차: 신속의 성소 시야 고리(원작 SRU_Crab_Base_Z_VisionRing_Green·Red)의 .scb 두 개 - 공개되지 않아 근사.
+//   성소 범위(반지름 500) 가장자리에 두른 띠로 본다. u = 둘레(텍스처를 여러 번 되풀이 - 원작 u 흐름이 둘레를 따라 돈다), v = 바깥 0 → 안 1.
+//   - speed_edge_indicator_01: 가운데에 밝은 빛줄기가 있는 가로 줄 텍스처 → 가는 띠(480~520), 둘레에 4번.
+//   - speed_water_edge_01: 위쪽이 물거품인 물가 텍스처(SRU_River_Shore_01) → 넓은 띠(440~520), 둘레에 8번.
+const _lolShrineBand = (rIn, rOut, rep) => _lolMeshGrid(1, 96, (a, b) => {
+  const ang = a * Math.PI * 2, r = rOut + (rIn - rOut) * b;
+  return { p: [Math.sin(ang) * r, 0, Math.cos(ang) * r], uv: [a * rep, b] };
+});
+Object.assign(LOL_VFX_MESH_SHAPES, {
+  common_sru_sigil_speed_edge_indicator_01: () => _lolShrineBand(480, 520, 4),
+  common_sru_sigil_speed_water_edge_01: () => _lolShrineBand(440, 520, 8),
+});
