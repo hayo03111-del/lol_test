@@ -58577,14 +58577,7 @@ function getGroundPoint(clientX, clientY) {
   }
   return pt;
 }
-// 요청("미니언도 지정 가능하게 하고 지정 쉽게 해줘") - 미니언은 몸집이
-// 작고 계속 움직여서 실제 메쉬를 픽셀 단위로 정확히 클릭하기 어렵다.
-// 정밀 레이캐스트가 빗나가면 화면 좌표 기준 "가장 가까운 후보"를 관대한
-// 반경 안에서 대신 골라주는 폴백을 추가한다(흔히 쓰는 RTS/AOS 관대한
-// 클릭 판정 방식). 겹쳐 있을 때는 정밀 레이캐스트가 여전히 우선이라
-// "뒤에 있는 큰 포탑을 클릭했는데 작은 미니언이 잡히는" 문제는 없다.
-const ENEMY_CLICK_RADIUS_PX = 26;         // 기본 관대한 클릭 허용 반경(픽셀)
-const ENEMY_CLICK_RADIUS_MINION_PX = 38;  // 미니언은 더 작고 빨리 움직이므로 더 넉넉하게
+// 284차: 예전의 화면 픽셀 여유 판정(26·38픽셀, 최소 12픽셀)은 없앴다 - 원작은 선택 영역(모델 + 선택 원기둥)만 본다(getEnemyHit).
 function isBehindCamera(worldPos) {
   const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
   const toPoint = new THREE.Vector3().subVectors(worldPos, camera.position);
@@ -58614,32 +58607,78 @@ function getEnemyHit(clientX, clientY, { includeWards = false } = {}) {
   // 안에 들어온 유닛 중 가장 가운데에 가까운 것을 고른다. 예전엔 ① 정밀 판정(레이캐스트)이 u.body만 비재귀로 봐서, 61차부터
   // 모델을 담는 그룹이 된 미니언 body에는 한 번도 맞지 않았고 ② 대신 쓰던 예비 판정은 "발밑 한 점에서 38픽셀"이라 미니언 몸통을
   // 누르면 빗나가 공격 대신 이동이 됐다(미니언 때리기가 어려웠던 원인).
-  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
-  let best = null, bestScore = Infinity;
+  // 284차: 원작 Unit_selection(PC 위키) 그대로 - "커서가 유닛의 선택 영역 안을 가리키면 선택된다. 선택 영역 = 보이는 모델 + 선택 반경의
+  //   위아래 원판 + 선택 높이의 옆면(원기둥)". 겹치면 "광선에 처음 닿은 점"의 유닛(앞에 있는 것)을 고르고, 기본 공격에는 클릭 여유가 없다.
+  //   예전엔 화면에서 발밑~머리 선분까지의 거리로 "가장 가운데에 가까운" 유닛을 골랐고, 최소 12픽셀(와드 16)의 여유와 구조물 뒤로 미루기가
+  //   있어 유닛 옆 빈 땅을 눌러도 공격하거나, 앞의 큰 유닛 대신 뒤의 유닛이 잡혔다. "챔피언만 공격"(`) 중에는 챔피언만 후보다(원작).
+  mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+  mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouseNDC, camera);
+  const ray = raycaster.ray;
+  const champsOnly = !!window.__championsOnlyHeld;
+  let best = null, bestT = Infinity;
   for (const u of candidates) {
+    if (champsOnly && !u.isChampion) continue;
     const feet = getWorldPosition(u);
     if (!feet || isBehindCamera(feet)) continue;
     const h = getUnitSelectionHeight(u);
-    const r = Math.max(u.selectionRadius || 0, getCollisionRadius(u) || 0, 0.15);
-    // 카메라 앞뒤 범위(NDC z -1~1) 밖이면 투영 좌표가 뒤집혀 화면을 가로지르는 엉뚱한 선분이 된다 - 그런 대상은 뺀다
-    // (카메라 뒤 멀리 있는 넥서스 포탑이 화면 가운데 클릭에 잡히던 문제).
-    const na = feet.clone().project(camera), nb = feet.clone().add(new THREE.Vector3(0, h, 0)).project(camera);
-    if (Math.abs(na.z) > 1 || Math.abs(nb.z) > 1) continue;
-    if ((Math.abs(na.x) > 1.3 || Math.abs(na.y) > 1.3) && (Math.abs(nb.x) > 1.3 || Math.abs(nb.y) > 1.3)) continue;
-    const a = { x: (na.x * 0.5 + 0.5) * window.innerWidth, y: (-na.y * 0.5 + 0.5) * window.innerHeight };
-    const b = { x: (nb.x * 0.5 + 0.5) * window.innerWidth, y: (-nb.y * 0.5 + 0.5) * window.innerHeight };
-    const edge = worldToScreenPx(feet.clone().addScaledVector(right, r));
-    const radiusPx = Math.max(u.isWard ? 16 : 12, Math.hypot(edge.x - a.x, edge.y - a.y));
-    // 커서와 선분(발밑~머리) 사이 거리
-    const vx = b.x - a.x, vy = b.y - a.y, len2 = vx * vx + vy * vy;
-    const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((clientX - a.x) * vx + (clientY - a.y) * vy) / len2)) : 0;
-    const d = Math.hypot(clientX - (a.x + vx * t), clientY - (a.y + vy * t));
-    if (d > radiusPx) continue;
-    // 겹치면 미니언·챔피언·와드를 구조물보다 먼저(원작도 포탑 앞 미니언을 누르면 미니언이 잡힌다).
-    const score = d / radiusPx + (u.isStructure ? 1 : 0);
-    if (score < bestScore) { bestScore = score; best = u; }
+    const r = Math.max(u.selectionRadius || getCollisionRadius(u) || 0, 0.05);
+    let t = rayVerticalCylinderT(ray, feet, r, h);
+    // 보이는 모델(원작: 모델이 선택 원기둥보다 먼저 검사된다). 화면에서 멀리 떨어진 유닛은 모델 검사를 건너뛴다(비용).
+    const model = unitPickModel(u);
+    if (model && t > 0 && rayNearUnit(ray, feet, Math.max(r, h) * 1.6 + 0.5)) {
+      const mt = rayModelT(model, bestT < t ? bestT : t);
+      if (mt < t) t = mt;
+    }
+    if (t < bestT) { bestT = t; best = u; }
   }
   return best;
+}
+// 284차: 광선과 세로 원기둥(발밑 원판·머리 원판·옆면)이 처음 만나는 거리(없으면 Infinity)
+function rayVerticalCylinderT(ray, feet, r, h) {
+  const o = ray.origin, d = ray.direction; let best = Infinity;
+  const ox = o.x - feet.x, oz = o.z - feet.z, fy = feet.y || 0;
+  const a = d.x * d.x + d.z * d.z, b = 2 * (ox * d.x + oz * d.z), c = ox * ox + oz * oz - r * r;
+  if (a > 1e-12) {
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0) {
+      const sq = Math.sqrt(disc);
+      for (const t of [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]) {
+        if (t < 0) continue;
+        const y = o.y + d.y * t - fy;
+        if (y >= 0 && y <= h && t < best) best = t;
+      }
+    }
+  }
+  if (Math.abs(d.y) > 1e-12) for (const yy of [fy, fy + h]) {
+    const t = (yy - o.y) / d.y; if (t < 0) continue;
+    const x = o.x + d.x * t - feet.x, z = o.z + d.z * t - feet.z;
+    if (x * x + z * z <= r * r && t < best) best = t;
+  }
+  return best;
+}
+function rayNearUnit(ray, feet, radius) { // 광선이 유닛 둘레 구(대충)에 닿는가 - 모델 검사 전 거르기
+  const c = new THREE.Vector3(feet.x, (feet.y || 0) + radius * 0.5, feet.z);
+  return ray.distanceSqToPoint(c) <= radius * radius;
+}
+function unitPickModel(u) {
+  if (u.model && u.model.isObject3D) return u.model;
+  if (u.body && u.body.isObject3D) return u.body;
+  if (u.mesh && u.mesh.isObject3D) return u.mesh;
+  return null;
+}
+function _pickVisible(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+function rayModelT(model, maxT) {
+  const hits = raycaster.intersectObject(model, true);
+  for (const hit of hits) {
+    if (hit.distance >= maxT) break;
+    const o = hit.object;
+    if (!o.isMesh || !_pickVisible(o) || (o.userData && o.userData.noPick)) continue;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (m && (m.blending === THREE.AdditiveBlending || (m.transparent && m.depthWrite === false))) continue; // 빛·이펙트 판은 몸이 아니다
+    return hit.distance;
+  }
+  return Infinity;
 }
 // 선택 원기둥 높이(월드) - 미니언은 실제 모델 키, 포탑·억제기·넥서스는 이름표 높이, 챔피언·허수아비는 몸 높이.
 // 239차: 챔피언은 원작 선택 높이(selectionHeight - 게임 데이터)를 먼저 쓴다. 예전엔 내 챔피언은 몸 높이, 상대(봇·온라인 상대)는 모델 키라
