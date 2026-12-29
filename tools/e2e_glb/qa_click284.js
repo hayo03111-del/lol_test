@@ -53,6 +53,31 @@ const startServer = require('./server.js');
   // 4) 판정 비용: 미니언 20마리에서 커서 판정 1번
   await page.evaluate(() => window.__setup(Array.from({ length: 20 }, (_, i) => ['melee', (i % 5) - 2, Math.floor(i / 5) - 2]))); await settle();
   r.msPerPick = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 50; i++) window.getEnemyHit(500 + i * 4, 400, { includeWards: true }); return +((performance.now() - t) / 50).toFixed(2); });
+  // 5) 285차: 적을 우클릭한 채 빈 땅으로 끌기 - 끄는 동안은 그 적 공격 유지, 뗀 자리(땅)로 이동
+  await page.evaluate(() => window.__setup([['melee', 0, 0]])); await settle();
+  let m0 = await page.evaluate(() => window.__screen(0, 0.5)), g0 = await page.evaluate(() => window.__screen(0, 0, 8));
+  await page.mouse.move(m0.x, m0.y); await page.mouse.down({ button: 'right' });
+  await page.mouse.move(g0.x, g0.y, { steps: 6 }); await page.waitForTimeout(400);
+  r.dragKeepsAttack = await page.evaluate(() => window.controller.currentTarget === window.__e2e.minions[0]);
+  await page.evaluate(() => window.addEventListener('pointerup', (e) => { window.__upGround = window.getGroundPoint(e.clientX, e.clientY); }, { once: true }));
+  await page.mouse.up({ button: 'right' }); await page.waitForTimeout(150);
+  r.releaseMoves = await page.evaluate((g0) => { const c = window.controller, gp = window.__upGround, mk = window.__e2eEval('activeMarkers'); const last = mk[mk.length - 1];
+    return { target: !!c.currentTarget, state: c.state, toRelease: !!(last && gp && Math.hypot(last.mesh.position.x - gp.x, last.mesh.position.z - gp.z) < 0.05) }; }, g0);
+  // 6) 빈 땅을 우클릭한 채 미니언 위로 끌어 떼기 - 뗀 자리의 미니언 공격
+  await page.evaluate(() => window.__setup([['melee', 0, 0]])); await settle();
+  m0 = await page.evaluate(() => window.__screen(0, 0.5)); g0 = await page.evaluate(() => window.__screen(0, 0, -8));
+  await page.mouse.move(g0.x, g0.y); await page.mouse.down({ button: 'right' });
+  await page.mouse.move(m0.x, m0.y, { steps: 6 }); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(150);
+  r.releaseOnEnemyAttacks = await page.evaluate(() => window.controller.currentTarget === window.__e2e.minions[0]);
+  // 7) 적을 누르고 제자리에서 떼기 - 그대로 공격
+  await page.evaluate(() => window.__setup([['melee', 0, 0]])); await settle();
+  m0 = await page.evaluate(() => window.__screen(0, 0.5));
+  await page.mouse.click(m0.x, m0.y, { button: 'right' }); await page.waitForTimeout(150);
+  r.clickStillAttacks = await page.evaluate(() => window.controller.currentTarget === window.__e2e.minions[0]);
+  if (!r.dragKeepsAttack) fails.push('drag from enemy: keep attacking while held');
+  if (!(r.releaseMoves.toRelease && !r.releaseMoves.target && r.releaseMoves.state === 'MOVE')) fails.push('release on ground: move there');
+  if (!r.releaseOnEnemyAttacks) fails.push('release on enemy: attack');
+  if (!r.clickStillAttacks) fails.push('plain click attack');
   if (!r.besideIsMove) fails.push('beside the selection radius should be a ground click');
   if (!r.insideIsHit) fails.push('inside selection radius should pick');
   if (!r.front.ok) fails.push('overlap: front unit first');

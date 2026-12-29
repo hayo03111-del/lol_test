@@ -58831,9 +58831,9 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     attackMoveArmed = false;
     const enemyUnderCursor = getEnemyHit(e.clientX, e.clientY, { includeWards: true });
     // 83차: "챔피언만 공격"(` 누르고 있기) 중에는 챔피언이 아닌 대상을 우클릭해도 그 자리로 이동만 한다.
-    if (enemyUnderCursor && (!window.__championsOnlyHeld || enemyUnderCursor.isChampion)) { submitPlayerCommand({ type: 'attack', targetId: entityId(enemyUnderCursor) }); startHeldRightMove(null, entityId(enemyUnderCursor)); return; }
+    if (enemyUnderCursor && (!window.__championsOnlyHeld || enemyUnderCursor.isChampion)) { submitPlayerCommand({ type: 'attack', targetId: entityId(enemyUnderCursor) }); startHeldRightMove(null, entityId(enemyUnderCursor)); heldRightMove.downClient = { x: e.clientX, y: e.clientY }; return; }
     spawnMoveMarker(groundPoint); submitPlayerCommand({ type: 'move', point: toCommandPoint(groundPoint) });
-    startHeldRightMove(groundPoint, null); // 149차: 누르고 있으면 계속 커서 쪽으로
+    startHeldRightMove(groundPoint, null); heldRightMove.downClient = { x: e.clientX, y: e.clientY }; // 149차: 누르고 있으면 계속 커서 쪽으로
   } else if (e.button === 0) {
     // 64차 공격 이동(원작 A + 좌클릭): 커서 아래 적, 없으면 클릭 지점에서 가장 가까운 적(400 안)을 공격하고, 없으면 그 자리로 이동.
     if (attackMoveArmed) {
@@ -58997,6 +58997,7 @@ const heldRightMove = { held: false, lastAt: 0, lastPoint: null, lastTargetId: n
 function tickHeldRightMove() {
   if (!heldRightMove.held || paused || !controller || !lastPointerClient) return;
   if (skillAim.aiming || attackMoveArmed) return;
+  if (heldRightMove.startedOnEnemy) return; // 285차: 적을 누른 채 끄는 동안은 그 적 공격을 유지 - 뗀 자리에서 정한다(stopHeldRightMove)
   const now = (typeof __gcRealNow === 'function') ? __gcRealNow() : Date.now();
   if (now - heldRightMove.lastAt < HELD_MOVE_INTERVAL_MS) return;
   const { x, y } = lastPointerClient;
@@ -59015,9 +59016,26 @@ function tickHeldRightMove() {
   heldRightMove.lastAt = now; heldRightMove.lastPoint = g.clone(); heldRightMove.lastTargetId = null;
   submitPlayerCommand({ type: 'move', point: toCommandPoint(g) });
 }
-function startHeldRightMove(point, targetId) { heldRightMove.held = true; heldRightMove.lastAt = (typeof __gcRealNow === 'function') ? __gcRealNow() : Date.now(); heldRightMove.lastPoint = point ? point.clone() : null; heldRightMove.lastTargetId = targetId || null; }
-function stopHeldRightMove() { heldRightMove.held = false; heldRightMove.lastPoint = null; heldRightMove.lastTargetId = null; }
-window.addEventListener('pointerup', (e) => { if (e.button === 2) stopHeldRightMove(); });
+function startHeldRightMove(point, targetId) { heldRightMove.startedOnEnemy = !!targetId; heldRightMove.held = true; heldRightMove.lastAt = (typeof __gcRealNow === 'function') ? __gcRealNow() : Date.now(); heldRightMove.lastPoint = point ? point.clone() : null; heldRightMove.lastTargetId = targetId || null; }
+function stopHeldRightMove() { heldRightMove.startedOnEnemy = false; heldRightMove.held = false; heldRightMove.lastPoint = null; heldRightMove.lastTargetId = null; }
+// 285차(사용자 요청): 우클릭을 누른 채 끌다가 뗐을 때는 뗀 자리를 기준으로 마지막 명령을 낸다 - 뗀 자리에 적이 있으면 그 적 공격,
+//   없으면 그 땅으로 이동(이동 표시 포함). 적을 누르고 끈 경우엔 끄는 동안 공격을 유지하다가 이때 정한다. 제자리에서 누르고 바로 떼면
+//   (끌지 않음) 누른 순간의 명령 그대로다.
+function releaseHeldRightMove(e) {
+  const H = heldRightMove;
+  if (!H.held || paused || !controller || skillAim.aiming || attackMoveArmed || !H.downClient) return;
+  if (Math.hypot(e.clientX - H.downClient.x, e.clientY - H.downClient.y) < HELD_RELEASE_DRAG_PX) return;
+  const enemy = getEnemyHit(e.clientX, e.clientY, { includeWards: true });
+  if (enemy && (!window.__championsOnlyHeld || enemy.isChampion)) {
+    if (controller.currentTarget !== enemy) submitPlayerCommand({ type: 'attack', targetId: entityId(enemy) });
+    return;
+  }
+  const g = getGroundPoint(e.clientX, e.clientY);
+  if (!g) return;
+  spawnMoveMarker(g); submitPlayerCommand({ type: 'move', point: toCommandPoint(g) });
+}
+const HELD_RELEASE_DRAG_PX = 6; // 285차: 이만큼 움직였으면 "끌었다"로 본다(손떨림 정도는 제자리 클릭)
+window.addEventListener('pointerup', (e) => { if (e.button === 2) { releaseHeldRightMove(e); stopHeldRightMove(); } });
 window.addEventListener('pointermove', (e) => { if (heldRightMove.held && !(e.buttons & 2)) stopHeldRightMove(); }); // 창 밖에서 뗀 경우
 
 // 스킬 키 입력(skill_aim_system.js 머리말의 세 가지 시전 방식).
